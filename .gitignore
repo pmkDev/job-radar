@@ -1,0 +1,9 @@
+node_modules/
+dist/
+coverage/
+*.log
+.env
+.env.*
+# Personal profile: never committed. See profile.example.json once it exists.
+profile.local.json
+.scratch/
