@@ -1,5 +1,5 @@
 import type { JobPosting } from "./core/posting.js";
-import { resolveWith } from "./core/resolve.js";
+import { resolveWith, type ResolveOptions } from "./core/resolve.js";
 import { defaultPlugins } from "./plugins/index.js";
 
 export { JobRadarError, type JobRadarErrorCode } from "./core/errors.js";
@@ -11,7 +11,7 @@ export { defaultPlugins } from "./plugins/index.js";
 /** Resolves a posting URL with the default plugins. */
 export function resolvePosting(
   url: string,
-  options: { fetch?: typeof fetch; maxBytes?: number } = {},
+  options: Omit<ResolveOptions, "plugins"> = {},
 ): Promise<JobPosting> {
   return resolveWith(url, { ...options, plugins: defaultPlugins });
 }

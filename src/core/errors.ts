@@ -1,4 +1,8 @@
-export type JobRadarErrorCode = "UNSUPPORTED_URL" | "UNEXPECTED_RESPONSE";
+export type JobRadarErrorCode =
+  | "UNSUPPORTED_URL"
+  | "BOARD_NOT_FOUND"
+  | "NETWORK"
+  | "UNEXPECTED_RESPONSE";
 
 /** The only error type that crosses module boundaries; callers branch on `code`. */
 export class JobRadarError extends Error {

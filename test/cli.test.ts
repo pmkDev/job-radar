@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { runCli } from "../src/cli.js";
-import { ASHBY_BOARD_API, ashbyBoardFixture, fakeFetch } from "./support/fake-fetch.js";
-
-const fetch = fakeFetch({ [ASHBY_BOARD_API]: ashbyBoardFixture });
-const postingUrl = "https://jobs.ashbyhq.com/Ashby/d46e79d4-43fd-477f-aa06-25b604715223";
+import { fetchServingAshbyBoard as fetch, postingUrl } from "./support/ashby.js";
 
 async function run(args: string[]) {
   let stdout = "";

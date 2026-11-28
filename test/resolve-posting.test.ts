@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { JobRadarError, resolvePosting } from "../src/index.js";
-import { ASHBY_BOARD_API, ashbyBoardFixture, fakeFetch } from "./support/fake-fetch.js";
-
-const fetch = fakeFetch({ [ASHBY_BOARD_API]: ashbyBoardFixture });
-const postingUrl = "https://jobs.ashbyhq.com/Ashby/d46e79d4-43fd-477f-aa06-25b604715223";
+import { fakeFetch, fetchServingAshbyBoard as fetch, postingUrl } from "./support/ashby.js";
 
 describe("resolvePosting with an Ashby URL", () => {
   it("returns the posting in the normalized format", async () => {
@@ -49,9 +46,26 @@ describe("resolvePosting with an unsupported input", () => {
     ["another job board", "https://boards.greenhouse.io/acme/jobs/123"],
     ["an Ashby URL without a posting ID", "https://jobs.ashbyhq.com/Ashby"],
     ["something that is not a URL", "not a url"],
+    ["an Ashby URL with a malformed escape", "https://jobs.ashbyhq.com/%E0%A4%A/x"],
   ])("rejects %s with UNSUPPORTED_URL", async (_label, url) => {
     const error = await resolvePosting(url, { fetch }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(JobRadarError);
     expect(error).toMatchObject({ code: "UNSUPPORTED_URL" });
+  });
+});
+
+describe("resolvePosting when loading the board fails", () => {
+  const networkDown: typeof fetch = () => Promise.reject(new TypeError("fetch failed"));
+  const serverError: typeof fetch = async () => new Response("oops", { status: 502 });
+
+  it.each([
+    ["the company has no board (404)", fakeFetch({}), "BOARD_NOT_FOUND"],
+    ["the network fails", networkDown, "NETWORK"],
+    ["the server answers with an error status", serverError, "NETWORK"],
+    ["the body is not JSON", fakeFetch({ "*": "<html>maintenance</html>" }), "UNEXPECTED_RESPONSE"],
+  ])("throws a JobRadarError when %s", async (_label, failingFetch, code) => {
+    const error = await resolvePosting(postingUrl, { fetch: failingFetch }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(JobRadarError);
+    expect(error).toMatchObject({ code });
   });
 });
