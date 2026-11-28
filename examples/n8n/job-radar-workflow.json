@@ -1,0 +1,237 @@
+{
+  "name": "Job Radar (example)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {}
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "9a0bd137-839c-47b3-8221-2910c14b26f3",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "url": "https://api.ashbyhq.com/posting-api/job-board/Ashby?includeCompensation=true",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "2c0d4e3b-7d34-4bcf-8418-32afda89739e",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "jobs",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        0
+      ],
+      "id": "3974820b-025a-4148-8971-abaf3927b682",
+      "name": "Split Out"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "cefe894c-f3b9-49fa-8c88-26acb7c3bf20",
+              "leftValue": "={{ $json.id }}",
+              "rightValue": "d46e79d4-43fd-477f-aa06-25b604715223",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.4,
+      "position": [
+        672,
+        0
+      ],
+      "id": "44f8bf7c-3df2-4ff9-b0e4-b86ae5a49044",
+      "name": "Filter"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.descriptionPlain }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You rate job postings against the candidate profile below. Answer only through the structured output.\n\n## Candidate profile (invented example, replace with your own)\n- Name: Alex Example\n- Role today: engineering lead for developer tooling and integrations, 10 years of experience, leads a team of 6.\n- Strong in: TypeScript, Node.js, API design, workflow automation, hiring and coaching.\n- Wants: ownership of a product area, a remote-friendly team, room to shape engineering practices.\n- Deal breakers: on-call without a rotation.\n\n## How to rate\n1. Split the posting's requirements into must-haves and nice-to-haves.\n2. For each, decide whether the profile shows it (match) or not (gap). Quote the requirement briefly and say why.\n3. rating: 1-10, how well the profile fits the must-haves first, then the nice-to-haves.\n4. ownership_assessment: two sentences on how much ownership and decision room the role offers, and what the posting leaves open.\n5. recommendation: one sentence with the overall verdict.\nBe honest about gaps; do not invent experience the profile does not show."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        896,
+        0
+      ],
+      "id": "d9521eb2-ba2d-4012-b180-ab89482a4266",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "claude-sonnet-5",
+          "cachedResultName": "Claude Sonnet 5"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        768,
+        208
+      ],
+      "id": "3da58c57-1365-42e7-b875-b328ab9ab0ed",
+      "name": "Anthropic Chat Model"
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"rating\": 7,\n  \"must_have_matches\": [\n    \"People leadership: leads a team of 6, including hiring and coaching\"\n  ],\n  \"must_have_gaps\": [\n    \"Customer success operations: no direct experience in the profile\"\n  ],\n  \"nice_to_have_matches\": [\n    \"Data-driven decisions: builds dashboards for engineering metrics\"\n  ],\n  \"nice_to_have_gaps\": [\n    \"CRM tooling: not mentioned in the profile\"\n  ],\n  \"ownership_assessment\": \"Two sentences on how much ownership and decision room the role offers and what the posting leaves open.\",\n  \"recommendation\": \"One sentence with the overall verdict.\"\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1056,
+        208
+      ],
+      "id": "a06db022-5489-4483-8ae2-7948ddbd5f7f",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "sendTo": "you@example.com",
+        "subject": "Job Radar: new rating",
+        "message": "=<h2>Job Radar: {{ $('Filter').item.json.title }}</h2>\n<p><b>Fit rating: {{ $json.output.rating }}/10</b></p>\n<p><b>Company:</b> {{ $('Filter').item.json.jobUrl.split('/')[3] }}</p>\n<p><a href=\"{{ $('Filter').item.json.jobUrl }}\">View posting</a> | <a href=\"{{ $('Filter').item.json.applyUrl }}\">Apply</a></p>\n\n<h3>Must-have matches</h3>\n<ul>{{ $json.output.must_have_matches.map(x => '<li>' + x + '</li>').join('') }}</ul>\n\n<h3>Must-have gaps</h3>\n<ul>{{ $json.output.must_have_gaps.map(x => '<li>' + x + '</li>').join('') }}</ul>\n\n<h3>Nice-to-have matches</h3>\n<ul>{{ $json.output.nice_to_have_matches.map(x => '<li>' + x + '</li>').join('') }}</ul>\n\n<h3>Nice-to-have gaps</h3>\n<ul>{{ $json.output.nice_to_have_gaps.map(x => '<li>' + x + '</li>').join('') }}</ul>\n\n<h3>Ownership</h3>\n<p>{{ $json.output.ownership_assessment }}</p>\n\n<h3>Recommendation</h3>\n<p>{{ $json.output.recommendation }}</p>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1264,
+        0
+      ],
+      "id": "317ff7ed-4172-45c3-879b-6d56f790944b",
+      "name": "Send Evaluation By Email"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Split Out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out": {
+      "main": [
+        [
+          {
+            "node": "Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anthropic Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Send Evaluation By Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "tags": []
+}
