@@ -22,7 +22,7 @@ describe("privacy guard", () => {
   it("flags n8n credential references", () => {
     const node = JSON.stringify({
       name: "Send email",
-      credentials: { gmailOAuth2: { id: "aB3dE5fG7hI9", name: "Gmail account" } },
+      credentials: { gmailOAuth2: { id: "PLACEHOLDER-ID", name: "Gmail account" } },
     });
     expect(findPrivacyIssues(FILE, node)).toEqual([
       `${FILE}: n8n credential reference gmailOAuth2`,
@@ -44,9 +44,9 @@ describe("privacy guard", () => {
   it.each([
     ["pinned execution data", { pinData: { "Fetch posting": [{ json: { note: "x" } }] } }, "n8n pinData"],
     ["a webhook ID", { nodes: [{ webhookId: "0f1e2d3c-4b5a" }] }, "n8n webhookId"],
-    ["a credential referenced by ID string", { nodes: [{ credentials: "aB3dE5fG7hI9" }] }, "n8n credential reference"],
+    ["a credential referenced by ID string", { nodes: [{ credentials: "PLACEHOLDER-ID" }] }, "n8n credential reference"],
     ["an n8n cloud URL", { url: "https://someone.app.n8n.cloud/webhook/abc" }, "n8n cloud URL someone.app.n8n.cloud"],
-    ["a bearer token", { headers: { Authorization: "Bearer sk-live-1234567890abcdef" } }, "bearer token"],
+    ["a bearer token", { headers: { Authorization: `Bearer ${"x".repeat(24)}` } }, "bearer token"],
   ])("flags %s", (_label, data, issue) => {
     expect(findPrivacyIssues(FILE, JSON.stringify(data))).toEqual([`${FILE}: ${issue}`]);
   });

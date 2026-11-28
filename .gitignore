@@ -4,6 +4,6 @@ coverage/
 *.log
 .env
 .env.*
-# Personal profile: never committed. See profile.example.json once it exists.
+# Personal profile: never committed. profile.example.json shows its shape.
 profile.local.json
 .scratch/
