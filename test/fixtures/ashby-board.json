@@ -1,0 +1,351 @@
+{
+  "apiVersion": "1",
+  "jobs": [
+    {
+      "id": "d46e79d4-43fd-477f-aa06-25b604715223",
+      "title": "Strategy & Operations, Customer Success",
+      "department": "Sales",
+      "team": "Revenue Operations",
+      "employmentType": "FullTime",
+      "location": "Remote - US",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "secondaryLocations": [
+        {
+          "location": "Remote - Canada",
+          "address": {
+            "postalAddress": {
+              "addressRegion": "",
+              "addressCountry": "Canada",
+              "addressLocality": ""
+            }
+          }
+        }
+      ],
+      "publishedAt": "2026-11-02T18:22:27.542+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Remote",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "",
+          "addressCountry": "United States",
+          "addressLocality": ""
+        }
+      },
+      "jobUrl": "https://jobs.ashbyhq.com/Ashby/d46e79d4-43fd-477f-aa06-25b604715223",
+      "applyUrl": "https://jobs.ashbyhq.com/Ashby/d46e79d4-43fd-477f-aa06-25b604715223/application",
+      "descriptionHtml": "<p style=\"min-height:1.5em\">In this Strategy and Operations, Customer Success role, you will drive the strategy, processes, and data-driven insights that empower our Customer Success Team to deliver exceptional outcomes for our customers.  Reporting to the Manager of Strategy and Operations, and partnering closely with Customer Success leadership, you will define strategies and execute improvements that optimize customer health, retention, and revenue growth.</p><p style=\"min-height:1.5em\">Our Customer Success team is consistently praised by our customers for their deep expertise, responsiveness, and dedication—a testament to how much we Care Deeply About Customers, one of our core Operating Principles. As we continue to scale, it’s critical that we preserve and enhance this high standard of customer care while ensuring our processes, tools, and insights evolve to support sustainable growth.</p>",
+      "descriptionPlain": "ROLE OVERVIEW\n\nIn this Strategy and Operations, Customer Success role, you will drive the strategy, processes, and data-driven insights that empower our Customer Success Team to deliver exceptional outcomes for our customers.  Reporting to the Manager of Strategy and Operations, and partnering closely with Customer Success leadership, you will define strategies and execute improvements that optimize customer health, retention, and revenue growth.",
+      "compensation": {
+        "compensationTierSummary": "$168,500 – $221,875 • Offers Equity • Multiple Ranges",
+        "scrapeableCompensationSalarySummary": "$168,500 - $221,875",
+        "compensationTiers": [
+          {
+            "id": "3dd03d85-cf65-4456-b99c-a9317d7e5cd4",
+            "tierSummary": "Base Salary $175,000 – $221,875 • Offers Equity",
+            "title": "NYC, SF - Remote",
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "7351ba55-81e3-41f8-8fe9-e9e7174973c6",
+                "summary": "Base Salary $175,000 – $221,875",
+                "compensationType": "Salary",
+                "interval": "1 YEAR",
+                "currencyCode": "USD",
+                "minValue": 175000,
+                "maxValue": 221875
+              },
+              {
+                "id": "67f17a5e-319b-4bf7-b385-d4c5c6bb7f42",
+                "summary": "Offers Equity",
+                "compensationType": "EquityPercentage",
+                "interval": "NONE",
+                "currencyCode": null,
+                "minValue": null,
+                "maxValue": null
+              }
+            ]
+          },
+          {
+            "id": "aa64899a-c27e-49bf-95c4-a9b7cfce8315",
+            "tierSummary": "Base Salary $168,500 – $208,250 • Offers Equity",
+            "title": "US Average - Remote",
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "37af775a-88e2-46af-8394-ca4dae255102",
+                "summary": "Offers Equity",
+                "compensationType": "EquityPercentage",
+                "interval": "NONE",
+                "currencyCode": null,
+                "minValue": null,
+                "maxValue": null
+              },
+              {
+                "id": "e64446b5-5d9b-49ed-85d7-a1e0e686f650",
+                "summary": "Base Salary $168,500 – $208,250",
+                "compensationType": "Salary",
+                "interval": "1 YEAR",
+                "currencyCode": "USD",
+                "minValue": 168500,
+                "maxValue": 208250
+              }
+            ]
+          },
+          {
+            "id": "a134fc3c-4597-45ca-833b-3b67b980855e",
+            "tierSummary": "Base Salary CA$165,000 – CA$195,000 • Offers Equity",
+            "title": "Canada - Remote",
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "67264e8f-26b0-4a6d-8e4b-48c8d15a5dca",
+                "summary": "Base Salary CA$165,000 – CA$195,000",
+                "compensationType": "Salary",
+                "interval": "1 YEAR",
+                "currencyCode": "CAD",
+                "minValue": 165000,
+                "maxValue": 195000
+              },
+              {
+                "id": "11dee5ad-33fe-4538-81ed-7797c1892265",
+                "summary": "Offers Equity",
+                "compensationType": "EquityPercentage",
+                "interval": "NONE",
+                "currencyCode": null,
+                "minValue": null,
+                "maxValue": null
+              }
+            ]
+          }
+        ],
+        "summaryComponents": [
+          {
+            "minValue": 168500,
+            "maxValue": 221875,
+            "currencyCode": "USD",
+            "interval": "1 YEAR",
+            "compensationType": "Salary"
+          },
+          {
+            "compensationType": "EquityPercentage",
+            "minValue": null,
+            "maxValue": null,
+            "interval": "1 YEAR"
+          }
+        ]
+      }
+    },
+    {
+      "id": "92f723a8-6fb1-4314-a311-8fcf25ea286b",
+      "title": "Mid Market Account Executive - Americas (West)",
+      "department": "Sales",
+      "team": "Sales",
+      "employmentType": "FullTime",
+      "location": "Remote - US",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "secondaryLocations": [
+        {
+          "location": "Austin",
+          "address": {
+            "postalAddress": {
+              "addressRegion": "Texas",
+              "addressCountry": "USA",
+              "addressLocality": "Austin"
+            }
+          }
+        },
+        {
+          "location": "Los Angeles",
+          "address": {
+            "postalAddress": {
+              "addressRegion": "California",
+              "addressCountry": "USA",
+              "addressLocality": "Los Angeles"
+            }
+          }
+        },
+        {
+          "location": "Salt Lake City",
+          "address": {
+            "postalAddress": {
+              "addressRegion": "Utah",
+              "addressCountry": "USA",
+              "addressLocality": "Salt Lake City"
+            }
+          }
+        },
+        {
+          "location": "Remote - Canada",
+          "address": {
+            "postalAddress": {
+              "addressRegion": "",
+              "addressCountry": "Canada",
+              "addressLocality": ""
+            }
+          }
+        },
+        {
+          "location": "San Francisco",
+          "address": {
+            "postalAddress": {
+              "addressRegion": "CA",
+              "addressCountry": "USA",
+              "addressLocality": "San Francisco"
+            }
+          }
+        }
+      ],
+      "publishedAt": "2026-08-12T00:58:25.441+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Remote",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "",
+          "addressCountry": "United States",
+          "addressLocality": ""
+        }
+      },
+      "jobUrl": "https://jobs.ashbyhq.com/Ashby/92f723a8-6fb1-4314-a311-8fcf25ea286b",
+      "applyUrl": "https://jobs.ashbyhq.com/Ashby/92f723a8-6fb1-4314-a311-8fcf25ea286b/application",
+      "descriptionHtml": "<p style=\"min-height:1.5em\">Sales at Ashby is a unique opportunity to sell a <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://www.ashbyhq.com/customers\"><u>product customers genuinely love</u></a> during an AI-fueled market expansion. Over 5,000 companies rely on Ashby including Shopify, Snowflake, OpenAI, Bolt, and Notion, and our business is durably growing faster than 100% year-over-year. <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://www.ashbyhq.com/blog/culture/series-d\"><u>We’re well funded</u></a>, and on a path to profitability. That's exceptionally rare for a company at our scale, and puts us in the top 10% of benchmarks.</p><p style=\"min-height:1.5em\">We have, in just a few years, replaced incumbents Greenhouse and Lever more than 500 times <em>each,</em> clear evidence of strong product-market fit and a meaningful opportunity to help modern teams move beyond legacy recruiting software. Ashby replaces 3-5 tools in a consolidation &amp; efficiency play that’s equally loved by recruiters and CFOs. We’re known as a <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://www.ashbyhq.com/ai\"><u>clear AI-leader</u></a> in the recruiting space.</p>",
+      "descriptionPlain": "WHY JOIN SALES AT ASHBY\n\nSales at Ashby is a unique opportunity to sell a product customers genuinely love https://www.ashbyhq.com/customers during an AI-fueled market expansion. Over 5,000 companies rely on Ashby including Shopify, Snowflake, OpenAI, Bolt, and Notion, and our business is durably growing faster than 100% year-over-year. We’re well funded https://www.ashbyhq.com/blog/culture/series-d, and on a path to profitability. That's exceptionally rare for a company at our scale, and puts us in the top 10% of benchmarks.",
+      "compensation": {
+        "compensationTierSummary": "$180,000 – $280,313 • Offers Equity • Multiple Ranges",
+        "scrapeableCompensationSalarySummary": "$180,000 - $280,313",
+        "compensationTiers": [
+          {
+            "id": "56b824d3-4e11-4631-bb76-d8a2be90e511",
+            "tierSummary": "USD OTE $180,000 – $243,750 • Offers Equity",
+            "title": "USA",
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "54cd9956-7aa1-417f-a9ba-2a2601f7850e",
+                "summary": "Offers Equity",
+                "compensationType": "EquityPercentage",
+                "interval": "NONE",
+                "currencyCode": null,
+                "minValue": null,
+                "maxValue": null
+              },
+              {
+                "id": "9194149c-d1bf-4904-9d54-3268feb13e0b",
+                "summary": "USD OTE $180,000 – $243,750",
+                "compensationType": "Salary",
+                "interval": "1 YEAR",
+                "currencyCode": "USD",
+                "minValue": 180000,
+                "maxValue": 243750
+              }
+            ]
+          },
+          {
+            "id": "a6f905e4-802b-4026-be7c-bae9421142fc",
+            "tierSummary": "CAD OTE CA$198,000 – CA$268,125 • Offers Equity",
+            "title": "Canada",
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "7c03dfc6-829e-49a8-aefd-8da9fbeb4149",
+                "summary": "Offers Equity",
+                "compensationType": "EquityPercentage",
+                "interval": "NONE",
+                "currencyCode": null,
+                "minValue": null,
+                "maxValue": null
+              },
+              {
+                "id": "2815a199-fc72-4cf6-ac02-36a811c41380",
+                "summary": "CAD OTE CA$198,000 – CA$268,125",
+                "compensationType": "Salary",
+                "interval": "1 YEAR",
+                "currencyCode": "CAD",
+                "minValue": 198000,
+                "maxValue": 268125
+              }
+            ]
+          },
+          {
+            "id": "5c964a99-5071-486f-bd79-7c2f19a556fa",
+            "tierSummary": "USD OTE $207,000 – $280,313 • Offers Equity",
+            "title": "SF & NYC",
+            "additionalInformation": null,
+            "components": [
+              {
+                "id": "3bfbbf16-3c42-4946-a015-0e654d2f264d",
+                "summary": "Offers Equity",
+                "compensationType": "EquityPercentage",
+                "interval": "NONE",
+                "currencyCode": null,
+                "minValue": null,
+                "maxValue": null
+              },
+              {
+                "id": "1ae41f88-f137-49b3-b528-4670dfb7970e",
+                "summary": "USD OTE $207,000 – $280,313",
+                "compensationType": "Salary",
+                "interval": "1 YEAR",
+                "currencyCode": "USD",
+                "minValue": 207000,
+                "maxValue": 280313
+              }
+            ]
+          }
+        ],
+        "summaryComponents": [
+          {
+            "compensationType": "EquityPercentage",
+            "minValue": null,
+            "maxValue": null,
+            "interval": "1 YEAR"
+          },
+          {
+            "minValue": 180000,
+            "maxValue": 280313,
+            "currencyCode": "USD",
+            "interval": "1 YEAR",
+            "compensationType": "Salary"
+          }
+        ]
+      }
+    },
+    {
+      "id": "7d8ec4fe-50aa-4d7e-9eec-db7b2d14bcbd",
+      "title": "Mid-Market Solutions Engineering Manager",
+      "department": "Sales",
+      "team": "Solutions Engineering",
+      "employmentType": "FullTime",
+      "location": "Remote - US",
+      "shouldDisplayCompensationOnJobPostings": false,
+      "secondaryLocations": [
+        {
+          "location": "Remote - Canada",
+          "address": {
+            "postalAddress": {
+              "addressRegion": "",
+              "addressCountry": "Canada",
+              "addressLocality": ""
+            }
+          }
+        }
+      ],
+      "publishedAt": "2026-08-03T23:05:52.543+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Remote",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "",
+          "addressCountry": "United States",
+          "addressLocality": ""
+        }
+      },
+      "jobUrl": "https://jobs.ashbyhq.com/Ashby/7d8ec4fe-50aa-4d7e-9eec-db7b2d14bcbd",
+      "applyUrl": "https://jobs.ashbyhq.com/Ashby/7d8ec4fe-50aa-4d7e-9eec-db7b2d14bcbd/application",
+      "descriptionHtml": "<p style=\"min-height:1.5em\">As the Mid-Market Solutions Engineering Manager at Ashby, you’ll lead and grow a high-performing team of Solutions Engineers who sit at the center of our sales motion. Your team partners closely with Account Executives to secure both the technical and commercial win—showing prospects how Ashby can fundamentally transform the way they hire.</p><p style=\"min-height:1.5em\">You’ll be responsible for shaping the next generation of SEs at Ashby: hiring exceptional talent, coaching them toward mastery, operationalizing excellence, and building scalable processes that help the team—and the business—win more often and more efficiently.</p>",
+      "descriptionPlain": "As the Mid-Market Solutions Engineering Manager at Ashby, you’ll lead and grow a high-performing team of Solutions Engineers who sit at the center of our sales motion. Your team partners closely with Account Executives to secure both the technical and commercial win—showing prospects how Ashby can fundamentally transform the way they hire.\n\nYou’ll be responsible for shaping the next generation of SEs at Ashby: hiring exceptional talent, coaching them toward mastery, operationalizing excellence, and building scalable processes that help the team—and the business—win more often and more efficiently."
+    }
+  ]
+}

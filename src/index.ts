@@ -1,2 +1,17 @@
-// Public library API. The first ticket replaces this placeholder.
-export {};
+import type { JobPosting } from "./core/posting.js";
+import { resolveWith } from "./core/resolve.js";
+import { defaultPlugins } from "./plugins/index.js";
+
+export { JobRadarError, type JobRadarErrorCode } from "./core/errors.js";
+export type { FetchContext, SourcePlugin } from "./core/plugin.js";
+export type { JobPosting } from "./core/posting.js";
+export { DEFAULT_MAX_BYTES, resolveWith, type ResolveOptions } from "./core/resolve.js";
+export { defaultPlugins } from "./plugins/index.js";
+
+/** Resolves a posting URL with the default plugins. */
+export function resolvePosting(
+  url: string,
+  options: { fetch?: typeof fetch; maxBytes?: number } = {},
+): Promise<JobPosting> {
+  return resolveWith(url, { ...options, plugins: defaultPlugins });
+}
