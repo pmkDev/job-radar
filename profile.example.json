@@ -1,0 +1,15 @@
+{
+  "_comment": "Invented example. Copy to profile.local.json (ignored by git) and fill in your own values. Nothing reads this file yet; later features (rating, cheat sheets) will.",
+  "name": "Alex Example",
+  "headline": "Engineering lead for developer tooling and integrations",
+  "experienceYears": 10,
+  "skills": ["TypeScript", "Node.js", "API design", "Workflow automation", "Team leadership"],
+  "languages": ["English", "German"],
+  "preferences": {
+    "workplace": ["remote", "hybrid"],
+    "locations": ["Remote - European Union"],
+    "employmentType": "FullTime"
+  },
+  "mustHaves": ["Ownership of a product area", "Remote-friendly team"],
+  "dealBreakers": ["On-call without rotation"]
+}
