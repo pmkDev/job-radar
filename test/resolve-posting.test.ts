@@ -101,6 +101,22 @@ describe("resolvePosting limits", () => {
     expect((error as Error).message).toMatch(/timed out after 20 ms/);
   });
 
+  it("throws NETWORK when the connection breaks while the body is read", async () => {
+    const brokenBody: typeof fetch = async () =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode('{"jobs": ['));
+            controller.error(new TypeError("terminated"));
+          },
+        }),
+        { status: 200 },
+      );
+    const error = await resolvePosting(postingUrl, { fetch: brokenBody }).catch((e: unknown) => e);
+    expect(error).toMatchObject({ code: "NETWORK" });
+    expect((error as Error).message).toMatch(/^Could not reach api\.ashbyhq\.com/);
+  });
+
   it("throws RESPONSE_TOO_LARGE when the declared size is above the limit", async () => {
     const declaredHuge: typeof fetch = async () =>
       new Response("{}", { status: 200, headers: { "content-length": "50000000" } });

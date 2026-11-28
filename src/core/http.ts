@@ -1,7 +1,7 @@
 import { JobRadarError } from "./errors.js";
 import type { FetchContext } from "./plugin.js";
 
-export type JsonResult = { ok: true; status: number; body: unknown } | { ok: false; status: number };
+type JsonResult = { ok: true; status: number; body: unknown } | { ok: false; status: number };
 
 function tooLarge(maxBytes: number): JobRadarError {
   return new JobRadarError("RESPONSE_TOO_LARGE", `Response is larger than ${maxBytes} bytes`);
@@ -28,12 +28,12 @@ async function readLimited(response: Response, maxBytes: number): Promise<string
   }
 }
 
-function networkError(error: unknown, context: FetchContext): JobRadarError {
+function networkError(error: unknown, host: string, timeoutMs: number): JobRadarError {
   if (error instanceof JobRadarError) return error;
   if (error instanceof DOMException && error.name === "TimeoutError") {
-    return new JobRadarError("NETWORK", `Request timed out after ${context.timeoutMs} ms`);
+    return new JobRadarError("NETWORK", `Request to ${host} timed out after ${timeoutMs} ms`);
   }
-  return new JobRadarError("NETWORK", `Request failed: ${String(error)}`);
+  return new JobRadarError("NETWORK", `Could not reach ${host}: ${String(error)}`);
 }
 
 /**
@@ -52,7 +52,7 @@ export async function getJson(url: string, context: FetchContext): Promise<JsonR
     }
     text = await readLimited(response, context.maxBytes);
   } catch (error) {
-    throw networkError(error, context);
+    throw networkError(error, new URL(url).host, context.timeoutMs);
   }
   try {
     return { ok: true, status, body: JSON.parse(text) };
