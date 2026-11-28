@@ -1,0 +1,31 @@
+# Review policy
+
+Every pull request gets the `review` check. It runs Claude Code with the
+[`code-review` skill by Matt Pocock](https://github.com/mattpocock/skills/tree/bbadaa631c37af594e5a05c9cefacd9956136b18/skills/engineering/code-review)
+(MIT license, Copyright (c) Matt Pocock), downloaded at run time pinned to commit
+`bbadaa631c37af594e5a05c9cefacd9956136b18` and not copied into this repository.
+
+The skill reviews the diff against the base branch on two separate axes:
+
+- **Standards**: does the code follow `CODING_STANDARDS.md` and `CLAUDE.md`, plus the skill's code-smell baseline?
+- **Spec**: does the code do what the originating spec asks? The spec is the ticket referenced with `Closes #<n>` and its parent spec issue.
+
+This policy adds what the skill leaves open: a verdict the check can act on.
+
+## Severity
+
+- **hard**: a violation of a documented rule in `CODING_STANDARDS.md` or `CLAUDE.md`; a spec requirement that is missing, partial, or implemented wrongly; a security or privacy problem (anything personal or secret in the diff).
+- **judgement**: everything else, including every code smell from the baseline and scope creep that does no harm. Judgement findings never block on their own.
+
+## Verdict
+
+- **REWORK** if there is at least one hard finding.
+- **APPROVE** otherwise.
+
+The gate fails the check on REWORK, on an APPROVE that still lists a hard finding, and when the verdict is missing or unreadable (fail closed).
+
+The gate script and this policy are taken from `main`, not from the pull request, so a pull request cannot loosen its own gate. One exception: the Claude GitHub App only runs the review workflow as it is on `main`, so a pull request that changes the review setup (the workflow, this policy or the gate script) may get no verdict. If, and only if, such a pull request has no verdict, the gate passes it with a warning annotation, and the owner reviews and merges it by hand. If it does get a verdict, the verdict is judged as usual.
+
+## Output
+
+The reviewer returns the verdict as structured output (`verdict`, `scope`, `specSource`, `standards`, `spec`; each finding has `severity`, `title`, `location`, `detail`). The workflow renders the pull-request comment from that output, so the comment and the check can never disagree.
