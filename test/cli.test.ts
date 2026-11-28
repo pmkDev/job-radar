@@ -39,4 +39,11 @@ describe("job-radar CLI", () => {
     expect(stdout).toBe("");
     expect(stderr).toMatch(/^usage: job-radar <posting-url>/);
   });
+
+  it("reports a fetch failure on stderr with its code and exits 1", async () => {
+    const { exitCode, stdout, stderr } = await run(["https://jobs.ashbyhq.com/NoSuchCompany/abc"]);
+    expect(exitCode).toBe(1);
+    expect(stdout).toBe("");
+    expect(stderr).toBe('BOARD_NOT_FOUND: No Ashby job board for company "NoSuchCompany"\n');
+  });
 });
