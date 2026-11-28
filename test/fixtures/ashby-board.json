@@ -1,0 +1,41 @@
+{
+  "apiVersion": "1",
+  "jobs": [
+    {
+      "id": "d46e79d4-43fd-477f-aa06-25b604715223",
+      "title": "Strategy & Operations, Customer Success",
+      "department": "Sales",
+      "team": "Revenue Operations",
+      "employmentType": "FullTime",
+      "location": "Remote - US",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "publishedAt": "2026-11-02T18:22:27.542+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Remote",
+      "jobUrl": "https://jobs.ashbyhq.com/Ashby/d46e79d4-43fd-477f-aa06-25b604715223",
+      "applyUrl": "https://jobs.ashbyhq.com/Ashby/d46e79d4-43fd-477f-aa06-25b604715223/application",
+      "descriptionPlain": "ROLE OVERVIEW\n\nIn this Strategy and Operations, Customer Success role, you will drive the strategy, processes, and data-driven insights that empower our Customer Success Team to deliver exceptional outcomes for our customers.  Reporting to the Manager of Strategy and Operations, and partnering closely with Customer Success leadership, you will define strategies and execute improvements that optimize customer health, retention, and revenue growth.",
+      "compensation": {
+        "compensationTierSummary": "$168,500 – $221,875 • Offers Equity • Multiple Ranges",
+        "scrapeableCompensationSalarySummary": "$168,500 - $221,875"
+      }
+    },
+    {
+      "id": "7d8ec4fe-50aa-4d7e-9eec-db7b2d14bcbd",
+      "title": "Mid-Market Solutions Engineering Manager",
+      "department": "Sales",
+      "team": "Solutions Engineering",
+      "employmentType": "FullTime",
+      "location": "Remote - US",
+      "shouldDisplayCompensationOnJobPostings": false,
+      "publishedAt": "2026-08-03T23:05:52.543+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Remote",
+      "jobUrl": "https://jobs.ashbyhq.com/Ashby/7d8ec4fe-50aa-4d7e-9eec-db7b2d14bcbd",
+      "applyUrl": "https://jobs.ashbyhq.com/Ashby/7d8ec4fe-50aa-4d7e-9eec-db7b2d14bcbd/application",
+      "descriptionPlain": "As the Mid-Market Solutions Engineering Manager at Ashby, you’ll lead and grow a high-performing team of Solutions Engineers who sit at the center of our sales motion. Your team partners closely with Account Executives to secure both the technical and commercial win—showing prospects how Ashby can fundamentally transform the way they hire.\n\nYou’ll be responsible for shaping the next generation of SEs at Ashby: hiring exceptional talent, coaching them toward mastery, operationalizing excellence, and building scalable processes that help the team—and the business—win more often and more efficiently."
+    }
+  ]
+}
