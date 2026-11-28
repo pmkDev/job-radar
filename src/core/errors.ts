@@ -1,7 +1,9 @@
 export type JobRadarErrorCode =
   | "UNSUPPORTED_URL"
+  | "POSTING_NOT_FOUND"
   | "BOARD_NOT_FOUND"
   | "NETWORK"
+  | "RESPONSE_TOO_LARGE"
   | "UNEXPECTED_RESPONSE";
 
 /** The only error type that crosses module boundaries; callers branch on `code`. */
