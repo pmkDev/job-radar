@@ -14,8 +14,18 @@ This policy adds what the skill leaves open: a verdict the check can act on.
 
 ## Severity
 
-- **hard**: a violation of a documented rule in `CODING_STANDARDS.md` or `CLAUDE.md`; a spec requirement that is missing, partial, or implemented wrongly; a security or privacy problem (anything personal or secret in the diff).
+- **hard**: a violation of a documented rule in `CODING_STANDARDS.md` or `CLAUDE.md`; a spec requirement that is missing, partial, or implemented wrongly; a security or privacy problem (anything personal or secret in the diff); a documentation claim that the code does not back (see below).
 - **judgement**: everything else, including every code smell from the baseline and scope creep that does no harm. Judgement findings never block on their own.
+
+## Documentation claims
+
+When the diff touches `README.md`, `ROADMAP.md` or any other Markdown file under `examples/` or `docs/`, check every claim in the changed lines about what the project does, supports or integrates with. A claim counts as backed only if code at HEAD implements it and a test or a documented manual check covers it. Treat as a hard finding:
+
+- a capability, integration or option described as available now ("today", "supports", "works with", a function signature, a CLI flag) that the code does not implement;
+- a ROADMAP "Done" entry without implementing code and tests;
+- an example call or output that does not match the code.
+
+Planned work is fine when it is clearly worded as planned ("planned", "next", "later"). Report each unbacked claim with the sentence quoted and what is missing in the code.
 
 ## Verdict
 
