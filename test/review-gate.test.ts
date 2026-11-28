@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evaluateReview } from "../scripts/review/gate.js";
+import { COMMENT_MARKER, evaluateReview } from "../scripts/review/gate.js";
 
 const approve = {
   verdict: "APPROVE",
@@ -19,6 +19,7 @@ describe("review gate", () => {
   it("passes an APPROVE verdict without hard findings", () => {
     const result = evaluateReview(JSON.stringify(approve), { workflowChanged: false });
     expect(result.passed).toBe(true);
+    expect(result.warning).toBe(false);
     expect(result.message).toBe("review gate: APPROVE, 0 hard, 0 judgement");
   });
 
@@ -58,7 +59,8 @@ describe("review gate", () => {
   it("passes with a warning when the PR changes the review workflow and no verdict exists", () => {
     const result = evaluateReview("", { workflowChanged: true });
     expect(result.passed).toBe(true);
-    expect(result.message).toMatch(/changes the review workflow.*review this PR by hand/);
+    expect(result.warning).toBe(true);
+    expect(result.message).toMatch(/changes the review setup.*review this PR by hand/);
   });
 
   it("still judges a verdict when the PR changes the review workflow", () => {
@@ -81,7 +83,7 @@ describe("review gate", () => {
       spec: [],
     };
     const { comment } = evaluateReview(JSON.stringify(review), { workflowChanged: false });
-    expect(comment).toContain("<!-- job-radar-review -->");
+    expect(comment.startsWith(COMMENT_MARKER)).toBe(true);
     expect(comment).toContain("**Verdict: APPROVE**");
     expect(comment).toContain("Checked against #2 (parent #1)");
     const standards = comment.indexOf("## Standards");
@@ -97,7 +99,7 @@ describe("review gate", () => {
 
   it("renders a comment that says the review did not finish when there is no verdict", () => {
     const { comment } = evaluateReview("", { workflowChanged: false });
-    expect(comment).toContain("<!-- job-radar-review -->");
+    expect(comment.startsWith(COMMENT_MARKER)).toBe(true);
     expect(comment).toContain("review gate: no verdict");
   });
 });

@@ -5,6 +5,8 @@ import { pathToFileURL } from "node:url";
 
 export interface GateResult {
   passed: boolean;
+  /** True when the check passes without a review and the owner must review by hand. */
+  warning: boolean;
   message: string;
   comment: string;
 }
@@ -20,7 +22,7 @@ interface Finding {
   detail: string;
 }
 
-interface Verdict {
+interface ReviewOutput {
   verdict: "APPROVE" | "REWORK";
   scope: string;
   specSource: string;
@@ -28,7 +30,7 @@ interface Verdict {
   spec: Finding[];
 }
 
-type Parsed = { ok: true; verdict: Verdict } | { ok: false; reason: string };
+type Parsed = { ok: true; review: ReviewOutput } | { ok: false; reason: string };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -76,7 +78,7 @@ function parseVerdict(rawOutput: string): Parsed {
   if (typeof spec === "string") return { ok: false, reason: spec };
   return {
     ok: true,
-    verdict: {
+    review: {
       verdict,
       scope: optionalText(data["scope"]),
       specSource: optionalText(data["specSource"]),
@@ -97,14 +99,14 @@ function renderFindings(findings: Finding[]): string {
     .join("\n");
 }
 
-function renderComment(message: string, verdict: Verdict | undefined): string {
+function renderComment(message: string, review: ReviewOutput | undefined): string {
   const lines = [COMMENT_MARKER, "### Review", "", `\`${message}\``];
-  if (verdict) {
-    lines.push("", `**Verdict: ${verdict.verdict}**`);
-    if (verdict.scope) lines.push("", verdict.scope);
-    lines.push("", `Checked against ${verdict.specSource || "no spec (none found)"}.`);
-    lines.push("", "## Standards", "", renderFindings(verdict.standards));
-    lines.push("", "## Spec", "", renderFindings(verdict.spec));
+  if (review) {
+    lines.push("", `**Verdict: ${review.verdict}**`);
+    if (review.scope) lines.push("", review.scope);
+    lines.push("", `Checked against ${review.specSource || "no spec (none found)"}.`);
+    lines.push("", "## Standards", "", renderFindings(review.standards));
+    lines.push("", "## Spec", "", renderFindings(review.spec));
   }
   lines.push(
     "",
@@ -116,37 +118,48 @@ function renderComment(message: string, verdict: Verdict | undefined): string {
 function judge(
   rawOutput: string | undefined,
   workflowChanged: boolean,
-): { passed: boolean; message: string; verdict?: Verdict } {
+): { passed: boolean; warning: boolean; message: string; review?: ReviewOutput } {
   if (!rawOutput) {
     if (workflowChanged) {
       return {
         passed: true,
+        warning: true,
         message:
-          "review gate: no verdict, but this PR changes the review workflow, which GitHub " +
-          "runs only from the default branch; review this PR by hand",
+          "review gate: no verdict, but this PR changes the review setup, and the Claude " +
+          "GitHub App only runs the review workflow as it is on main; review this PR by hand",
       };
     }
-    return { passed: false, message: "review gate: no verdict (the review did not finish)" };
+    return {
+      passed: false,
+      warning: false,
+      message: "review gate: no verdict (the review did not finish)",
+    };
   }
   const parsed = parseVerdict(rawOutput);
   if (!parsed.ok) {
-    return { passed: false, message: `review gate: unreadable verdict (${parsed.reason})` };
-  }
-  const { verdict } = parsed;
-  const findings = [...verdict.standards, ...verdict.spec];
-  const hard = findings.filter((f) => f.severity === "hard").length;
-  const judgement = findings.length - hard;
-  if (verdict.verdict === "APPROVE" && hard > 0) {
     return {
       passed: false,
+      warning: false,
+      message: `review gate: unreadable verdict (${parsed.reason})`,
+    };
+  }
+  const { review } = parsed;
+  const findings = [...review.standards, ...review.spec];
+  const hard = findings.filter((f) => f.severity === "hard").length;
+  const judgement = findings.length - hard;
+  if (review.verdict === "APPROVE" && hard > 0) {
+    return {
+      passed: false,
+      warning: false,
       message: `review gate: APPROVE but ${hard} hard finding(s), blocking`,
-      verdict,
+      review,
     };
   }
   return {
-    passed: verdict.verdict === "APPROVE",
-    message: `review gate: ${verdict.verdict}, ${hard} hard, ${judgement} judgement`,
-    verdict,
+    passed: review.verdict === "APPROVE",
+    warning: false,
+    message: `review gate: ${review.verdict}, ${hard} hard, ${judgement} judgement`,
+    review,
   };
 }
 
@@ -154,8 +167,8 @@ export function evaluateReview(
   rawOutput: string | undefined,
   options: { workflowChanged: boolean },
 ): GateResult {
-  const { passed, message, verdict } = judge(rawOutput, options.workflowChanged);
-  return { passed, message, comment: renderComment(message, verdict) };
+  const { passed, warning, message, review } = judge(rawOutput, options.workflowChanged);
+  return { passed, warning, message, comment: renderComment(message, review) };
 }
 
 // CLI used by the review workflow:
@@ -173,7 +186,7 @@ function main(argv: string[]): number {
   writeFileSync(commentFile, result.comment);
   const summary = process.env["GITHUB_STEP_SUMMARY"];
   if (summary) appendFileSync(summary, result.comment);
-  console.log(result.message);
+  console.log(result.warning ? `::warning::${result.message}` : result.message);
   return result.passed ? 0 : 1;
 }
 

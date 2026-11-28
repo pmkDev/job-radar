@@ -22,7 +22,9 @@ This policy adds what the skill leaves open: a verdict the check can act on.
 - **REWORK** if there is at least one hard finding.
 - **APPROVE** otherwise.
 
-The gate fails the check on REWORK, on an APPROVE that still lists a hard finding, and when the verdict is missing or unreadable (fail closed). One exception: a pull request that changes the review workflow cannot be reviewed by it, because the Claude GitHub App only runs a workflow identical to the one on `main`. The gate passes such a pull request with a warning, and the owner reviews and merges it by hand.
+The gate fails the check on REWORK, on an APPROVE that still lists a hard finding, and when the verdict is missing or unreadable (fail closed).
+
+The gate script and this policy are taken from `main`, not from the pull request, so a pull request cannot loosen its own gate. One exception: the Claude GitHub App only runs the review workflow as it is on `main`, so a pull request that changes the review setup (the workflow, this policy or the gate script) may get no verdict. If, and only if, such a pull request has no verdict, the gate passes it with a warning annotation, and the owner reviews and merges it by hand. If it does get a verdict, the verdict is judged as usual.
 
 ## Output
 

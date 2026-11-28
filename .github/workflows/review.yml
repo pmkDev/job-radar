@@ -54,7 +54,8 @@ jobs:
             Review this pull request with the code-review skill, then return a verdict
             following REVIEW.md.
 
-            1. Read REVIEW.md and CLAUDE.md.
+            1. Read the review policy as it is on the base branch
+               (`git show <base sha>:REVIEW.md`; only if that fails, read REVIEW.md) and CLAUDE.md.
             2. Call the Skill tool with "code-review". The fixed point is the base SHA above;
                the diff is `git diff <base sha>...HEAD`. The spec is the ticket named by
                "Closes #<n>" in the PR body or commits (`gh pr view`, `gh issue view`)
@@ -73,16 +74,26 @@ jobs:
             --allowedTools "Read,Glob,Grep,Skill,Agent,Task,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git rev-parse:*),Bash(git status:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh issue view:*),Bash(ls:*),Bash(cat:*),Bash(head:*),Bash(wc:*)"
             --json-schema '{"type":"object","additionalProperties":false,"required":["verdict","scope","specSource","standards","spec"],"properties":{"verdict":{"type":"string","enum":["APPROVE","REWORK"]},"scope":{"type":"string"},"specSource":{"type":"string"},"standards":{"type":"array","items":{"$ref":"#/$defs/finding"}},"spec":{"type":"array","items":{"$ref":"#/$defs/finding"}}},"$defs":{"finding":{"type":"object","additionalProperties":false,"required":["severity","title","location","detail"],"properties":{"severity":{"type":"string","enum":["hard","judgement"]},"title":{"type":"string"},"location":{"type":"string"},"detail":{"type":"string"}}}}}'
 
-      - name: Did this PR change the review workflow?
+      - name: Did this PR change the review setup?
+        # The gate script and policy run from the base branch, so a PR cannot loosen its own
+        # gate. Only a PR that introduces them uses its own copy; such PRs (and any change to
+        # the review setup) are merged by hand, see CLAUDE.md.
         id: wf
         if: always()
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          if git diff --name-only "$BASE_SHA" HEAD | grep -qx '.github/workflows/review.yml'; then
+          if git diff --name-only "$BASE_SHA" HEAD \
+               | grep -qE '^(\.github/workflows/review\.yml|REVIEW\.md|scripts/review/)'; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else
             echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+          mkdir -p "$RUNNER_TEMP/gate"
+          if git cat-file -e "$BASE_SHA:scripts/review/gate.ts" 2>/dev/null; then
+            git show "$BASE_SHA:scripts/review/gate.ts" > "$RUNNER_TEMP/gate/gate.ts"
+          else
+            cp scripts/review/gate.ts "$RUNNER_TEMP/gate/gate.ts"
           fi
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -96,7 +107,7 @@ jobs:
         env:
           REVIEW_OUTPUT: ${{ steps.claude.outputs.structured_output }}
           WORKFLOW_CHANGED: ${{ steps.wf.outputs.changed }}
-        run: node scripts/review/gate.ts "$RUNNER_TEMP/review-comment.md"
+        run: node "$RUNNER_TEMP/gate/gate.ts" "$RUNNER_TEMP/review-comment.md"
 
       - name: Post the review comment
         # Never decides the gate: a failure here must not turn a passed review red.
@@ -108,8 +119,9 @@ jobs:
           MARKER: "<!-- job-radar-review -->"
         run: |
           [ -f "$RUNNER_TEMP/review-comment.md" ] || exit 0
-          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
-                 --jq "[.[] | select(.body | startswith(\"$MARKER\"))] | last | .id" 2>/dev/null || true)
+          # --paginate prints one JSON array per page; slurp them before picking the last match.
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate 2>/dev/null \
+                 | jq -rs --arg m "$MARKER" '[.[][] | select(.body | startswith($m))] | last | .id' || true)
           if [ -n "$id" ] && [ "$id" != "null" ]; then
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@"$RUNNER_TEMP/review-comment.md"
           else
