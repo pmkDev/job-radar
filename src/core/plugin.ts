@@ -4,6 +4,7 @@ import type { JobPosting } from "./posting.js";
 export interface FetchContext {
   fetch: typeof fetch;
   maxBytes: number;
+  timeoutMs: number;
 }
 
 /** One job platform: recognizes its posting URLs and loads a posting from them. */

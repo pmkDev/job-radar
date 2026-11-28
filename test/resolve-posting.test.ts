@@ -69,3 +69,61 @@ describe("resolvePosting when loading the board fails", () => {
     expect(error).toMatchObject({ code });
   });
 });
+
+describe("resolvePosting when the board loads but the posting cannot be returned", () => {
+  const boardWith = (jobs: unknown) => fakeFetch({ "*": JSON.stringify({ apiVersion: "1", jobs }) });
+
+  it("throws POSTING_NOT_FOUND when the posting is not (or no longer) on the board", async () => {
+    const closedPosting = "https://jobs.ashbyhq.com/Ashby/00000000-0000-0000-0000-000000000000";
+    const error = await resolvePosting(closedPosting, { fetch }).catch((e: unknown) => e);
+    expect(error).toMatchObject({ code: "POSTING_NOT_FOUND" });
+  });
+
+  it.each([
+    ["the board has no jobs list", fakeFetch({ "*": JSON.stringify({ apiVersion: "1" }) })],
+    ["the posting lacks its title", boardWith([{ id: "d46e79d4-43fd-477f-aa06-25b604715223" }])],
+  ])("throws UNEXPECTED_RESPONSE when %s", async (_label, oddFetch) => {
+    const error = await resolvePosting(postingUrl, { fetch: oddFetch }).catch((e: unknown) => e);
+    expect(error).toMatchObject({ code: "UNEXPECTED_RESPONSE" });
+  });
+});
+
+describe("resolvePosting limits", () => {
+  it("throws NETWORK when the request exceeds the timeout", async () => {
+    const hangingFetch: typeof fetch = (_input, init) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+      });
+    const error = await resolvePosting(postingUrl, { fetch: hangingFetch, timeoutMs: 20 }).catch(
+      (e: unknown) => e,
+    );
+    expect(error).toMatchObject({ code: "NETWORK" });
+    expect((error as Error).message).toMatch(/timed out after 20 ms/);
+  });
+
+  it("throws RESPONSE_TOO_LARGE when the declared size is above the limit", async () => {
+    const declaredHuge: typeof fetch = async () =>
+      new Response("{}", { status: 200, headers: { "content-length": "50000000" } });
+    const error = await resolvePosting(postingUrl, { fetch: declaredHuge }).catch((e: unknown) => e);
+    expect(error).toMatchObject({ code: "RESPONSE_TOO_LARGE" });
+  });
+
+  it("throws RESPONSE_TOO_LARGE when the body read exceeds the limit without a size header", async () => {
+    const error = await resolvePosting(postingUrl, { fetch, maxBytes: 1000 }).catch((e: unknown) => e);
+    expect(error).toMatchObject({ code: "RESPONSE_TOO_LARGE" });
+  });
+
+  it("throws RESPONSE_TOO_LARGE when the size header understates the body", async () => {
+    const understated: typeof fetch = async () =>
+      new Response("x".repeat(5000), { status: 200, headers: { "content-length": "10" } });
+    const error = await resolvePosting(postingUrl, { fetch: understated, maxBytes: 1000 }).catch(
+      (e: unknown) => e,
+    );
+    expect(error).toMatchObject({ code: "RESPONSE_TOO_LARGE" });
+  });
+
+  it("loads the posting when the board fits the limit", async () => {
+    const posting = await resolvePosting(postingUrl, { fetch, maxBytes: 100_000 });
+    expect(posting.title).toBe("Strategy & Operations, Customer Success");
+  });
+});

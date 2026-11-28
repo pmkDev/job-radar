@@ -1,4 +1,5 @@
 import { JobRadarError } from "../../core/errors.js";
+import { getJson } from "../../core/http.js";
 import type { FetchContext, SourcePlugin } from "../../core/plugin.js";
 import type { JobPosting } from "../../core/posting.js";
 
@@ -62,25 +63,15 @@ function toPosting(record: Record<string, unknown>, slug: string): JobPosting {
 
 /** One request for the company's whole board; every failure becomes a JobRadarError. */
 async function loadBoard(slug: string, context: FetchContext): Promise<unknown> {
-  let response: Response;
-  try {
-    response = await context.fetch(
-      `${BOARD_API}${encodeURIComponent(slug)}?includeCompensation=true`,
-    );
-  } catch (error) {
-    throw new JobRadarError("NETWORK", `Could not reach Ashby: ${String(error)}`);
-  }
-  if (response.status === 404) {
+  const result = await getJson(
+    `${BOARD_API}${encodeURIComponent(slug)}?includeCompensation=true`,
+    context,
+  );
+  if (result.ok) return result.body;
+  if (result.status === 404) {
     throw new JobRadarError("BOARD_NOT_FOUND", `No Ashby job board for company "${slug}"`);
   }
-  if (!response.ok) {
-    throw new JobRadarError("NETWORK", `Ashby answered with HTTP ${response.status}`);
-  }
-  try {
-    return await response.json();
-  } catch {
-    throw unexpected("body is not JSON");
-  }
+  throw new JobRadarError("NETWORK", `Ashby answered with HTTP ${result.status}`);
 }
 
 async function fetchPosting(url: URL, context: FetchContext): Promise<JobPosting> {
@@ -91,7 +82,12 @@ async function fetchPosting(url: URL, context: FetchContext): Promise<JobPosting
   const match = board["jobs"].find(
     (job): job is Record<string, unknown> => isRecord(job) && job["id"] === parsed.postingId,
   );
-  if (!match) throw unexpected("posting not on the board");
+  if (!match) {
+    throw new JobRadarError(
+      "POSTING_NOT_FOUND",
+      `Posting ${parsed.postingId} is not (or no longer) on the "${parsed.slug}" board`,
+    );
+  }
   return toPosting(match, parsed.slug);
 }
 
