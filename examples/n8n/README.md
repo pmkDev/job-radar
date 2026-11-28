@@ -20,7 +20,7 @@
 
 6. **Send Evaluation By Email** (Gmail) sends an HTML summary with company, links to the posting and the application form, rating, matches and gaps, ownership assessment and recommendation.
 
-**HTTP Request, Split Out and Filter** are the steps the Ashby plugin replaces: `npm run fetch -- <posting-url>` returns the same posting, already selected and normalized. Calling job-radar from n8n directly is planned via the MCP server (see the roadmap).
+**HTTP Request, Split Out and Filter** are the steps the Ashby plugin replaces: `npm run fetch -- <posting-url>` returns the same posting, already selected and normalized. n8n cannot call job-radar directly yet; until then, the workflow keeps these three steps.
 
 ## Use it
 
@@ -30,3 +30,5 @@
 4. Replace `you@example.com` with your address and the invented profile in the agent's system message with your own.
 
 All personal values in this export are placeholders or invented.
+
+Note: the email template inserts the agent's output into HTML without escaping. Posting text can influence that output, so treat the email as untrusted content or add escaping before using the workflow beyond personal use.
