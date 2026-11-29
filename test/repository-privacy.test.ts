@@ -24,6 +24,12 @@ describe("repository privacy", () => {
     expect(profile).toMatchObject({ name: expect.any(String) });
   });
 
+  it("keeps local posting texts out of git", () => {
+    expect(() => git("check-ignore", "--no-index", "-q", "test/local/posting.txt")).not.toThrow();
+    const tracked = execFileSync("git", ["ls-files", "test/local"], { cwd: root, encoding: "utf8" });
+    expect(tracked).toBe("");
+  });
+
   it("keeps the local profile out of git", () => {
     expect(() => git("check-ignore", "--no-index", "-q", "profile.local.json")).not.toThrow();
     expect(() => git("ls-files", "--error-unmatch", "profile.local.json")).toThrow();
