@@ -10,6 +10,7 @@ Only what is implemented and covered by tests is listed under Done.
 - CLI that prints the posting as JSON, with clear error codes for unsupported URLs, unknown companies, closed postings, network failures and timeouts, oversized and unexpected responses.
 - Privacy guard: tests fail if examples or fixtures contain email addresses, n8n credentials or account identifiers.
 - Sanitized example n8n workflow that rates a posting against a profile.
+- Local MCP server (stdio) with two tools: `load_posting` and `split_posting`, which cuts the description into sections with kind hints by fixed rules. A smoke script checks it against the live API.
 
 ## In progress
 
@@ -20,7 +21,8 @@ Only what is implemented and covered by tests is listed under Done.
 - Settle the posting format and the plugin interface (structured salary fields, multiple locations).
 - Company research from public sources with citations (funding, team size, culture).
 - Cheat sheet generated from the posting, the research and a local profile.
-- MCP server with tools such as "load posting" and "research company".
+- MCP tool for company research, once the research exists.
+- MCP server over HTTP, so that n8n can call the tools remotely.
 - Radar in n8n: several sources, de-duplication, a sheet as application tracker, error handling and notifications.
 
 ## Later
