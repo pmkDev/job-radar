@@ -1,0 +1,25 @@
+Building the future of shared mobility.
+Brightloom is an invented company that makes route planning software for bike-sharing operators. We are a small team across three time zones and we like clear writing.
+🚲 Your main goal will be to lead the Fleet Tools team and ship reliable planning features for operators.
+Here's what you will work on:
+Plan rebalancing routes for large fleets
+Own the service that suggests where bikes should be moved overnight.
+Work with operators to define what a good route looks like.
+Grow the team
+Coach engineers through regular feedback and career conversations.
+Help hire and onboard new colleagues.
+REQUIREMENTS
+Must-haves
+🌱 People leadership: You have led a team of engineers for at least a year.
+⚙️ Software background: You have written production code and can review designs.
+Nice-to-haves
+🧩 TypeScript: You have worked with TypeScript or Node.js.
+🌍 Open source: You have contributed to or maintained a public project.
+Why join us?
+You will join a remote-first team that values ownership and clear communication.
+Benefits
+Time off 🏖️ – 28 days of vacation plus public holidays.
+Learning 📈 – A yearly budget for courses and conferences.
+Europe: Benefits follow local norms.
+US: Health insurance and a retirement plan.
+Apply for this Job

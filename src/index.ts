@@ -5,6 +5,7 @@ import { defaultPlugins } from "./plugins/index.js";
 export { JobRadarError, type JobRadarErrorCode } from "./core/errors.js";
 export type { FetchContext, SourcePlugin } from "./core/plugin.js";
 export type { JobPosting } from "./core/posting.js";
+export { splitSections, type PostingSection, type SectionKind } from "./core/sections.js";
 export { DEFAULT_MAX_BYTES, DEFAULT_TIMEOUT_MS, resolveWith, type ResolveOptions } from "./core/resolve.js";
 export { defaultPlugins } from "./plugins/index.js";
 
