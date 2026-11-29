@@ -1,11 +1,14 @@
-export type SectionKind =
-  | "must-have"
-  | "nice-to-have"
-  | "requirements"
-  | "responsibilities"
-  | "benefits"
-  | "about-company"
-  | "other";
+export const SECTION_KINDS = [
+  "must-have",
+  "nice-to-have",
+  "requirements",
+  "responsibilities",
+  "benefits",
+  "about-company",
+  "other",
+] as const;
+
+export type SectionKind = (typeof SECTION_KINDS)[number];
 
 /** A heading and the text under it. The heading is empty for text before the first heading. */
 export interface PostingSection {
