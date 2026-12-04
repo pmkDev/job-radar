@@ -1,0 +1,11 @@
+# Egress policy for coding agents that work on this repository inside a microbox
+# (https://github.com/pmkDev/agent-microbox). The policy is read from the reviewed base commit,
+# never from a working tree, so an agent cannot widen it for its own run. Everything not listed
+# here, or in the selected profiles, is denied.
+
+profiles = ["llm-anthropic"]
+
+[egress]
+allow = [
+  { host = "registry.npmjs.org", reason = "npm ci from package-lock.json (tarballs are integrity-checked); public repository, no secrets in the box" },
+]
