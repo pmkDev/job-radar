@@ -17,7 +17,8 @@ const FORWARDED_VARIABLES = [...PROXY_VARIABLES, "NODE_EXTRA_CA_CERTS"];
 
 /**
  * The MCP SDK passes only a small allowlist of variables to the child, so proxy and CA settings are
- * forwarded explicitly. Node's `fetch` only honours proxy variables with `NODE_USE_ENV_PROXY=1`.
+ * forwarded explicitly. Node's `fetch` only honours proxy variables with `NODE_USE_ENV_PROXY=1`,
+ * which needs Node 22.21 or newer; older 22.x releases ignore the proxy and fail with NETWORK.
  */
 function serverEnvironment(): Record<string, string> {
   const env = getDefaultEnvironment();
