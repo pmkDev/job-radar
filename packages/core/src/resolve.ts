@@ -2,12 +2,18 @@ import { JobRadarError } from "./errors.js";
 import { jobId } from "./job.js";
 import type { SourcePlugin } from "./plugin.js";
 import type { JobPosting, JobSummary } from "./posting.js";
-import { DEFAULT_MAX_PAGES, loadBody, loadPages } from "./runner.js";
+import { guardedStore, type CacheOptions } from "./cache.js";
+import { DEFAULT_MAX_PAGES, loadBody, loadPages, pageCacheFor } from "./runner.js";
 import type { Transport } from "./transport.js";
 
 export interface ResolveOptions {
   plugins: readonly SourcePlugin[];
   transport: Transport;
+  /**
+   * Listing pages go through this cache. A plugin whose full text is in the listing loads its pages
+   * from the source, because the cache keeps no response bodies, and stores them for later runs.
+   */
+  cache?: CacheOptions;
 }
 
 /** The job's full text, from its own request or from the listing body it was found in. */
@@ -42,8 +48,13 @@ export async function resolveWith(input: string, options: ResolveOptions): Promi
 
   const { plugin, ref } = match;
   const id = jobId(plugin.id, ref.nativeId);
+  const load = {
+    maxPages: DEFAULT_MAX_PAGES,
+    cache: pageCacheFor(plugin, options.cache && { ...options.cache, store: guardedStore(options.cache.store) }),
+    needBody: plugin.descriptionRequest === undefined,
+  };
   for (const first of plugin.requests({ companies: [ref.company] })) {
-    for await (const { body, jobs } of loadPages(plugin, first, options.transport, DEFAULT_MAX_PAGES)) {
+    for await (const { body, jobs } of loadPages(plugin, first, options.transport, load)) {
       const job = jobs.find((candidate) => candidate.id === id);
       if (job) return { ...job, descriptionText: await descriptionOf(plugin, job, body, options.transport) };
     }

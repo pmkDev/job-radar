@@ -1,7 +1,19 @@
+import {
+  cacheKey,
+  DEFAULT_FRESHNESS_MS,
+  guardedStore,
+  parseEntry,
+  serializeEntry,
+  storedRequest,
+  type CacheEntry,
+  type CacheMode,
+  type CacheOptions,
+  type CacheStore,
+} from "./cache.js";
 import { JobRadarError, type JobRadarErrorCode } from "./errors.js";
 import type { SourceConfig, SourcePlugin, SourceRequest } from "./plugin.js";
 import type { JobSummary } from "./posting.js";
-import type { Transport, TransportResponse } from "./transport.js";
+import type { Transport, TransportResponse, Validators } from "./transport.js";
 
 /** No request chain follows more pages than this, whatever the source says. */
 export const DEFAULT_MAX_PAGES = 50;
@@ -15,6 +27,8 @@ export interface RunOptions {
   maxPages?: number;
   /** Requests in flight at the same time, across all sources. */
   concurrency?: number;
+  /** Without it, every page is loaded from the source. Storage errors turn the cache off, never fail a run. */
+  cache?: CacheOptions;
 }
 
 export type SourceState = "ok" | "partial" | "error" | "skipped";
@@ -26,16 +40,31 @@ export interface SourceError {
   message: string;
 }
 
+/**
+ * Where a page's jobs came from. `cache`: the cache, within the freshness window. `unchanged`: the
+ * cache, after the source answered that nothing changed. `loaded`: the source. `old`: the cache,
+ * because the source could not be asked or answered with an error.
+ */
+export type PageOrigin = "cache" | "unchanged" | "loaded" | "old";
+
 export interface SourceStatus {
   source: string;
   label: string;
   kind: SourcePlugin["kind"];
-  /** `partial`: some requests failed but jobs loaded; `error`: nothing loaded. */
+  /** `partial`: some requests failed but pages loaded or came from the cache; `error`: nothing loaded. */
   state: SourceState;
   /** Jobs returned for this source. */
   jobs: number;
   /** HTTP requests sent, fallbacks included. */
   requests: number;
+  /** Pages by origin. */
+  pages: Record<PageOrigin, number>;
+  /** Milliseconds since the oldest page in the result was loaded or confirmed; set when a page came from the cache. */
+  cacheAgeMs?: number;
+  /** Bytes the transport received for this source. */
+  bytes: number;
+  /** Items in the responses that the plugin could not read and left out. */
+  dropped: number;
   errors: SourceError[];
   /** Why the source was skipped, or that a request chain hit the page limit. */
   note?: string;
@@ -46,12 +75,37 @@ export interface RunResult {
   jobs: JobSummary[];
 }
 
-/** One loaded page: its decoded body, its jobs and the request for the page after it. */
+/** One page of a request chain: its jobs, where they came from and the request for the next page. */
 export interface LoadedPage {
-  body: unknown;
   jobs: JobSummary[];
+  /** Items the plugin could not read and left out. */
+  dropped: number;
+  /** The decoded body; undefined unless the page was loaded from the source. */
+  body: unknown;
   page: number;
   next: SourceRequest | undefined;
+  origin: PageOrigin;
+  /** When the source last sent or confirmed the page, in milliseconds. */
+  fetchedAt: number;
+  /** Bytes the transport received for the page. */
+  bytes: number;
+  /** For origin `old`: why the source could not be used. */
+  error?: JobRadarError;
+}
+
+/** The cache as one source uses it. */
+export interface PageCache {
+  store: CacheStore;
+  mode: CacheMode;
+  freshnessMs: number;
+  now: () => number;
+}
+
+export interface LoadOptions {
+  maxPages: number;
+  cache?: PageCache | undefined;
+  /** Loads every page from the source, so that its body is available, and still stores it. */
+  needBody?: boolean;
 }
 
 function asJobRadarError(error: unknown): JobRadarError {
@@ -68,9 +122,19 @@ function isSuccess(status: number): boolean {
   return status >= 200 && status < 300;
 }
 
-/** Sends a request, trying its fallback URLs while the answer is 404. */
-async function send(plugin: SourcePlugin, request: SourceRequest, transport: Transport): Promise<TransportResponse> {
-  const urls = [request.url, ...(request.fallbacks ?? [])];
+/**
+ * Sends a request, trying its fallback URLs while the answer is 404, `preferredUrl` first. With
+ * validators, a 304 answer counts as success.
+ */
+async function send(
+  plugin: SourcePlugin,
+  request: SourceRequest,
+  transport: Transport,
+  validators?: Validators,
+  preferredUrl?: string,
+): Promise<{ response: TransportResponse; url: string }> {
+  const listed = [request.url, ...(request.fallbacks ?? [])];
+  const urls = preferredUrl && listed.includes(preferredUrl) ? [preferredUrl, ...listed.filter((url) => url !== preferredUrl)] : listed;
   let status = 0;
   for (const url of urls) {
     let response: TransportResponse;
@@ -80,12 +144,13 @@ async function send(plugin: SourcePlugin, request: SourceRequest, transport: Tra
         method: request.method ?? "GET",
         headers: request.headers ?? {},
         ...(request.body === undefined ? {} : { body: request.body }),
+        ...(validators ? { validators } : {}),
       });
     } catch (error) {
       if (error instanceof JobRadarError) throw error;
       throw new JobRadarError("NETWORK", `Could not reach ${hostOf(url)}: ${String(error)}`);
     }
-    if (isSuccess(response.status)) return response;
+    if (isSuccess(response.status) || (validators && response.status === 304)) return { response, url };
     status = response.status;
     if (status !== 404) break;
   }
@@ -95,9 +160,8 @@ async function send(plugin: SourcePlugin, request: SourceRequest, transport: Tra
   throw new JobRadarError("NETWORK", `${plugin.label} answered with HTTP ${status}`);
 }
 
-/** Sends a request and decodes the body by the plugin's format. */
-export async function loadBody(plugin: SourcePlugin, request: SourceRequest, transport: Transport): Promise<unknown> {
-  const { text } = await send(plugin, request, transport);
+/** Decodes a response body by the plugin's format. */
+function decode(plugin: SourcePlugin, request: SourceRequest, text: string): unknown {
   if (plugin.format === "xml") return text;
   try {
     return JSON.parse(text);
@@ -106,20 +170,101 @@ export async function loadBody(plugin: SourcePlugin, request: SourceRequest, tra
   }
 }
 
-/** Loads the pages of one request chain, at most `maxPages`. */
+/** Sends a request without cache and decodes the body by the plugin's format. */
+export async function loadBody(plugin: SourcePlugin, request: SourceRequest, transport: Transport): Promise<unknown> {
+  const { response } = await send(plugin, request, transport);
+  return decode(plugin, request, response.text);
+}
+
+/** A page served from a cache entry. The follow-up request gets the current request's headers back. */
+function fromEntry(entry: CacheEntry, request: SourceRequest, page: number, origin: PageOrigin): LoadedPage {
+  const next = entry.next && (request.headers ? { ...entry.next, headers: request.headers } : entry.next);
+  return { body: undefined, jobs: entry.jobs, dropped: entry.dropped, page, next, origin, fetchedAt: entry.fetchedAt, bytes: 0 };
+}
+
+/** Loads one page from the cache or the source, following the cache mode, and keeps the cache current. */
+async function loadPage(
+  plugin: SourcePlugin,
+  request: SourceRequest,
+  page: number,
+  transport: Transport,
+  cache: PageCache | undefined,
+  needBody: boolean,
+): Promise<LoadedPage> {
+  const key = cacheKey(plugin, request);
+  const stored = cache ? await cache.store.get(key) : undefined;
+  const entry = stored === undefined || needBody ? undefined : parseEntry(stored);
+  const now = cache?.now() ?? Date.now();
+  if (cache?.mode === "cached") {
+    if (entry) return fromEntry(entry, request, page, "cache");
+    throw new JobRadarError("NOT_CACHED", `${plugin.label}: no cached response for ${request.label ?? request.url}`);
+  }
+  if (entry && cache?.mode === "stale" && now - entry.fetchedAt < cache.freshnessMs) {
+    return fromEntry(entry, request, page, "cache");
+  }
+
+  try {
+    const validators = entry && {
+      ...(entry.etag ? { etag: entry.etag } : {}),
+      ...(entry.lastModified ? { lastModified: entry.lastModified } : {}),
+    };
+    const { response, url } = await send(plugin, request, transport, validators, entry?.url);
+    if (response.status === 304 && entry) {
+      const confirmed = { ...entry, fetchedAt: now };
+      await cache?.store.set(key, serializeEntry(confirmed));
+      return { ...fromEntry(confirmed, request, page, "unchanged"), bytes: response.bytes };
+    }
+    const body = decode(plugin, request, response.text);
+    const { jobs, dropped = 0 } = plugin.parse(body, request.context ?? {});
+    const next = plugin.next?.(body, request, page);
+    if (cache) {
+      const etag = response.headers["etag"];
+      const lastModified = response.headers["last-modified"];
+      const fresh: CacheEntry = {
+        fetchedAt: now,
+        ...(etag ? { etag } : {}),
+        ...(lastModified ? { lastModified } : {}),
+        url,
+        jobs,
+        dropped,
+        ...(next ? { next: storedRequest(next) } : {}),
+        bytes: response.bytes,
+      };
+      await cache.store.set(key, serializeEntry(fresh));
+    }
+    return { body, jobs, dropped, page, next, origin: "loaded", fetchedAt: now, bytes: response.bytes };
+  } catch (error) {
+    if (!entry) throw error;
+    return { ...fromEntry(entry, request, page, "old"), error: asJobRadarError(error) };
+  }
+}
+
+/**
+ * Loads the pages of one request chain, at most `maxPages`. Once a page falls back to its cached
+ * state, the rest of the chain comes from the cache too, without asking the source again.
+ */
 export async function* loadPages(
   plugin: SourcePlugin,
   first: SourceRequest,
   transport: Transport,
-  maxPages: number,
+  { maxPages, cache, needBody = false }: LoadOptions,
 ): AsyncGenerator<LoadedPage> {
   let request: SourceRequest | undefined = first;
+  let fallenBack = false;
   for (let page = 1; request && page <= maxPages; page++) {
-    const body = await loadBody(plugin, request, transport);
-    const jobs = plugin.parse(body, request.context ?? {});
-    const next: SourceRequest | undefined = plugin.next?.(body, request, page);
-    yield { body, jobs, page, next };
-    request = next;
+    let loaded: LoadedPage;
+    if (fallenBack && cache) {
+      try {
+        loaded = { ...(await loadPage(plugin, request, page, transport, { ...cache, mode: "cached" }, false)), origin: "old" };
+      } catch {
+        return;
+      }
+    } else {
+      loaded = await loadPage(plugin, request, page, transport, cache, needBody);
+      fallenBack = loaded.origin === "old";
+    }
+    yield loaded;
+    request = loaded.next;
   }
 }
 
@@ -139,11 +284,30 @@ function limitConcurrency(transport: Transport, max: number): Transport {
   };
 }
 
+/** How one source uses the cache of a run, or undefined without a cache. */
+export function pageCacheFor(plugin: SourcePlugin, options: CacheOptions | undefined): PageCache | undefined {
+  if (!options) return undefined;
+  return {
+    store: options.store,
+    mode: options.mode ?? "stale",
+    freshnessMs: options.freshnessMs?.[plugin.id] ?? DEFAULT_FRESHNESS_MS[plugin.kind],
+    now: options.now ?? Date.now,
+  };
+}
+
+interface Chain {
+  jobs: JobSummary[];
+  pages: LoadedPage[];
+  error?: SourceError;
+  note?: string;
+}
+
 async function runSource(
   plugin: SourcePlugin,
   config: SourceConfig,
   transport: Transport,
   maxPages: number,
+  cache: PageCache | undefined,
 ): Promise<{ jobs: JobSummary[]; status: SourceStatus }> {
   const status: SourceStatus = {
     source: plugin.id,
@@ -152,6 +316,9 @@ async function runSource(
     state: "ok",
     jobs: 0,
     requests: 0,
+    pages: { cache: 0, unchanged: 0, loaded: 0, old: 0 },
+    bytes: 0,
+    dropped: 0,
     errors: [],
   };
   const skipped = (note: string) => ({ jobs: [], status: { ...status, state: "skipped" as const, note } });
@@ -173,13 +340,18 @@ async function runSource(
   };
   // Collected per request chain, so jobs and errors keep the order of the requests.
   const chains = await Promise.all(
-    requests.map(async (first) => {
+    requests.map(async (first): Promise<Chain> => {
       const target = first.label ?? first.url;
-      const chain: { jobs: JobSummary[]; error?: SourceError; note?: string } = { jobs: [] };
+      const chain: Chain = { jobs: [], pages: [] };
       try {
-        for await (const { jobs, page, next } of loadPages(plugin, first, counting, maxPages)) {
-          chain.jobs.push(...jobs);
-          if (next && page === maxPages) chain.note = `Stopped after ${maxPages} pages for ${target}`;
+        for await (const loaded of loadPages(plugin, first, counting, { maxPages, cache })) {
+          chain.pages.push(loaded);
+          chain.jobs.push(...loaded.jobs);
+          if (loaded.error) {
+            const { code, message } = loaded.error;
+            chain.error = { target, code, message: `${message} (kept the cached state)` };
+          }
+          if (loaded.next && loaded.page === maxPages) chain.note = `Stopped after ${maxPages} pages for ${target}`;
         }
       } catch (error) {
         const { code, message } = asJobRadarError(error);
@@ -188,18 +360,28 @@ async function runSource(
       return chain;
     }),
   );
-  const loaded = chains.flatMap((chain) => chain.jobs);
+  const pages = chains.flatMap((chain) => chain.pages);
   status.errors = chains.flatMap((chain) => (chain.error ? [chain.error] : []));
   const notes = chains.flatMap((chain) => (chain.note ? [chain.note] : []));
+  for (const { origin, bytes, dropped } of pages) {
+    status.pages[origin]++;
+    status.bytes += bytes;
+    status.dropped += dropped;
+  }
+  const fromCache = pages.filter(({ origin }) => origin !== "loaded");
+  if (cache && fromCache.length > 0) {
+    const now = cache.now();
+    status.cacheAgeMs = Math.max(...fromCache.map(({ fetchedAt }) => Math.max(0, now - fetchedAt)));
+  }
 
   const seen = new Set<string>();
-  const jobs = loaded.filter((job) => {
+  const jobs = chains.flatMap((chain) => chain.jobs).filter((job) => {
     if (seen.has(job.id) || (plugin.keep && !plugin.keep(job, config))) return false;
     seen.add(job.id);
     return true;
   });
   status.jobs = jobs.length;
-  if (status.errors.length > 0) status.state = loaded.length > 0 ? "partial" : "error";
+  if (status.errors.length > 0) status.state = pages.length > 0 ? "partial" : "error";
   if (notes.length > 0) status.note = notes.join("; ");
   return { jobs, status };
 }
@@ -217,8 +399,11 @@ export async function runSources(
   const { concurrency = DEFAULT_CONCURRENCY } = options;
   const limited = limitConcurrency(transport, Number.isInteger(concurrency) && concurrency > 0 ? concurrency : 1);
   const maxPages = options.maxPages ?? DEFAULT_MAX_PAGES;
+  const cache = options.cache && { ...options.cache, store: guardedStore(options.cache.store) };
   const results = await Promise.all(
-    plugins.map((plugin) => runSource(plugin, config[plugin.id] ?? {}, limited, maxPages)),
+    plugins.map((plugin) =>
+      runSource(plugin, config[plugin.id] ?? {}, limited, maxPages, pageCacheFor(plugin, cache)),
+    ),
   );
   return {
     sources: results.map(({ status }) => status),

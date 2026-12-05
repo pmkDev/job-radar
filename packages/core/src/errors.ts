@@ -4,7 +4,8 @@ export type JobRadarErrorCode =
   | "BOARD_NOT_FOUND"
   | "NETWORK"
   | "RESPONSE_TOO_LARGE"
-  | "UNEXPECTED_RESPONSE";
+  | "UNEXPECTED_RESPONSE"
+  | "NOT_CACHED";
 
 /** The only error type that crosses module boundaries; callers branch on `code`. */
 export class JobRadarError extends Error {

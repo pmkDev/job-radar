@@ -39,10 +39,15 @@ function optionalString(record: Record<string, unknown>, field: string): string 
   return typeof value === "string" ? value : undefined;
 }
 
+/** The board's job entries, including unlisted ones and entries that are no record. */
+function boardEntries(body: unknown): unknown[] {
+  if (!isRecord(body) || !Array.isArray(body["jobs"])) throw unexpected('no "jobs" list');
+  return body["jobs"];
+}
+
 /** The board's job records, including unlisted ones. */
 function boardJobs(body: unknown): Record<string, unknown>[] {
-  if (!isRecord(body) || !Array.isArray(body["jobs"])) throw unexpected('no "jobs" list');
-  return body["jobs"].filter(isRecord);
+  return boardEntries(body).filter(isRecord);
 }
 
 function secondaryLocations(record: Record<string, unknown>): (string | undefined)[] {
@@ -107,12 +112,19 @@ export const ashbyPlugin: SourcePlugin = {
       context: { company },
     })),
 
-  // A job the plugin cannot read is left out, so that one odd record does not hide the whole board.
-  parse: (body, context) =>
-    boardJobs(body).flatMap((record) => {
-      const job = record["isListed"] === false ? undefined : toJob(record, context);
-      return job ? [job] : [];
-    }),
+  // A job the plugin cannot read is left out and counted, so that one odd record does not hide the
+  // whole board. Unlisted jobs are left out without counting.
+  parse(body, context) {
+    const jobs: JobSummary[] = [];
+    let dropped = 0;
+    for (const entry of boardEntries(body)) {
+      if (isRecord(entry) && entry["isListed"] === false) continue;
+      const job = isRecord(entry) ? toJob(entry, context) : undefined;
+      if (job) jobs.push(job);
+      else dropped++;
+    }
+    return { jobs, dropped };
+  },
 
   parseDescription(body, job) {
     const record = boardJobs(body).find(

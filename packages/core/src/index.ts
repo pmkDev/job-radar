@@ -1,9 +1,17 @@
+export {
+  DEFAULT_FRESHNESS_MS,
+  memoryCacheStore,
+  type CacheMode,
+  type CacheOptions,
+  type CacheStore,
+} from "./cache.js";
 export { JobRadarError, type JobRadarErrorCode } from "./errors.js";
 export { jobId, jobSummary, type JobFields } from "./job.js";
 export type {
   CompanyRef,
   CredentialSpec,
   ParseContext,
+  ParsedPage,
   PostingRef,
   SourceConfig,
   SourcePlugin,
@@ -17,6 +25,7 @@ export {
   runSources,
   type RunConfig,
   type RunOptions,
+  type PageOrigin,
   type RunResult,
   type SourceError,
   type SourceState,
@@ -30,5 +39,7 @@ export {
   type FetchTransportOptions,
   type Transport,
   type TransportRequest,
+  type Revalidation,
   type TransportResponse,
+  type Validators,
 } from "./transport.js";

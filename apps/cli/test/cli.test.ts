@@ -1,12 +1,16 @@
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { runCli } from "../src/cli.js";
+import { memoryCacheStore, type CacheStore } from "@job-radar/core";
+import { DEFAULT_CACHE_DIRECTORY, runCli } from "../src/cli.js";
 import { transportServingAshbyBoard as transport, postingUrl } from "../../../packages/sources/test/support/ashby.js";
 
-async function run(args: string[]) {
+async function run(args: string[], cache: CacheStore = memoryCacheStore()) {
   let stdout = "";
   let stderr = "";
   const exitCode = await runCli(args, {
     transport,
+    cache,
     stdout: (text) => (stdout += text),
     stderr: (text) => (stderr += text),
   });
@@ -51,5 +55,33 @@ describe("job-radar CLI", () => {
     expect(exitCode).toBe(1);
     expect(stdout).toBe("");
     expect(stderr).toBe('BOARD_NOT_FOUND: No Ashby job board for "NoSuchCompany"\n');
+  });
+});
+
+describe("job-radar CLI cache", () => {
+  it("keeps the board it loaded in the cache", async () => {
+    const written: string[] = [];
+    const recording: CacheStore = {
+      get: async () => undefined,
+      set: async (_key, value) => {
+        written.push(value);
+      },
+    };
+
+    const { exitCode } = await run([postingUrl], recording);
+
+    expect(exitCode).toBe(0);
+    expect(written).toHaveLength(1);
+    expect(written[0]).toContain('"id":"ashby:11111111-1111-4111-8111-111111111111"');
+  });
+
+  it("keeps its default cache directory out of git", () => {
+    const root = fileURLToPath(new URL("../../..", import.meta.url));
+    const check = () =>
+      execFileSync("git", ["check-ignore", "--no-index", "-q", `${DEFAULT_CACHE_DIRECTORY}/entry.json`], {
+        cwd: root,
+        stdio: "ignore",
+      });
+    expect(check).not.toThrow();
   });
 });

@@ -1,13 +1,19 @@
 import { realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { JobRadarError, type Transport } from "@job-radar/core";
+import { JobRadarError, type CacheStore, type Transport } from "@job-radar/core";
+import { fileCacheStore, nodeTransport } from "@job-radar/core/node";
 import { resolvePosting } from "@job-radar/sources";
+
+/** Where the CLI keeps its cache, relative to the working directory. Ignored by git. */
+export const DEFAULT_CACHE_DIRECTORY = ".job-radar/cache";
 
 export interface CliIo {
   stdout: (text: string) => void;
   stderr: (text: string) => void;
-  /** Replaces the default fetch transport, so tests run without a network. */
+  /** Replaces the default Node transport, so tests run without a network. */
   transport?: Transport;
+  /** Replaces the file cache in `DEFAULT_CACHE_DIRECTORY`. */
+  cache?: CacheStore;
 }
 
 const USAGE = "usage: job-radar <posting-url>\n";
@@ -20,7 +26,10 @@ export async function runCli(args: readonly string[], io: CliIo): Promise<number
     return 2;
   }
   try {
-    const posting = await resolvePosting(url, io.transport ? { transport: io.transport } : {});
+    const posting = await resolvePosting(url, {
+      transport: io.transport ?? nodeTransport(),
+      cache: { store: io.cache ?? fileCacheStore(DEFAULT_CACHE_DIRECTORY) },
+    });
     io.stdout(`${JSON.stringify(posting, null, 2)}\n`);
     return 0;
   } catch (error) {
