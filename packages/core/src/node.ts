@@ -3,7 +3,7 @@
  * here, so that the main entry stays usable in browsers and never imports this file.
  */
 import { createHash } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { CacheStore } from "./cache.js";
 import { fetchTransport, type FetchTransportOptions, type Transport } from "./transport.js";
@@ -36,8 +36,13 @@ export function fileCacheStore(directory: string): CacheStore {
       await mkdir(directory, { recursive: true });
       const file = fileOf(key);
       const temporary = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
-      await writeFile(temporary, value);
-      await rename(temporary, file);
+      try {
+        await writeFile(temporary, value);
+        await rename(temporary, file);
+      } catch (error) {
+        await rm(temporary, { force: true });
+        throw error;
+      }
     },
   };
 }

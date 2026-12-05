@@ -39,11 +39,12 @@ const plugin: SourcePlugin = {
   },
 };
 
-function server() {
+function server(listed: string[] = ["7"]) {
   const requests: TransportRequest[] = [];
   const transport: Transport = async (request) => {
     requests.push(request);
-    const text = JSON.stringify(request.url === LISTING_URL ? { ids: ["7"] } : { text: "Full text of job 7." });
+    const id = request.url.split("/").at(-1);
+    const text = JSON.stringify(request.url === LISTING_URL ? { ids: listed } : { text: `Full text of job ${id}.` });
     return { status: 200, text, headers: {}, bytes: text.length };
   };
   return { transport, requests };
@@ -59,5 +60,18 @@ describe("resolveWith and a cache", () => {
 
     expect(posting).toMatchObject({ id: "example:7", descriptionText: "Full text of job 7." });
     expect(requests.map((request) => request.url)).toEqual([LISTING_URL, `${LISTING_URL}/7`, `${LISTING_URL}/7`]);
+  });
+
+  it("asks the source again before it reports a posting missing from the cached listing", async () => {
+    const listed = ["7"];
+    const { transport, requests } = server(listed);
+    const cache = { store: memoryCacheStore(), now: () => 0 };
+
+    await resolveWith("https://example.test/alpha/7", { plugins: [plugin], transport, cache });
+    listed.push("8");
+    const posting = await resolveWith("https://example.test/alpha/8", { plugins: [plugin], transport, cache });
+
+    expect(posting).toMatchObject({ id: "example:8", descriptionText: "Full text of job 8." });
+    expect(requests.map((request) => request.url)).toEqual([LISTING_URL, `${LISTING_URL}/7`, LISTING_URL, `${LISTING_URL}/8`]);
   });
 });
