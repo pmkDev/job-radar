@@ -75,3 +75,22 @@ describe("resolveWith and a cache", () => {
     expect(requests.map((request) => request.url)).toEqual([LISTING_URL, `${LISTING_URL}/7`, LISTING_URL, `${LISTING_URL}/8`]);
   });
 });
+
+describe("resolveWith when the plugin's own code throws", () => {
+  const bad = () => {
+    throw new TypeError("bad shape");
+  };
+  it.each([
+    ["parseDescription", { parseDescription: bad }],
+    ["descriptionRequest", { descriptionRequest: bad }],
+    ["postingFromUrl", { postingFromUrl: bad }],
+    ["requests", { requests: bad }],
+  ] as const)("reports a plain error from %s as PLUGIN_ERROR", async (_name, overrides) => {
+    const { transport } = server();
+    const broken: SourcePlugin = { ...plugin, ...overrides };
+
+    const error = await resolveWith("https://example.test/alpha/7", { plugins: [broken], transport }).catch((e: unknown) => e);
+
+    expect(error).toMatchObject({ code: "PLUGIN_ERROR", message: expect.stringContaining("bad shape") });
+  });
+});

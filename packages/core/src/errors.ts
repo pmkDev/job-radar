@@ -5,14 +5,15 @@ export type JobRadarErrorCode =
   | "NETWORK"
   | "RESPONSE_TOO_LARGE"
   | "UNEXPECTED_RESPONSE"
-  | "NOT_CACHED";
+  | "NOT_CACHED"
+  | "PLUGIN_ERROR";
 
 /** The only error type that crosses module boundaries; callers branch on `code`. */
 export class JobRadarError extends Error {
   readonly code: JobRadarErrorCode;
 
-  constructor(code: JobRadarErrorCode, message: string) {
-    super(message);
+  constructor(code: JobRadarErrorCode, message: string, options?: ErrorOptions) {
+    super(message, options);
     this.name = "JobRadarError";
     this.code = code;
   }
