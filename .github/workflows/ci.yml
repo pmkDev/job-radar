@@ -13,8 +13,56 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  ci:
-    name: ci
+  # Discovers the npm workspaces from the lockfile, so a new workspace needs no change here.
+  plan:
+    name: plan
+    runs-on: ubuntu-latest
+    outputs:
+      workspaces: ${{ steps.discover.outputs.workspaces }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - id: discover
+        run: |
+          workspaces=$(npm query .workspace --package-lock-only | jq -c '[.[] | {name: .name, path: .location}] | sort_by(.path)')
+          echo "$workspaces" | jq -r '.[] | "workspace: \(.name) (\(.path))"'
+          if [ "$(echo "$workspaces" | jq 'length')" -eq 0 ]; then
+            echo "::error::no workspaces found"
+            exit 1
+          fi
+          echo "workspaces=$workspaces" >> "$GITHUB_OUTPUT"
+
+  # One job per workspace, so a failure is shown where it happened.
+  workspace:
+    name: ${{ matrix.workspace.name }}
+    needs: plan
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        workspace: ${{ fromJSON(needs.plan.outputs.workspaces) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck --workspace "$WORKSPACE"
+        env:
+          WORKSPACE: ${{ matrix.workspace.name }}
+      - run: npm test --workspace "$WORKSPACE"
+        env:
+          WORKSPACE: ${{ matrix.workspace.name }}
+      - run: npm run build --workspace "$WORKSPACE"
+        env:
+          WORKSPACE: ${{ matrix.workspace.name }}
+
+  # Repository-level checks: the root typecheck (test/, scripts/) and the tests in test/.
+  repository:
+    name: repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -23,9 +71,27 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm run build
+      - run: npx tsc
+      - run: npx vitest run --project repository
+
+  # The one check the ruleset requires. Always runs; fails unless every job above succeeded
+  # (a failed, cancelled or skipped job fails it).
+  ci:
+    name: ci
+    if: ${{ always() }}
+    needs: [plan, workspace, repository]
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          if echo "$RESULTS" | jq -e 'all(.[]; .result == "success")' > /dev/null; then
+            echo "all jobs succeeded"
+          else
+            echo "::error::not every job succeeded"
+            exit 1
+          fi
 
   gitleaks:
     name: gitleaks
