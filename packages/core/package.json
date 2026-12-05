@@ -1,0 +1,29 @@
+{
+  "name": "@job-radar/core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Posting model, plugin contract, resolver and HTTP limits of job-radar.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "job-radar-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./node": {
+      "job-radar-source": "./src/node.ts",
+      "types": "./dist/node.d.ts",
+      "default": "./dist/node.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "vitest run --passWithNoTests",
+    "build": "tsc --build tsconfig.build.json"
+  }
+}

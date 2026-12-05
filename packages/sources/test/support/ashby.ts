@@ -1,6 +1,9 @@
 import { readFileSync } from "node:fs";
 
-/** Recorded, trimmed response of Ashby's public job board (see test/fixtures/README.md). */
+/**
+ * Recorded, trimmed response of Ashby's public job board (see ../fixtures/README.md). This test support
+ * is shared with the CLI and MCP tests in apps/, which import it by relative path.
+ */
 const ashbyBoardFixture = readFileSync(
   new URL("../fixtures/ashby-board.json", import.meta.url),
   "utf8",

@@ -7,5 +7,5 @@ coverage/
 # Personal profile: never committed. profile.example.json shows its shape.
 profile.local.json
 .scratch/
-# Real posting texts for local checks: never committed. test/fixtures holds the invented ones.
+# Real posting texts for local checks: never committed. Each workspace's test/fixtures holds invented ones.
 test/local/

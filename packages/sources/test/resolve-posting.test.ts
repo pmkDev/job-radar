@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { JobRadarError, resolvePosting } from "../src/index.js";
+import { JobRadarError } from "@job-radar/core";
+import { resolvePosting } from "@job-radar/sources";
 import { fakeFetch, fetchServingAshbyBoard as fetch, postingUrl } from "./support/ashby.js";
 
 describe("resolvePosting with an Ashby URL", () => {

@@ -1,9 +1,9 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { describe, expect, it } from "vitest";
-import { resolvePosting } from "../src/index.js";
-import { createJobRadarServer } from "../src/mcp/server.js";
-import { fakeFetch, fetchServingAshbyBoard, postingUrl } from "./support/ashby.js";
+import { resolvePosting } from "@job-radar/sources";
+import { createJobRadarServer } from "../src/server.js";
+import { fakeFetch, fetchServingAshbyBoard, postingUrl } from "../../../packages/sources/test/support/ashby.js";
 
 async function connect(fetchImpl: typeof fetch = fetchServingAshbyBoard): Promise<Client> {
   const server = createJobRadarServer({ fetch: fetchImpl });

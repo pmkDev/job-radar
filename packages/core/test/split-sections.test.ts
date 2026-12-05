@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { splitSections } from "../src/index.js";
+import { splitSections } from "@job-radar/core";
 
 const invented = readFileSync(new URL("./fixtures/invented-posting.txt", import.meta.url), "utf8");
 

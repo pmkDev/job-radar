@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
-import { splitSections } from "../src/index.js";
+import { splitSections } from "@job-radar/core";
 
 /** Prints heading, kind hint and length of every section of each posting text in test/local. */
 const dir = fileURLToPath(new URL("../test/local/", import.meta.url));

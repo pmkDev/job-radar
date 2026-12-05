@@ -1,8 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { splitSections } from "../src/index.js";
+import { splitSections } from "@job-radar/core";
 
-/** Real posting texts stay on this machine: test/local is ignored by git (see test/fixtures/README.md). */
+/** Real posting texts stay on this machine: test/local is ignored by git (see packages/core/test/fixtures/README.md). */
 const localDir = new URL("./local/", import.meta.url);
 const files = existsSync(localDir)
   ? readdirSync(localDir).filter((name) => name.endsWith(".txt")).sort()

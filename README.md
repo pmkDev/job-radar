@@ -33,7 +33,7 @@ npm run fetch -- https://jobs.ashbyhq.com/Ashby/d46e79d4-43fd-477f-aa06-25b60471
 }
 ```
 
-(The description is shortened here.) On failure the CLI prints one line such as `POSTING_NOT_FOUND: …` to stderr and exits with code 1; wrong usage exits with code 2. The same function is available as a library: `resolvePosting(url, { fetch, maxBytes, timeoutMs })` returns the posting or throws a `JobRadarError` with a `code`.
+(The description is shortened here.) On failure the CLI prints one line such as `POSTING_NOT_FOUND: …` to stderr and exits with code 1; wrong usage exits with code 2. The same function is available as a library from the `@job-radar/sources` workspace package: `resolvePosting(url, { fetch, maxBytes, timeoutMs })` returns the posting or throws a `JobRadarError` (exported by `@job-radar/core`) with a `code`.
 
 See the [roadmap](ROADMAP.md) for what works today and what comes next.
 
@@ -53,7 +53,7 @@ Build the project, then add the server to the Claude Desktop configuration file 
   "mcpServers": {
     "job-radar": {
       "command": "node",
-      "args": ["/home/alex/projects/job-radar/dist/mcp.js"]
+      "args": ["/home/alex/projects/job-radar/apps/mcp/dist/mcp.js"]
     }
   }
 }
@@ -70,7 +70,7 @@ If Claude Desktop runs on Windows and the clone is inside WSL, start the server 
   "mcpServers": {
     "job-radar": {
       "command": "wsl.exe",
-      "args": ["node", "/home/alex/projects/job-radar/dist/mcp.js"]
+      "args": ["node", "/home/alex/projects/job-radar/apps/mcp/dist/mcp.js"]
     }
   }
 }
@@ -83,7 +83,8 @@ To check the server against the live API without Claude Desktop, run `npm run sm
 ## More
 
 - [`examples/n8n/`](examples/n8n/): an n8n workflow that rates an Ashby posting against a profile and emails the result, with the three nodes the Ashby plugin replaces.
-- Development: `npm run typecheck`, `npm test`, `npm run build`. Rules for contributions are in [`CODING_STANDARDS.md`](CODING_STANDARDS.md).
+- Layout: an npm workspace with the packages [`packages/core`](packages/core) (posting model, plugin interface, resolver, HTTP limits) and [`packages/sources`](packages/sources) (one plugin per job source), and the apps [`apps/cli`](apps/cli) and [`apps/mcp`](apps/mcp). Repository-wide tests (privacy guard, review gate) live in [`test/`](test).
+- Development: `npm run typecheck`, `npm test`, `npm run build` at the root cover every workspace; each workspace has the same three scripts (for example `npm test -w @job-radar/core`). Rules for contributions are in [`CODING_STANDARDS.md`](CODING_STANDARDS.md).
 - Every pull request is reviewed automatically on two axes (standards and spec) with the [`code-review` skill by Matt Pocock](https://github.com/mattpocock/skills) (MIT); the policy is in [`REVIEW.md`](REVIEW.md).
 
 ## License

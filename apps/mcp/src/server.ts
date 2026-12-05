@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { JobRadarError, resolvePosting, SECTION_KINDS, splitSections } from "../index.js";
+import { JobRadarError, SECTION_KINDS, splitSections } from "@job-radar/core";
+import { resolvePosting } from "@job-radar/sources";
 import { UNTRUSTED_TEXT_NOTICE } from "./notice.js";
 
 export interface ServerOptions {

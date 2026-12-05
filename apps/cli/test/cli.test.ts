@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { runCli } from "../src/cli.js";
-import { fetchServingAshbyBoard as fetch, postingUrl } from "./support/ashby.js";
+import { fetchServingAshbyBoard as fetch, postingUrl } from "../../../packages/sources/test/support/ashby.js";
 
 async function run(args: string[]) {
   let stdout = "";
