@@ -113,6 +113,20 @@ function asJobRadarError(error: unknown): JobRadarError {
   return new JobRadarError("UNEXPECTED_RESPONSE", String(error));
 }
 
+/**
+ * Calls the plugin's own code. An error that is not already a `JobRadarError` is a bug in the
+ * plugin and becomes `PLUGIN_ERROR`, so that it does not look like an odd response from the source.
+ */
+export function callPlugin<T>(plugin: SourcePlugin, call: () => T): T {
+  try {
+    return call();
+  } catch (error) {
+    if (error instanceof JobRadarError) throw error;
+    const message = error instanceof Error ? error.message : String(error);
+    throw new JobRadarError("PLUGIN_ERROR", `Plugin ${plugin.id} failed: ${message}`);
+  }
+}
+
 /** The host of `url` for messages, or `url` itself when it does not parse. */
 function hostOf(url: string): string {
   return URL.parse(url)?.host ?? url;
@@ -215,8 +229,8 @@ async function loadPage(
       return { ...fromEntry(confirmed, request, page, "unchanged"), bytes: response.bytes };
     }
     const body = decode(plugin, request, response.text);
-    const { jobs, dropped = 0 } = plugin.parse(body, request.context ?? {});
-    const next = plugin.next?.(body, request, page);
+    const { jobs, dropped = 0 } = callPlugin(plugin, () => plugin.parse(body, request.context ?? {}));
+    const next = callPlugin(plugin, () => plugin.next?.(body, request, page));
     if (cache) {
       const etag = response.headers["etag"];
       const lastModified = response.headers["last-modified"];
@@ -325,9 +339,9 @@ async function runSource(
 
   let requests: readonly SourceRequest[];
   try {
-    const reason = plugin.skip?.(config);
+    const reason = callPlugin(plugin, () => plugin.skip?.(config));
     if (reason) return skipped(reason);
-    requests = plugin.requests(config);
+    requests = callPlugin(plugin, () => plugin.requests(config));
   } catch (error) {
     const { code, message } = asJobRadarError(error);
     return { jobs: [], status: { ...status, state: "error", errors: [{ target: plugin.id, code, message }] } };
@@ -375,11 +389,20 @@ async function runSource(
   }
 
   const seen = new Set<string>();
-  const jobs = chains.flatMap((chain) => chain.jobs).filter((job) => {
-    if (seen.has(job.id) || (plugin.keep && !plugin.keep(job, config))) return false;
-    seen.add(job.id);
-    return true;
-  });
+  let jobs: JobSummary[];
+  try {
+    jobs = chains.flatMap((chain) => chain.jobs).filter((job) => {
+      if (seen.has(job.id) || (plugin.keep && !callPlugin(plugin, () => plugin.keep?.(job, config)))) return false;
+      seen.add(job.id);
+      return true;
+    });
+  } catch (error) {
+    const { code, message } = asJobRadarError(error);
+    status.errors.push({ target: plugin.id, code, message });
+    status.state = "error";
+    if (notes.length > 0) status.note = notes.join("; ");
+    return { jobs: [], status };
+  }
   status.jobs = jobs.length;
   if (status.errors.length > 0) status.state = pages.length > 0 ? "partial" : "error";
   if (notes.length > 0) status.note = notes.join("; ");
