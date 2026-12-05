@@ -1,3 +1,4 @@
+import { defaultServerConditions } from "vite";
 import { defineConfig } from "vitest/config";
 
 /**
@@ -6,7 +7,7 @@ import { defineConfig } from "vitest/config";
  * export condition, so tests need no build first.
  */
 export default defineConfig({
-  ssr: { resolve: { conditions: ["job-radar-source"] } },
+  ssr: { resolve: { conditions: ["job-radar-source", ...defaultServerConditions] } },
   test: {
     projects: [
       "packages/*",

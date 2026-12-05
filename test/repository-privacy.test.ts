@@ -7,11 +7,19 @@ import { scanForPrivacyIssues } from "./support/privacy-guard.js";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
-/** Everything published as sample data: examples, test fixtures and the example profile. */
+/** The workspace folders listed in the root package.json, so that a new workspace is covered too. */
+function workspaces(): string[] {
+  const manifest: unknown = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+  if (typeof manifest !== "object" || manifest === null || !("workspaces" in manifest)) return [];
+  const listed: unknown = manifest.workspaces;
+  return Array.isArray(listed) ? listed.filter((entry): entry is string => typeof entry === "string") : [];
+}
+
+/** Everything published as sample data: examples, every test fixture and the example profile. */
 const PUBLIC_SAMPLE_PATHS = [
   "examples",
-  "packages/core/test/fixtures",
-  "packages/sources/test/fixtures",
+  "test/fixtures",
+  ...workspaces().map((workspace) => `${workspace}/test/fixtures`),
   "profile.example.json",
 ];
 
