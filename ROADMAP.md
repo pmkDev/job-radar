@@ -11,6 +11,7 @@ Only what is implemented and covered by tests is listed under Done.
 - Posting format with readable fields, a list of locations and ids `<source>:<native id>`; single-posting resolver and library entry point.
 - CLI that prints the posting as JSON, with clear error codes for unsupported URLs, unknown companies, closed postings, network failures and timeouts, oversized and unexpected responses.
 - Privacy guard: tests fail if examples or fixtures contain email addresses, n8n credentials or account identifiers.
+- Architecture tests (`test/architecture.test.ts`): plugins import no other plugin and no I/O or Node-only module, the core's main entry imports no Node-only module, and apps (tests included) import packages only through their public exports. Each rule is tested against a deliberately broken temporary example and against the repository.
 - Sanitized example n8n workflow that rates a posting against a profile.
 - Local MCP server (stdio) with two tools: `load_posting` and `split_posting`, which cuts the description into sections with kind hints by fixed rules. A smoke script checks it against the live API.
 

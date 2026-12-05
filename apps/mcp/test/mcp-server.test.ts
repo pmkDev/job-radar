@@ -1,15 +1,26 @@
+import { readFileSync } from "node:fs";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { describe, expect, it } from "vitest";
 import { resolvePosting } from "@job-radar/sources";
 import { createJobRadarServer } from "../src/server.js";
-import { fetchTransport, type Transport } from "@job-radar/core";
-import {
-  fakeTransport,
-  plainPostingUrl,
-  postingUrl,
-  transportServingAshbyBoard,
-} from "../../../packages/sources/test/support/ashby.js";
+import { fetchTransport, type Transport, type TransportRequest } from "@job-radar/core";
+
+const boardText = readFileSync(new URL("./fixtures/ashby-board.json", import.meta.url), "utf8");
+const BOARD_API = "https://api.ashbyhq.com/posting-api/job-board/ExampleCo?includeCompensation=true";
+const postingUrl = "https://jobs.ashbyhq.com/ExampleCo/11111111-1111-4111-8111-111111111111";
+const plainPostingUrl = "https://jobs.ashbyhq.com/ExampleCo/22222222-2222-4222-8222-222222222222";
+
+/** Answers with fixed bodies by exact URL ("*" matches any URL) and with 404 otherwise. */
+function fakeTransport(routes: Record<string, string>): Transport {
+  return async ({ url }: TransportRequest) => {
+    const text = routes[url] ?? routes["*"];
+    if (text === undefined) return { status: 404, text: "Not Found", headers: {}, bytes: 9 };
+    return { status: 200, text, headers: { "content-type": "application/json" }, bytes: Buffer.byteLength(text) };
+  };
+}
+
+const transportServingAshbyBoard = fakeTransport({ [BOARD_API]: boardText });
 
 async function connect(transport: Transport = transportServingAshbyBoard): Promise<Client> {
   const server = createJobRadarServer({ transport });

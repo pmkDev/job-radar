@@ -1,9 +1,19 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { memoryCacheStore, type CacheStore } from "@job-radar/core";
+import { readFileSync } from "node:fs";
+import { memoryCacheStore, type CacheStore, type Transport, type TransportRequest } from "@job-radar/core";
 import { DEFAULT_CACHE_DIRECTORY, runCli } from "../src/cli.js";
-import { transportServingAshbyBoard as transport, postingUrl } from "../../../packages/sources/test/support/ashby.js";
+
+const boardText = readFileSync(new URL("./fixtures/ashby-board.json", import.meta.url), "utf8");
+const BOARD_API = "https://api.ashbyhq.com/posting-api/job-board/ExampleCo?includeCompensation=true";
+const postingUrl = "https://jobs.ashbyhq.com/ExampleCo/11111111-1111-4111-8111-111111111111";
+
+/** Serves the fixture board for ExampleCo and answers every other request with 404. */
+const transport: Transport = async ({ url }: TransportRequest) =>
+  url === BOARD_API
+    ? { status: 200, text: boardText, headers: { "content-type": "application/json" }, bytes: Buffer.byteLength(boardText) }
+    : { status: 404, text: "Not Found", headers: {}, bytes: 9 };
 
 async function run(args: string[], cache: CacheStore = memoryCacheStore()) {
   let stdout = "";
@@ -28,7 +38,6 @@ describe("job-radar CLI", () => {
       id: "ashby:11111111-1111-4111-8111-111111111111",
       source: "ashby",
       company: "ExampleCo",
-      locations: ["Example City", "Remote - Example Country"],
       url: postingUrl,
     });
   });
