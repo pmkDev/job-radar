@@ -9,16 +9,14 @@
     "node": ">=22"
   },
   "workspaces": [
-    "packages/core",
-    "packages/sources",
-    "apps/cli",
-    "apps/mcp"
+    "packages/*",
+    "apps/*"
   ],
   "scripts": {
     "fetch": "node --conditions=job-radar-source --import tsx apps/cli/src/cli.ts",
     "typecheck": "tsc && npm run typecheck --workspaces",
     "test": "vitest run --passWithNoTests",
-    "build": "tsc --build tsconfig.build.json",
+    "build": "npm run build --workspaces --if-present",
     "mcp": "node --conditions=job-radar-source --import tsx apps/mcp/src/mcp.ts",
     "split:local": "node --conditions=job-radar-source --import tsx scripts/split-local.ts",
     "smoke:mcp": "node --conditions=job-radar-source --import tsx apps/mcp/scripts/smoke-mcp.ts"
