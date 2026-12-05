@@ -1,0 +1,12 @@
+{
+  "name": "jobradar-artifact",
+  "private": true,
+  "type": "module",
+  "description": "Jobradar: Mehrquellen-Stellensuche (claude.ai-Artifact, lokal per HTTP-Server, Snapshot per Node)",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test",
+    "snapshot": "node snapshot.mjs",
+    "serve": "python3 -m http.server 8000"
+  }
+}

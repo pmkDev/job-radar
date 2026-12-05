@@ -1,0 +1,6 @@
+{"data":[
+ {"slug":"engineering-manager-berlin-1001","company_name":"Beispiel GmbH","title":"Engineering Manager (m/w/d)","description":"<p>Text</p>","remote":false,"url":"https://www.arbeitnow.com/jobs/companies/beispiel-gmbh/engineering-manager-berlin-1001","tags":["Engineering"],"job_types":["Unbefristeter Arbeitsvertrag"],"location":"Berlin","created_at":1796488244},
+ {"slug":"devops-engineer-remote-1002","company_name":"Beispiel GmbH","title":"DevOps Engineer","description":"","remote":false,"url":"https://www.arbeitnow.com/jobs/companies/beispiel-gmbh/devops-engineer-remote-1002","tags":[],"job_types":[],"location":"Homeoffice","created_at":1796488244},
+ {"slug":"platform-engineer-paris-1003","company_name":"Exemple SAS","title":"Platform Engineer","description":"","remote":false,"url":"https://www.arbeitnow.com/jobs/companies/exemple/platform-engineer-paris-1003","tags":[],"job_types":[],"location":"Paris, France","created_at":1796488244},
+ {"slug":"social-media-manager-1004","company_name":"Beispiel GmbH","title":"Social Media Manager","description":"","remote":false,"url":"https://www.arbeitnow.com/jobs/companies/beispiel-gmbh/social-media-manager-1004","tags":[],"job_types":[],"location":"München, Bayern, Deutschland","created_at":1796488244}
+],"links":{"next":"https://www.arbeitnow.com/api/job-board-api?page=2"},"meta":{"current_page":1}}

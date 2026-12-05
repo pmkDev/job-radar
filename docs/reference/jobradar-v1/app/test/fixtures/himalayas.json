@@ -1,0 +1,4 @@
+{"totalCount":45,"offset":0,"limit":20,"jobs":[
+ {"title":"Staff Engineer","companyName":"Beispiel","companySlug":"beispiel","employmentType":"Full Time","minSalary":100000,"maxSalary":130000,"currency":"EUR","salaryPeriod":"annual","seniority":["Senior"],"locationRestrictions":["France","Germany","Austria"],"categories":["Software-Engineer"],"parentCategories":["Engineering"],"pubDate":1796491070,"applicationLink":"https://himalayas.app/companies/beispiel/jobs/staff-engineer?utm_source=api","guid":"https://himalayas.app/companies/beispiel/jobs/staff-engineer","description":"<p>Text</p>"},
+ {"title":"AI Engineer","companyName":"Beispiel","companySlug":"beispiel","employmentType":"Contractor","minSalary":null,"maxSalary":null,"currency":null,"locationRestrictions":[],"pubDate":1796491070,"applicationLink":"https://himalayas.app/companies/beispiel/jobs/ai-engineer?utm_source=api","guid":"https://himalayas.app/companies/beispiel/jobs/ai-engineer"}
+]}

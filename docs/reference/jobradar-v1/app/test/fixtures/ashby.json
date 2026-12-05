@@ -1,0 +1,4 @@
+{"apiVersion":"1","jobs":[
+ {"id":"00000000-0000-0000-0000-000000000001","title":"Engineering  Manager, Platform","department":"Engineering","team":"Platform","employmentType":"FullTime","location":"Berlin","secondaryLocations":[{"location":"Remote, Germany"}],"publishedAt":"2026-11-30T09:00:00.000+00:00","isListed":true,"isRemote":true,"workplaceType":"Hybrid","jobUrl":"https://jobs.ashbyhq.com/beispiel/00000000-0000-0000-0000-000000000001","compensation":{"scrapeableCompensationSalarySummary":"€90K – €110K","compensationTierSummary":null},"descriptionPlain":"Beispieltext"},
+ {"id":"00000000-0000-0000-0000-000000000002","title":"Hidden Role","isListed":false,"jobUrl":"https://jobs.ashbyhq.com/beispiel/00000000-0000-0000-0000-000000000002"}
+]}

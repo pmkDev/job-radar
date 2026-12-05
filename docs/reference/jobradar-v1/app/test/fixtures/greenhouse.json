@@ -1,0 +1,5 @@
+{"jobs":[
+ {"id":1001,"title":"Staff Software Engineer","company_name":"Beispiel Inc.","location":{"name":"Remote, Germany; Remote, Austria"},"first_published":"2026-11-20T11:17:24-04:00","updated_at":"2026-12-01T10:00:00-04:00","absolute_url":"https://job-boards.greenhouse.io/beispiel/jobs/1001","metadata":[{"name":"Employment Type","value":"Full-time"}],"pay_input_ranges":[{"min_cents":9000000,"max_cents":12000000,"currency_type":"EUR"}]},
+ {"id":1002,"title":"Solutions Architect","company_name":"Beispiel Inc.","location":{"name":"Munich | Zurich"},"first_published":"2026-11-21T08:00:00+01:00","absolute_url":"https://job-boards.greenhouse.io/beispiel/jobs/1002","metadata":[{"name":"Location Type","value":"Hybrid"}],"pay_input_ranges":[]},
+ {"id":1003,"title":"Office Manager","company_name":"Beispiel Inc.","location":{"name":"San Francisco, CA"},"first_published":"2026-11-22T08:00:00-08:00","absolute_url":"https://job-boards.greenhouse.io/beispiel/jobs/1003","metadata":[{"name":"Location Type","value":["On-Site"]}]}
+],"meta":{"total":3}}

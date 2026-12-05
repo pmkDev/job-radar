@@ -1,0 +1,4 @@
+{"offers":[
+ {"id":2001,"title":"Full-Stack Engineer (m/f/d)","company_name":"Beispiel AG","department":"Engineering​","location":"Vienna, Wien, Austria","locations":[{"city":"Vienna","country":"Austria"}],"remote":false,"hybrid":true,"on_site":true,"employment_type_code":"fulltime_permanent","published_at":"2026-12-01 15:16:04 UTC","careers_url":"https://beispiel.recruitee.com/o/full-stack-engineer-mfd","salary":{"min":null,"max":null,"period":null,"currency":null}},
+ {"id":2002,"title":"Cloud Engineer","company_name":"Beispiel AG","location":"Homeoffice","locations":[],"remote":true,"hybrid":false,"on_site":false,"employment_type_code":"fulltime_permanent","published_at":"2026-11-20 10:00:00 UTC","careers_url":"https://beispiel.recruitee.com/o/cloud-engineer","salary":{"min":"60000","max":"73000","period":"year","currency":"EUR"}}
+]}

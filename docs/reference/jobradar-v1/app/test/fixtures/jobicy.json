@@ -1,0 +1,4 @@
+{"apiVersion":"2","jobCount":2,"jobs":[
+ {"id":1001,"url":"https://jobicy.com/jobs/1001-staff-engineer","jobTitle":"Staff Software Engineer &amp; Mentor","companyName":"Beispiel","jobIndustry":["Software Engineering"],"jobType":["Full-Time"],"jobGeo":"Germany","jobLevel":"Senior","jobExcerpt":"","jobDescription":"<p>Text</p>","pubDate":"2026-12-05T11:43:29+00:00","salaryMin":"150000","salaryMax":"180000","salaryCurrency":"EUR","salaryPeriod":"yearly"},
+ {"id":1002,"url":"https://jobicy.com/jobs/1002-sales","jobTitle":"Sales Director","companyName":"Beispiel","jobIndustry":["Sales"],"jobType":["Full-Time"],"jobGeo":"EMEA,  LATAM","pubDate":"2026-12-04T11:43:29+00:00"}
+]}
