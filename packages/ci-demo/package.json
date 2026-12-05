@@ -1,0 +1,12 @@
+{
+  "name": "@job-radar/ci-demo",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Throwaway workspace to show that CI picks up new workspaces. Removed before merge.",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "vitest run --passWithNoTests",
+    "build": "tsc --build tsconfig.build.json"
+  }
+}
