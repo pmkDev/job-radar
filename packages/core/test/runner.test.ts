@@ -202,6 +202,37 @@ describe("runSources", () => {
     expect(result.sources[0]).toMatchObject({ state: "ok", jobs: 1 });
   });
 
+  it("keeps native ids apart that differ only in characters an id cannot hold", async () => {
+    const { transport } = fakeTransport({
+      "https://example.test/alpha?page=1": ok({ titles: ["x/y", "x_y", "x//y"], more: false }),
+    });
+
+    const result = await runSources([examplePlugin()], { example: { companies: [{ slug: "alpha" }] } }, transport);
+
+    expect(result.jobs.map((job) => job.id)).toEqual(["example:alpha-x%2Fy", "example:alpha-x_y", "example:alpha-x%2F%2Fy"]);
+  });
+
+  it("still runs when asked for no concurrency at all", async () => {
+    const { transport } = fakeTransport({ "https://example.test/alpha?page=1": ok({ titles: ["a1"], more: false }) });
+
+    const result = await runSources([examplePlugin()], { example: { companies: [{ slug: "alpha" }] } }, transport, {
+      concurrency: 0,
+    });
+
+    expect(titlesOf(result.jobs)).toEqual(["a1"]);
+  });
+
+  it("reports a request URL that is not a URL as a network error naming it", async () => {
+    const plugin = examplePlugin({ requests: () => [{ url: "not a url", label: "broken" }] });
+    const failing: Transport = () => Promise.reject(new TypeError("Invalid URL"));
+
+    const result = await runSources([plugin], {}, failing);
+
+    expect(result.sources[0]?.errors).toEqual([
+      { target: "broken", code: "NETWORK", message: "Could not reach not a url: TypeError: Invalid URL" },
+    ]);
+  });
+
   it("hands an XML source the response text and sends the plugin's method, headers and body", async () => {
     const plugin = examplePlugin({
       format: "xml",

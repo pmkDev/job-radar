@@ -86,7 +86,7 @@ export function fetchTransport(options: FetchTransportOptions = {}): Transport {
       }
       return { status: response.status, headers, ...(await readLimited(response, maxBytes)) };
     } catch (error) {
-      throw networkError(error, new URL(request.url).host, timeoutMs);
+      throw networkError(error, URL.parse(request.url)?.host ?? request.url, timeoutMs);
     }
   };
 }

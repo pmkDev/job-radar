@@ -59,6 +59,11 @@ function asJobRadarError(error: unknown): JobRadarError {
   return new JobRadarError("UNEXPECTED_RESPONSE", String(error));
 }
 
+/** The host of `url` for messages, or `url` itself when it does not parse. */
+function hostOf(url: string): string {
+  return URL.parse(url)?.host ?? url;
+}
+
 function isSuccess(status: number): boolean {
   return status >= 200 && status < 300;
 }
@@ -78,7 +83,7 @@ async function send(plugin: SourcePlugin, request: SourceRequest, transport: Tra
       });
     } catch (error) {
       if (error instanceof JobRadarError) throw error;
-      throw new JobRadarError("NETWORK", `Could not reach ${new URL(url).host}: ${String(error)}`);
+      throw new JobRadarError("NETWORK", `Could not reach ${hostOf(url)}: ${String(error)}`);
     }
     if (isSuccess(response.status)) return response;
     status = response.status;
@@ -97,7 +102,7 @@ export async function loadBody(plugin: SourcePlugin, request: SourceRequest, tra
   try {
     return JSON.parse(text);
   } catch {
-    throw new JobRadarError("UNEXPECTED_RESPONSE", `Response from ${new URL(request.url).host} is not JSON`);
+    throw new JobRadarError("UNEXPECTED_RESPONSE", `Response from ${hostOf(request.url)} is not JSON`);
   }
 }
 
@@ -209,7 +214,8 @@ export async function runSources(
   transport: Transport,
   options: RunOptions = {},
 ): Promise<RunResult> {
-  const limited = limitConcurrency(transport, options.concurrency ?? DEFAULT_CONCURRENCY);
+  const { concurrency = DEFAULT_CONCURRENCY } = options;
+  const limited = limitConcurrency(transport, Number.isInteger(concurrency) && concurrency > 0 ? concurrency : 1);
   const maxPages = options.maxPages ?? DEFAULT_MAX_PAGES;
   const results = await Promise.all(
     plugins.map((plugin) => runSource(plugin, config[plugin.id] ?? {}, limited, maxPages)),

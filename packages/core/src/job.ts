@@ -45,9 +45,9 @@ function withText(key: OptionalText, value: string | undefined): Partial<Pick<Jo
   return text ? { [key]: text } : {};
 }
 
-/** `<source>:<native id>`, with characters other than letters, digits, `.`, `:`, `-` in the native id as `_`. */
+/** `<source>:<native id>`, the native id percent-encoded so that it holds no slash and stays distinct. */
 export function jobId(source: string, nativeId: string): string {
-  return `${source}:${nativeId.replace(/[^\w.:-]+/g, "_")}`;
+  return `${source}:${encodeURIComponent(nativeId)}`;
 }
 
 /** Builds a job summary in the one format every plugin returns. */

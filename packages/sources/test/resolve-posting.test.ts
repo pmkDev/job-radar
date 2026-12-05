@@ -86,10 +86,11 @@ describe("resolvePosting when the board loads but the posting cannot be returned
   const boardWith = (jobs: unknown) => fakeTransport({ "*": JSON.stringify({ apiVersion: "1", jobs }) });
 
   it.each([
-    ["the posting is not on the board", "https://jobs.ashbyhq.com/ExampleCo/00000000-0000-0000-0000-000000000000"],
-    ["the posting is closed (unlisted)", "https://jobs.ashbyhq.com/ExampleCo/33333333-3333-4333-8333-333333333333"],
-  ])("throws POSTING_NOT_FOUND when %s", async (_label, url) => {
-    const error = await resolvePosting(url, { transport }).catch((e: unknown) => e);
+    ["the posting is not on the board", "https://jobs.ashbyhq.com/ExampleCo/00000000-0000-0000-0000-000000000000", transport],
+    ["the posting is closed (unlisted)", "https://jobs.ashbyhq.com/ExampleCo/33333333-3333-4333-8333-333333333333", transport],
+    ["the posting lacks its title", postingUrl, boardWith([{ id: "11111111-1111-4111-8111-111111111111" }])],
+  ])("throws POSTING_NOT_FOUND when %s", async (_label, url, served) => {
+    const error = await resolvePosting(url, { transport: served }).catch((e: unknown) => e);
     expect(error).toMatchObject({ code: "POSTING_NOT_FOUND" });
   });
 
@@ -98,7 +99,6 @@ describe("resolvePosting when the board loads but the posting cannot be returned
 
   it.each([
     ["the board has no jobs list", fakeTransport({ "*": JSON.stringify({ apiVersion: "1" }) })],
-    ["the posting lacks its title", boardWith([{ id: "11111111-1111-4111-8111-111111111111" }])],
     ["the posting lacks its full text", boardWith([withoutText])],
   ])("throws UNEXPECTED_RESPONSE when %s", async (_label, odd) => {
     const error = await resolvePosting(postingUrl, { transport: odd }).catch((e: unknown) => e);

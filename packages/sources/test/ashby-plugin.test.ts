@@ -58,10 +58,16 @@ describe("Ashby plugin: parse", () => {
     expect(job).toMatchObject({ workModel: "on-site", remote: false });
   });
 
+  it("leaves out a job it cannot read and keeps the rest of the board", () => {
+    const board = ashbyBoard();
+    const { title: _dropped, ...withoutTitle } = board.jobs[0];
+    const jobs = ashbyPlugin.parse({ ...board, jobs: [withoutTitle, board.jobs[1], "not a job"] }, { company });
+    expect(jobs.map((job) => job.title)).toEqual(["Example Support Specialist"]);
+  });
+
   it.each([
     ["a body that is no object", "maintenance"],
     ["a board without a jobs list", { apiVersion: "1" }],
-    ["a job without a title", { apiVersion: "1", jobs: [{ id: "x", jobUrl: "https://jobs.ashbyhq.com/ExampleCo/x" }] }],
   ])("rejects %s with UNEXPECTED_RESPONSE", (_label, body) => {
     const error = (() => {
       try {

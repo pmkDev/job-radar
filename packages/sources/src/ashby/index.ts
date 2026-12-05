@@ -34,24 +34,15 @@ function unexpected(detail: string): JobRadarError {
   return new JobRadarError("UNEXPECTED_RESPONSE", `Unexpected Ashby response: ${detail}`);
 }
 
-function requiredString(record: Record<string, unknown>, field: string): string {
-  const value = record[field];
-  if (typeof value !== "string") throw unexpected(`job field "${field}" is not a string`);
-  return value;
-}
-
 function optionalString(record: Record<string, unknown>, field: string): string | undefined {
   const value = record[field];
   return typeof value === "string" ? value : undefined;
 }
 
-/** The board's jobs, including unlisted ones. */
+/** The board's job records, including unlisted ones. */
 function boardJobs(body: unknown): Record<string, unknown>[] {
   if (!isRecord(body) || !Array.isArray(body["jobs"])) throw unexpected('no "jobs" list');
-  return body["jobs"].map((job) => {
-    if (!isRecord(job)) throw unexpected("a job is not an object");
-    return job;
-  });
+  return body["jobs"].filter(isRecord);
 }
 
 function secondaryLocations(record: Record<string, unknown>): (string | undefined)[] {
@@ -69,15 +60,20 @@ function compensation(record: Record<string, unknown>): string | undefined {
   );
 }
 
-function toJob(record: Record<string, unknown>, context: ParseContext): JobSummary {
+/** The job in `record`, or undefined when it lacks its id, title or URL. */
+function toJob(record: Record<string, unknown>, context: ParseContext): JobSummary | undefined {
+  const nativeId = optionalString(record, "id");
+  const title = optionalString(record, "title");
+  const url = optionalString(record, "jobUrl");
+  if (!nativeId || !title || !url) return undefined;
   const slug = context.company?.slug ?? "";
   const isRemote = record["isRemote"];
   return jobSummary({
     source: SOURCE,
-    nativeId: requiredString(record, "id"),
+    nativeId,
     company: context.company?.name ?? slug,
-    title: requiredString(record, "title"),
-    url: requiredString(record, "jobUrl"),
+    title,
+    url,
     department: optionalString(record, "department"),
     team: optionalString(record, "team"),
     employmentType: optionalString(record, "employmentType"),
@@ -111,16 +107,21 @@ export const ashbyPlugin: SourcePlugin = {
       context: { company },
     })),
 
+  // A job the plugin cannot read is left out, so that one odd record does not hide the whole board.
   parse: (body, context) =>
-    boardJobs(body)
-      .filter((record) => record["isListed"] !== false)
-      .map((record) => toJob(record, context)),
+    boardJobs(body).flatMap((record) => {
+      const job = record["isListed"] === false ? undefined : toJob(record, context);
+      return job ? [job] : [];
+    }),
 
   parseDescription(body, job) {
     const record = boardJobs(body).find(
       (candidate) => typeof candidate["id"] === "string" && jobId(SOURCE, candidate["id"]) === job.id,
     );
-    return record && requiredString(record, "descriptionPlain");
+    if (!record) return undefined;
+    const text = record["descriptionPlain"];
+    if (typeof text !== "string") throw unexpected(`job ${job.id} has no "descriptionPlain" text`);
+    return text;
   },
 
   postingFromUrl,
