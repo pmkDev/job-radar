@@ -1,5 +1,5 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { StdioClientTransport, getDefaultEnvironment } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { fileURLToPath } from "node:url";
 
 /**
@@ -12,12 +12,30 @@ if (!url || process.argv.length > 3) {
   process.exit(2);
 }
 
+const PROXY_VARIABLES = ["HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "https_proxy", "http_proxy", "no_proxy"];
+const FORWARDED_VARIABLES = [...PROXY_VARIABLES, "NODE_EXTRA_CA_CERTS"];
+
+/**
+ * The MCP SDK passes only a small allowlist of variables to the child, so proxy and CA settings are
+ * forwarded explicitly. Node's `fetch` only honours proxy variables with `NODE_USE_ENV_PROXY=1`.
+ */
+function serverEnvironment(): Record<string, string> {
+  const env = getDefaultEnvironment();
+  for (const name of FORWARDED_VARIABLES) {
+    const value = process.env[name];
+    if (value) env[name] = value;
+  }
+  if (PROXY_VARIABLES.some((name) => process.env[name])) env["NODE_USE_ENV_PROXY"] = "1";
+  return env;
+}
+
 const root = fileURLToPath(new URL("..", import.meta.url));
 const transport = new StdioClientTransport({
   command: process.execPath,
   // Resolve the workspace packages to their TypeScript sources, as `npm run mcp` does.
   args: ["--conditions=job-radar-source", "--import", "tsx", "src/mcp.ts"],
   cwd: root,
+  env: serverEnvironment(),
   stderr: "inherit",
 });
 const client = new Client({ name: "job-radar-smoke", version: "0.0.0" });
