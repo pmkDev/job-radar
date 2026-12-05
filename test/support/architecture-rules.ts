@@ -229,6 +229,33 @@ function isInside(path: string, folder: string): boolean {
 const PLUGIN_PACKAGE = "@job-radar/core";
 const FETCH_TRANSPORT = "fetchTransport";
 
+const GLOBAL_OBJECTS = new Set(["globalThis", "window", "self", "global"]);
+
+/**
+ * The ways a file reaches the network without an import: a call of the global `fetch`, a reference
+ * to `fetch` on a global object, and `XMLHttpRequest`. Methods and properties named `fetch` are fine.
+ */
+function directRequestsIn(file: SourceFile): string[] {
+  const tokens = tokenize(file.text);
+  const found = new Set<string>();
+  tokens.forEach((token, index) => {
+    if (token.kind !== "word") return;
+    if (token.text === "XMLHttpRequest") found.add(token.text);
+    if (token.text !== "fetch") return;
+    const before = tokens[index - 1];
+    if (before?.text === ".") {
+      const owner = tokens[index - 2];
+      if (owner?.kind === "word" && GLOBAL_OBJECTS.has(owner.text)) found.add(`${owner.text}.fetch`);
+    } else if (tokens[index + 1]?.text === "(" && !["function", "get", "set", "async"].includes(before?.text ?? "")) {
+      // A bare call; a declaration or a method signature such as `fetch(): number` has `:` or `{` after the parenthesis.
+      const close = tokens.findIndex((t, i) => i > index + 1 && t.text === ")");
+      const after = tokens[close + 1]?.text;
+      if (after !== ":" && after !== "{") found.add("fetch");
+    }
+  });
+  return [...found];
+}
+
 function checkPlugins(root: string): Violation[] {
   const sourcesFolder = "packages/sources/src";
   const absolute = join(root, sourcesFolder);
@@ -278,6 +305,13 @@ function checkPlugins(root: string): Violation[] {
             message: `imports "${specifier}"; a plugin imports only its own files and "${PLUGIN_PACKAGE}"`,
           });
         }
+      }
+      for (const name of directRequestsIn(file)) {
+        violations.push({
+          file: file.path,
+          rule: 12,
+          message: `uses "${name}", which performs requests; requests go through the runner`,
+        });
       }
       if (importsOf(file).includes(PLUGIN_PACKAGE) && usesIdentifier(file, FETCH_TRANSPORT)) {
         violations.push({

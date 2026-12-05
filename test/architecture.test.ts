@@ -110,6 +110,32 @@ describe("architecture rule 12: plugins are pure and do no I/O", () => {
     expect(violationsIn({ [alpha]: 'import * as core from "@job-radar/core";\nexport const alpha = core.fetchTransport;\n' })).toEqual([message]);
   });
 
+  it.each([
+    ["a call of the global fetch", 'export const load = () => fetch("https://example.com");\n', "fetch"],
+    ["globalThis.fetch", 'export const load = () => globalThis.fetch("https://example.com");\n', "globalThis.fetch"],
+    ["window.fetch", 'export const load = () => window.fetch("https://example.com");\n', "window.fetch"],
+    ["globalThis.fetch passed on", "export const load = globalThis.fetch;\n", "globalThis.fetch"],
+    ["XMLHttpRequest", "export const load = () => new XMLHttpRequest();\n", "XMLHttpRequest"],
+  ])("flags a plugin that uses %s directly", (_label, line, name) => {
+    expect(violationsIn({ [alpha]: line })).toEqual([
+      `${alpha}: rule 12 (plugins are pure and do no I/O): uses "${name}", which performs requests; requests go through the runner`,
+    ]);
+  });
+
+  it("does not flag a method, a property or a word in a comment or string that is called fetch", () => {
+    expect(
+      violationsIn({
+        [alpha]: [
+          "// fetch(url) is done by the runner",
+          'export const a = "fetch(url)";',
+          "export const b = { fetch: 1 };",
+          "export const c = (x: { fetch(): number }) => x.fetch();",
+          "",
+        ].join("\n"),
+      }),
+    ).toEqual([]);
+  });
+
   it("flags a plugin that imports a file outside its package as an I/O risk, not as plugin coupling", () => {
     expect(violationsIn({ [alpha]: 'import { support } from "../../test/support/helpers.js";\nexport const alpha = support;\n' })).toEqual([
       `${alpha}: rule 12 (plugins are pure and do no I/O): imports "../../test/support/helpers.js" from outside its own folder; a plugin imports only its own files and "@job-radar/core"`,
