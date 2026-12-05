@@ -6,7 +6,18 @@ Editable copies of skills by Matt Pocock from [mattpocock/skills](https://github
 |---|---|
 | `to-spec` | Turn a design conversation into a spec (stored under `docs/spec/` plus a spec issue). |
 | `to-tickets` | Break a spec into tracer-bullet tickets with blocking edges, published as GitHub issues. |
+| `codebase-design` | Shared vocabulary for deep modules, seams and deepening opportunities; used when designing or improving interfaces. |
 | `implement` | Implement a ticket: TDD at agreed seams, then `code-review`. |
 | `tdd` | The red-green loop and what makes a good test. |
 
 `code-review` is not copied here: the review workflow downloads it at run time, pinned to a commit (see `REVIEW.md`).
+
+## Local edits
+
+The copies are expected to diverge from upstream, so the `computedHash` values in `skills-lock.json` describe the upstream files and no longer match edited copies. Edited copies:
+
+- `implement`: agents may invoke it (#68).
+- `to-spec`, `to-tickets`: the pointer to `/setup-matt-pocock-skills` (not installed here) is replaced by the conventions in `CLAUDE.md`.
+- `codebase-design`: `DESIGN-IT-TWICE.md` no longer refers to `GLOSSARY.md`, which does not exist (it is missing upstream, too).
+
+The `LICENSE` keeps the upstream copyright line; it is Matt Pocock's own.
