@@ -1,0 +1,5 @@
+[
+ {"id":"00000000-0000-0000-0000-00000000000a","text":"Platform Engineer","categories":{"commitment":"Permanent","department":"Engineering","team":"Infrastructure","location":"Berlin","allLocations":["Berlin","Hamburg"]},"workplaceType":"hybrid","country":"DE","createdAt":1796072328947,"hostedUrl":"https://jobs.lever.co/beispiel/00000000-0000-0000-0000-00000000000a","salaryRange":{"min":80000,"max":100000,"currency":"EUR","interval":"per-year-salary"},"descriptionPlain":"Beispiel"},
+ {"id":"00000000-0000-0000-0000-00000000000b","text":"AI Engineer","categories":{"location":"Remote"},"workplaceType":"remote","createdAt":1796072328947,"hostedUrl":"https://jobs.lever.co/beispiel/00000000-0000-0000-0000-00000000000b"},
+ {"id":"00000000-0000-0000-0000-00000000000c","text":"Designer","categories":{"location":"London"},"workplaceType":"unspecified","createdAt":1796072328947,"hostedUrl":"https://jobs.lever.co/beispiel/00000000-0000-0000-0000-00000000000c"}
+]

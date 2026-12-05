@@ -1,0 +1,4 @@
+{"offset":0,"limit":100,"totalFound":250,"content":[
+ {"id":"1000000000001","name":"Software Architect (m/w/d)","company":{"identifier":"BEISPIEL","name":"Beispiel Gruppe"},"releasedDate":"2026-12-04T14:24:01.338Z","location":{"city":"Stuttgart","country":"de","remote":false,"hybrid":true,"fullLocation":"Stuttgart, BW, Germany"},"department":{"label":"IT"},"function":{"label":"Information Technology"},"typeOfEmployment":{"label":"Full-time"}},
+ {"id":"1000000000002","name":"DevOps Engineer","company":{"identifier":"BEISPIEL","name":"Beispiel Gruppe"},"releasedDate":"2026-12-03T10:00:00.000Z","location":{"city":"Wien","country":"at","remote":true,"hybrid":false},"typeOfEmployment":{"label":"Full-time"}}
+]}

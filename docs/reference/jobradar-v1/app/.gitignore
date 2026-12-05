@@ -1,0 +1,4 @@
+# Snapshot wird vom Orchestrator erzeugt und veröffentlicht, nicht committet
+jobs.json
+# Lokaler Request-Cache von snapshot.mjs
+.cache/

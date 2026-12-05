@@ -1,0 +1,5 @@
+{"maxErgebnisse":250,"page":1,"size":100,"ergebnisliste":[
+ {"stellenangebotsTitel":"Software Engineer (m/w/d)","firma":"Beispiel GmbH","referenznummer":"10000-1000000001-S","hauptberuf":"Softwareentwickler/in","arbeitszeitVollzeit":true,"vertragsdauer":"UNBEFRISTET","stellenlokationen":[{"adresse":{"plz":"04109","ort":"Leipzig","land":"DEUTSCHLAND"}}],"homeofficemoeglich":true,"datumErsteVeroeffentlichung":"2026-11-30","verguetungsangabe":"JAHRESGEHALT","gehaltsspanneVon":65000.0,"gehaltsspanneBis":70000.0},
+ {"stellenangebotsTitel":"Engineering Manager","firma":"Beispiel AG","referenznummer":"10000-1000000002-S","arbeitszeitVollzeit":false,"vertragsdauer":"KEINE_ANGABE","stellenlokationen":[{"adresse":{"ort":"Wien","land":"OESTERREICH"}}],"datumErsteVeroeffentlichung":"2026-11-29","verguetungsangabe":"KEINE_ANGABEN"},
+ {"stellenangebotsTitel":"Engineering Manager","firma":"Voorbeeld BV","referenznummer":"10000-1000000003-S","stellenlokationen":[{"adresse":{"ort":"Venlo","land":"NIEDERLANDE"}}],"datumErsteVeroeffentlichung":"2026-11-28"}
+]}
