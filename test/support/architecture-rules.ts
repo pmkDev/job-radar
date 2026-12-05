@@ -32,7 +32,7 @@ interface Workspace {
   /** Folder relative to the repository root, e.g. `packages/core`. */
   folder: string;
   name: string;
-  /** Public subpaths, e.g. `@job-radar/core/node`; the package name itself is the main entry. */
+  /** Public specifiers, e.g. `@job-radar/core` and `@job-radar/core/node`; may contain `*`. */
   publicSpecifiers: string[];
 }
 
@@ -49,19 +49,54 @@ function readJson(path: string): Record<string, unknown> {
     : {};
 }
 
-function loadWorkspaces(root: string): Workspace[] {
+/** Root `workspaces` entries: literal folders or `folder/*` globs, as npm accepts them. */
+function workspaceFolders(root: string): string[] {
   const listed = readJson(join(root, "package.json"))["workspaces"];
-  const folders = Array.isArray(listed) ? listed.filter((entry): entry is string => typeof entry === "string") : [];
-  return folders.flatMap((folder) => {
+  const entries = Array.isArray(listed) ? listed.filter((entry): entry is string => typeof entry === "string") : [];
+  return entries.flatMap((entry) => {
+    if (!entry.endsWith("/*")) return [entry];
+    const parent = entry.slice(0, -2);
+    const absolute = join(root, parent);
+    if (!existsSync(absolute)) return [];
+    return readdirSync(absolute, { withFileTypes: true })
+      .filter((child) => child.isDirectory() && child.name !== "node_modules")
+      .map((child) => posix.join(parent, child.name));
+  });
+}
+
+/**
+ * The specifiers a package makes public: its name for the main entry and `name/subpath` for every
+ * subpath in `exports`, with `*` standing for any text. A string `exports` and conditions at the top
+ * level (no key starts with ".") both describe the main entry only.
+ */
+function publicSpecifiersOf(name: string, exports: unknown): string[] {
+  if (typeof exports !== "object" || exports === null) return [name];
+  const keys = Object.keys(exports);
+  if (!keys.some((key) => key.startsWith("."))) return [name];
+  return keys.filter((key) => key.startsWith(".")).map((key) => (key === "." ? name : `${name}${key.slice(1)}`));
+}
+
+function isPublicSpecifier(workspace: Workspace, specifier: string): boolean {
+  return workspace.publicSpecifiers.some((published) => {
+    if (!published.includes("*")) return published === specifier;
+    const escaped = published.split("*").map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&"));
+    return new RegExp(`^${escaped.join(".*")}$`).test(specifier);
+  });
+}
+
+/** The package names of the workspaces the rules find, so that a test can see they find them at all. */
+export function workspaceNames(root: string): string[] {
+  return loadWorkspaces(root).map((workspace) => workspace.name);
+}
+
+function loadWorkspaces(root: string): Workspace[] {
+  return workspaceFolders(root).flatMap((folder) => {
     const manifestPath = join(root, folder, "package.json");
     if (!existsSync(manifestPath)) return [];
     const manifest = readJson(manifestPath);
     const name = manifest["name"];
     if (typeof name !== "string") return [];
-    const exports = manifest["exports"];
-    const subpaths = typeof exports === "object" && exports !== null ? Object.keys(exports) : [];
-    const publicSpecifiers = subpaths.map((subpath) => (subpath === "." ? name : `${name}${subpath.slice(1)}`));
-    return [{ folder, name, publicSpecifiers }];
+    return [{ folder, name, publicSpecifiers: publicSpecifiersOf(name, manifest["exports"]) }];
   });
 }
 
@@ -83,18 +118,98 @@ function sourceFiles(root: string, folder: string): SourceFile[] {
   return files;
 }
 
-/** Block and line comments can mention imports; strings such as "a/*" or "https://" must survive. */
-function withoutComments(text: string): string {
-  return text.replace(/(^|\s)\/\*[\s\S]*?\*\//g, "$1").replace(/(^|\s)\/\/.*$/gm, "$1");
+interface Token {
+  kind: "word" | "string" | "punct";
+  text: string;
 }
 
-const STATIC_IMPORT = /(?:^|[^\w$.])(?:import|export)\s+(?:type\s+)?(?:[^'"`;]*?\s+from\s+)?["']([^"'\n]+)["']/g;
-const DYNAMIC_IMPORT = /(?:^|[^\w$.])(?:import\s*\(|require\s*\()\s*["']([^"'\n]+)["']/g;
+/**
+ * A small lexer for TypeScript source: it skips comments and the text of template strings, keeps
+ * string literals as one token and splits the rest into words and single punctuation marks. Regular
+ * expression literals are not recognized; a quote inside one can confuse it.
+ */
+function tokenize(text: string): Token[] {
+  const tokens: Token[] = [];
+  const resumeTemplateAt: number[] = [];
+  let depth = 0;
+  let i = 0;
+
+  /** Skips template text up to the closing backtick, or up to a `${` whose code is lexed next. */
+  const skipTemplateText = () => {
+    while (i < text.length) {
+      const c = text[i];
+      if (c === "\\") i += 2;
+      else if (c === "`") return void i++;
+      else if (c === "$" && text[i + 1] === "{") {
+        resumeTemplateAt.push(depth++);
+        i += 2;
+        return;
+      } else i++;
+    }
+  };
+
+  while (i < text.length) {
+    const c = text[i]!;
+    if (c === "/" && text[i + 1] === "/") {
+      while (i < text.length && text[i] !== "\n") i++;
+    } else if (c === "/" && text[i + 1] === "*") {
+      const end = text.indexOf("*/", i + 2);
+      i = end < 0 ? text.length : end + 2;
+    } else if (c === '"' || c === "'") {
+      let value = "";
+      for (i++; i < text.length && text[i] !== c && text[i] !== "\n"; i++) {
+        if (text[i] === "\\") i++;
+        value += text[i] ?? "";
+      }
+      i++;
+      tokens.push({ kind: "string", text: value });
+    } else if (c === "`") {
+      i++;
+      skipTemplateText();
+    } else if (/[\w$]/.test(c)) {
+      const begin = i;
+      while (i < text.length && /[\w$]/.test(text[i]!)) i++;
+      tokens.push({ kind: "word", text: text.slice(begin, i) });
+    } else if (/\s/.test(c)) {
+      i++;
+    } else {
+      i++;
+      if (c === "{") depth++;
+      if (c === "}") {
+        depth--;
+        if (resumeTemplateAt[resumeTemplateAt.length - 1] === depth) {
+          resumeTemplateAt.pop();
+          skipTemplateText();
+          continue;
+        }
+      }
+      tokens.push({ kind: "punct", text: c });
+    }
+  }
+  return tokens;
+}
 
 /** Every module specifier a file imports, re-exports, requires or imports dynamically. */
 function importsOf(file: SourceFile): string[] {
-  const text = withoutComments(file.text);
-  return [...text.matchAll(STATIC_IMPORT), ...text.matchAll(DYNAMIC_IMPORT)].map((match) => match[1] ?? "");
+  const tokens = tokenize(file.text);
+  const specifiers: string[] = [];
+  tokens.forEach((token, index) => {
+    if (token.kind !== "word" || tokens[index - 1]?.text === ".") return;
+    const next = tokens[index + 1];
+    const afterParenthesis = next?.text === "(" ? tokens[index + 2] : undefined;
+    if (token.text === "from" || token.text === "import") {
+      if (next?.kind === "string") specifiers.push(next.text);
+    }
+    if ((token.text === "import" || token.text === "require") && afterParenthesis?.kind === "string") {
+      specifiers.push(afterParenthesis.text);
+    }
+  });
+  return specifiers;
+}
+
+/** Whether the code (not a comment or a string) of a file contains the identifier. */
+function usesIdentifier(file: SourceFile, identifier: string): boolean {
+  return tokenize(file.text).some((token) => token.kind === "word" && token.text === identifier);
 }
 
 function isRelative(specifier: string): boolean {
@@ -112,7 +227,7 @@ function isInside(path: string, folder: string): boolean {
 
 /** The one package a plugin may import besides its own files; it is pure apart from `fetchTransport`. */
 const PLUGIN_PACKAGE = "@job-radar/core";
-const FETCH_TRANSPORT = /\bfetchTransport\b/;
+const FETCH_TRANSPORT = "fetchTransport";
 
 function checkPlugins(root: string): Violation[] {
   const sourcesFolder = "packages/sources/src";
@@ -132,13 +247,21 @@ function checkPlugins(root: string): Violation[] {
           const target = resolveRelative(file.path, specifier);
           if (isInside(target, pluginFolder)) continue;
           const other = plugins.find((candidate) => isInside(target, `${sourcesFolder}/${candidate}`));
-          violations.push({
-            file: file.path,
-            rule: 3,
-            message: other
-              ? `imports plugin "${other}" through "${specifier}"`
-              : `imports "${specifier}" outside its own folder; a plugin imports only its own files and the core`,
-          });
+          if (other) {
+            violations.push({ file: file.path, rule: 3, message: `imports plugin "${other}" through "${specifier}"` });
+          } else if (isInside(target, sourcesFolder)) {
+            violations.push({
+              file: file.path,
+              rule: 3,
+              message: `imports "${specifier}", which knows every plugin; a plugin imports only its own files and the core`,
+            });
+          } else {
+            violations.push({
+              file: file.path,
+              rule: 12,
+              message: `imports "${specifier}" from outside its own folder; a plugin imports only its own files and "${PLUGIN_PACKAGE}"`,
+            });
+          }
         } else if (sourcesName && (specifier === sourcesName || specifier.startsWith(`${sourcesName}/`))) {
           const other = plugins.find((candidate) => specifier === `${sourcesName}/${candidate}`);
           violations.push({
@@ -156,11 +279,11 @@ function checkPlugins(root: string): Violation[] {
           });
         }
       }
-      if (importsOf(file).includes(PLUGIN_PACKAGE) && FETCH_TRANSPORT.test(withoutComments(file.text))) {
+      if (importsOf(file).includes(PLUGIN_PACKAGE) && usesIdentifier(file, FETCH_TRANSPORT)) {
         violations.push({
           file: file.path,
           rule: 12,
-          message: `uses "fetchTransport" from "${PLUGIN_PACKAGE}", which performs requests; requests go through the runner`,
+          message: `uses "${FETCH_TRANSPORT}" from "${PLUGIN_PACKAGE}", which performs requests; requests go through the runner`,
         });
       }
     }
@@ -249,7 +372,7 @@ function checkAppsUsePublicExports(root: string): Violation[] {
             rule: 14,
             message: `imports "${specifier}", an app; apps are not libraries and export nothing`,
           });
-        } else if (packages.includes(owner) && !owner.publicSpecifiers.includes(specifier)) {
+        } else if (packages.includes(owner) && !isPublicSpecifier(owner, specifier)) {
           violations.push({
             file: file.path,
             rule: 14,

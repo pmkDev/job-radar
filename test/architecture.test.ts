@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { checkArchitecture, formatViolations } from "./support/architecture-rules.js";
+import { checkArchitecture, formatViolations, workspaceNames } from "./support/architecture-rules.js";
 
 const repositoryRoot = fileURLToPath(new URL("..", import.meta.url));
 
@@ -74,7 +74,7 @@ describe("architecture rule 3: plugins are independent", () => {
     expect(
       violationsIn({ "packages/sources/src/alpha/parse.ts": 'export { defaultPlugins } from "../index.js";\n' }),
     ).toEqual([
-      'packages/sources/src/alpha/parse.ts: rule 3 (plugins are independent): imports "../index.js" outside its own folder; a plugin imports only its own files and the core',
+      'packages/sources/src/alpha/parse.ts: rule 3 (plugins are independent): imports "../index.js", which knows every plugin; a plugin imports only its own files and the core',
     ]);
   });
 
@@ -110,9 +110,43 @@ describe("architecture rule 12: plugins are pure and do no I/O", () => {
     expect(violationsIn({ [alpha]: 'import * as core from "@job-radar/core";\nexport const alpha = core.fetchTransport;\n' })).toEqual([message]);
   });
 
+  it("flags a plugin that imports a file outside its package as an I/O risk, not as plugin coupling", () => {
+    expect(violationsIn({ [alpha]: 'import { support } from "../../test/support/helpers.js";\nexport const alpha = support;\n' })).toEqual([
+      `${alpha}: rule 12 (plugins are pure and do no I/O): imports "../../test/support/helpers.js" from outside its own folder; a plugin imports only its own files and "@job-radar/core"`,
+    ]);
+  });
+
+  it("finds a Node import after a string that contains two slashes, and in template code", () => {
+    const message = `${alpha}: rule 12 (plugins are pure and do no I/O): imports "node:fs"; a plugin imports only its own files and "@job-radar/core"`;
+    expect(violationsIn({ [alpha]: 'const url = "https://example.com/a // b"; const fs = await import("node:fs");\n' })).toEqual([message]);
+    expect(violationsIn({ [alpha]: 'export const text = `a ${await import("node:fs")} b`;\n' })).toEqual([message]);
+  });
+
+  it("does not take prose in strings, templates or comments for imports", () => {
+    expect(
+      violationsIn({
+        [alpha]: [
+          'export const a = "cannot import \'legacy-format\'";',
+          "export const b = `do not import \"node:fs\" or write from \"x\"`;",
+          'foo(); // import "node:fs"',
+          '/* export { x } from "node:fs" */',
+          'export const c = 1; // see /* below',
+          'export const d = 2;',
+          '',
+        ].join("\n"),
+      }),
+    ).toEqual([]);
+  });
+
   it("ignores imports that only appear in comments", () => {
     expect(
       violationsIn({ [alpha]: '// import { readFileSync } from "node:fs";\n/** import "node:fs" */\nexport const alpha = 1;\n' }),
+    ).toEqual([]);
+  });
+
+  it("does not flag the word fetchTransport in a message", () => {
+    expect(
+      violationsIn({ [alpha]: 'import { core } from "@job-radar/core";\nexport const alpha = core + "do not use fetchTransport here";\n' }),
     ).toEqual([]);
   });
 
@@ -222,6 +256,35 @@ describe("architecture rule 14: apps use public exports only", () => {
   });
 });
 
+describe("architecture: workspaces and exports as npm accepts them", () => {
+  it("reads workspace globs such as packages/* and apps/*", () => {
+    const root = monorepo({
+      "package.json": JSON.stringify({ workspaces: ["packages/*", "apps/*"] }),
+      "apps/cli/src/cli.ts": 'import "@job-radar/core/src/index.js";\n',
+    });
+    expect(formatViolations(checkArchitecture(root))).toEqual([
+      'apps/cli/src/cli.ts: rule 14 (apps use public exports only): imports "@job-radar/core/src/index.js", which "@job-radar/core" does not export; import packages through their public exports',
+    ]);
+  });
+
+  it("takes a string exports as the main entry", () => {
+    const files = { "packages/core/package.json": JSON.stringify({ name: "@job-radar/core", exports: "./src/index.ts" }) };
+    expect(violationsIn({ ...files, "apps/cli/src/cli.ts": 'import "@job-radar/core";\n' })).toEqual([]);
+    expect(violationsIn({ ...files, "apps/cli/src/cli.ts": 'import "@job-radar/core/node";\n' })).toHaveLength(1);
+  });
+
+  it("takes conditions at the top level of exports as the main entry", () => {
+    const files = { "packages/core/package.json": JSON.stringify({ name: "@job-radar/core", exports: { import: "./a.js", default: "./b.js" } }) };
+    expect(violationsIn({ ...files, "apps/cli/src/cli.ts": 'import "@job-radar/core";\n' })).toEqual([]);
+  });
+
+  it("matches subpath patterns with a wildcard", () => {
+    const files = { "packages/core/package.json": JSON.stringify({ name: "@job-radar/core", exports: { ".": "./a.js", "./features/*": "./f/*.js" } }) };
+    expect(violationsIn({ ...files, "apps/cli/src/cli.ts": 'import "@job-radar/core/features/one";\n' })).toEqual([]);
+    expect(violationsIn({ ...files, "apps/cli/src/cli.ts": 'import "@job-radar/core/internal/one";\n' })).toHaveLength(1);
+  });
+});
+
 describe("architecture rules on the repository", () => {
   it("are all met", () => {
     expect(formatViolations(checkArchitecture(repositoryRoot))).toEqual([]);
@@ -231,5 +294,8 @@ describe("architecture rules on the repository", () => {
     for (const folder of ["packages/core/src", "packages/sources/src/ashby", "apps/cli/test", "apps/mcp/test"]) {
       expect(existsSync(join(repositoryRoot, folder)), folder).toBe(true);
     }
+    expect(workspaceNames(repositoryRoot)).toEqual(
+      expect.arrayContaining(["@job-radar/core", "@job-radar/sources", "@job-radar/cli", "@job-radar/mcp"]),
+    );
   });
 });

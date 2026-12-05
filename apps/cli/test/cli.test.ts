@@ -10,7 +10,7 @@ const postingUrl = "https://jobs.ashbyhq.com/ExampleCo/11111111-1111-4111-8111-1
 /** Serves the fixture board for ExampleCo and answers every other request with 404. */
 const transport: Transport = async ({ url }: TransportRequest) =>
   url === BOARD_API
-    ? { status: 200, text: boardText, headers: { "content-type": "application/json" }, bytes: boardText.length }
+    ? { status: 200, text: boardText, headers: { "content-type": "application/json" }, bytes: Buffer.byteLength(boardText) }
     : { status: 404, text: "Not Found", headers: {}, bytes: 9 };
 
 async function run(args: string[]) {

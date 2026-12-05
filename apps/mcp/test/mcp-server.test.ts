@@ -16,7 +16,7 @@ function fakeTransport(routes: Record<string, string>): Transport {
   return async ({ url }: TransportRequest) => {
     const text = routes[url] ?? routes["*"];
     if (text === undefined) return { status: 404, text: "Not Found", headers: {}, bytes: 9 };
-    return { status: 200, text, headers: { "content-type": "application/json" }, bytes: text.length };
+    return { status: 200, text, headers: { "content-type": "application/json" }, bytes: Buffer.byteLength(text) };
   };
 }
 
