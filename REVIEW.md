@@ -19,7 +19,7 @@ This policy adds what the skill leaves open: a verdict the check can act on.
 
 ## Documentation claims
 
-When the diff touches `README.md`, `ROADMAP.md` or any other Markdown file under `examples/` or `docs/`, check every claim in the changed lines about what the project does, supports or integrates with. A claim counts as backed only if code at HEAD implements it and a test or a documented manual check covers it. Treat as a hard finding:
+When the diff touches `README.md`, `ROADMAP.md`, a package README (`packages/*/README.md`), an app README (`apps/*/README.md`) or any other Markdown file under `examples/` or `docs/`, check every claim in the changed lines about what the project does, supports or integrates with. A claim counts as backed only if code at HEAD implements it and a test or a documented manual check covers it. Treat as a hard finding:
 
 - a capability, integration or option described as available now ("today", "supports", "works with", a function signature, a CLI flag) that the code does not implement;
 - a ROADMAP "Done" entry without implementing code and tests;
