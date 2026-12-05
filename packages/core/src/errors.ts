@@ -12,8 +12,8 @@ export type JobRadarErrorCode =
 export class JobRadarError extends Error {
   readonly code: JobRadarErrorCode;
 
-  constructor(code: JobRadarErrorCode, message: string) {
-    super(message);
+  constructor(code: JobRadarErrorCode, message: string, options?: ErrorOptions) {
+    super(message, options);
     this.name = "JobRadarError";
     this.code = code;
   }

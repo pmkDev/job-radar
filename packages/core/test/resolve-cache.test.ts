@@ -77,14 +77,17 @@ describe("resolveWith and a cache", () => {
 });
 
 describe("resolveWith when the plugin's own code throws", () => {
-  it("reports a plain error from parseDescription as PLUGIN_ERROR", async () => {
+  const bad = () => {
+    throw new TypeError("bad shape");
+  };
+  it.each([
+    ["parseDescription", { parseDescription: bad }],
+    ["descriptionRequest", { descriptionRequest: bad }],
+    ["postingFromUrl", { postingFromUrl: bad }],
+    ["requests", { requests: bad }],
+  ] as const)("reports a plain error from %s as PLUGIN_ERROR", async (_name, overrides) => {
     const { transport } = server();
-    const broken: SourcePlugin = {
-      ...plugin,
-      parseDescription: () => {
-        throw new TypeError("bad shape");
-      },
-    };
+    const broken: SourcePlugin = { ...plugin, ...overrides };
 
     const error = await resolveWith("https://example.test/alpha/7", { plugins: [broken], transport }).catch((e: unknown) => e);
 

@@ -123,8 +123,15 @@ export function callPlugin<T>(plugin: SourcePlugin, call: () => T): T {
   } catch (error) {
     if (error instanceof JobRadarError) throw error;
     const message = error instanceof Error ? error.message : String(error);
-    throw new JobRadarError("PLUGIN_ERROR", `Plugin ${plugin.id} failed: ${message}`);
+    throw new JobRadarError("PLUGIN_ERROR", `Plugin ${plugin.id} failed: ${message}`, { cause: error });
   }
+}
+
+/** The requests a plugin builds for `config`; a result that is not a list is a plugin bug. */
+export function requestsOf(plugin: SourcePlugin, config: SourceConfig): readonly SourceRequest[] {
+  const requests = plugin.requests(config);
+  if (!Array.isArray(requests)) throw new TypeError("requests did not return a list");
+  return requests;
 }
 
 /** The host of `url` for messages, or `url` itself when it does not parse. */
@@ -229,7 +236,11 @@ async function loadPage(
       return { ...fromEntry(confirmed, request, page, "unchanged"), bytes: response.bytes };
     }
     const body = decode(plugin, request, response.text);
-    const { jobs, dropped = 0 } = callPlugin(plugin, () => plugin.parse(body, request.context ?? {}));
+    const { jobs, dropped } = callPlugin(plugin, () => {
+      const parsed = plugin.parse(body, request.context ?? {});
+      if (!Array.isArray(parsed.jobs)) throw new TypeError("parse did not return a list of jobs");
+      return { jobs: parsed.jobs, dropped: parsed.dropped ?? 0 };
+    });
     const next = callPlugin(plugin, () => plugin.next?.(body, request, page));
     if (cache) {
       const etag = response.headers["etag"];
@@ -341,7 +352,7 @@ async function runSource(
   try {
     const reason = callPlugin(plugin, () => plugin.skip?.(config));
     if (reason) return skipped(reason);
-    requests = callPlugin(plugin, () => plugin.requests(config));
+    requests = callPlugin(plugin, () => requestsOf(plugin, config));
   } catch (error) {
     const { code, message } = asJobRadarError(error);
     return { jobs: [], status: { ...status, state: "error", errors: [{ target: plugin.id, code, message }] } };

@@ -280,6 +280,8 @@ describe("runSources when a plugin's own code throws", () => {
     ["requests", { requests: boom }],
     ["skip", { skip: boom }],
     ["keep", { keep: boom }],
+    ["parse returning nothing", { parse: (() => undefined) as unknown as SourcePlugin["parse"] }],
+    ["requests returning nothing", { requests: (() => undefined) as unknown as SourcePlugin["requests"] }],
   ] as const)("reports a plain error from %s as PLUGIN_ERROR with the plugin id", async (_name, overrides) => {
     const { transport } = fakeTransport(routes);
 
@@ -289,7 +291,6 @@ describe("runSources when a plugin's own code throws", () => {
       code: "PLUGIN_ERROR",
       message: expect.stringContaining("example"),
     });
-    expect(result.sources[0]?.errors[0]?.message).toContain("cannot read properties of undefined");
     expect(result.sources[0]?.state).toBe("error");
   });
 
