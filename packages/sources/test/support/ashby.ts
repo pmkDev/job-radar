@@ -3,8 +3,8 @@ import type { Transport, TransportRequest } from "@job-radar/core";
 
 /**
  * An invented Ashby job board with the structure of the real API response (see
- * ../fixtures/README.md). This test support is shared with the CLI and MCP tests in apps/, which
- * import it by relative path.
+ * ../fixtures/README.md). This test support is for the tests of this package only: apps keep their
+ * own fixtures and fake transports and never import it (rule 14).
  */
 const ashbyBoardText = readFileSync(new URL("../fixtures/ashby-board.json", import.meta.url), "utf8");
 
