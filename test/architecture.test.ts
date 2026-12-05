@@ -115,6 +115,8 @@ describe("architecture rule 12: plugins are pure and do no I/O", () => {
     ["globalThis.fetch", 'export const load = () => globalThis.fetch("https://example.com");\n', "globalThis.fetch"],
     ["window.fetch", 'export const load = () => window.fetch("https://example.com");\n', "window.fetch"],
     ["globalThis.fetch passed on", "export const load = globalThis.fetch;\n", "globalThis.fetch"],
+    ["a call of fetch in a conditional", "export const load = (u: string) => (u ? fetch(u) : null);\n", "fetch"],
+    ["fetch passed on or destructured", "export const { fetch: load } = globalThis;\nexport const other = fetch;\n", "fetch"],
     ["XMLHttpRequest", "export const load = () => new XMLHttpRequest();\n", "XMLHttpRequest"],
   ])("flags a plugin that uses %s directly", (_label, line, name) => {
     expect(violationsIn({ [alpha]: line })).toEqual([
@@ -129,7 +131,7 @@ describe("architecture rule 12: plugins are pure and do no I/O", () => {
           "// fetch(url) is done by the runner",
           'export const a = "fetch(url)";',
           "export const b = { fetch: 1 };",
-          "export const c = (x: { fetch(): number }) => x.fetch();",
+          "export const c = (x: { fetch: () => number }) => x.fetch();",
           "",
         ].join("\n"),
       }),

@@ -233,7 +233,8 @@ const GLOBAL_OBJECTS = new Set(["globalThis", "window", "self", "global"]);
 
 /**
  * The ways a file reaches the network without an import: a call of the global `fetch`, a reference
- * to `fetch` on a global object, and `XMLHttpRequest`. Methods and properties named `fetch` are fine.
+ * to `fetch` on a global object, and `XMLHttpRequest`. Methods and properties (`x.fetch()`, `{ fetch: 1 }`)
+ * are fine; so that a plugin cannot hide a call, a bare `fetch` anywhere else counts, too.
  */
 function directRequestsIn(file: SourceFile): string[] {
   const tokens = tokenize(file.text);
@@ -246,11 +247,9 @@ function directRequestsIn(file: SourceFile): string[] {
     if (before?.text === ".") {
       const owner = tokens[index - 2];
       if (owner?.kind === "word" && GLOBAL_OBJECTS.has(owner.text)) found.add(`${owner.text}.fetch`);
-    } else if (tokens[index + 1]?.text === "(" && !["function", "get", "set", "async"].includes(before?.text ?? "")) {
-      // A bare call; a declaration or a method signature such as `fetch(): number` has `:` or `{` after the parenthesis.
-      const close = tokens.findIndex((t, i) => i > index + 1 && t.text === ")");
-      const after = tokens[close + 1]?.text;
-      if (after !== ":" && after !== "{") found.add("fetch");
+    } else if (tokens[index + 1]?.text !== ":" && !["function", "get", "set"].includes(before?.text ?? "")) {
+      // Any other use of the bare name: a call, a reference, a destructuring. Only an object key is fine.
+      found.add("fetch");
     }
   });
   return [...found];
