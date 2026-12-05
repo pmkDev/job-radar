@@ -20,20 +20,30 @@ npm run fetch -- https://jobs.ashbyhq.com/Ashby/d46e79d4-43fd-477f-aa06-25b60471
 
 ```json
 {
-  "title": "Strategy & Operations, Customer Success",
+  "id": "ashby:d46e79d4-43fd-477f-aa06-25b604715223",
+  "source": "ashby",
   "company": "Ashby",
-  "location": "Remote - US",
-  "descriptionText": "ROLE OVERVIEW\n\nIn this Strategy and Operations, Customer Suc…",
-  "compensation": {
-    "summary": "$168,500 – $221,875 • Offers Equity • Multiple Ranges"
-  },
-  "postingUrl": "https://jobs.ashbyhq.com/Ashby/d46e79d4-43fd-477f-aa06-25b604715223",
-  "applyUrl": "https://jobs.ashbyhq.com/Ashby/d46e79d4-43fd-477f-aa06-25b604715223/application",
-  "source": "ashby"
+  "title": "Strategy & Operations, Customer Success",
+  "department": "Sales",
+  "team": "Revenue Operations",
+  "employmentType": "FullTime",
+  "locations": [
+    "Remote - US",
+    "Remote - Canada"
+  ],
+  "workModel": "remote",
+  "remote": true,
+  "postedOn": "2026-11-02",
+  "url": "https://jobs.ashbyhq.com/Ashby/d46e79d4-43fd-477f-aa06-25b604715223",
+  "compensation": "$168,500 – $221,875 • Offers Equity • Multiple Ranges",
+  "board": "Ashby",
+  "descriptionText": "ROLE OVERVIEW\n\nIn this Strategy and Operations, Customer Suc…"
 }
 ```
 
-(The description is shortened here.) On failure the CLI prints one line such as `POSTING_NOT_FOUND: …` to stderr and exits with code 1; wrong usage exits with code 2. The same function is available as a library from the `@job-radar/sources` workspace package: `resolvePosting(url, { fetch, maxBytes, timeoutMs })` returns the posting or throws a `JobRadarError` (exported by `@job-radar/core`) with a `code`.
+(The description is shortened here.) `id` is `<source>:<native id>`, `locations` is a list with the main location first, `workModel` is `remote`, `hybrid`, `on-site` or `unknown`, and `url` is the original posting URL, unchanged. Fields the source does not provide (department, team, employment type, posting date, compensation) are left out. This format replaces the earlier one with a single `location` and separate `postingUrl`/`applyUrl` fields.
+
+On failure the CLI prints one line such as `POSTING_NOT_FOUND: …` to stderr and exits with code 1; wrong usage exits with code 2. The same function is available as a library from the `@job-radar/sources` workspace package: `resolvePosting(url, { transport })` returns the full posting or throws a `JobRadarError` (exported by `@job-radar/core`) with a `code`. `transport` is optional; the default is `fetchTransport()` from `@job-radar/core`, which takes `{ fetch, maxBytes, timeoutMs }` (defaults: the global `fetch`, 10 MB, 15 s).
 
 See the [roadmap](ROADMAP.md) for what works today and what comes next.
 
@@ -41,7 +51,7 @@ See the [roadmap](ROADMAP.md) for what works today and what comes next.
 
 The MCP server lets an assistant load a posting from its URL. It runs locally and talks over stdio only; there is no HTTP mode yet. It has two tools:
 
-- `load_posting(url)`: the normalized posting, as in the example above.
+- `load_posting(url)`: the full posting in the format of the example above.
 - `split_posting(url)`: the posting without its description text, plus the description cut into sections by their headings. Each section has a `heading`, a `kind` hint (`must-have`, `nice-to-have`, `requirements`, `responsibilities`, `benefits`, `about-company` or `other`) guessed from the heading alone, and its `text`. The split uses fixed rules, no language model.
 
 Both results carry a notice that the posting text is untrusted data written by a third party. Errors come back as an error result with the same one-line `CODE: message` format as the CLI.
@@ -83,7 +93,7 @@ To check the server against the live API without Claude Desktop, run `npm run sm
 ## More
 
 - [`examples/n8n/`](examples/n8n/): an n8n workflow that rates an Ashby posting against a profile and emails the result, with the three nodes the Ashby plugin replaces.
-- Layout: an npm workspace with the packages [`packages/core`](packages/core) (posting model, plugin interface, resolver, HTTP limits) and [`packages/sources`](packages/sources) (one plugin per job source), and the apps [`apps/cli`](apps/cli) and [`apps/mcp`](apps/mcp). Repository-wide tests (privacy guard, review gate) live in [`test/`](test).
+- Layout: an npm workspace with the packages [`packages/core`](packages/core) (posting model, plugin contract, runner, single-posting resolver, `fetch` transport with its timeout and size limits) and [`packages/sources`](packages/sources) (one plugin per job source), and the apps [`apps/cli`](apps/cli) and [`apps/mcp`](apps/mcp). Repository-wide tests (privacy guard, review gate) live in [`test/`](test).
 - Development: `npm run typecheck`, `npm test`, `npm run build` at the root cover every workspace; each workspace has the same three scripts (for example `npm test -w @job-radar/core`). Rules for contributions are in [`CODING_STANDARDS.md`](CODING_STANDARDS.md).
 - Every pull request is reviewed automatically on two axes (standards and spec) with the [`code-review` skill by Matt Pocock](https://github.com/mattpocock/skills) (MIT); the policy is in [`REVIEW.md`](REVIEW.md).
 

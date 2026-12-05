@@ -1,12 +1,13 @@
 import { realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { JobRadarError } from "@job-radar/core";
+import { JobRadarError, type Transport } from "@job-radar/core";
 import { resolvePosting } from "@job-radar/sources";
 
 export interface CliIo {
   stdout: (text: string) => void;
   stderr: (text: string) => void;
-  fetch?: typeof fetch;
+  /** Replaces the default fetch transport, so tests run without a network. */
+  transport?: Transport;
 }
 
 const USAGE = "usage: job-radar <posting-url>\n";
@@ -19,7 +20,7 @@ export async function runCli(args: readonly string[], io: CliIo): Promise<number
     return 2;
   }
   try {
-    const posting = await resolvePosting(url, io.fetch ? { fetch: io.fetch } : {});
+    const posting = await resolvePosting(url, io.transport ? { transport: io.transport } : {});
     io.stdout(`${JSON.stringify(posting, null, 2)}\n`);
     return 0;
   } catch (error) {

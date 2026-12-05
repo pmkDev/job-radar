@@ -1,23 +1,31 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { JobRadarError, SECTION_KINDS, splitSections } from "@job-radar/core";
+import { JobRadarError, SECTION_KINDS, splitSections, WORK_MODELS, type Transport } from "@job-radar/core";
 import { resolvePosting } from "@job-radar/sources";
 import { UNTRUSTED_TEXT_NOTICE } from "./notice.js";
 
 export interface ServerOptions {
-  /** Replaces the global `fetch`, so tests can run without a network. */
-  fetch?: typeof fetch;
+  /** Replaces the default fetch transport, so tests run without a network. */
+  transport?: Transport;
 }
 
 const postingShape = z.object({
-  title: z.string(),
-  company: z.string(),
-  location: z.string(),
-  descriptionText: z.string(),
-  compensation: z.object({ summary: z.string() }).optional(),
-  postingUrl: z.string(),
-  applyUrl: z.string(),
+  id: z.string().describe("<source>:<native id>"),
   source: z.string(),
+  company: z.string(),
+  title: z.string(),
+  department: z.string().optional(),
+  team: z.string().optional(),
+  employmentType: z.string().optional(),
+  locations: z.array(z.string()),
+  workModel: z.enum(WORK_MODELS),
+  remote: z.boolean(),
+  postedOn: z.string().optional().describe("YYYY-MM-DD"),
+  url: z.string().describe("The original posting URL"),
+  compensation: z.string().optional(),
+  board: z.string().optional(),
+  changeStamp: z.string().optional(),
+  descriptionText: z.string(),
 });
 
 const sectionShape = z.object({
@@ -49,14 +57,15 @@ async function toResult(load: () => Promise<Record<string, unknown>>): Promise<T
 /** An MCP server that gives an assistant read access to job postings by URL. */
 export function createJobRadarServer(options: ServerOptions = {}): McpServer {
   const server = new McpServer({ name: "job-radar", version: "0.0.0" });
-  const load = (url: string) => resolvePosting(url, options.fetch ? { fetch: options.fetch } : {});
+  const load = (url: string) => resolvePosting(url, options.transport ? { transport: options.transport } : {});
 
   server.registerTool(
     "load_posting",
     {
       description:
         "Loads a job posting from its URL (Ashby postings today) and returns it in one normalized " +
-        `format: title, company, location, description text, salary band if published, links. ${UNTRUSTED_TEXT_NOTICE}`,
+        `format: id, title, company, department, locations, work model, posting date, original URL, salary if ` +
+        `published and the full description text. ${UNTRUSTED_TEXT_NOTICE}`,
       inputSchema: urlInput,
       outputSchema: { notice: z.string(), posting: postingShape },
       annotations: READ_ONLY,

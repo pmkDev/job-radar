@@ -6,7 +6,8 @@ Only what is implemented and covered by tests is listed under Done.
 
 - Repository with CI (typecheck, tests, build), secret scanning and an automated two-axis review gate for pull requests.
 - Ashby plugin: loads a posting by its URL from Ashby's public job-board API, including the salary band when published.
-- Normalized posting format and plugin interface (first version), resolver and library entry point.
+- Plugin contract with pure plugins (they build requests and parse responses, no I/O), a runner that sends every request through an injected transport (pagination with a hard page limit, fallback URLs, a status per source) and a `fetch` transport with timeout and size limits. Ashby is the first plugin on it.
+- Posting format with readable fields, a list of locations and ids `<source>:<native id>`; single-posting resolver and library entry point.
 - CLI that prints the posting as JSON, with clear error codes for unsupported URLs, unknown companies, closed postings, network failures and timeouts, oversized and unexpected responses.
 - Privacy guard: tests fail if examples or fixtures contain email addresses, n8n credentials or account identifiers.
 - Sanitized example n8n workflow that rates a posting against a profile.
@@ -18,7 +19,7 @@ Only what is implemented and covered by tests is listed under Done.
 
 ## Next
 
-- Settle the posting format and the plugin interface (structured salary fields, multiple locations).
+- More sources, a cache with revalidation and cross-source de-duplication in the runner (see `docs/spec/monorepo-multi-source-radar.md`).
 - Company research from public sources with citations (funding, team size, culture).
 - Cheat sheet generated from the posting, the research and a local profile.
 - MCP tool for company research, once the research exists.

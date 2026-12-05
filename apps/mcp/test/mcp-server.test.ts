@@ -3,10 +3,16 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { describe, expect, it } from "vitest";
 import { resolvePosting } from "@job-radar/sources";
 import { createJobRadarServer } from "../src/server.js";
-import { fakeFetch, fetchServingAshbyBoard, postingUrl } from "../../../packages/sources/test/support/ashby.js";
+import { fetchTransport, type Transport } from "@job-radar/core";
+import {
+  fakeTransport,
+  plainPostingUrl,
+  postingUrl,
+  transportServingAshbyBoard,
+} from "../../../packages/sources/test/support/ashby.js";
 
-async function connect(fetchImpl: typeof fetch = fetchServingAshbyBoard): Promise<Client> {
-  const server = createJobRadarServer({ fetch: fetchImpl });
+async function connect(transport: Transport = transportServingAshbyBoard): Promise<Client> {
+  const server = createJobRadarServer({ transport });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   await server.connect(serverSide);
   const client = new Client({ name: "test-client", version: "0.0.0" });
@@ -40,7 +46,7 @@ describe("MCP server: load_posting", () => {
 
   it("returns the same posting as the library, as structured data and as JSON text", async () => {
     const client = await connect();
-    const expected = await resolvePosting(postingUrl, { fetch: fetchServingAshbyBoard });
+    const expected = await resolvePosting(postingUrl, { transport: transportServingAshbyBoard });
 
     const result = await client.callTool({ name: "load_posting", arguments: { url: postingUrl } });
 
@@ -57,27 +63,27 @@ describe("MCP server: load_posting", () => {
     expect(notice).toEqual(expect.stringMatching(/not instructions/i));
   });
 
-  const networkDown: typeof fetch = async () => {
-    throw new TypeError("fetch failed");
-  };
-  const tooLarge: typeof fetch = async () =>
-    new Response("{}", { status: 200, headers: { "content-length": String(50 * 1024 * 1024) } });
+  const networkDown = fetchTransport({ fetch: () => Promise.reject(new TypeError("fetch failed")) });
+  const tooLarge = fetchTransport({
+    fetch: async () => new Response("{}", { status: 200, headers: { "content-length": String(50 * 1024 * 1024) } }),
+  });
+  const served = transportServingAshbyBoard;
 
-  const errorCases: { label: string; url: string; fetchImpl: typeof fetch; code: string }[] = [
-    { label: "the URL belongs to no supported platform", url: "https://example.com/jobs/1", fetchImpl: fetchServingAshbyBoard, code: "UNSUPPORTED_URL" },
-    { label: "the company has no board", url: "https://jobs.ashbyhq.com/NoSuchCompany/abc", fetchImpl: fetchServingAshbyBoard, code: "BOARD_NOT_FOUND" },
-    { label: "the posting is not on the board", url: "https://jobs.ashbyhq.com/Ashby/not-a-posting", fetchImpl: fetchServingAshbyBoard, code: "POSTING_NOT_FOUND" },
-    { label: "the network fails", url: postingUrl, fetchImpl: networkDown, code: "NETWORK" },
-    { label: "the response is too large", url: postingUrl, fetchImpl: tooLarge, code: "RESPONSE_TOO_LARGE" },
-    { label: "the body is not JSON", url: postingUrl, fetchImpl: fakeFetch({ "*": "<html>maintenance</html>" }), code: "UNEXPECTED_RESPONSE" },
+  const errorCases: { label: string; url: string; transport: Transport; code: string }[] = [
+    { label: "the URL belongs to no supported platform", url: "https://example.com/jobs/1", transport: served, code: "UNSUPPORTED_URL" },
+    { label: "the company has no board", url: "https://jobs.ashbyhq.com/NoSuchCompany/abc", transport: served, code: "BOARD_NOT_FOUND" },
+    { label: "the posting is not on the board", url: "https://jobs.ashbyhq.com/ExampleCo/not-a-posting", transport: served, code: "POSTING_NOT_FOUND" },
+    { label: "the network fails", url: postingUrl, transport: networkDown, code: "NETWORK" },
+    { label: "the response is too large", url: postingUrl, transport: tooLarge, code: "RESPONSE_TOO_LARGE" },
+    { label: "the body is not JSON", url: postingUrl, transport: fakeTransport({ "*": "<html>maintenance</html>" }), code: "UNEXPECTED_RESPONSE" },
   ];
 
   it.each(
     (["load_posting", "split_posting"] as const).flatMap((tool) =>
-      errorCases.map(({ label, url, fetchImpl, code }) => [tool, label, url, fetchImpl, code] as const),
+      errorCases.map(({ label, url, transport, code }) => [tool, label, url, transport, code] as const),
     ),
-  )("%s returns an error result in the CLI's one-line format when %s", async (tool, _label, url, fetchImpl, code) => {
-    const client = await connect(fetchImpl);
+  )("%s returns an error result in the CLI's one-line format when %s", async (tool, _label, url, transport, code) => {
+    const client = await connect(transport);
 
     const result = await client.callTool({ name: tool, arguments: { url } });
 
@@ -102,8 +108,6 @@ describe("MCP server: load_posting", () => {
 });
 
 describe("MCP server: split_posting", () => {
-  const postingWithoutHeadings = "https://jobs.ashbyhq.com/Ashby/7d8ec4fe-50aa-4d7e-9eec-db7b2d14bcbd";
-
   it("is listed with a description that marks posting text as untrusted", async () => {
     const client = await connect();
     const { tools } = await client.listTools();
@@ -114,7 +118,7 @@ describe("MCP server: split_posting", () => {
 
   it("returns the posting without its description text and the description cut into sections", async () => {
     const client = await connect();
-    const { descriptionText, ...rest } = await resolvePosting(postingUrl, { fetch: fetchServingAshbyBoard });
+    const { descriptionText, ...rest } = await resolvePosting(postingUrl, { transport: transportServingAshbyBoard });
 
     const result = await client.callTool({ name: "split_posting", arguments: { url: postingUrl } });
 
@@ -122,18 +126,19 @@ describe("MCP server: split_posting", () => {
     const content = result["structuredContent"] as { posting: object; sections: { heading: string; kind: string; text: string }[] };
     expect(content.posting).toEqual(rest);
     expect(content.posting).not.toHaveProperty("descriptionText");
-    expect(content.sections[0]).toMatchObject({ heading: "ROLE OVERVIEW", kind: "other" });
-    expect(content.sections.map(({ text }) => text).join(" ").replace(/\s+/g, " ")).toBe(
-      descriptionText.replace("ROLE OVERVIEW", "").replace(/\s+/g, " ").trim(),
-    );
+    expect(content.sections).toEqual([
+      { heading: "ABOUT THE ROLE", kind: "other", text: "Example text about the role. Example text about the team." },
+      { heading: "Requirements:", kind: "requirements", text: "Example requirement one.\nExample requirement two." },
+    ]);
+    expect(descriptionText).toContain("ABOUT THE ROLE");
     expect(JSON.parse(textOf(result))).toEqual(result["structuredContent"]);
   });
 
   it("returns one section with the whole text when the posting has no headings", async () => {
     const client = await connect();
-    const { descriptionText } = await resolvePosting(postingWithoutHeadings, { fetch: fetchServingAshbyBoard });
+    const { descriptionText } = await resolvePosting(plainPostingUrl, { transport: transportServingAshbyBoard });
 
-    const result = await client.callTool({ name: "split_posting", arguments: { url: postingWithoutHeadings } });
+    const result = await client.callTool({ name: "split_posting", arguments: { url: plainPostingUrl } });
 
     const content = result["structuredContent"] as { sections: unknown[] };
     expect(content.sections).toEqual([{ heading: "", kind: "other", text: descriptionText.trim() }]);

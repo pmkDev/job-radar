@@ -62,12 +62,12 @@ try {
       continue;
     }
     const content = result["structuredContent"] as {
-      posting: { title: string; company: string; location: string; descriptionText?: string; compensation?: { summary: string } };
+      posting: { id: string; title: string; company: string; locations: string[]; descriptionText?: string; compensation?: string };
       sections?: { heading: string; kind: string; text: string }[];
     };
     const { posting, sections } = content;
-    process.stdout.write(`${posting.title} | ${posting.company} | ${posting.location}\n`);
-    if (posting.compensation) process.stdout.write(`salary: ${posting.compensation.summary}\n`);
+    process.stdout.write(`${posting.id} | ${posting.title} | ${posting.company} | ${posting.locations.join("; ")}\n`);
+    if (posting.compensation) process.stdout.write(`salary: ${posting.compensation}\n`);
     if (posting.descriptionText !== undefined) process.stdout.write(`description: ${posting.descriptionText.length} chars\n`);
     for (const { heading, kind, text } of sections ?? []) {
       process.stdout.write(`  ${kind.padEnd(16)} ${String(text.length).padStart(5)} chars  ${heading || "(before the first heading)"}\n`);

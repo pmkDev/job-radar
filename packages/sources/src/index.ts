@@ -1,13 +1,15 @@
-import { resolveWith, type JobPosting, type ResolveOptions, type SourcePlugin } from "@job-radar/core";
+import { fetchTransport, resolveWith, type JobPosting, type SourcePlugin, type Transport } from "@job-radar/core";
 import { ashbyPlugin } from "./ashby/index.js";
 
-/** Plugins in the order the resolver asks them. */
+/** Every plugin, in the order the resolver asks them. */
 export const defaultPlugins: readonly SourcePlugin[] = [ashbyPlugin];
 
-/** Resolves a posting URL with the default plugins. */
-export function resolvePosting(
-  url: string,
-  options: Omit<ResolveOptions, "plugins"> = {},
-): Promise<JobPosting> {
-  return resolveWith(url, { ...options, plugins: defaultPlugins });
+export interface ResolvePostingOptions {
+  /** Defaults to a `fetch` transport with the default timeout and size limit. */
+  transport?: Transport;
+}
+
+/** Resolves a posting URL with the default plugins and returns the full posting. */
+export function resolvePosting(url: string, options: ResolvePostingOptions = {}): Promise<JobPosting> {
+  return resolveWith(url, { plugins: defaultPlugins, transport: options.transport ?? fetchTransport() });
 }
