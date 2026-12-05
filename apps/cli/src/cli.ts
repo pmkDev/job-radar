@@ -1,6 +1,7 @@
 import { realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { JobRadarError, resolvePosting } from "./index.js";
+import { JobRadarError } from "@job-radar/core";
+import { resolvePosting } from "@job-radar/sources";
 
 export interface CliIo {
   stdout: (text: string) => void;

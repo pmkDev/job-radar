@@ -1,7 +1,4 @@
-import { JobRadarError } from "../../core/errors.js";
-import { getJson } from "../../core/http.js";
-import type { FetchContext, SourcePlugin } from "../../core/plugin.js";
-import type { JobPosting } from "../../core/posting.js";
+import { getJson, JobRadarError, type FetchContext, type JobPosting, type SourcePlugin } from "@job-radar/core";
 
 const SOURCE = "ashby";
 const POSTING_HOST = "jobs.ashbyhq.com";

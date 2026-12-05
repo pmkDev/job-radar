@@ -1,0 +1,21 @@
+{
+  "name": "@job-radar/cli",
+  "version": "0.0.0",
+  "private": true,
+  "description": "job-radar command line: prints a posting as JSON.",
+  "license": "MIT",
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "vitest run --passWithNoTests",
+    "build": "tsc --build tsconfig.build.json",
+    "fetch": "node --conditions=job-radar-source --import tsx src/cli.ts"
+  },
+  "dependencies": {
+    "@job-radar/core": "0.0.0",
+    "@job-radar/sources": "0.0.0"
+  }
+}

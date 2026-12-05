@@ -8,7 +8,12 @@ import { scanForPrivacyIssues } from "./support/privacy-guard.js";
 const root = fileURLToPath(new URL("..", import.meta.url));
 
 /** Everything published as sample data: examples, test fixtures and the example profile. */
-const PUBLIC_SAMPLE_PATHS = ["examples", "test/fixtures", "profile.example.json"];
+const PUBLIC_SAMPLE_PATHS = [
+  "examples",
+  "packages/core/test/fixtures",
+  "packages/sources/test/fixtures",
+  "profile.example.json",
+];
 
 function git(...args: string[]): void {
   execFileSync("git", args, { cwd: root, stdio: "ignore" });

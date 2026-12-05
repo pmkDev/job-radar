@@ -8,31 +8,25 @@
   "engines": {
     "node": ">=22"
   },
+  "workspaces": [
+    "packages/core",
+    "packages/sources",
+    "apps/cli",
+    "apps/mcp"
+  ],
   "scripts": {
-    "fetch": "tsx src/cli.ts",
-    "typecheck": "tsc --noEmit",
+    "fetch": "node --conditions=job-radar-source --import tsx apps/cli/src/cli.ts",
+    "typecheck": "tsc && npm run typecheck --workspaces",
     "test": "vitest run --passWithNoTests",
-    "build": "tsc -p tsconfig.build.json",
-    "mcp": "tsx src/mcp.ts",
-    "split:local": "tsx scripts/split-local.ts",
-    "smoke:mcp": "tsx scripts/smoke-mcp.ts"
+    "build": "tsc --build tsconfig.build.json",
+    "mcp": "node --conditions=job-radar-source --import tsx apps/mcp/src/mcp.ts",
+    "split:local": "node --conditions=job-radar-source --import tsx scripts/split-local.ts",
+    "smoke:mcp": "node --conditions=job-radar-source --import tsx apps/mcp/scripts/smoke-mcp.ts"
   },
   "devDependencies": {
     "@types/node": "22.20.7",
     "tsx": "4.23.15",
     "typescript": "7.0.2",
     "vitest": "5.1.2"
-  },
-  "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
-    }
-  },
-  "dependencies": {
-    "@modelcontextprotocol/sdk": "1.32.2",
-    "zod": "4.6.7"
   }
 }

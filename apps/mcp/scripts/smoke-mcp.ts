@@ -15,7 +15,8 @@ if (!url || process.argv.length > 3) {
 const root = fileURLToPath(new URL("..", import.meta.url));
 const transport = new StdioClientTransport({
   command: process.execPath,
-  args: ["--import", "tsx", "src/mcp.ts"],
+  // Resolve the workspace packages to their TypeScript sources, as `npm run mcp` does.
+  args: ["--conditions=job-radar-source", "--import", "tsx", "src/mcp.ts"],
   cwd: root,
   stderr: "inherit",
 });
