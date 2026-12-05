@@ -1,8 +1,0 @@
-{
-  "extends": "../../tsconfig.base.json",
-  "compilerOptions": {
-    "noEmit": true,
-    "customConditions": ["job-radar-source"]
-  },
-  "include": ["src", "test", "vitest.config.ts"]
-}
