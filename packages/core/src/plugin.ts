@@ -25,6 +25,13 @@ export interface SourceRequest {
   context?: ParseContext;
 }
 
+/** The jobs in one response. */
+export interface ParsedPage {
+  jobs: JobSummary[];
+  /** Items in the response the plugin could not read and left out; counted in the source status. */
+  dropped?: number;
+}
+
 /** What the user configured for one source. */
 export interface SourceConfig {
   companies?: readonly CompanyRef[];
@@ -76,8 +83,8 @@ export interface SourcePlugin {
 
   /** The first request per company or search term. */
   requests(config: SourceConfig): readonly SourceRequest[];
-  /** The jobs in one response. */
-  parse(body: unknown, context: ParseContext): JobSummary[];
+  /** The jobs in one response, and how many items in it the plugin could not read. */
+  parse(body: unknown, context: ParseContext): ParsedPage;
   /** The follow-up request for the next page, if there is one. `page` counts from 1. */
   next?(body: unknown, request: SourceRequest, page: number): SourceRequest | undefined;
   /** False for a job outside the configured region. */

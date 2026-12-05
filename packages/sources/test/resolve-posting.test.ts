@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { fetchTransport, JobRadarError } from "@job-radar/core";
-import { resolvePosting } from "@job-radar/sources";
+import { fetchTransport, JobRadarError, memoryCacheStore, runSources } from "@job-radar/core";
+import { defaultPlugins, resolvePosting } from "@job-radar/sources";
 import {
+  ASHBY_BOARD_API,
   ashbyBoard,
   fakeTransport,
   fetchServingAshbyBoard,
@@ -167,5 +168,20 @@ describe("resolvePosting through the fetch transport's limits", () => {
       transport: fetchTransport({ fetch: fetchServingAshbyBoard, maxBytes: 100_000 }),
     });
     expect(posting.title).toBe("Senior Example Engineer");
+  });
+});
+
+describe("resolvePosting with a cache", () => {
+  it("loads the Ashby board for its full text every time and keeps it in the cache for the radar", async () => {
+    const serving = fakeTransport({ [ASHBY_BOARD_API]: JSON.stringify(ashbyBoard()) });
+    const cache = { store: memoryCacheStore(), now: () => 0 };
+
+    await resolvePosting(postingUrl, { transport: serving, cache });
+    const posting = await resolvePosting(postingUrl, { transport: serving, cache });
+    const radar = await runSources(defaultPlugins, { ashby: { companies: [{ slug: "ExampleCo" }] } }, serving, { cache });
+
+    expect(posting.descriptionText).toContain("Example text about the role.");
+    expect(serving.requests).toHaveLength(2);
+    expect(radar.sources[0]).toMatchObject({ state: "ok", jobs: 2, requests: 0, pages: { cache: 1 } });
   });
 });

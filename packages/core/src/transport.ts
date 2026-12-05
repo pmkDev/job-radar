@@ -3,11 +3,22 @@ import { JobRadarError } from "./errors.js";
 export const DEFAULT_MAX_BYTES = 10 * 1024 * 1024;
 export const DEFAULT_TIMEOUT_MS = 15_000;
 
+/** What the runner knows about a cached response, so that the source can answer "unchanged". */
+export interface Validators {
+  etag?: string;
+  lastModified?: string;
+}
+
 export interface TransportRequest {
   url: string;
   method: "GET" | "POST";
   headers: Readonly<Record<string, string>>;
   body?: string;
+  /**
+   * Present when the runner revalidates a cached response. The transport makes the request
+   * conditional its own way; a 304 answer means the cached response is still current.
+   */
+  validators?: Validators;
 }
 
 export interface TransportResponse {
@@ -26,11 +37,22 @@ export interface TransportResponse {
  */
 export type Transport = (request: TransportRequest) => Promise<TransportResponse>;
 
+/**
+ * How a revalidation is sent. `browser-cache`: no `If-*` headers (they would trigger CORS
+ * preflights); the request asks the browser to revalidate its own HTTP cache (`cache: "no-cache"`)
+ * and gets 200 either way. `headers`: `If-None-Match`/`If-Modified-Since` together with
+ * `Cache-Control: max-age=0` (without it, `fetch` adds `no-cache`, and Express-based servers then
+ * never answer 304); the source may answer 304.
+ */
+export type Revalidation = "browser-cache" | "headers";
+
 export interface FetchTransportOptions {
   /** Defaults to the global `fetch`. */
   fetch?: typeof fetch;
   maxBytes?: number;
   timeoutMs?: number;
+  /** Defaults to `browser-cache`; the Node transport of `@job-radar/core/node` uses `headers`. */
+  revalidation?: Revalidation;
 }
 
 function tooLarge(maxBytes: number): JobRadarError {
@@ -66,16 +88,32 @@ function networkError(error: unknown, host: string, timeoutMs: number): JobRadar
   return new JobRadarError("NETWORK", `Could not reach ${host}: ${String(error)}`);
 }
 
+/** The request headers and cache mode that make `request` conditional the way `revalidation` says. */
+function conditional(
+  request: TransportRequest,
+  revalidation: Revalidation,
+): { headers: Record<string, string>; cache?: "no-cache" } {
+  const headers = { ...request.headers };
+  const { validators } = request;
+  if (!validators) return { headers };
+  if (revalidation === "browser-cache") return { headers, cache: "no-cache" };
+  if (validators.etag) headers["if-none-match"] = validators.etag;
+  if (validators.lastModified) headers["if-modified-since"] = validators.lastModified;
+  if (validators.etag || validators.lastModified) headers["cache-control"] = "max-age=0";
+  return { headers };
+}
+
 /** A transport over `fetch`, for browsers and Node, with a timeout and a size limit per request. */
 export function fetchTransport(options: FetchTransportOptions = {}): Transport {
   const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const revalidation = options.revalidation ?? "browser-cache";
   return async (request) => {
     const doFetch = options.fetch ?? globalThis.fetch;
     try {
       const response = await doFetch(request.url, {
         method: request.method,
-        headers: request.headers,
+        ...conditional(request, revalidation),
         ...(request.body === undefined ? {} : { body: request.body }),
         signal: AbortSignal.timeout(timeoutMs),
       });

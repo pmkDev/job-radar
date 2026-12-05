@@ -7,8 +7,9 @@ const company = { slug: "ExampleCo" };
 
 describe("Ashby plugin: parse", () => {
   it("turns every listed job of a board into a job summary", () => {
-    const jobs = ashbyPlugin.parse(ashbyBoard(), { company });
+    const { jobs, dropped } = ashbyPlugin.parse(ashbyBoard(), { company });
 
+    expect(dropped).toBe(0);
     expect(jobs).toEqual([
       {
         id: "ashby:11111111-1111-4111-8111-111111111111",
@@ -45,24 +46,25 @@ describe("Ashby plugin: parse", () => {
   });
 
   it("names the company by its configured name when there is one", () => {
-    const [job] = ashbyPlugin.parse(ashbyBoard(), { company: { slug: "ExampleCo", name: "Example Company" } });
+    const [job] = ashbyPlugin.parse(ashbyBoard(), { company: { slug: "ExampleCo", name: "Example Company" } }).jobs;
     expect(job).toMatchObject({ company: "Example Company", board: "ExampleCo" });
   });
 
   it("reads an on-site job as on-site and not remote", () => {
     const board = ashbyBoard();
-    const [job] = ashbyPlugin.parse(
-      { ...board, jobs: [{ ...board.jobs[2], isListed: true }] },
-      { company },
-    );
+    const [job] = ashbyPlugin.parse({ ...board, jobs: [{ ...board.jobs[2], isListed: true }] }, { company }).jobs;
     expect(job).toMatchObject({ workModel: "on-site", remote: false });
   });
 
-  it("leaves out a job it cannot read and keeps the rest of the board", () => {
+  it("leaves out the jobs it cannot read, counts them and keeps the rest of the board", () => {
     const board = ashbyBoard();
     const { title: _dropped, ...withoutTitle } = board.jobs[0];
-    const jobs = ashbyPlugin.parse({ ...board, jobs: [withoutTitle, board.jobs[1], "not a job"] }, { company });
+    const { jobs, dropped } = ashbyPlugin.parse(
+      { ...board, jobs: [withoutTitle, board.jobs[1], "not a job", board.jobs[2]] },
+      { company },
+    );
     expect(jobs.map((job) => job.title)).toEqual(["Example Support Specialist"]);
+    expect(dropped).toBe(2);
   });
 
   it.each([
@@ -83,7 +85,7 @@ describe("Ashby plugin: parse", () => {
 
 describe("Ashby plugin: parseDescription", () => {
   it("finds a job's full text in the board listing", () => {
-    const [, job] = ashbyPlugin.parse(ashbyBoard(), { company });
+    const [, job] = ashbyPlugin.parse(ashbyBoard(), { company }).jobs;
     if (!job) throw new Error("fixture has no second job");
     expect(ashbyPlugin.parseDescription?.(ashbyBoard(), job)).toBe(
       "Example text without headings. Example text that continues the paragraph.",
@@ -91,7 +93,7 @@ describe("Ashby plugin: parseDescription", () => {
   });
 
   it("returns undefined when the job is no longer on the board", () => {
-    const [job] = ashbyPlugin.parse(ashbyBoard(), { company });
+    const [job] = ashbyPlugin.parse(ashbyBoard(), { company }).jobs;
     if (!job) throw new Error("fixture has no job");
     expect(ashbyPlugin.parseDescription?.({ apiVersion: "1", jobs: [] }, job)).toBeUndefined();
   });

@@ -44,9 +44,11 @@ function examplePlugin(overrides: Partial<SourcePlugin> = {}): SourcePlugin {
     parse(body, context) {
       const titles = (body as { titles: string[] }).titles;
       const slug = context.company?.slug ?? "";
-      return titles.map((title) =>
-        jobSummary({ source: "example", nativeId: `${slug}-${title}`, company: slug, title, url: `https://example.test/${slug}/${title}` }),
-      );
+      return {
+        jobs: titles.map((title) =>
+          jobSummary({ source: "example", nativeId: `${slug}-${title}`, company: slug, title, url: `https://example.test/${slug}/${title}` }),
+        ),
+      };
     },
     next(body, request: SourceRequest, page) {
       if (!(body as { more: boolean }).more) return undefined;
@@ -75,7 +77,18 @@ describe("runSources", () => {
     expect(titlesOf(result.jobs)).toEqual(["a1", "a2", "b1"]);
     expect(result.jobs[0]).toMatchObject({ id: "example:alpha-a1", source: "example", company: "alpha" });
     expect(result.sources).toEqual([
-      { source: "example", label: "Example", kind: "board", state: "ok", jobs: 3, requests: 2, errors: [] },
+      {
+        source: "example",
+        label: "Example",
+        kind: "board",
+        state: "ok",
+        jobs: 3,
+        requests: 2,
+        pages: { cache: 0, unchanged: 0, loaded: 2, old: 0 },
+        bytes: 65,
+        dropped: 0,
+        errors: [],
+      },
     ]);
   });
 
@@ -239,7 +252,9 @@ describe("runSources", () => {
       requests: () => [
         { url: "https://example.test/feed", method: "POST", headers: { accept: "application/xml" }, body: "q=1", label: "feed" },
       ],
-      parse: (body) => [jobSummary({ source: "example", nativeId: "1", company: "x", title: String(body), url: "https://example.test/1" })],
+      parse: (body) => ({
+        jobs: [jobSummary({ source: "example", nativeId: "1", company: "x", title: String(body), url: "https://example.test/1" })],
+      }),
     });
     const { transport, requests } = fakeTransport({ "https://example.test/feed": ok("<jobs/>") });
 
