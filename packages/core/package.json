@@ -2,7 +2,7 @@
   "name": "@job-radar/core",
   "version": "0.0.0",
   "private": true,
-  "description": "Posting model, plugin contract, resolver and HTTP limits of job-radar.",
+  "description": "Posting model, plugin contract, runner, resolver and transport of job-radar.",
   "license": "MIT",
   "type": "module",
   "exports": {

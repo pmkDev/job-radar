@@ -1,15 +1,97 @@
-import type { JobPosting } from "./posting.js";
+import type { JobSummary } from "./posting.js";
 
-/** What the caller hands a plugin, so plugins never reach for globals. */
-export interface FetchContext {
-  fetch: typeof fetch;
-  maxBytes: number;
-  timeoutMs: number;
+/** A company on a board system, as the user configures it. */
+export interface CompanyRef {
+  slug: string;
+  /** Display name; the slug is shown when it is missing. */
+  name?: string;
 }
 
-/** One job platform: recognizes its posting URLs and loads a posting from them. */
+/** What a plugin needs to turn one response into jobs, carried along with its request. */
+export interface ParseContext {
+  company?: CompanyRef;
+}
+
+/** A request a plugin asks the runner to send. */
+export interface SourceRequest {
+  url: string;
+  method?: "GET" | "POST";
+  headers?: Readonly<Record<string, string>>;
+  body?: string;
+  /** Tried in order when the previous URL answers 404 (for example a second regional host). */
+  fallbacks?: readonly string[];
+  /** Names the request in statuses and errors, for example the company slug. */
+  label?: string;
+  context?: ParseContext;
+}
+
+/** What the user configured for one source. */
+export interface SourceConfig {
+  companies?: readonly CompanyRef[];
+  searchTerms?: readonly string[];
+  /** Credential values by credential id. Used in request headers only. */
+  credentials?: Readonly<Record<string, string>>;
+}
+
+/** A key or token a source needs or accepts. */
+export interface CredentialSpec {
+  id: string;
+  label: string;
+  /** The environment variable the CLI and MCP server read it from. */
+  envVar: string;
+  required: boolean;
+  /** Where to get it. */
+  howToGetUrl: string;
+  hint: string;
+}
+
+export interface SourceTerms {
+  url: string;
+  /** Present where the source asks to be named and linked. */
+  attribution?: { text: string; url: string };
+}
+
+/** The company and native posting id a posting URL points to. */
+export interface PostingRef {
+  company: CompanyRef;
+  nativeId: string;
+}
+
+/**
+ * One job source. A plugin is pure: it builds requests and parses responses, and the runner sends
+ * the requests. A response body reaches the plugin as parsed JSON for format `json` and as text for
+ * format `xml`. Parse functions throw a `JobRadarError` with code `UNEXPECTED_RESPONSE` for a
+ * response they cannot read.
+ */
 export interface SourcePlugin {
-  name: string;
-  canHandle(url: URL): boolean;
-  fetchPosting(url: URL, context: FetchContext): Promise<JobPosting>;
+  id: string;
+  label: string;
+  kind: "board" | "aggregator";
+  /** The source's home page. */
+  site: string;
+  format: "json" | "xml";
+  official: boolean;
+  terms: SourceTerms;
+  credentials: readonly CredentialSpec[];
+
+  /** The first request per company or search term. */
+  requests(config: SourceConfig): readonly SourceRequest[];
+  /** The jobs in one response. */
+  parse(body: unknown, context: ParseContext): JobSummary[];
+  /** The follow-up request for the next page, if there is one. `page` counts from 1. */
+  next?(body: unknown, request: SourceRequest, page: number): SourceRequest | undefined;
+  /** False for a job outside the configured region. */
+  keep?(job: JobSummary, config: SourceConfig): boolean;
+  /** Why the source cannot run with this configuration, for example a missing key. */
+  skip?(config: SourceConfig): string | undefined;
+
+  /** The request for a job's full text. Without it, the full text is in the listing response. */
+  descriptionRequest?(job: JobSummary): SourceRequest;
+  /**
+   * A job's full text from the response of `descriptionRequest`, or from the listing response that
+   * contains the job when there is no `descriptionRequest`. Undefined when the job is not in it.
+   */
+  parseDescription?(body: unknown, job: JobSummary): string | undefined;
+  /** The company and native id of one of this source's posting URLs. */
+  postingFromUrl?(url: URL): PostingRef | undefined;
 }

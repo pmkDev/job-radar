@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { runCli } from "../src/cli.js";
-import { fetchServingAshbyBoard as fetch, postingUrl } from "../../../packages/sources/test/support/ashby.js";
+import { transportServingAshbyBoard as transport, postingUrl } from "../../../packages/sources/test/support/ashby.js";
 
 async function run(args: string[]) {
   let stdout = "";
   let stderr = "";
   const exitCode = await runCli(args, {
-    fetch,
+    transport,
     stdout: (text) => (stdout += text),
     stderr: (text) => (stderr += text),
   });
@@ -19,8 +19,14 @@ describe("job-radar CLI", () => {
     expect(exitCode).toBe(0);
     expect(stderr).toBe("");
     expect(stdout.endsWith("\n")).toBe(true);
-    expect(stdout).toContain('\n  "title": "Strategy & Operations, Customer Success",\n');
-    expect(JSON.parse(stdout)).toMatchObject({ company: "Ashby", source: "ashby" });
+    expect(stdout).toContain('\n  "title": "Senior Example Engineer",\n');
+    expect(JSON.parse(stdout)).toMatchObject({
+      id: "ashby:11111111-1111-4111-8111-111111111111",
+      source: "ashby",
+      company: "ExampleCo",
+      locations: ["Example City", "Remote - Example Country"],
+      url: postingUrl,
+    });
   });
 
   it("prints the error code and message on stderr and exits 1 for an unsupported URL", async () => {
@@ -44,6 +50,6 @@ describe("job-radar CLI", () => {
     const { exitCode, stdout, stderr } = await run(["https://jobs.ashbyhq.com/NoSuchCompany/abc"]);
     expect(exitCode).toBe(1);
     expect(stdout).toBe("");
-    expect(stderr).toBe('BOARD_NOT_FOUND: No Ashby job board for company "NoSuchCompany"\n');
+    expect(stderr).toBe('BOARD_NOT_FOUND: No Ashby job board for "NoSuchCompany"\n');
   });
 });
