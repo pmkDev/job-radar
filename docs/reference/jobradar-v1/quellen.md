@@ -4,7 +4,7 @@ created: 2026-12-05
 ---
 # Job-Quellen für den Jobradar: Prüfergebnisse
 
-Live geprüft am 2026-12-05 mit `curl` aus der Cloud-Umgebung. Zweck: Grundlage für den Umbau von `jobradar.html` (seit 2026-12-05 index.html) auf mehrere Quellen. Kontext: 2026-11-28-job-radar. Firmenliste mit Slugs: companies.json.
+Live geprüft am 2026-12-05 mit `curl` aus der Cloud-Umgebung. Zweck: Grundlage für den Umbau des Jobradar (`app/index.html`) auf mehrere Quellen. Die Firmenliste (`companies.json`) ist in dieser Referenz nicht enthalten, siehe #37.
 
 Zielformat pro Stelle (aus `compact()`): `c` Firma, `t` Titel, `d` Bereich, `tm` Team, `e` Anstellungsart, `l` Orte (Array), `w` Arbeitsmodell (Remote/Hybrid/OnSite), `r` remote (bool), `p` Datum YYYY-MM-DD, `u` URL, `m` Gehaltstext. Neu: `s` Quelle/System. Zusätzlich für das Profil-Matching sinnvoll: `x` Volltext (Plain Text), falls die Quelle ihn liefert.
 

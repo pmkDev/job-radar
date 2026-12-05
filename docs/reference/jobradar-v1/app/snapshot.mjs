@@ -28,7 +28,8 @@ if ((env.HTTPS_PROXY || env.https_proxy) && !env.NODE_USE_ENV_PROXY) {
 }
 
 const here = p => fileURLToPath(new URL(p, import.meta.url));
-const companies = JSON.parse(await readFile(here('./companies.json'), 'utf8'));
+// companies.json is optional (omitted from the repo reference, see #37): without it the company lists start empty.
+const companies = await readFile(here('./companies.json'), 'utf8').then(JSON.parse, e => { if (e.code === 'ENOENT') return []; throw e; });
 const settings = defaultSettings(SOURCES, companies);
 settings.keys.ba = env.BA_API_KEY || '';
 settings.keys.himalayas = env.HIMALAYAS_API_KEY || '';
