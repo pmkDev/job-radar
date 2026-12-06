@@ -321,3 +321,51 @@ button.mark:focus-visible {
   border-inline-start: 4px solid var(--accent);
   padding-inline-start: 12px;
 }
+
+.companies {
+  border-block-end: 1px solid var(--line);
+  padding-block: 12px;
+}
+
+.company-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.company-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding-block: 2px;
+}
+
+.company-files,
+.company-find {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 12px;
+  margin-block-start: 12px;
+}
+
+.file-button {
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.file-button input {
+  position: absolute;
+  opacity: 0;
+  inline-size: 1px;
+  block-size: 1px;
+}
+
+.file-button:focus-within {
+  outline: 2px solid var(--accent);
+}
+
+.notice {
+  color: var(--muted);
+}

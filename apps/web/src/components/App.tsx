@@ -1,5 +1,8 @@
-import { findRegion, type RegionDefinition } from "@job-radar/core";
+import { findRegion, type FindResult, type RegionDefinition } from "@job-radar/core";
+import type { CompanyEntry } from "@job-radar/sources";
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { addCompany, exportCompanies, importCompanies, removeCompany } from "../company-list.js";
+import { loadCompanies, saveCompanies } from "../company-store.js";
 import type { Messages } from "../i18n/en.js";
 import { effectiveFilters, filterJobs, filterOptions, type JobFilters } from "../job-filters.js";
 import { sortJobs, toggleSort, type SortKey } from "../job-sort.js";
@@ -8,6 +11,7 @@ import type { MarkStore } from "../marks-store.js";
 import { markOf, markPosting, NO_MARKS, refreshPostings, setAppliedOn, today, unmarkPosting, type MarkKind, type Marks } from "../marks.js";
 import type { RadarView } from "../radar.js";
 import { DEFAULT_VIEW, loadViewSettings, saveViewSettings, type KeyValueStore, type ViewSettings } from "../view-settings.js";
+import { CompanyPanel } from "./CompanyPanel.js";
 import { FilterBar } from "./FilterBar.js";
 import { JobTable } from "./JobTable.js";
 import { MarkViewBar } from "./MarkViewBar.js";
@@ -20,13 +24,21 @@ type Phase =
   | { name: "failed"; message: string; view?: RadarView };
 
 interface AppProps {
-  /** Loads what the radar shows, for the selected region (none for jobs anywhere); called on start, on every refresh and when the region changes. */
-  load: (region: RegionDefinition | undefined) => Promise<RadarView>;
+  /** Loads what the radar shows, for the selected region (none for jobs anywhere) and the user's companies; called on start, on every refresh and when the region or the companies change. */
+  load: (region: RegionDefinition | undefined, companies: readonly CompanyEntry[]) => Promise<RadarView>;
   messages: Messages;
   /** Where the filters and the sort order are kept between visits; without it they start from the defaults every time. */
   storage?: KeyValueStore | undefined;
   /** Where the marks are kept between visits. */
   markStore: MarkStore;
+  /** The companies of a user who has no list of their own yet. */
+  starterCompanies?: readonly CompanyEntry[];
+  /** Board system ids to their display names, for the company list. */
+  systems?: ReadonlyMap<string, string>;
+  /** Looks for boards by company name, slug or board URL; without it the companies cannot be searched. */
+  find?: (query: string) => Promise<FindResult>;
+  /** Offers `text` to the user as a file called `name`. */
+  saveFile?: (name: string, text: string) => void;
   /** The clock for the posting age filter and the application date; defaults to `Date.now`. */
   now?: () => number;
 }
@@ -36,7 +48,7 @@ function messageOf(error: unknown): string {
 }
 
 /** The radar: a refresh button, the status of every source, the lists of postings, the filters and the job table. */
-export function App({ load, messages, storage, markStore, now = Date.now }: AppProps) {
+export function App({ load, messages, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, now = Date.now }: AppProps) {
   const [phase, setPhase] = useState<Phase>({ name: "loading" });
   const [settings, setSettings] = useState<ViewSettings>(() => loadViewSettings(storage));
   // Changes made before the next render build on each other instead of on the same old settings.
@@ -45,6 +57,49 @@ export function App({ load, messages, storage, markStore, now = Date.now }: AppP
     latest.current = change(latest.current);
     setSettings(latest.current);
     saveViewSettings(storage, latest.current);
+  };
+
+  // The company list is the user's own once they change it; until then it is the starter list. A stored list that cannot
+  // be read is never replaced: the starter list is shown and changes are not saved.
+  const [stored] = useState(() => loadCompanies(storage));
+  const [companies, setCompanies] = useState<readonly CompanyEntry[]>(() => stored.list ?? starterCompanies);
+  const latestCompanies = useRef(companies);
+  const [companiesOpen, setCompaniesOpen] = useState(false);
+  const [companyNotice, setCompanyNotice] = useState<{ kind: "info" | "problem"; text: string } | undefined>(
+    stored.problem === undefined ? undefined : { kind: "problem", text: messages.companies.unreadable(stored.problem) },
+  );
+  const changeCompanies = (change: (current: readonly CompanyEntry[]) => readonly CompanyEntry[]) => {
+    const next = change(latestCompanies.current);
+    if (next === latestCompanies.current) return;
+    latestCompanies.current = next;
+    setCompanies(next);
+    if (stored.problem !== undefined) return;
+    try {
+      saveCompanies(storage, next);
+      setCompanyNotice(undefined);
+    } catch (error) {
+      setCompanyNotice({ kind: "problem", text: messages.companies.notSaved(messageOf(error)) });
+    }
+  };
+  const addFoundCompany = (entry: CompanyEntry) => {
+    try {
+      changeCompanies((current) => addCompany(current, entry));
+    } catch (error) {
+      setCompanyNotice({ kind: "problem", text: messageOf(error) });
+    }
+  };
+  const importFile = (text: string) => {
+    try {
+      const { list, added, skipped } = importCompanies(latestCompanies.current, text);
+      changeCompanies(() => list);
+      setCompanyNotice(
+        stored.problem === undefined
+          ? { kind: "info", text: messages.companies.imported(added, skipped) }
+          : { kind: "problem", text: messages.companies.importNotSaved(added) },
+      );
+    } catch (error) {
+      setCompanyNotice({ kind: "problem", text: messages.companies.importFailed(messageOf(error)) });
+    }
   };
 
   // The marks stay unset until they are read. Marks that cannot be read are never replaced: the list works without them.
@@ -97,14 +152,14 @@ export function App({ load, messages, storage, markStore, now = Date.now }: AppP
     const request = ++requests.current;
     const isCurrent = () => request === requests.current;
     setPhase(({ view }) => ({ name: "loading", ...(view ? { view } : {}) }));
-    load(region).then(
+    load(region, companies).then(
       (view) => isCurrent() && setPhase({ name: "ready", view }),
       (error: unknown) => {
         const message = error instanceof Error ? error.message : String(error);
         if (isCurrent()) setPhase(({ view }) => ({ name: "failed", message, ...(view ? { view } : {}) }));
       },
     );
-  }, [load, region]);
+  }, [load, region, companies]);
   useEffect(refresh, [refresh]);
 
   const { view } = phase;
@@ -133,7 +188,24 @@ export function App({ load, messages, storage, markStore, now = Date.now }: AppP
         <button type="button" onClick={refresh} disabled={phase.name === "loading"}>
           {messages.refresh}
         </button>
+        <button type="button" aria-expanded={companiesOpen} onClick={() => setCompaniesOpen((open) => !open)}>
+          {messages.companies.open}
+        </button>
       </header>
+      {companiesOpen && (
+        <CompanyPanel
+          companies={companies}
+          systems={systems}
+          messages={messages}
+          notice={companyNotice}
+          find={find}
+          onAdd={addFoundCompany}
+          onRemove={({ system, slug }) => changeCompanies((current) => removeCompany(current, system, slug))}
+          onExport={() => saveFile?.("companies.json", exportCompanies(latestCompanies.current))}
+          onImport={importFile}
+          onImportUnreadable={() => setCompanyNotice({ kind: "problem", text: messages.companies.importFailed(messages.companies.fileUnreadable) })}
+        />
+      )}
       {(unreadable ?? saveProblem) !== undefined && (
         <p class="problem" role="alert">
           {unreadable ?? saveProblem}
