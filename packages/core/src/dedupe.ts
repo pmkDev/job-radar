@@ -39,6 +39,9 @@ const CITY_ALIASES: Readonly<Record<string, string>> = {
   koebenhavn: "copenhagen",
 };
 
+/** "Entwickler*in", "Entwickler:in", "Entwickler/in", "Entwickler_in" and "Entwickler(in)": the same word in the inclusive form. */
+const INCLUSIVE_SUFFIX = /[*:_/]-?in(?:nen)?(?![a-z0-9])|\(in(?:nen)?\)/g;
+
 const words = (text: string): string[] => foldText(text).split(/[^a-z0-9]+/).filter((word) => word !== "");
 
 /** The company without legal forms, case, accents and punctuation; "" when nothing is left. */
@@ -50,7 +53,7 @@ function normalizeCompany(company: string): string {
 
 /** The title without gender markers, case, accents and punctuation; "" when nothing is left. */
 function normalizeTitle(title: string): string {
-  return words(foldText(title).replace(GENDER_SUFFIX, " ")).join(" ");
+  return words(foldText(title).replace(GENDER_SUFFIX, " ").replace(INCLUSIVE_SUFFIX, "")).join(" ");
 }
 
 /** The first location up to its first comma, bracket or dash, with city aliases resolved. */

@@ -29,6 +29,8 @@ describe("generic role presets", () => {
     ["Back-End Developer", "backend"],
     ["Java-Entwickler (w/m/d)", "backend"],
     ["Python Developer", "backend"],
+    ["Senior .NET Developer", "backend"],
+    [".NET-Entwickler (m/w/d)", "backend"],
     ["Frontend Engineer", "frontend"],
     ["Front-End-Entwickler/in", "frontend"],
     ["React Developer (f/m/x)", "frontend"],
@@ -85,6 +87,12 @@ describe("generic role presets", () => {
   ])("does not recognize %s", (title) => {
     expect(matchingRoles(title)).toEqual([]);
     expect(matchesRole(title)).toBe(false);
+  });
+
+  it("does not take the start of a longer word for a role", () => {
+    expect(matchingRoles("Software Engineering Manager")).toEqual(["engineering-management"]);
+    expect(matchingRoles("Leiter Softwareentwicklung (m/w/d)")).toEqual(["engineering-management"]);
+    expect(matchingRoles("Developer Relations Lead")).toEqual([]);
   });
 
   it("lists the search terms of the presets once", () => {

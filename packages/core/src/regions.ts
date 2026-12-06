@@ -77,7 +77,7 @@ export const REGIONS: readonly RegionDefinition[] = [
   { id: "europe", label: "Europe", places: EUROPE },
   { id: "germany", label: "Germany", places: GERMANY },
   { id: "us", label: "United States", places: UNITED_STATES },
-  { id: "remote-worldwide", label: "Remote worldwide", places: WORLDWIDE },
+  { id: "remote-worldwide", label: "Remote worldwide", places: WORLDWIDE, remoteWithoutPlace: true },
 ];
 
 /** The generic region with this id. */

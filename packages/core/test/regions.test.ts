@@ -28,6 +28,7 @@ describe("generic regions", () => {
     ["Basel, Switzerland", true],
     ["DACH", true],
     ["Paris, France", false],
+    ["Łódź, Poland", false],
     ["London, United Kingdom", false],
     ["Austin, TX", false],
     ["Hannoverian Street, Nowhere", false],
@@ -76,6 +77,11 @@ describe("generic regions", () => {
     expect(inRegion(job({ locations: ["Anywhere"], workModel: "remote" }), region("remote-worldwide"))).toBe(true);
     expect(inRegion(job({ locations: ["Weltweit"], workModel: "remote" }), region("remote-worldwide"))).toBe(true);
     expect(inRegion(job({ locations: ["Berlin"], workModel: "remote" }), region("remote-worldwide"))).toBe(false);
+  });
+
+  it("remote worldwide takes a remote job without a place but not an on-site one", () => {
+    expect(inRegion(job({ locations: [], workModel: "remote" }), region("remote-worldwide"))).toBe(true);
+    expect(inRegion(job({ locations: [] }), region("remote-worldwide"))).toBe(false);
   });
 
   describe("DACH or remote", () => {

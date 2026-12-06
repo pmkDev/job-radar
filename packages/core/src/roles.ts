@@ -17,7 +17,7 @@ export interface RolePreset {
   searchTerms: readonly string[];
 }
 
-const BUILDER = "(?:engineer|developer|entwickler(?:in)?)";
+const BUILDER = "(?:engineer|developer|entwickler(?:in)?)(?![a-z])";
 
 /** The role presets the repository ships: common tech roles in English and German. */
 export const ROLE_PRESETS: readonly RolePreset[] = [
@@ -27,7 +27,7 @@ export const ROLE_PRESETS: readonly RolePreset[] = [
     titlePatterns: [
       "back-?end",
       "server-?side",
-      `\\b(?:java|python|golang|ruby|php|kotlin|scala|rust|elixir|node(?:\\.?js)?|c#|\\.net|dotnet)[ -]+(?:software[ -]+)?${BUILDER}`,
+      `(?<![a-z0-9])(?:java|python|golang|ruby|php|kotlin|scala|rust|elixir|node(?:\\.?js)?|c#|\\.net|dotnet)[ -]+(?:software[ -]+)?${BUILDER}`,
     ],
     searchTerms: ["Backend Engineer", "Backend Developer"],
   },
@@ -40,7 +40,7 @@ export const ROLE_PRESETS: readonly RolePreset[] = [
   {
     id: "fullstack",
     label: "Full-stack and general software",
-    titlePatterns: ["full-?stack", `software[ -]+${BUILDER}`, "softwareentwickl"],
+    titlePatterns: ["full-?stack", `software[ -]+${BUILDER}`, "softwareentwickler(?:in)?(?![a-z])"],
     searchTerms: ["Software Engineer", "Full Stack Developer"],
   },
   {

@@ -9,6 +9,8 @@ export function foldText(text: string): string {
     .replace(/æ/g, "ae")
     .replace(/œ/g, "oe")
     .replace(/ø/g, "o")
+    .replace(/ł/g, "l")
+    .replace(/[đð]/g, "d")
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "");
 }
