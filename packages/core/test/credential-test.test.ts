@@ -40,4 +40,21 @@ describe("testCredential", () => {
     expect(result.result).toBe("failed");
     expect(result.message).not.toContain(KEY);
   });
+
+  it("removes the other credentials and the percent-encoded key from the message too", async () => {
+    const other = "placeholder-other";
+    const encoded = "placeholder key&1";
+    const transport: Transport = async () => {
+      throw new JobRadarError("NETWORK", `GET /jobs?k=${encodeURIComponent(encoded)} with ${other} failed`);
+    };
+    const result = await testCredential(keyed, "main", encoded, { second: other }, transport);
+    expect(result.message).toBe("GET /jobs?k=*** with *** failed");
+  });
+
+  it("leaves a message alone for a blank key instead of splitting it between characters", async () => {
+    const transport: Transport = async () => {
+      throw new JobRadarError("NETWORK", "connection failed");
+    };
+    expect((await testCredential(keyed, "main", "", {}, transport)).message).toBe("connection failed");
+  });
 });

@@ -34,13 +34,16 @@ export function useSetup({ plugins, storage, messages, roles, saveFile }: UseSet
   const [keys, setKeys] = useState<Record<string, string>>(() => loadKeys(storage));
   const latest = useRef({ settings, keys });
   const [view, setView] = useState<SetupView>(() => (plugins && storage && !settings.setupDone ? "assistant" : "closed"));
-  const [notice, setNotice] = useState<{ kind: "info" | "problem"; text: string } | undefined>();
+  // `origin` says which action the notice is about, so that a later success clears only its own problem.
+  const [notice, setNotice] = useState<{ kind: "info" | "problem"; text: string; origin: "settings" | "keys" | "file" } | undefined>();
+  const clearNotice = (origin: "settings" | "keys") => setNotice((current) => (current?.origin === origin ? undefined : current));
 
   const changeSettings = (change: (current: RadarSettings) => RadarSettings) => {
     const next = change(latest.current.settings);
     latest.current = { ...latest.current, settings: next };
     setSettings(next);
-    setNotice(saveRadarSettings(storage, next) ? undefined : { kind: "problem", text: text.settings.notSaved("browser storage is not available or full") });
+    if (saveRadarSettings(storage, next)) clearNotice("settings");
+    else setNotice({ kind: "problem", text: text.settings.notSaved("browser storage is not available or full"), origin: "settings" });
   };
   const changeKeys = (change: (current: Record<string, string>) => Record<string, string>) => {
     const next = change(latest.current.keys);
@@ -48,8 +51,10 @@ export function useSetup({ plugins, storage, messages, roles, saveFile }: UseSet
     setKeys(next);
     try {
       saveKeys(storage, next);
+      clearNotice("keys");
     } catch (error) {
-      setNotice({ kind: "problem", text: text.settings.notSaved(messageOf(error)) });
+      // The keys stay in memory for this visit; the notice tells that a reload loses them.
+      setNotice({ kind: "problem", text: text.settings.keysNotSaved(messageOf(error)), origin: "keys" });
     }
   };
 
@@ -93,11 +98,11 @@ export function useSetup({ plugins, storage, messages, roles, saveFile }: UseSet
       try {
         const { settings: next, sources, ignored } = importSettings(latest.current.settings, plugins ?? [], content);
         changeSettings(() => next);
-        setNotice((current) => current ?? { kind: "info", text: text.settings.imported(sources, ignored) });
+        setNotice((current) => (current?.kind === "problem" ? current : { kind: "info", text: text.settings.imported(sources, ignored), origin: "file" }));
       } catch (error) {
-        setNotice({ kind: "problem", text: text.settings.importFailed(messageOf(error)) });
+        setNotice({ kind: "problem", text: text.settings.importFailed(messageOf(error)), origin: "file" });
       }
     },
-    importUnreadable: () => setNotice({ kind: "problem", text: text.settings.importFailed(text.settings.fileUnreadable) }),
+    importUnreadable: () => setNotice({ kind: "problem", text: text.settings.importFailed(text.settings.fileUnreadable), origin: "file" }),
   };
 }

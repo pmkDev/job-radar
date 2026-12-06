@@ -55,7 +55,8 @@ export const enSetup = {
     maxAge: "Maximum age (days)",
     maxPages: "Page limit",
     defaultValue: (value: number) => `default ${numbers.format(value)}`,
-    outOfRange: (name: string, max: number) => `${name} must be a whole number from 0 to ${numbers.format(max)}.`,
+    outOfRange: (name: string, min: number, max: number | undefined) =>
+      `${name} must be a whole number ${max === undefined ? `of at least ${numbers.format(min)}` : `from ${numbers.format(min)} to ${numbers.format(max)}`}.`,
     keys: "API keys",
     keysHint: "Keys stay in this browser. They are never part of an export or the cache.",
     keySet: "saved",
@@ -74,6 +75,7 @@ export const enSetup = {
     importFailed: (message: string) => `The file could not be imported: ${message}`,
     fileUnreadable: "The file could not be read.",
     notSaved: (message: string) => `Your settings could not be saved: ${message}`,
+    keysNotSaved: (message: string) => `Your keys could not be saved and are lost when you reload the page: ${message}`,
     close: "Close settings",
   },
 };

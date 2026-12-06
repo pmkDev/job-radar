@@ -1,7 +1,7 @@
 import { DEFAULT_FRESHNESS_MS, type SourcePlugin, type SourceSettings } from "@job-radar/core";
 import { useState } from "preact/hooks";
 import type { Messages } from "../i18n/en.js";
-import { freshnessHoursOf, isEnabled, MAX_FRESHNESS_HOURS, type RadarSettings } from "../radar-settings.js";
+import { isEnabled, MAX_FRESHNESS_HOURS, type RadarSettings } from "../radar-settings.js";
 import { runsInBrowser } from "../radar.js";
 import "./setup.css";
 
@@ -41,7 +41,11 @@ function NumberField({ label, value, placeholder, min, max, onCommit, onInvalid 
     const typed = input.value.trim();
     if (typed === "") return onCommit(undefined);
     const number = Number(typed);
-    if (!Number.isInteger(number) || number < min || (max !== undefined && number > max)) return onInvalid();
+    if (!Number.isInteger(number) || number < min || (max !== undefined && number > max)) {
+      // The rejected text must not look like the stored setting.
+      input.value = value === undefined ? "" : String(value);
+      return onInvalid();
+    }
     onCommit(number);
   };
   return <input type="number" aria-label={label} min={min} {...(max === undefined ? {} : { max })} placeholder={placeholder} value={value ?? ""} onChange={change} />;
@@ -109,7 +113,7 @@ export function SettingsPanel({ plugins, messages, settings, keysSet, notice, on
           {plugins.map((plugin) => {
             const own = settings.sourceSettings[plugin.id];
             const limits = plugin.settings;
-            const invalid = (name: string, max: number | undefined) => () => setRangeProblem(text.outOfRange(name, max ?? Number.MAX_SAFE_INTEGER));
+            const invalid = (name: string, min: number, max: number | undefined) => () => setRangeProblem(text.outOfRange(name, min, max));
             return (
               <tr key={plugin.id} data-source={plugin.id}>
                 <th scope="row">
@@ -128,7 +132,7 @@ export function SettingsPanel({ plugins, messages, settings, keysSet, notice, on
                     min={0}
                     max={MAX_FRESHNESS_HOURS}
                     onCommit={(value) => setFreshness(plugin.id, value)}
-                    onInvalid={invalid(text.freshness, MAX_FRESHNESS_HOURS)}
+                    onInvalid={invalid(text.freshness, 0, MAX_FRESHNESS_HOURS)}
                   />
                 </td>
                 <td>
@@ -139,7 +143,7 @@ export function SettingsPanel({ plugins, messages, settings, keysSet, notice, on
                     min={0}
                     max={limits?.maxAgeDays?.max}
                     onCommit={(value) => setSource(plugin.id, "maxAgeDays", value)}
-                    onInvalid={invalid(text.maxAge, limits?.maxAgeDays?.max)}
+                    onInvalid={invalid(text.maxAge, 0, limits?.maxAgeDays?.max)}
                   />
                 </td>
                 <td>
@@ -150,7 +154,7 @@ export function SettingsPanel({ plugins, messages, settings, keysSet, notice, on
                     min={1}
                     max={limits?.maxPages?.max}
                     onCommit={(value) => setSource(plugin.id, "maxPages", value)}
-                    onInvalid={invalid(text.maxPages, limits?.maxPages?.max)}
+                    onInvalid={invalid(text.maxPages, 1, limits?.maxPages?.max)}
                   />
                 </td>
               </tr>

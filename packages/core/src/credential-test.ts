@@ -8,14 +8,17 @@ export interface CredentialTestResult {
   message?: string;
 }
 
-/** Removes every occurrence of a secret from a message. */
-function withoutSecret(message: string, secret: string): string {
-  return message.split(secret).join("***");
+/** Removes every occurrence of the secrets, also as a percent-encoded URL part, from a message. Blank secrets are skipped. */
+function withoutSecrets(message: string, secrets: readonly string[]): string {
+  return secrets
+    .filter((secret) => secret !== "")
+    .flatMap((secret) => [secret, encodeURIComponent(secret)])
+    .reduce((text, secret) => text.split(secret).join("***"), message);
 }
 
 /**
  * Sends one request that uses the key, through the runner, and says whether the source accepted it.
- * `others` are the plugin's other credential values by credential id. Messages never contain the key.
+ * `others` are the plugin's other credential values by credential id. Messages contain neither the key nor the other credentials.
  */
 export async function testCredential(
   plugin: SourcePlugin,
@@ -25,13 +28,14 @@ export async function testCredential(
   transport: Transport,
 ): Promise<CredentialTestResult> {
   const config = { searchTerms: ["engineer"], credentials: { ...others, [credentialId]: value }, settings: { maxPages: 1 } };
+  const secrets = [value, ...Object.values(others)];
   try {
     const { sources } = await runSources([plugin], { [plugin.id]: config }, transport, { roles: false, dedupe: false, maxPages: 1 });
     const status = sources[0];
     if (!status || status.state === "skipped") return { result: "unverified" };
-    if (status.state === "error") return { result: "failed", message: withoutSecret(status.errors[0]?.message ?? "The source did not accept the request", value) };
+    if (status.state === "error") return { result: "failed", message: withoutSecrets(status.errors[0]?.message ?? "The source did not accept the request", secrets) };
     return { result: "works" };
   } catch (error) {
-    return { result: "failed", message: withoutSecret(error instanceof Error ? error.message : "The test request failed", value) };
+    return { result: "failed", message: withoutSecrets(error instanceof Error ? error.message : "The test request failed", secrets) };
   }
 }

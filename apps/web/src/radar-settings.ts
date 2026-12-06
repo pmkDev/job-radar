@@ -1,4 +1,4 @@
-import { DEFAULT_FRESHNESS_MS, isChoiceOnlySource, parseSourceSettings, ROLE_PRESETS, searchTermsOf, type SourcePlugin, type SourceSettings } from "@job-radar/core";
+import { isChoiceOnlySource, parseSourceSettings, ROLE_PRESETS, searchTermsOf, type SourcePlugin, type SourceSettings } from "@job-radar/core";
 import { runsInBrowser, type LoadRadarOptions } from "./radar.js";
 import type { KeyValueStore } from "./view-settings.js";
 
@@ -74,11 +74,6 @@ export function saveRadarSettings(storage: KeyValueStore | undefined, settings: 
 /** Whether the source runs: the user's choice, else the official sources. */
 export function isEnabled(settings: RadarSettings, plugin: SourcePlugin): boolean {
   return settings.sources ? settings.sources.includes(plugin.id) : plugin.official;
-}
-
-/** The freshness window of a source in hours: the user's, else the default of its kind. */
-export function freshnessHoursOf(settings: RadarSettings, plugin: SourcePlugin): number {
-  return settings.freshnessHours[plugin.id] ?? DEFAULT_FRESHNESS_MS[plugin.kind] / HOUR_MS;
 }
 
 /** What the radar needs to run, as the app passes it to the loader. `keys` holds secrets: never show, log, export or cache it. */

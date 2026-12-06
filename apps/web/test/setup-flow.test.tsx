@@ -406,8 +406,51 @@ describe("settings", () => {
     input.value = "0";
     input.dispatchEvent(new Event("change", { bubbles: true }));
 
-    await vi.waitFor(() => expect(root.querySelector('[role="alert"]')?.textContent).toContain("Page limit must be a whole number"));
+    await vi.waitFor(() => expect(root.querySelector('[role="alert"]')?.textContent).toBe("Page limit must be a whole number of at least 1."));
+    expect(input.value).toBe("");
     expect(storage.values.get(SETTINGS_STORAGE_KEY)).toBe(JSON.stringify({ setupDone: true }));
+  });
+
+  it("names the lower and the upper bound of a value", async () => {
+    const storage = memoryStorage({ [SETTINGS_STORAGE_KEY]: JSON.stringify({ setupDone: true }) });
+    const root = mount({ storage });
+    button(root, "Settings").click();
+    await vi.waitFor(() => expect(root.querySelector("section.settings")).not.toBeNull());
+    const input = root.querySelector<HTMLInputElement>('[aria-label="Freshness window (hours): Fake Board"]')!;
+
+    input.value = "1000";
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+
+    await vi.waitFor(() => expect(root.querySelector('[role="alert"]')?.textContent).toBe("Freshness window (hours) must be a whole number from 0 to 168."));
+  });
+
+  it("tells that keys could not be saved, and stops telling once a save works", async () => {
+    let full = true;
+    const base = memoryStorage({ [SETTINGS_STORAGE_KEY]: JSON.stringify({ setupDone: true }) });
+    const storage: KeyValueStore = {
+      getItem: (key) => base.getItem(key),
+      setItem: (key, value) => {
+        if (full && key === KEYS_STORAGE_KEY) throw new Error("full");
+        base.setItem(key, value);
+      },
+    };
+    const root = mount({ storage });
+    button(root, "Settings").click();
+    await vi.waitFor(() => expect(root.querySelector("section.settings")).not.toBeNull());
+    const save = async (value: string) => {
+      const form = root.querySelector(".settings li form")!;
+      type(form.querySelector<HTMLInputElement>('input[type="password"]')!, value);
+      await vi.waitFor(() => expect(form.querySelector<HTMLInputElement>('input[type="password"]')?.value).toBe(value));
+      submit(form);
+    };
+
+    await save(KEY);
+    await vi.waitFor(() => expect(root.querySelector(".settings .problem")?.textContent).toBe("Your keys could not be saved and are lost when you reload the page: The keys cannot be saved: browser storage is not available or full"));
+    expect(root.innerHTML).not.toContain(KEY);
+
+    full = false;
+    await save(OTHER_KEY);
+    await vi.waitFor(() => expect(root.querySelector(".settings .problem")).toBeNull());
   });
 
   it("imports a settings file and reports what it ignored", async () => {
