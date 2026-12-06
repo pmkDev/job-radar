@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { JobRadarError, type SourceRequest } from "@job-radar/core";
+import { JobRadarError, runSources, type SourceRequest, type Transport } from "@job-radar/core";
 import { arbeitnowPlugin } from "@job-radar/sources/arbeitnow";
 
 interface Page {
@@ -27,11 +27,30 @@ describe("Arbeitnow plugin: requests and paging", () => {
     expect(second).toMatchObject({ url: "https://www.arbeitnow.com/api/job-board-api?page=2" });
   });
 
-  it("stops after the default of 10 pages", () => {
-    expect(arbeitnowPlugin.next?.(page(), first as SourceRequest, 9)).toMatchObject({
-      url: "https://www.arbeitnow.com/api/job-board-api?page=10",
+  describe("through the runner", () => {
+    /** Answers every page with the fixture, which always links a next page. */
+    function pages(): { transport: Transport; urls: string[] } {
+      const urls: string[] = [];
+      const transport: Transport = async (request) => {
+        urls.push(request.url);
+        return { status: 200, text: pageText, headers: {}, bytes: pageText.length };
+      };
+      return { transport, urls };
+    }
+
+    it("reads 10 pages by default", async () => {
+      const { transport, urls } = pages();
+      const { sources } = await runSources([arbeitnowPlugin], {}, transport, { roles: false });
+      expect(urls).toHaveLength(10);
+      expect(urls.at(-1)).toBe("https://www.arbeitnow.com/api/job-board-api?page=10");
+      expect(sources[0]?.note).toBe("Stopped after 10 pages for newest pages");
     });
-    expect(arbeitnowPlugin.next?.(page(), first as SourceRequest, 10)).toBeUndefined();
+
+    it("reads more pages when configured", async () => {
+      const { transport, urls } = pages();
+      await runSources([arbeitnowPlugin], { arbeitnow: { settings: { maxPages: 12 } } }, transport, { roles: false });
+      expect(urls).toHaveLength(12);
+    });
   });
 
   it("stops at the last page and at an empty page", () => {

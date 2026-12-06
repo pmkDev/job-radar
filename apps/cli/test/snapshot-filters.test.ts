@@ -10,6 +10,7 @@ interface Listing {
   title: string;
   company: string;
   locations: string[];
+  postedAt?: string;
 }
 
 const BOARD_JOBS: Listing[] = [
@@ -18,8 +19,8 @@ const BOARD_JOBS: Listing[] = [
 ];
 
 const FEED_JOBS: Listing[] = [
-  { id: "f1", title: "Backend Engineer", company: "Acme Robotics", locations: ["München"] },
-  { id: "f2", title: "Data Engineer", company: "Other Works", locations: ["Berlin"] },
+  { id: "f1", title: "Backend Engineer", company: "Acme Robotics", locations: ["München"], postedAt: "2026-12-01" },
+  { id: "f2", title: "Data Engineer", company: "Other Works", locations: ["Berlin"], postedAt: "2026-10-01" },
   { id: "f3", title: "Head of Sales", company: "Other Works", locations: ["Berlin"] },
 ];
 
@@ -53,6 +54,7 @@ const fakeFeed: SourcePlugin = {
   credentials: [],
   requests: ({ searchTerms = [] }) => searchTerms.map((term) => ({ url: `https://feed.test/search?q=${encodeURIComponent(term)}`, label: term })),
   parse: () => ({ jobs: toJobs("feed", FEED_JOBS) }),
+  settings: { maxAgeDays: { max: 60 } },
 };
 
 function setup() {
@@ -186,6 +188,17 @@ describe("job-radar snapshot filters and de-duplication", () => {
       expect(w.jobIds()).toEqual(["ashby:1", "ashby:2", "feed:f3"]);
     });
 
+    it("applies the per-source settings of the presets file", async () => {
+      const w = setup();
+      w.writeLocal("presets.json", { sources: { feed: { maxAgeDays: 30 } } });
+
+      const { exitCode, stdout } = await w.run();
+
+      expect(exitCode).toBe(0);
+      expect(w.jobIds()).toEqual(["ashby:1", "ashby:2"]);
+      expect(stdout).toMatch(/Fake feed .*1 too old, 1 off role, 1 duplicate\n/);
+    });
+
     it("reads the presets from the path in JOB_RADAR_PRESETS", async () => {
       const w = setup();
       const path = join(mkdtempSync(join(tmpdir(), "job-radar-presets-")), "mine.json");
@@ -209,6 +222,9 @@ describe("job-radar snapshot filters and de-duplication", () => {
       ["a broken region definition", {}, { regions: [{ id: "x" }] }, /^INVALID_CONFIG: .*presets\.json: Invalid region definitions: entry 1 needs a label/],
       ["a broken role preset", {}, { roles: [{ id: "x", label: "X", titlePatterns: ["(["] }] }, /^INVALID_CONFIG: .*presets\.json: Invalid role presets: .*not a regular expression/],
       ["search terms that are no strings", {}, { searchTerms: [1] }, /^INVALID_CONFIG: .*presets\.json: searchTerms must be a list of non-empty strings/],
+      ["settings of an unknown source", {}, { sources: { nosuchsource: {} } }, /^INVALID_CONFIG: .*presets\.json: unknown source "nosuchsource" in sources; known sources: ashby, feed\n$/],
+      ["a broken source setting", {}, { sources: { feed: { maxPages: 0 } } }, /^INVALID_CONFIG: .*presets\.json: Invalid source settings: "feed": maxPages must be a whole number of at least 1, got 0\n$/],
+      ["a setting above the source's bound", {}, { sources: { feed: { maxAgeDays: 61 } } }, /^INVALID_CONFIG: .*presets\.json: sources\.feed: maxAgeDays must be at most 60, got 61\n$/],
     ])("rejects %s and writes nothing", async (_label, env, presets, message) => {
       const w = setup();
       if (presets !== undefined) w.writeLocal("presets.json", presets);

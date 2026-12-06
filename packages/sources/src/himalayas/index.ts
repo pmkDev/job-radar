@@ -1,5 +1,6 @@
 import {
   JobRadarError,
+  genericRegionId,
   htmlToText,
   jobId,
   jobSummary,
@@ -13,12 +14,17 @@ const SOURCE = "himalayas";
 const SITE = "https://himalayas.app";
 const API = `${SITE}/jobs/api/search`;
 const CREDENTIAL = "api-key";
-/** The country filter of the search; it includes jobs open to people anywhere. */
-const COUNTRY = "Germany";
+/**
+ * The search's country filter for the generic regions that are a few countries; the filter includes
+ * jobs open to people anywhere. Every other region, and a run without one, searches without a
+ * country filter, and the runner's region filter keeps what fits.
+ */
+const COUNTRIES: ReadonlyMap<string, readonly string[]> = new Map([
+  ["dach", ["Germany", "Austria", "Switzerland"]],
+  ["germany", ["Germany"]],
+  ["us", ["United States"]],
+]);
 const PAGE_SIZE = 20;
-/** Pages per search term with a key. Without one the source blocks a client for hours after a few requests, so only the first page is read. */
-const MAX_PAGES = 3;
-const MAX_PAGES_WITHOUT_KEY = 1;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -48,8 +54,9 @@ function key(config: SourceConfig): string | undefined {
   return value ? value : undefined;
 }
 
-function searchUrl(term: string, page: number): string {
-  return `${API}?q=${encodeURIComponent(term)}&country=${COUNTRY}&sort=recent&page=${page}`;
+function searchUrl(term: string, country: string | undefined, page: number): string {
+  const filter = country === undefined ? "" : `&country=${encodeURIComponent(country)}`;
+  return `${API}?q=${encodeURIComponent(term)}${filter}&sort=recent&page=${page}`;
 }
 
 /** The page's entries, including ones that are no record. */
@@ -155,25 +162,34 @@ export const himalayasPlugin: SourcePlugin = {
     },
   ],
 
+  // Without a key the source blocks a client for hours after a few requests, so `next` reads only the first page then.
+  settings: { maxPages: { default: 3, max: 10 } },
+
   requests(config) {
     const apiKey = key(config);
     const terms = [...new Set((config.searchTerms ?? []).map((term) => term.trim()).filter(Boolean))];
-    return terms.map((term) => ({
-      url: searchUrl(term, 1),
-      ...(apiKey ? { headers: { Authorization: `Bearer ${apiKey}` } } : {}),
-      label: term,
-    }));
+    const id = genericRegionId(config.region);
+    const regionCountries = (id === undefined ? undefined : COUNTRIES.get(id)) ?? [undefined];
+    // Without a key every request counts against a small limit, so a region of several countries is searched by its first one only.
+    const countries = apiKey ? regionCountries : regionCountries.slice(0, 1);
+    return terms.flatMap((term) =>
+      countries.map((country) => ({
+        url: searchUrl(term, country, 1),
+        ...(apiKey ? { headers: { Authorization: `Bearer ${apiKey}` } } : {}),
+        label: country === undefined ? term : `${term} ${country}`,
+      })),
+    );
   },
 
   // The follow-up URL is built here from the first one's search, so that it stays on the API host.
   next(body, request: SourceRequest, page) {
     if (!isRecord(body) || !Array.isArray(body["jobs"]) || body["jobs"].length === 0) return undefined;
     const total = body["totalCount"];
-    const maxPages = request.headers?.["Authorization"] ? MAX_PAGES : MAX_PAGES_WITHOUT_KEY;
-    if (typeof total !== "number" || page >= maxPages || page * PAGE_SIZE >= total) return undefined;
-    const term = URL.parse(request.url)?.searchParams.get("q");
+    if (!request.headers?.["Authorization"] || typeof total !== "number" || page * PAGE_SIZE >= total) return undefined;
+    const current = URL.parse(request.url);
+    const term = current?.searchParams.get("q");
     if (term === null || term === undefined) return undefined;
-    return { ...request, url: searchUrl(term, page + 1) };
+    return { ...request, url: searchUrl(term, current?.searchParams.get("country") ?? undefined, page + 1) };
   },
 
   // An entry the plugin cannot read is left out and counted, so that one odd record does not hide the page.

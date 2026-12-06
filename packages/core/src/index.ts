@@ -18,13 +18,15 @@ export type {
   ParseContext,
   ParsedPage,
   PostingRef,
+  SettingLimit,
   SourceConfig,
   SourcePlugin,
   SourceRequest,
+  SourceSettings,
   SourceTerms,
 } from "./plugin.js";
 export { WORK_MODELS, type JobPosting, type JobSummary, type WorkModel } from "./posting.js";
-export { findRegion, inRegion, parseRegionDefinitions, REGIONS, type RegionDefinition } from "./regions.js";
+export { findRegion, genericRegionId, inRegion, parseRegionDefinitions, REGIONS, type RegionDefinition } from "./regions.js";
 export { matchesRole, matchingRoles, parseRolePresets, ROLE_PRESETS, searchTermsOf, type RolePreset } from "./roles.js";
 export { resolveWith, type ResolveOptions } from "./resolve.js";
 export {
@@ -38,6 +40,7 @@ export {
   type SourceState,
   type SourceStatus,
 } from "./runner.js";
+export { parseSourceSettings } from "./settings.js";
 export { SECTION_KINDS, splitSections, type PostingSection, type SectionKind } from "./sections.js";
 export { parseXml, xmlChild, xmlChildren, xmlText, type XmlElement } from "./xml.js";
 export {

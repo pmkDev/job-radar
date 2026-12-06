@@ -10,8 +10,6 @@ import {
 
 const SOURCE = "arbeitnow";
 const API = "https://www.arbeitnow.com/api/job-board-api";
-/** The API ignores its `search` and `remote` parameters, so the plugin reads the newest pages and filters itself. */
-const DEFAULT_PAGES = 10;
 
 const HOME_OFFICE = /\bremote\b|home ?office/i;
 const DACH =
@@ -93,13 +91,15 @@ export const arbeitnowPlugin: SourcePlugin = {
   },
   credentials: [],
 
+  // The API ignores its `search` and `remote` parameters, so the plugin reads the newest pages and filters itself.
+  settings: { maxPages: { default: 10 } },
   requests: () => [{ url: `${API}?page=1`, label: "newest pages" }],
 
   // The follow-up URL is built here, not taken from the response, so that it stays on the API host.
   next(body, request: SourceRequest, page) {
     if (!isRecord(body) || !Array.isArray(body["data"]) || body["data"].length === 0) return undefined;
     const links = body["links"];
-    if (!isRecord(links) || typeof links["next"] !== "string" || page >= DEFAULT_PAGES) return undefined;
+    if (!isRecord(links) || typeof links["next"] !== "string") return undefined;
     return { ...request, url: `${API}?page=${page + 1}` };
   },
 

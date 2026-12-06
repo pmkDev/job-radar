@@ -85,6 +85,15 @@ export function findRegion(id: string): RegionDefinition | undefined {
   return REGIONS.find((region) => region.id === id);
 }
 
+/**
+ * The id of `region` when it is one of the generic regions, the object of `REGIONS` itself. A
+ * user's region, also one that replaces a generic one under the same id, has none. Plugins translate
+ * only the generic regions into their own request parameters.
+ */
+export function genericRegionId(region: RegionDefinition | undefined): string | undefined {
+  return region && REGIONS.includes(region) ? region.id : undefined;
+}
+
 /** A location that only says the job is remote, such as "Remote" or "Home Office". */
 const REMOTE_MARKER = /^(?:(?:fully |100 ?% )?(?:remote(?:[- ]first| work)?|home[- ]?office|work from home|wfh|telecommut\w*)(?: ?[/&,] ?|$))+$/;
 
