@@ -386,6 +386,52 @@ describe("job-radar snapshot", () => {
       expect(w.boards.baRequests).toEqual([]);
     });
 
+    describe("without JOB_RADAR_SEARCH_TERMS", () => {
+      const env = { JOB_RADAR_SOURCES: "ba", JOB_RADAR_BA_API_KEY: BA_KEY, JOB_RADAR_ROLE_FILTER: "off" };
+      const firstPageTerms = (w: ReturnType<typeof workspace>) =>
+        w.boards.baRequests.map(({ url }) => new URL(url).searchParams).filter((search) => search.get("page") === "1").map((search) => search.get("was"));
+
+      it("runs one broad search when no role is chosen, and says so in the status line", async () => {
+        const w = workspace();
+        const { stdout } = await w.run(["snapshot"], { env });
+
+        expect(firstPageTerms(w)).toEqual(["Software"]);
+        expect(stdout).toContain("search: Software");
+      });
+
+      it("searches only with the terms of the roles in JOB_RADAR_ROLES", async () => {
+        const w = workspace();
+        const { stdout } = await w.run(["snapshot"], { env: { ...env, JOB_RADAR_ROLES: "backend" } });
+
+        expect(firstPageTerms(w)).toEqual(["Backend Engineer", "Backend Developer"]);
+        expect(stdout).toContain("search: Backend Engineer, Backend Developer");
+      });
+
+      it("searches with the search terms of the presets file when it names some", async () => {
+        const w = workspace();
+        writeLocalFile(join(w.directory, "presets.json"), { searchTerms: ["Example Welder"] });
+        await w.run(["snapshot"], { env });
+
+        expect(firstPageTerms(w)).toEqual(["Example Welder"]);
+      });
+
+      it("searches with the terms of a role defined in the presets file", async () => {
+        const w = workspace();
+        writeLocalFile(join(w.directory, "presets.json"), { roles: [{ id: "welding", label: "Welding", titlePatterns: ["weld"], searchTerms: ["Example Welder"] }] });
+        await w.run(["snapshot"], { env });
+
+        expect(firstPageTerms(w)).toEqual(["Example Welder"]);
+      });
+
+      it("lets JOB_RADAR_SEARCH_TERMS override the chosen roles", async () => {
+        const w = workspace();
+        const { stdout } = await w.run(["snapshot"], { env: { ...env, JOB_RADAR_ROLES: "backend", JOB_RADAR_SEARCH_TERMS: "Platform" } });
+
+        expect(firstPageTerms(w)).toEqual(["Platform"]);
+        expect(stdout).toContain("search: Platform");
+      });
+    });
+
     it("leaves the unofficial Bundesagentur off unless it is selected", async () => {
       const w = workspace();
       await w.run(["snapshot"], { env: { ...baEnv, JOB_RADAR_SOURCES: "" } });

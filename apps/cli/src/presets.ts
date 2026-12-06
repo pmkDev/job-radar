@@ -28,6 +28,11 @@ export interface Selection {
   /** The role filter for aggregators, or `false` for none. */
   roles: readonly RolePreset[] | false;
   searchTerms: string[];
+  /**
+   * The search terms of what the user chose: the roles in `JOB_RADAR_ROLES`, the roles and search
+   * terms of the presets file. Absent when the user chose nothing.
+   */
+  chosenSearchTerms?: string[];
   /** Settings by source id, from the presets file. */
   sourceSettings: Record<string, SourceSettings>;
 }
@@ -106,6 +111,10 @@ function selectedRoles(env: Env, presets: readonly RolePreset[]): readonly RoleP
   return presets.filter(({ id }) => listed.includes(id));
 }
 
+function hasRoleChoice(env: Env): boolean {
+  return (env["JOB_RADAR_ROLES"]?.split(",").some((id) => id.trim() !== "")) ?? false;
+}
+
 /** `JOB_RADAR_ROLE_FILTER`: `on` (default) or `off`. */
 function roleFilterOn(env: Env): boolean {
   const value = env["JOB_RADAR_ROLE_FILTER"]?.trim().toLowerCase();
@@ -122,8 +131,11 @@ export async function readSelection(env: Env, directory: string, plugins: readon
   const local = await localPresets(env, directory, plugins);
   const roles = selectedRoles(env, merged(ROLE_PRESETS, local.roles));
   const region = selectedRegion(env, merged(REGIONS, local.regions));
+  const chosenRoles = hasRoleChoice(env) ? roles : local.roles;
+  const chosen = hasRoleChoice(env) || local.roles.length > 0 || local.searchTerms.length > 0;
   return {
     ...(region ? { region } : {}),
+    ...(chosen ? { chosenSearchTerms: [...new Set([...searchTermsOf(chosenRoles), ...local.searchTerms])] } : {}),
     roles: roleFilterOn(env) ? roles : false,
     searchTerms: [...new Set([...searchTermsOf(roles), ...local.searchTerms])],
     sourceSettings: local.sources,
