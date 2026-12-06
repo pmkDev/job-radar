@@ -56,7 +56,7 @@
       "maxSalary": 50000,
       "currency": "USD",
       "salaryPeriod": "year",
-      "locationRestrictions": ["Switzerland"],
+      "locationRestrictions": ["Switzerland", "Germany"],
       "categories": [],
       "parentCategories": ["Data"],
       "description": "<p>Analyse examples.</p>",
@@ -69,6 +69,19 @@
       "companySlug": "untitled-co",
       "applicationLink": "https://himalayas.app/companies/untitled-co/jobs/x-1000004?utm_source=api",
       "guid": "https://himalayas.app/companies/untitled-co/jobs/x-1000004"
+    }
+    ,
+    {
+      "title": "Example Expired Role",
+      "companyName": "Alt Corp",
+      "companySlug": "alt-corp",
+      "employmentType": "Full Time",
+      "locationRestrictions": [],
+      "description": "<p>Old.</p>",
+      "pubDate": 1700000000,
+      "expiryDate": 1700100000,
+      "applicationLink": "https://himalayas.app/companies/alt-corp/jobs/example-expired-role-1000005?utm_source=api",
+      "guid": "https://himalayas.app/companies/alt-corp/jobs/example-expired-role-1000005"
     }
   ]
 }

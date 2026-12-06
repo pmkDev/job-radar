@@ -16,8 +16,9 @@ const CREDENTIAL = "api-key";
 /** The country filter of the search; it includes jobs open to people anywhere. */
 const COUNTRY = "Germany";
 const PAGE_SIZE = 20;
-/** Pages per search term; without a key the source blocks a client for hours after a few requests. */
+/** Pages per search term with a key. Without one the source blocks a client for hours after a few requests, so only the first page is read. */
 const MAX_PAGES = 3;
+const MAX_PAGES_WITHOUT_KEY = 1;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -72,12 +73,18 @@ function nativeIdOf(record: Record<string, unknown>): string | undefined {
   return company ? `${company}_${slug}` : slug;
 }
 
-/** `pubDate` is in Unix seconds (the time the job was last updated). */
+/** `pubDate` is in Unix seconds and the time the job was last updated, not first published. */
 function postedAt(record: Record<string, unknown>): string | undefined {
   const seconds = record["pubDate"];
   if (typeof seconds !== "number" || !Number.isFinite(seconds)) return undefined;
   const date = new Date(seconds * 1000);
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+}
+
+/** Whether the job's `expiryDate` (Unix seconds) has passed; the terms require removing expired jobs. */
+function isExpired(record: Record<string, unknown>): boolean {
+  const seconds = record["expiryDate"];
+  return typeof seconds === "number" && Number.isFinite(seconds) && seconds * 1000 <= Date.now();
 }
 
 /** "EUR 60,000–80,000 / year", only where the posting names an amount. */
@@ -112,6 +119,8 @@ function toJob(record: Record<string, unknown>): JobSummary | undefined {
     remote: true,
     postedAt: postedAt(record),
     compensation: compensation(record),
+    // `pubDate` is the time of the last update, so it also tells when the text may have changed.
+    changeStamp: postedAt(record),
   });
 }
 
@@ -160,7 +169,8 @@ export const himalayasPlugin: SourcePlugin = {
   next(body, request: SourceRequest, page) {
     if (!isRecord(body) || !Array.isArray(body["jobs"]) || body["jobs"].length === 0) return undefined;
     const total = body["totalCount"];
-    if (typeof total !== "number" || page >= MAX_PAGES || page * PAGE_SIZE >= total) return undefined;
+    const maxPages = request.headers?.["Authorization"] ? MAX_PAGES : MAX_PAGES_WITHOUT_KEY;
+    if (typeof total !== "number" || page >= maxPages || page * PAGE_SIZE >= total) return undefined;
     const term = URL.parse(request.url)?.searchParams.get("q");
     if (term === null || term === undefined) return undefined;
     return { ...request, url: searchUrl(term, page + 1) };
@@ -171,6 +181,8 @@ export const himalayasPlugin: SourcePlugin = {
     const jobs: JobSummary[] = [];
     let dropped = 0;
     for (const entry of entries(body)) {
+      // An expired job is left out without being counted: it was readable.
+      if (isRecord(entry) && isExpired(entry)) continue;
       const job = isRecord(entry) ? toJob(entry) : undefined;
       if (job) jobs.push(job);
       else dropped++;

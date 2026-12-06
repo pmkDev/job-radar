@@ -52,6 +52,10 @@ describe("Himalayas plugin: requests", () => {
 });
 
 describe("Himalayas plugin: next", () => {
+  it("reads only the first page without a key, so that the source does not block the client", () => {
+    expect(himalayasPlugin.next?.(search(), firstRequest(), 1)).toBeUndefined();
+  });
+
   it("follows the pages of the same search with the same header while the source has more", () => {
     expect(himalayasPlugin.next?.(search(), firstRequest(keyed), 1)).toEqual({
       url: `${API}?q=Example%20Developer&country=Germany&sort=recent&page=2`,
@@ -61,7 +65,7 @@ describe("Himalayas plugin: next", () => {
   });
 
   it("stops at the last page, at an empty page and after 3 pages", () => {
-    const request = firstRequest();
+    const request = firstRequest(keyed);
     expect(himalayasPlugin.next?.({ ...search(), totalCount: 20 }, request, 1)).toBeUndefined();
     expect(himalayasPlugin.next?.({ ...search(), totalCount: 999 }, request, 2)).toMatchObject({ url: expect.stringContaining("page=3") });
     expect(himalayasPlugin.next?.({ ...search(), totalCount: 999 }, request, 3)).toBeUndefined();
@@ -90,9 +94,16 @@ describe("Himalayas plugin: parse", () => {
       workModel: "remote",
       remote: true,
       postedOn: "2026-12-04",
+      changeStamp: "2026-12-04T16:00:00.000Z",
       url: "https://himalayas.app/companies/example-works/jobs/example-platform-engineer-1000001?utm_source=api",
       compensation: "EUR 60,000–80,000 / year",
     });
+  });
+
+  it("leaves out an expired job without counting it as dropped", () => {
+    const { jobs, dropped } = himalayasPlugin.parse(search(), context);
+    expect(dropped).toBe(1);
+    expect(jobs.map(({ company }) => company)).not.toContain("Alt Corp");
   });
 
   it("keeps the application link unchanged", () => {
