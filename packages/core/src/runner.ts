@@ -381,7 +381,7 @@ export async function* loadPages(
 }
 
 /** Lets at most `max` requests run at once. */
-function limitConcurrency(transport: Transport, max: number): Transport {
+export function limitConcurrency(transport: Transport, max: number): Transport {
   let active = 0;
   const waiting: (() => void)[] = [];
   return async (request) => {

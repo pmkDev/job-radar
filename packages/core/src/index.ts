@@ -10,9 +10,11 @@ export {
 export { dedupeJobs } from "./dedupe.js";
 export { loadDescriptionWith, type DescriptionOptions } from "./descriptions.js";
 export { JobRadarError, type JobRadarErrorCode } from "./errors.js";
+export { findCompany, type FindOptions, type FindResult, type FoundBoard, type ProbeFailure } from "./find.js";
 export { htmlToText } from "./html-text.js";
 export { jobId, jobSummary, type JobFields } from "./job.js";
 export type {
+  BoardSupport,
   CompanyRef,
   CredentialSpec,
   ParseContext,
@@ -42,6 +44,7 @@ export {
 } from "./runner.js";
 export { earliestDate, parseSourceSettings } from "./settings.js";
 export { SECTION_KINDS, splitSections, type PostingSection, type SectionKind } from "./sections.js";
+export { firstPathSegment } from "./url.js";
 export { parseXml, xmlChild, xmlChildren, xmlText, type XmlElement } from "./xml.js";
 export {
   DEFAULT_MAX_BYTES,

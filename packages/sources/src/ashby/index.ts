@@ -1,5 +1,6 @@
 import {
   JobRadarError,
+  firstPathSegment,
   jobId,
   jobSummary,
   type JobSummary,
@@ -151,4 +152,13 @@ export const ashbyPlugin: SourcePlugin = {
   },
 
   postingFromUrl,
+
+  board: {
+    fromUrl(url) {
+      const slug = url.hostname === POSTING_HOST ? firstPathSegment(url) : undefined;
+      return slug ? { slug } : undefined;
+    },
+    caseInsensitive: false,
+    slugHint: "the part after jobs.ashbyhq.com/",
+  },
 };

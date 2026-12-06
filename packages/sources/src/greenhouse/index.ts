@@ -1,8 +1,10 @@
 import {
   JobRadarError,
+  firstPathSegment,
   jobId,
   jobSummary,
   type JobSummary,
+  type CompanyRef,
   type ParseContext,
   type PostingRef,
   type SourcePlugin,
@@ -43,6 +45,14 @@ function postingFromUrl(url: URL): PostingRef | undefined {
   const [slug, jobs, nativeId] = segments;
   if (!slug || jobs !== "jobs" || !nativeId) return undefined;
   return { company: { slug }, nativeId };
+}
+
+/** `<host>/<slug>[/...]`, or the embed form `<host>/embed/job_board?for=<slug>`. */
+function boardFromUrl(url: URL): CompanyRef | undefined {
+  if (!POSTING_HOSTS.has(url.hostname)) return undefined;
+  const first = firstPathSegment(url);
+  const slug = first === "embed" ? url.searchParams.get("for") : first;
+  return slug ? { slug } : undefined;
 }
 
 function metadataText(record: Record<string, unknown>, name: RegExp): string | undefined {
@@ -202,4 +212,10 @@ export const greenhousePlugin: SourcePlugin = {
   },
 
   postingFromUrl,
+
+  board: {
+    fromUrl: boardFromUrl,
+    caseInsensitive: false,
+    slugHint: "the part after boards.greenhouse.io/",
+  },
 };
