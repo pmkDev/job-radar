@@ -34,6 +34,14 @@ types, `createdAt` in milliseconds) is the one the real API returns. It covers:
 The HTML twins of the plain texts (`description`, `opening`, `additional`) are kept short; the plugin
 reads the plain texts and the HTML only of `lists[].content`. The fixture contains no personal data.
 
+`greenhouse-board.json` and `greenhouse-job.json` are invented responses of Greenhouse's public Job
+Board API (`boards-api.greenhouse.io/v1/boards/<slug>/jobs?pay_transparency=true` and
+`.../jobs/<id>`). Company, slug, ids, titles, locations, dates, pay bands and texts are invented;
+field names, nesting and value types are the real ones. The board covers an on-site job with pay
+band and "Location Type" metadata, a job without metadata whose location text says remote, and a
+job with a list-valued "Workplace Type". The job response holds the escaped HTML `content`. The
+fixtures contain no personal data.
+
 `ba-search.json` is an invented page of the Bundesagentur für Arbeit's Jobsuche API
 (`/pc/v6/jobs?was=…&angebotsart=1&veroeffentlichtseit=30&size=100&page=1`) and `ba-detail.json` an
 invented answer of its detail request (`/pc/v4/jobdetails/<base64 reference number>`). Companies,

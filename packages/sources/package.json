@@ -16,6 +16,11 @@
       "types": "./dist/ba/index.d.ts",
       "default": "./dist/ba/index.js"
     },
+    "./greenhouse": {
+      "job-radar-source": "./src/greenhouse/index.ts",
+      "types": "./dist/greenhouse/index.d.ts",
+      "default": "./dist/greenhouse/index.js"
+    },
     "./arbeitnow": {
       "job-radar-source": "./src/arbeitnow/index.ts",
       "types": "./dist/arbeitnow/index.d.ts",
