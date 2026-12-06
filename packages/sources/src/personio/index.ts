@@ -1,5 +1,6 @@
 import {
   JobRadarError,
+  htmlToText,
   jobId,
   jobSummary,
   parseXml,
@@ -13,7 +14,6 @@ import {
   type SourcePlugin,
   type XmlElement,
 } from "@job-radar/core";
-import { htmlToText } from "./html-text.js";
 
 const SOURCE = "personio";
 const HOST_SUFFIX = /^([a-z0-9][a-z0-9-]*)\.jobs\.personio\.(de|com)$/i;

@@ -1,6 +1,7 @@
 import {
   JobRadarError,
   genericRegionId,
+  htmlToText,
   jobId,
   jobSummary,
   type JobSummary,
@@ -8,7 +9,6 @@ import {
   type SourcePlugin,
   type SourceRequest,
 } from "@job-radar/core";
-import { htmlToText } from "./html-text.js";
 
 const SOURCE = "himalayas";
 const SITE = "https://himalayas.app";
