@@ -37,12 +37,13 @@ function recordsById(body: unknown): Map<string, Record<string, unknown>> {
   if (known) return known;
   const index = new Map<string, Record<string, unknown>>();
   for (const entry of boardEntries(body)) {
-    const nativeId = isRecord(entry) ? nativeIdOf(entry) : undefined;
-    if (nativeId !== undefined && isRecord(entry) && !index.has(jobId(SOURCE, nativeId))) {
-      index.set(jobId(SOURCE, nativeId), entry);
-    }
+    if (!isRecord(entry)) continue;
+    const nativeId = nativeIdOf(entry);
+    if (nativeId === undefined) continue;
+    const id = jobId(SOURCE, nativeId);
+    if (!index.has(id)) index.set(id, entry);
   }
-  recordIndex.set(body as object, index);
+  if (isRecord(body)) recordIndex.set(body, index);
   return index;
 }
 
@@ -139,7 +140,7 @@ export const recruiteePlugin: SourcePlugin = {
         throw new JobRadarError("INVALID_CONFIG", `Recruitee: invalid slug ${JSON.stringify(company.slug)} (no "." or "_" allowed)`);
       }
       return {
-          url: `https://${encodeURIComponent(company.slug)}.recruitee.com/api/offers/`,
+        url: `https://${encodeURIComponent(company.slug)}.recruitee.com/api/offers/`,
         label: company.slug,
         context: { company },
       };
