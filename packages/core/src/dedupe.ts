@@ -10,7 +10,7 @@ const LEGAL_FORMS = new Set([
 
 /** "(m/w/d)", "(f/m/x)", "m/w/d", "(all genders)", "(gn)" and a lone "(m)": markers, not part of the title. */
 const GENDER_SUFFIX =
-  /\(\s*(?:[mwfdx*]\s*\/\s*)+[mwfdx*]\s*\)|\(\s*(?:all genders?|alle geschlechter|gn\*?|[mwfd])\s*\)|(?<![a-z0-9])[mwf]\s*\/\s*[mwf]\s*\/\s*[dx*](?![a-z0-9])/g;
+  /\(\s*(?:[mwfdx*]\s*\/\s*)+(?:[mwfdx*]|divers|diverse|non-binary)\s*\)|\(\s*(?:all genders?|alle geschlechter|gn\*?|[mwfd])\s*\)|(?<![a-z0-9])[mwf]\s*\/\s*[mwf]\s*\/\s*[dx*](?![a-z0-9])/g;
 
 /** The same city under its German or local name, by the folded name. The value is the English name. */
 const CITY_ALIASES: Readonly<Record<string, string>> = {

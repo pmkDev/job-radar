@@ -86,7 +86,7 @@ export function findRegion(id: string): RegionDefinition | undefined {
 }
 
 /** A location that only says the job is remote, such as "Remote" or "Home Office". */
-const REMOTE_MARKER = /^(?:fully |100 ?% )?(?:remote(?: work)?|home ?office|work from home|wfh|telecommut\w*)$/;
+const REMOTE_MARKER = /^(?:(?:fully |100 ?% )?(?:remote(?:[- ]first| work)?|home[- ]?office|work from home|wfh|telecommut\w*)(?: ?[/&,] ?|$))+$/;
 
 /**
  * Whether the job's locations place it in the region. The title is not looked at, and a location

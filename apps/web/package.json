@@ -1,0 +1,24 @@
+{
+  "name": "@job-radar/web",
+  "version": "0.0.0",
+  "private": true,
+  "description": "job-radar web app: runs the browser-capable sources live and shows their jobs in a table.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc",
+    "test": "vitest run --passWithNoTests",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@job-radar/core": "0.0.0",
+    "@job-radar/sources": "0.0.0",
+    "preact": "11.2.0"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "6.2.8",
+    "happy-dom": "21.0.4"
+  }
+}

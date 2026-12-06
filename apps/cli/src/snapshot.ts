@@ -75,12 +75,35 @@ async function localCompanies(io: SnapshotIo): Promise<CompanyEntry[]> {
 }
 
 /**
- * The starter list plus the local list, each company once, grouped as the runner wants them, and the
- * search terms for every aggregator.
+ * `JOB_RADAR_SEARCH_TERMS`: comma-separated search terms for the sources that search. They replace the
+ * terms of the role presets and the local presets file. Blank entries are left out.
  */
-function runConfig(companies: readonly CompanyEntry[], plugins: readonly SourcePlugin[], searchTerms: readonly string[]): RunConfig {
+function searchTerms(env: SnapshotIo["env"]): string[] {
+  return env["JOB_RADAR_SEARCH_TERMS"]?.split(",").map((term) => term.trim()).filter(Boolean) ?? [];
+}
+
+/** The credential values the plugin declares, read from their environment variables. Used in request headers only. */
+function credentialsOf(plugin: SourcePlugin, env: SnapshotIo["env"]): Record<string, string> {
+  const values: Record<string, string> = {};
+  for (const { id, envVar } of plugin.credentials) {
+    const value = env[envVar]?.trim();
+    if (value) values[id] = value;
+  }
+  return values;
+}
+
+/**
+ * The starter list plus the local list, each company once, grouped as the runner wants them, with
+ * each plugin's terms and credentials. Aggregators ask for `defaultTerms` (from the role presets and
+ * the local presets file) unless `JOB_RADAR_SEARCH_TERMS` names others, which every source gets.
+ */
+function runConfig(
+  companies: readonly CompanyEntry[],
+  plugins: readonly SourcePlugin[],
+  env: SnapshotIo["env"],
+  defaultTerms: readonly string[],
+): Record<string, SourceConfig> {
   const config: Record<string, SourceConfig & { companies?: { slug: string; name?: string }[] }> = {};
-  for (const { id, kind } of plugins) if (kind === "aggregator") config[id] = searchTerms.length > 0 ? { searchTerms } : {};
   const seen = new Set<string>();
   for (const { system, slug, name } of companies) {
     const key = `${system}\u0000${slug}`;
@@ -89,7 +112,18 @@ function runConfig(companies: readonly CompanyEntry[], plugins: readonly SourceP
     const entry = (config[system] ??= {});
     (entry.companies ??= []).push({ slug, ...(name === undefined ? {} : { name }) });
   }
-  return config;
+  const override = searchTerms(env);
+  const result: Record<string, SourceConfig> = { ...config };
+  for (const plugin of plugins) {
+    const credentials = credentialsOf(plugin, env);
+    const terms = override.length > 0 ? override : plugin.kind === "aggregator" ? defaultTerms : [];
+    result[plugin.id] = {
+      ...result[plugin.id],
+      ...(terms.length > 0 ? { searchTerms: [...terms] } : {}),
+      ...(Object.keys(credentials).length > 0 ? { credentials } : {}),
+    };
+  }
+  return result;
 }
 
 /** Writes through a temporary file, so that a failed write never leaves a half snapshot behind. */
@@ -171,7 +205,7 @@ export async function runSnapshot(io: SnapshotIo): Promise<number> {
   const cache: CacheOptions | undefined =
     setting === "off" ? undefined : { store: io.cache, mode: setting satisfies CacheMode, now: io.now };
 
-  const config = runConfig(companies, plugins, selection.searchTerms);
+  const config = runConfig(companies, plugins, io.env, selection.searchTerms);
   const selected = new Set(plugins.map(({ id }) => id));
   const requested = Object.entries(config).reduce((sum, [system, { companies: list = [] }]) => (selected.has(system) ? sum + list.length : sum), 0);
 

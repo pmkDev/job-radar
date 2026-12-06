@@ -122,6 +122,15 @@ describe("job-radar snapshot filters and de-duplication", () => {
     expect(new Set(w.terms).size).toBe(w.terms.length);
   });
 
+  it("JOB_RADAR_SEARCH_TERMS replaces the terms of the presets and of the presets file", async () => {
+    const w = setup();
+    w.writeLocal("presets.json", { searchTerms: ["Rust Engineer"] });
+
+    await w.run({ JOB_RADAR_SEARCH_TERMS: "Example Developer, Platform" });
+
+    expect(w.terms.sort()).toEqual(["Example Developer", "Platform"]);
+  });
+
   it("JOB_RADAR_REGION keeps the jobs of that region, boards and aggregators alike", async () => {
     const w = setup();
 

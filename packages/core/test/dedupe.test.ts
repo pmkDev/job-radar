@@ -80,6 +80,7 @@ describe("dedupeJobs", () => {
     ["colon and slash suffixes", { title: "Entwickler:in" }, { title: "Entwickler/in" }],
     ["a bracketed suffix", { title: "Entwickler(in)" }, { title: "Entwickler" }],
     ["letters without a decomposition", { locations: ["Łódź"] }, { locations: ["Lodz"] }],
+    ["divers in the marker", { title: "Backend Engineer (m/w/divers)" }, { title: "Backend Engineer (m/w/d)" }],
     ["case in titles", { title: "BACKEND ENGINEER" }, { title: "backend engineer" }],
     ["umlauts in titles", { title: "Leiter Qualitätssicherung" }, { title: "Leiter Qualitatssicherung" }],
     ["city aliases", { locations: ["Munich"] }, { locations: ["München"] }],

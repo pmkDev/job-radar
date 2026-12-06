@@ -142,7 +142,7 @@ describe("Greenhouse plugin: full text", () => {
   if (!job) throw new Error("fixture has no job");
 
   it("requests the job's detail", () => {
-    expect(greenhousePlugin.descriptionRequest?.(job)).toMatchObject({
+    expect(greenhousePlugin.descriptionRequest?.(job, {})).toMatchObject({
       url: "https://boards-api.greenhouse.io/v1/boards/exampleco/jobs/1000000001",
     });
   });

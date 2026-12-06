@@ -51,7 +51,7 @@ describe("generic regions", () => {
   });
 
   it("treats a bare remote marker as no place", () => {
-    for (const marker of ["Remote", "Home Office", "Homeoffice", "Work from home", "Fully remote"]) {
+    for (const marker of ["Remote", "Home Office", "Home-Office", "Homeoffice", "Work from home", "Fully remote", "Remote-first", "Remote / Home Office"]) {
       expect(inRegion(job({ locations: [marker], workModel: "remote" }), region("dach-or-remote"))).toBe(true);
       expect(inRegion(job({ locations: [marker], workModel: "remote" }), region("remote-worldwide"))).toBe(true);
       expect(inRegion(job({ locations: [marker], workModel: "remote" }), region("dach"))).toBe(false);

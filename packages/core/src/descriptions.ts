@@ -9,7 +9,7 @@ import {
   type CacheStore,
 } from "./cache.js";
 import { JobRadarError } from "./errors.js";
-import type { SourcePlugin } from "./plugin.js";
+import type { SourceConfig, SourcePlugin } from "./plugin.js";
 import type { JobSummary } from "./posting.js";
 import { callPlugin, DEFAULT_MAX_PAGES, loadBody, loadPages, pageCacheFor, requestsOf, type PageCache } from "./runner.js";
 import type { Transport } from "./transport.js";
@@ -17,6 +17,8 @@ import type { Transport } from "./transport.js";
 export interface DescriptionOptions {
   plugins: readonly SourcePlugin[];
   transport: Transport;
+  /** What the user configured, by plugin id, as for `runSources`; a source's credentials reach its description request. */
+  config?: Readonly<Record<string, SourceConfig>>;
   /**
    * Full texts go through this cache: within `descriptionTtlMs` (30 days by default) and while the
    * job's change stamp stays the same, a text is not loaded again. Listing pages loaded to find a
@@ -90,6 +92,8 @@ export interface DescribeOptions {
   cache?: DescriptionCache | undefined;
   /** The listing cache, for a plugin whose listing holds the full text. */
   pages?: PageCache | undefined;
+  /** The source's configuration, for a description request that needs a credential. */
+  config?: SourceConfig | undefined;
   /** The decoded listing response the job came from, when the plugin's listing holds the full text. */
   listingBody?: unknown;
 }
@@ -102,7 +106,7 @@ export async function describeJob(
   plugin: SourcePlugin,
   job: JobSummary,
   transport: Transport,
-  { cache, pages, listingBody }: DescribeOptions = {},
+  { cache, pages, listingBody, config = {} }: DescribeOptions = {},
 ): Promise<string> {
   const key = descriptionKey(job);
   // A listing just loaded from the source is newer than any cached text from it.
@@ -113,7 +117,7 @@ export async function describeJob(
   }
   if (cache?.mode === "cached" && !inListing) throw new JobRadarError("NOT_CACHED", `${plugin.label}: no cached full text for ${job.id}`);
 
-  const request = callPlugin(plugin, () => plugin.descriptionRequest?.(job));
+  const request = callPlugin(plugin, () => plugin.descriptionRequest?.(job, config));
   let text: string;
   if (request) {
     text = textIn(plugin, job, await loadBody(plugin, request, transport, () => postingNotFound(plugin, job)));
@@ -149,5 +153,6 @@ export async function loadDescriptionWith(job: JobSummary, options: DescriptionO
   return describeJob(plugin, job, options.transport, {
     cache: descriptionCacheFor(cache),
     pages: pageCacheFor(plugin, cache),
+    config: options.config?.[plugin.id],
   });
 }
