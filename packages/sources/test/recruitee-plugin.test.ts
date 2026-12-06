@@ -18,6 +18,12 @@ describe("Recruitee plugin: requests", () => {
     ]);
   });
 
+  it.each(["example.co", "example_co", "a.b_c"])("rejects the slug %s with INVALID_CONFIG", (slug) => {
+    expect(() => recruiteePlugin.requests({ companies: [{ slug }] })).toThrow(
+      expect.objectContaining({ code: "INVALID_CONFIG" }) as JobRadarError,
+    );
+  });
+
   it("is registered, needs no credential and allows browsers", () => {
     expect(defaultPlugins.map(({ id }) => id)).toContain("recruitee");
     expect(recruiteePlugin.credentials).toEqual([]);
@@ -91,6 +97,15 @@ describe("Recruitee plugin: parse", () => {
     expect(dropped).toBe(2);
   });
 
+  it("treats a pay band of 0 as missing", () => {
+    const [first] = offers().offers;
+    const withSalary = (salary: unknown) =>
+      recruiteePlugin.parse({ offers: [{ ...first, salary }] }, { company }).jobs[0]?.compensation;
+    expect(withSalary({ min: "0", max: "0", period: "year", currency: "EUR" })).toBeUndefined();
+    expect(withSalary({ min: 0, max: 0, currency: "EUR" })).toBeUndefined();
+    expect(withSalary({ min: "0", max: "73000", period: "year", currency: "EUR" })).toBe("EUR 73000 per year");
+  });
+
   it("accepts a board without offers", () => {
     expect(recruiteePlugin.parse({ offers: [] }, { company })).toEqual({ jobs: [], dropped: 0 });
   });
@@ -136,13 +151,21 @@ describe("Recruitee plugin: parseDescription", () => {
     );
   });
 
-  it("rejects an offer with neither description nor requirements", () => {
+  it("returns no description for an offer with neither description nor requirements", () => {
     const [first] = offers().offers;
     const [job] = recruiteePlugin.parse({ offers: [first] }, { company }).jobs;
     if (!job) throw new Error("fixture has no job");
-    expect(() => recruiteePlugin.parseDescription?.({ offers: [{ ...first, description: null, requirements: null }] }, job)).toThrow(
-      expect.objectContaining({ code: "UNEXPECTED_RESPONSE" }) as JobRadarError,
-    );
+    expect(recruiteePlugin.parseDescription?.({ offers: [{ ...first, description: null, requirements: null }] }, job)).toBeUndefined();
+  });
+
+  it("finds every job of one response body", () => {
+    const body = offers();
+    const { jobs } = recruiteePlugin.parse(body, { company });
+    expect(jobs.map((job) => recruiteePlugin.parseDescription?.(body, job))).toEqual([
+      "Example text about the role.\n\n• Example requirement one.\n• Example & requirement two.",
+      expect.any(String),
+      "Only a description.",
+    ]);
   });
 });
 
