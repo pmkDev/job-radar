@@ -63,7 +63,7 @@ export function createJobRadarServer(options: ServerOptions = {}): McpServer {
     "load_posting",
     {
       description:
-        "Loads a job posting from its URL (Ashby postings today) and returns it in one normalized " +
+        "Loads a job posting from its URL (Ashby and Lever postings today) and returns it in one normalized " +
         `format: id, title, company, department, locations, work model, posting date, original URL, salary if ` +
         `published and the full description text. ${UNTRUSTED_TEXT_NOTICE}`,
       inputSchema: urlInput,

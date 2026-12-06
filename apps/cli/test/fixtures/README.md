@@ -12,6 +12,10 @@ personal data.
 response structure. Companies, slugs, ids, titles, locations and texts are invented. It contains no
 personal data.
 
+`lever-board.json` is a copy of the invented Lever board fixture of `packages/sources` (three postings, the
+structure of the real Postings API response), kept here for the same reason. The snapshot test with
+Lever serves it through a fake transport. It contains no personal data.
+
 `ba-search.json` is an invented page of the Bundesagentur für Arbeit's Jobsuche API, a copy of the
 fixture in `packages/sources`: six entries (one outside DACH, one without a reference number) in the
 response structure the plugin's fixture follows (see `packages/sources`). Companies, reference numbers, places and dates are invented. It contains no
