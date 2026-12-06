@@ -1,0 +1,78 @@
+{
+  "data": [
+    {
+      "slug": "example-engineer-berlin-100001",
+      "company_name": "Example Works GmbH",
+      "title": "Example Engineer (m/w/d)",
+      "description": "<p>We build <strong>examples</strong> &amp; more.</p><h3>Your tasks</h3><ul><li>Write examples</li><li>Review examples</li></ul><p>Line one<br/>Line two</p>",
+      "remote": false,
+      "url": "https://www.arbeitnow.com/jobs/companies/example-works-gmbh/example-engineer-berlin-100001",
+      "tags": ["Engineering", "Software"],
+      "job_types": ["Unbefristeter arbeitsvertrag", "berufseinstieg"],
+      "location": "Berlin",
+      "created_at": 1796488244
+    },
+    {
+      "slug": "example-analyst-remote-100002",
+      "company_name": "Sample Services AG",
+      "title": "Example Analyst",
+      "description": "<p>Analyse examples from anywhere.</p>",
+      "remote": true,
+      "url": "https://www.arbeitnow.com/jobs/companies/sample-services-ag/example-analyst-remote-100002",
+      "tags": [],
+      "job_types": [],
+      "location": "Example Region",
+      "created_at": 1796401844
+    },
+    {
+      "slug": "example-support-homeoffice-100003",
+      "company_name": "Placeholder Handel KG",
+      "title": "Example Support",
+      "description": "<p>Support examples.</p>",
+      "remote": false,
+      "url": "https://www.arbeitnow.com/jobs/companies/placeholder-handel-kg/example-support-homeoffice-100003",
+      "tags": ["Support"],
+      "job_types": ["teilzeit"],
+      "location": "Homeoffice (Example Region)",
+      "created_at": 1796315444
+    },
+    {
+      "slug": "example-planner-london-100004",
+      "company_name": "Sample Services AG",
+      "title": "Example Planner",
+      "description": "<p>Plan examples in London.</p>",
+      "remote": false,
+      "url": "https://www.arbeitnow.com/jobs/companies/sample-services-ag/example-planner-london-100004",
+      "tags": ["Planning"],
+      "job_types": [],
+      "location": "London",
+      "created_at": 1796229044
+    },
+    {
+      "slug": "example-untitled-100005",
+      "company_name": "Placeholder Handel KG",
+      "description": "<p>This entry has no title.</p>",
+      "remote": false,
+      "url": "https://www.arbeitnow.com/jobs/companies/placeholder-handel-kg/example-untitled-100005",
+      "tags": [],
+      "job_types": [],
+      "location": "Wien",
+      "created_at": 1796142644
+    }
+  ],
+  "links": {
+    "first": "https://www.arbeitnow.com/api/job-board-api?page=1",
+    "last": null,
+    "prev": null,
+    "next": "https://www.arbeitnow.com/api/job-board-api?page=2"
+  },
+  "meta": {
+    "current_page": 1,
+    "from": 1,
+    "path": "https://www.arbeitnow.com/api/job-board-api",
+    "per_page": 300,
+    "to": 5,
+    "terms": "This is an invented placeholder for the terms text of the real response.",
+    "info": "Invented placeholder."
+  }
+}

@@ -5,6 +5,7 @@ Only what is implemented and covered by tests is listed under Done.
 ## Done
 
 - Repository with CI (typecheck, tests, build), secret scanning and an automated two-axis review gate for pull requests.
+- Arbeitnow plugin (aggregator): reads the newest 10 pages of the job-board API, filters to DACH or remote itself and takes the full text from the listing; its attribution (link back to Arbeitnow) is declared in the plugin; no output shows it yet.
 - Ashby plugin: loads a posting by its URL from Ashby's public job-board API, including the salary band when published.
 - Plugin contract with pure plugins (they build requests and parse responses, no I/O), a runner that sends every request through an injected transport (pagination with a hard page limit, fallback URLs, a status per source) and a `fetch` transport with timeout and size limits. Ashby is the first plugin on it.
 - Cache with revalidation in the runner: no request within the freshness window (6 hours for boards, 2 for aggregators, configurable per source), conditional requests after it, a `force` mode that ignores the window but still revalidates, a `cached` mode without network, and the last good state when a source fails. Stores in memory and in files (Node); storage errors never fail a run. The status per source reports where its pages came from, the cache age, received bytes and jobs the plugin could not read.
