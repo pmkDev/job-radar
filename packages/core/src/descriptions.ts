@@ -83,7 +83,7 @@ async function textFromListing(
       const { body, jobs, origin, error } = page;
       if (origin === "old" && error) throw error;
       // The board was asked for by name, so the texts of its other jobs are likely to be asked for next.
-      if (pages && origin === "loaded") await keepDescriptions(plugin, [page], new Set(jobs), pages);
+      if (pages && origin === "loaded") await keepDescriptions(plugin, [page], new Set(jobs.map((job) => job.id)), pages);
       if (!jobs.some((candidate) => candidate.id === job.id)) continue;
       return body === undefined ? undefined : textIn(plugin, job, body);
     }

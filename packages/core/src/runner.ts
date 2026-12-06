@@ -240,13 +240,13 @@ export async function loadBody(
  * nobody reads. Best effort: a job whose text the plugin cannot read is left out here and reports
  * its error when its text is asked for.
  */
-export async function keepDescriptions(plugin: SourcePlugin, listings: readonly LoadedPage[], kept: ReadonlySet<JobSummary>, cache: PageCache) {
+export async function keepDescriptions(plugin: SourcePlugin, listings: readonly LoadedPage[], kept: ReadonlySet<string>, cache: PageCache) {
   if (plugin.descriptionRequest || !plugin.parseDescription) return;
   const parse = plugin.parseDescription;
   // One write after another, so that a large board does not open a file per job at once.
   for (const { body, jobs, fetchedAt: now } of listings) {
     for (const job of jobs) {
-      if (kept.has(job)) await keepDescription(parse, body, job, cache, now);
+      if (kept.has(job.id)) await keepDescription(parse, body, job, cache, now);
     }
   }
 }
@@ -584,11 +584,12 @@ export async function runSources(
   const sources = results.map(({ status }) => status);
   const jobs = results.flatMap(({ jobs }) => jobs);
   const unique = options.dedupe === false ? jobs : dedupeJobs(jobs, Object.fromEntries(plugins.map(({ id, kind }) => [id, kind])));
+  const keptIds = new Set(unique.map((job) => job.id));
   const kept = new Set(unique);
   // After every filter and the dedupe, so that only the result's jobs get a description entry.
   for (const [index, plugin] of plugins.entries()) {
     const pageCache = caches[index];
-    if (pageCache && pageCache.mode !== "cached") await keepDescriptions(plugin, results[index]?.listings ?? [], kept, pageCache);
+    if (pageCache && pageCache.mode !== "cached") await keepDescriptions(plugin, results[index]?.listings ?? [], keptIds, pageCache);
   }
   if (options.dedupe === false) return { sources, jobs };
   for (const status of sources) {

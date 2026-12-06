@@ -98,11 +98,9 @@ describe("runSources writes description entries", () => {
       parseDescription: () => "Board text",
     };
 
-    const result = await runSources([board, feedPlugin()], {}, async (request) =>
-      request.url.endsWith("/board") ? { status: 200, text: "{}", headers: {}, bytes: 2 } : feed(keepEvery100th), {
-      cache: { store, now: () => 0 },
-      roles: false,
-    });
+    const transport = async (request: { url: string }) =>
+      request.url.endsWith("/board") ? { status: 200, text: "{}", headers: {}, bytes: 2 } : feed(keepEvery100th);
+    const result = await runSources([board, feedPlugin()], {}, transport, { cache: { store, now: () => 0 }, roles: false });
 
     // The feed's "Keep 0" is the same posting as the board's, so only the board's copy is kept.
     expect(result.jobs.map((job) => job.id)).toEqual(["board:1", "feed:100", "feed:200"]);
