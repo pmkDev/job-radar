@@ -6,7 +6,7 @@
 
 For every board system that has a plugin, the list holds two to three companies, chosen by this rule:
 
-1. **The vendor's own board**, if the vendor runs one on its own system.
+1. **The vendor's own board**, if the vendor runs one on its own system and it lists jobs on the endpoint the plugin uses. The size does not matter: a vendor board below 50 jobs is still in (Greenhouse, 18 jobs), a vendor board that lists no jobs on that endpoint is not (Lever, 0 jobs on the US host).
 2. **The largest boards of a fixed candidate pool that answer live**, filled up to three. The pool is a set of widely known companies with a public board on that system, assembled by whoever adds the entries and recorded below together with every result, so that anyone can repeat the selection. Only boards with 50 to 200 listed jobs qualify, so that the first run stays small and no board with thousands of jobs dominates; among those, the largest come first.
 3. The answer is checked live (HTTP 200 and a job list) on the day the entry is added.
 
@@ -32,8 +32,60 @@ Pool: Ashby (vendor), Notion, Ramp, Plaid, Supabase, Cohere, ElevenLabs, Vanta, 
 | `deel` | 0 | no listed jobs |
 | `retool`, `lilt`, `perplexity-ai`, `anthropic`, `mistral` | - | no board answered under that slug |
 
+## Lever (checked on 2026-12-06)
+
+Pool: Lever (vendor), Spotify, Palantir, Veeva, Pigment, Netflix, Plaid, Mistral, Kraken, Coinbase, Attentive, WeRide, Neon, Outreach, Binance, Zoox. Every slug was asked on the US host (`api.lever.co`) and, for completeness, on the EU host (`api.eu.lever.co`). Listed jobs at the time of the check:
+
+| Slug | Listed jobs | Result |
+|---|---|---|
+| `pigment` | 124 | in range, largest: in |
+| `spotify` | 110 | in range, second largest: in |
+| `zoox` | 247 | above 200 |
+| `palantir` | 302 | above 200 |
+| `veeva` | 884 | above 200 |
+| `outreach` | 18 | below 50 |
+| `neon` | 8 | below 50 |
+| `weride`, `binance` | 4 | below 50 |
+| `lever` | 0 (US), 6 (EU) | vendor's own board, but it lists no jobs on the US host, which the plugin asks first (rule 1 needs jobs on the plugin's endpoint); the EU host lists 6, not a board a user would start from: not used |
+| `netflix`, `plaid`, `mistral`, `kraken`, `coinbase`, `attentive` | - | no board answered under that slug on either host |
+
+Only two boards of the pool are in range, so Lever has two entries (the list allows two to three). Both entries answer on the US host. Among the pool, only the vendor's own slug `lever` answers on the EU host (6 listed jobs); no company board of the pool lives there, so the EU fallback is tested only against invented fixtures and a live check of that one slug.
+
+## Greenhouse (checked on 2026-12-06)
+
+Pool: Greenhouse (vendor), Airbnb, Stripe, Figma, Discord, Cloudflare, Datadog, GitLab, Elastic, Coinbase, Robinhood, Reddit, Pinterest, Lyft, Instacart, Dropbox, Twilio, Okta, MongoDB, Databricks, Anthropic, Brex, Asana, HubSpot, Squarespace, Grammarly, Duolingo. Listed jobs at the time of the check (`/v1/boards/<slug>/jobs?pay_transparency=true`, HTTP 200):
+
+| Slug | Listed jobs | Result |
+|---|---|---|
+| `greenhouse` | 18 | vendor's own board: in (rule 1 applies whatever its size) |
+| `airbnb` | 191 | in range, largest: in |
+| `robinhood` | 179 | in range, second largest: in |
+| `figma` | 132 | in range, not needed (list is full) |
+| `lyft` | 147 | in range, not needed |
+| `pinterest` | 145 | in range, not needed |
+| `reddit` | 171 | in range, not needed |
+| `instacart` | 104 | in range, not needed |
+| `asana` | 111 | in range, not needed |
+| `twilio` | 103 | in range, not needed |
+| `dropbox` | 78 | in range, not needed |
+| `duolingo` | 58 | in range, not needed |
+| `discord` | 32 | below 50 |
+| `squarespace` | 21 | below 50 |
+| `coinbase` | 259 | above 200 |
+| `brex` | 260 | above 200 |
+| `gitlab` | 231 | above 200 |
+| `datadog` | 392 | above 200 |
+| `elastic` | 366 | above 200 |
+| `okta` | 358 | above 200 |
+| `mongodb` | 432 | above 200 |
+| `cloudflare` | 539 | above 200 |
+| `anthropic` | 667 | above 200 |
+| `stripe` | 750 | above 200 |
+| `databricks` | 846 | above 200 |
+| `hubspot`, `grammarly` | - | no board answered under that slug (404) |
+
 Boards of other systems are added together with their plugin, applying the same rule. A test fails if a board system with a plugin has fewer than two or more than three entries, and the schema test rejects unknown systems, invalid slugs, extra fields and duplicates.
 
 ## Terms
 
-The entries are boards that their companies publish through Ashby's public job-board API. The list holds slugs only; no job data is stored in the repository.
+The entries are boards that their companies publish through Ashby's, Greenhouse's or Lever's public job-board APIs. The list holds slugs only; no job data is stored in the repository.

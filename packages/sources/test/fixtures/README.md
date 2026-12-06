@@ -12,3 +12,32 @@ value types) is the one the real API returns. It covers:
 
 `descriptionHtml` and the address details in `secondaryLocations` are kept short; the plugin does not
 read them. The fixture contains no personal data.
+
+`arbeitnow-page.json` is an invented page of Arbeitnow's job-board API
+(`www.arbeitnow.com/api/job-board-api?page=1`). Companies, slugs, ids, titles, locations, dates and
+texts are invented; the structure (`data`, `links`, `meta`, field names and value types, `created_at`
+in Unix seconds, `description` as HTML) is the one the real API returns. It covers: a job in Berlin
+with tags, job types and a description with headings, a list and a line break; a job with the remote
+flag; a job with "Homeoffice" in the location; a job in London (not kept); and an entry without a
+title, which the plugin counts as dropped. The contact text in `meta.terms` is a placeholder. The
+fixture contains no personal data.
+
+`lever-board.json` is an invented response of Lever's public Postings API
+(`api.lever.co/v0/postings/<slug>?mode=json`), a list of postings. Company, slug, ids, titles,
+locations, dates, salaries and texts are invented; the structure (field names, nesting and value
+types, `createdAt` in milliseconds) is the one the real API returns. It covers:
+
+- a hybrid job with a salary range, several locations and list sections in its text;
+- a remote job with a salary note instead of a range and no list sections;
+- a job whose work model is `unspecified` and that has no salary information.
+
+The HTML twins of the plain texts (`description`, `opening`, `additional`) are kept short; the plugin
+reads the plain texts and the HTML only of `lists[].content`. The fixture contains no personal data.
+
+`greenhouse-board.json` and `greenhouse-job.json` are invented responses of Greenhouse's public Job
+Board API (`boards-api.greenhouse.io/v1/boards/<slug>/jobs?pay_transparency=true` and
+`.../jobs/<id>`). Company, slug, ids, titles, locations, dates, pay bands and texts are invented;
+field names, nesting and value types are the real ones. The board covers an on-site job with pay
+band and "Location Type" metadata, a job without metadata whose location text says remote, and a
+job with a list-valued "Workplace Type". The job response holds the escaped HTML `content`. The
+fixtures contain no personal data.

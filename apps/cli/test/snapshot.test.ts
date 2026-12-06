@@ -8,10 +8,12 @@ import { runCli } from "../src/cli.js";
 
 const HOUR = 3_600_000;
 const START = Date.parse("2026-12-05T10:00:00.000Z");
+const leverBoard = readFileSync(new URL("./fixtures/lever-board.json", import.meta.url), "utf8");
 const BOARD_BYTES = 2048;
 const board: { jobs: Record<string, unknown>[] } = JSON.parse(
   readFileSync(new URL("./fixtures/ashby-board.json", import.meta.url), "utf8"),
 );
+const arbeitnowPage = readFileSync(new URL("./fixtures/arbeitnow-page.json", import.meta.url), "utf8");
 const starterSlugs = starterCompanies.filter(({ system }) => system === "ashby").map(({ slug }) => slug);
 
 /** The fixture board with ids and URLs made unique per company, so that boards do not collapse into one. */
@@ -36,6 +38,14 @@ function fakeBoards(): FakeBoards {
   const requested: string[] = [];
   const missing = new Set<string>();
   const transport: Transport = async (request: TransportRequest) => {
+    if (new URL(request.url).host === "www.arbeitnow.com") {
+      requested.push("arbeitnow");
+      return { status: 200, text: arbeitnowPage, headers: {}, bytes: BOARD_BYTES };
+    }
+    if (new URL(request.url).host === "api.lever.co") {
+      requested.push("lever");
+      return { status: 200, text: leverBoard, headers: {}, bytes: BOARD_BYTES };
+    }
     const slug = decodeURIComponent(new URL(request.url).pathname.split("/").pop() ?? "");
     requested.push(slug);
     if (missing.has(slug)) return { status: 404, text: "Not Found", headers: {}, bytes: 9 };
@@ -66,7 +76,8 @@ function workspace(): Workspace {
       const exitCode = await runCli(args, {
         transport: boards.transport,
         cache,
-        env,
+        // Without a selection every official source runs; most tests are about Ashby only.
+        env: { JOB_RADAR_SOURCES: "ashby", ...env },
         directory,
         now: () => at,
         stdout: (text) => (stdout += text),
@@ -269,8 +280,23 @@ describe("job-radar snapshot", () => {
       expect(w.snapshot().sources.map((status) => status["source"])).toEqual(["ashby"]);
     });
 
+    it("runs Greenhouse and Arbeitnow with the other official sources when no source is selected", async () => {
+      const w = workspace();
+      const { exitCode } = await w.run(["snapshot"], { env: { JOB_RADAR_SOURCES: "" } });
+      expect(exitCode).toBe(0);
+      const snapshot = w.snapshot();
+      expect(snapshot.sources.map((status) => status["source"])).toEqual(["ashby", "arbeitnow", "lever", "greenhouse"]);
+      expect(snapshot.sources[2]).toMatchObject({ source: "lever", state: "ok", jobs: 3 });
+      expect(snapshot.sources[1]).toMatchObject({ source: "arbeitnow", state: "ok", jobs: 3 });
+      expect(snapshot.jobs.filter(({ id }) => id.startsWith("arbeitnow:")).map(({ id }) => id)).toEqual([
+        "arbeitnow:example-engineer-berlin-100001",
+        "arbeitnow:example-analyst-remote-100002",
+        "arbeitnow:example-support-homeoffice-100003",
+      ]);
+    });
+
     it.each([
-      ["an unknown source", { JOB_RADAR_SOURCES: "ashby,nosuchsource" }, 'unknown source "nosuchsource"; known sources: ashby'],
+      ["an unknown source", { JOB_RADAR_SOURCES: "ashby,nosuchsource" }, 'unknown source "nosuchsource"; known sources: ashby, arbeitnow, lever, greenhouse'],
       ["an unknown cache mode", { JOB_RADAR_CACHE_MODE: "sometimes" }, 'JOB_RADAR_CACHE_MODE must be one of stale, force, cached, off, not "sometimes"'],
     ])("rejects %s", async (_label, env, message) => {
       const w = workspace();
@@ -295,7 +321,7 @@ describe("job-radar snapshot", () => {
 
     const exitCode = await runCli(["snapshot"], {
       transport: w.boards.transport,
-      env: { JOB_RADAR_CACHE_DIR: cacheDirectory },
+      env: { JOB_RADAR_SOURCES: "ashby", JOB_RADAR_CACHE_DIR: cacheDirectory },
       directory: w.directory,
       now: () => START,
       stdout: (text) => (stdout += text),
