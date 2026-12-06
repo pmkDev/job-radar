@@ -84,6 +84,9 @@ describe("generic role presets", () => {
     "Data Entry Clerk",
     "Interior Designer",
     "Pflegefachkraft",
+    "Kubernetes Sales Specialist",
+    "UX Recruiter",
+    "Machine Learning Account Executive",
   ])("does not recognize %s", (title) => {
     expect(matchingRoles(title)).toEqual([]);
     expect(matchesRole(title)).toBe(false);

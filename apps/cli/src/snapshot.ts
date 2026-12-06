@@ -80,7 +80,7 @@ async function localCompanies(io: SnapshotIo): Promise<CompanyEntry[]> {
  */
 function runConfig(companies: readonly CompanyEntry[], plugins: readonly SourcePlugin[], searchTerms: readonly string[]): RunConfig {
   const config: Record<string, SourceConfig & { companies?: { slug: string; name?: string }[] }> = {};
-  for (const { id, kind } of plugins) if (kind === "aggregator") config[id] = { searchTerms };
+  for (const { id, kind } of plugins) if (kind === "aggregator") config[id] = searchTerms.length > 0 ? { searchTerms } : {};
   const seen = new Set<string>();
   for (const { system, slug, name } of companies) {
     const key = `${system}\u0000${slug}`;

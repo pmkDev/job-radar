@@ -106,6 +106,20 @@ describe("dedupeJobs", () => {
     expect(idsOf(result)).toEqual(["acmeboard:1", "feed:2"]);
   });
 
+  it.each([
+    ["C++ Developer", "C# Developer"],
+    ["C++ Developer", "C Developer"],
+    [".NET Developer", "NET Developer"],
+  ])("keeps %s and %s apart", (first, second) => {
+    const result = dedupeJobs([job("acmeboard", "1", { title: first }), job("feed", "2", { title: second })], KINDS);
+    expect(idsOf(result)).toEqual(["acmeboard:1", "feed:2"]);
+  });
+
+  it("still matches the same punctuated title across sources", () => {
+    const result = dedupeJobs([job("acmeboard", "1", { title: "C++ Developer (m/w/d)" }), job("feed", "2", { title: "c++ developer" })], KINDS);
+    expect(idsOf(result)).toEqual(["acmeboard:1"]);
+  });
+
   it("does not merge jobs whose company or title is empty after normalizing", () => {
     const nameless = [job("acmeboard", "1", { company: "GmbH" }), job("feed", "2", { company: "AG" })];
     const untitled = [job("acmeboard", "3", { title: "(m/w/d)" }), job("feed", "4", { title: "(w/m/d)" })];

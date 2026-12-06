@@ -1,6 +1,6 @@
 import { JobRadarError } from "./errors.js";
 import type { JobSummary } from "./posting.js";
-import { mentionsAny } from "./text.js";
+import { foldText, mentionsAny } from "./text.js";
 
 /**
  * A region as data. A job is in the region when one of its locations names one of `places`
@@ -45,7 +45,7 @@ const EUROPE_AREAS = ["europe", "european union", "eu", "emea", "cet"];
 const EUROPE = [
   ...DACH,
   ...EUROPE_AREAS,
-  "united kingdom", "uk", "england", "scotland", "wales", "london", "manchester", "ireland", "dublin", "france", "paris",
+  "united kingdom", "uk", "england", "scotland", "cardiff", "london", "manchester", "ireland", "dublin", "france", "paris",
   "lyon", "spain", "madrid", "barcelona", "portugal", "lisbon", "lisboa", "porto", "netherlands", "nederland", "amsterdam",
   "rotterdam", "belgium", "brussels", "bruxelles", "italy", "italia", "milan", "milano", "rome", "roma", "poland", "warsaw",
   "krakow", "sweden", "stockholm", "denmark", "copenhagen", "norway", "oslo", "finland", "helsinki", "czech republic",
@@ -56,7 +56,7 @@ const EUROPE = [
 
 const UNITED_STATES = [
   "united states", "usa", "u.s.", "u.s.a.", "us", "new york", "san francisco", "seattle", "austin", "boston", "chicago",
-  "los angeles", "denver", "washington", "atlanta", "miami", "san diego", "san jose", "portland", "dallas", "houston",
+  "los angeles", "denver", "washington, dc", "atlanta", "miami", "san diego", "san jose", "portland, or", "dallas", "houston",
   "philadelphia", "pittsburgh", "minneapolis", "raleigh", "salt lake city", "phoenix", "palo alto", "mountain view",
   "sunnyvale", "california", "texas", "florida", "massachusetts", "illinois", "colorado", "virginia", "oregon", "utah",
   "arizona", "north carolina", "new jersey", "michigan", "ohio", "pennsylvania", "minnesota", "maryland",
@@ -85,12 +85,19 @@ export function findRegion(id: string): RegionDefinition | undefined {
   return REGIONS.find((region) => region.id === id);
 }
 
-/** Whether the job's locations place it in the region. The title is not looked at. */
+/** A location that only says the job is remote, such as "Remote" or "Home Office". */
+const REMOTE_MARKER = /^(?:fully |100 ?% )?(?:remote(?: work)?|home ?office|work from home|wfh|telecommut\w*)$/;
+
+/**
+ * Whether the job's locations place it in the region. The title is not looked at, and a location
+ * that only says "Remote" counts as no place.
+ */
 export function inRegion(job: JobSummary, region: RegionDefinition): boolean {
-  const places = job.locations.join(" | ");
+  const named = job.locations.filter((location) => !REMOTE_MARKER.test(foldText(location).trim()));
+  const places = named.join(" | ");
   if (mentionsAny(places, region.places)) return true;
   if (!job.remote) return false;
-  if (job.locations.length === 0) return region.remoteWithoutPlace === true;
+  if (named.length === 0) return region.remoteWithoutPlace === true;
   return region.remotePlaces !== undefined && mentionsAny(places, region.remotePlaces);
 }
 

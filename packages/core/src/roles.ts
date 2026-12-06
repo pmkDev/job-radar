@@ -17,6 +17,9 @@ export interface RolePreset {
   searchTerms: readonly string[];
 }
 
+/** Titles of sales and recruiting roles that name a tech keyword without being a tech role. */
+const NOT_TECH = ["sales", "recruit", "account (?:executive|manager)", "vertrieb"];
+
 const BUILDER = "(?:engineer|developer|entwickler(?:in)?)(?![a-z])";
 
 /** The role presets the repository ships: common tech roles in English and German. */
@@ -73,6 +76,7 @@ export const ROLE_PRESETS: readonly RolePreset[] = [
       "generative ai",
       "genai",
     ],
+    excludePatterns: NOT_TECH,
     searchTerms: ["Machine Learning Engineer", "AI Engineer"],
   },
   {
@@ -86,10 +90,11 @@ export const ROLE_PRESETS: readonly RolePreset[] = [
       "platform[ -]+(?:engineer|developer|entwickler)",
       "infrastructure[ -]+engineer",
       "cloud[ -]+(?:engineer|architect|architekt|entwickler)",
-      "kubernetes",
+      "kubernetes[ -]+(?:engineer|developer|administrator|architect|specialist)",
       "systemadministrator",
       "system administrator",
     ],
+    excludePatterns: NOT_TECH,
     searchTerms: ["DevOps Engineer", "Platform Engineer", "Site Reliability Engineer"],
   },
   {
@@ -126,6 +131,7 @@ export const ROLE_PRESETS: readonly RolePreset[] = [
       "design lead",
       "head of design",
     ],
+    excludePatterns: NOT_TECH,
     searchTerms: ["Product Designer", "UX Designer"],
   },
 ];

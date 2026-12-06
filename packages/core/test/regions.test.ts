@@ -50,6 +50,22 @@ describe("generic regions", () => {
     expect(inRegion(job({ locations: [], workModel: "remote" }), region("dach"))).toBe(false);
   });
 
+  it("treats a bare remote marker as no place", () => {
+    for (const marker of ["Remote", "Home Office", "Homeoffice", "Work from home", "Fully remote"]) {
+      expect(inRegion(job({ locations: [marker], workModel: "remote" }), region("dach-or-remote"))).toBe(true);
+      expect(inRegion(job({ locations: [marker], workModel: "remote" }), region("remote-worldwide"))).toBe(true);
+      expect(inRegion(job({ locations: [marker], workModel: "remote" }), region("dach"))).toBe(false);
+    }
+    expect(inRegion(job({ locations: ["Remote", "Hamburg"], workModel: "remote" }), region("dach"))).toBe(true);
+  });
+
+  it("does not take a place name for a different place", () => {
+    expect(inRegion(job({ locations: ["Sydney, New South Wales"] }), region("europe"))).toBe(false);
+    expect(inRegion(job({ locations: ["Washington, DC"] }), region("us"))).toBe(true);
+    expect(inRegion(job({ locations: ["Portland, OR"] }), region("us"))).toBe(true);
+    expect(inRegion(job({ locations: ["Cardiff, Wales"] }), region("europe"))).toBe(true);
+  });
+
   it("Germany contains German places only", () => {
     expect(inRegion(job({ locations: ["Düsseldorf"] }), region("germany"))).toBe(true);
     expect(inRegion(job({ locations: ["Duesseldorf, Nordrhein-Westfalen"] }), region("germany"))).toBe(true);

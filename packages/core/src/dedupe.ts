@@ -53,7 +53,11 @@ function normalizeCompany(company: string): string {
 
 /** The title without gender markers, case, accents and punctuation; "" when nothing is left. */
 function normalizeTitle(title: string): string {
-  return words(foldText(title).replace(GENDER_SUFFIX, " ").replace(INCLUSIVE_SUFFIX, "")).join(" ");
+  const spelled = foldText(title)
+    .replace(/c\+\+/g, "cplusplus")
+    .replace(/c#/g, "csharp")
+    .replace(/\.net(?![a-z0-9])/g, "dotnet");
+  return words(spelled.replace(GENDER_SUFFIX, " ").replace(INCLUSIVE_SUFFIX, "")).join(" ");
 }
 
 /** The first location up to its first comma, bracket or dash, with city aliases resolved. */
