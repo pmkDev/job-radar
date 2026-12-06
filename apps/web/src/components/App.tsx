@@ -3,10 +3,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks"
 import type { Messages } from "../i18n/en.js";
 import { effectiveFilters, filterJobs, filterOptions, type JobFilters } from "../job-filters.js";
 import { sortJobs, toggleSort, type SortKey } from "../job-sort.js";
+import { postingsInView, refinePostings, type MarkView, type Posting } from "../mark-views.js";
+import type { MarkStore } from "../marks-store.js";
+import { NO_MARKS, refreshPostings, setAppliedOn, toggleMark, today, type MarkKind, type Marks } from "../marks.js";
 import type { RadarView } from "../radar.js";
 import { DEFAULT_VIEW, loadViewSettings, saveViewSettings, type KeyValueStore, type ViewSettings } from "../view-settings.js";
 import { FilterBar } from "./FilterBar.js";
 import { JobTable } from "./JobTable.js";
+import { MarkViewBar } from "./MarkViewBar.js";
 import { SourceStatusList } from "./SourceStatusList.js";
 
 /** The view stays on screen while it reloads and when a reload fails. */
@@ -21,12 +25,18 @@ interface AppProps {
   messages: Messages;
   /** Where the filters and the sort order are kept between visits; without it they start from the defaults every time. */
   storage?: KeyValueStore | undefined;
-  /** The clock for the posting age filter; defaults to `Date.now`. */
+  /** Where the marks are kept between visits. */
+  markStore: MarkStore;
+  /** The clock for the posting age filter and the application date; defaults to `Date.now`. */
   now?: () => number;
 }
 
-/** The radar: a refresh button, the status of every source, the filters and the job table. */
-export function App({ load, messages, storage, now = Date.now }: AppProps) {
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** The radar: a refresh button, the status of every source, the lists of postings, the filters and the job table. */
+export function App({ load, messages, storage, markStore, now = Date.now }: AppProps) {
   const [phase, setPhase] = useState<Phase>({ name: "loading" });
   const [settings, setSettings] = useState<ViewSettings>(() => loadViewSettings(storage));
   // Changes made before the next render build on each other instead of on the same old settings.
@@ -35,6 +45,39 @@ export function App({ load, messages, storage, now = Date.now }: AppProps) {
     latest.current = change(latest.current);
     setSettings(latest.current);
     saveViewSettings(storage, latest.current);
+  };
+
+  // The marks stay unset until they are read. Marks that cannot be read are never replaced: the list works without them.
+  const [marks, setMarks] = useState<Marks | undefined>();
+  const [unreadable, setUnreadable] = useState<string | undefined>();
+  const [saveProblem, setSaveProblem] = useState<string | undefined>();
+  const canMark = marks !== undefined && unreadable === undefined;
+  const latestMarks = useRef<Marks>(NO_MARKS);
+  const saving = useRef<Promise<void>>(Promise.resolve());
+  useEffect(() => {
+    markStore.load().then(
+      (loaded) => {
+        latestMarks.current = loaded;
+        setMarks(loaded);
+      },
+      (error: unknown) => {
+        setUnreadable(messages.marks.loadFailed(messageOf(error)));
+        setMarks(NO_MARKS);
+      },
+    );
+  }, [markStore, messages]);
+  const changeMarks = (change: (current: Marks) => Marks) => {
+    const next = change(latestMarks.current);
+    if (next === latestMarks.current) return;
+    latestMarks.current = next;
+    setMarks(next);
+    // Saves run one after the other, so that an older state never replaces a newer one.
+    saving.current = saving.current
+      .then(() => markStore.save(next))
+      .then(
+        () => setSaveProblem(undefined),
+        (error: unknown) => setSaveProblem(messages.marks.saveFailed(messageOf(error))),
+      );
   };
 
   // The selected region goes to the sources, so that those which filter by place ask for the region's jobs
@@ -56,9 +99,17 @@ export function App({ load, messages, storage, now = Date.now }: AppProps) {
   useEffect(refresh, [refresh]);
 
   const { view } = phase;
-  const options = useMemo(() => filterOptions(view?.rows ?? []), [view]);
+  // A marked posting keeps a copy of what the source advertised; a new load brings the copies up to date.
+  useEffect(() => {
+    if (view && canMark) changeMarks((current) => refreshPostings(current, view.rows));
+  }, [view, canMark]);
+
+  const known = view && marks ? { view, marks } : undefined;
+  const everything = useMemo(() => (known ? postingsInView(known.view, known.marks, "all") : []), [view, marks]);
+  const options = useMemo(() => filterOptions(everything.map(({ row }) => row)), [everything]);
   const filters = effectiveFilters(settings.filters, options);
-  const shown = view ? sortJobs(filterJobs(view.rows, filters, { now: now() }), settings.sort) : [];
+  const listed = known ? postingsInView(known.view, known.marks, settings.markView) : [];
+  const shown = refinePostings(listed, (rows) => sortJobs(filterJobs(rows, filters, { now: now() }), settings.sort));
   const changeFilters = (next: JobFilters) => changeSettings((current) => ({ ...current, filters: next }));
   return (
     <main class="radar">
@@ -68,18 +119,26 @@ export function App({ load, messages, storage, now = Date.now }: AppProps) {
           {phase.name === "loading" && messages.loading}
           {phase.name === "failed" && messages.loadFailed(phase.message)}
           {phase.name === "ready" &&
-            (shown.length === phase.view.rows.length
-              ? messages.jobCount(shown.length)
-              : messages.jobCountOf(shown.length, phase.view.rows.length))}
+            (shown.length === listed.length ? messages.jobCount(shown.length) : messages.jobCountOf(shown.length, listed.length))}
         </p>
         <button type="button" onClick={refresh} disabled={phase.name === "loading"}>
           {messages.refresh}
         </button>
       </header>
+      {(unreadable ?? saveProblem) !== undefined && (
+        <p class="problem" role="alert">
+          {unreadable ?? saveProblem}
+        </p>
+      )}
       {view && <SourceStatusList sources={view.sources} messages={messages} />}
-      {view && view.rows.length === 0 && <p class="empty">{messages.noJobs}</p>}
-      {view && view.rows.length > 0 && (
+      {known && everything.length === 0 && <p class="empty">{messages.noJobs}</p>}
+      {known && everything.length > 0 && (
         <>
+          <MarkViewBar
+            selected={settings.markView}
+            messages={messages}
+            onSelect={(markView: MarkView) => changeSettings((current) => ({ ...current, markView }))}
+          />
           <FilterBar
             filters={filters}
             options={options}
@@ -88,12 +147,20 @@ export function App({ load, messages, storage, now = Date.now }: AppProps) {
             onReset={() => changeFilters(DEFAULT_VIEW.filters)}
           />
           {shown.length === 0 ? (
-            <p class="empty">{messages.noJobsMatch}</p>
+            <p class="empty">{listed.length === 0 ? messages.marks.emptyList : messages.noJobsMatch}</p>
           ) : (
             <JobTable
-              rows={shown}
+              postings={shown}
               sort={settings.sort}
               messages={messages}
+              marking={
+                canMark
+                  ? {
+                      onToggle: ({ row }: Posting, kind: MarkKind) => changeMarks((current) => toggleMark(current, row, kind, today(now()))),
+                      onAppliedOn: (id: string, date: string) => changeMarks((current) => setAppliedOn(current, id, date)),
+                    }
+                  : undefined
+              }
               onSort={(key: SortKey) => changeSettings((current) => ({ ...current, sort: toggleSort(current.sort, key) }))}
             />
           )}

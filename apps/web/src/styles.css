@@ -252,3 +252,67 @@ button.plain {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
+
+.mark-views {
+  margin-block: 16px 0;
+}
+
+.jobs td.marks {
+  min-inline-size: 14rem;
+}
+
+.mark-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+button.mark {
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--chip);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+button.mark[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+}
+
+button.mark:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.jobs tr.gone .title {
+  color: var(--muted);
+}
+
+.jobs .note {
+  display: block;
+  color: var(--accent);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.jobs .applied-on {
+  display: block;
+  margin-block-start: 4px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.jobs .applied-on input {
+  margin-inline-start: 6px;
+  font: inherit;
+}
+
+.problem {
+  border-inline-start: 4px solid var(--accent);
+  padding-inline-start: 12px;
+}

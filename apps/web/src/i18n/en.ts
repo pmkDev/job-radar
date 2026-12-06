@@ -59,6 +59,27 @@ export const en = {
     anySource: "All sources",
     reset: "Reset filters",
   },
+  marks: {
+    /** The label of the group of list buttons. */
+    views: "Postings",
+    viewNames: {
+      open: "Open",
+      interesting: "Interesting",
+      applied: "Applied",
+      hidden: "Hidden",
+      all: "All",
+    },
+    actions: {
+      interesting: "Mark interesting",
+      applied: "Mark applied",
+      hidden: "Mark hidden",
+    },
+    appliedOn: "Applied on",
+    gone: "No longer advertised",
+    emptyList: "Nothing in this list yet.",
+    loadFailed: (message: string) => `Your marks could not be read and stay untouched: ${message}`,
+    saveFailed: (message: string) => `Your marks could not be saved: ${message}`,
+  },
   sourcesLabel: "Sources",
   columns: {
     company: "Company",
@@ -69,6 +90,7 @@ export const en = {
     posted: "Posted",
     source: "Source",
     link: "Link",
+    mark: "Mark",
   },
   openPosting: "Open posting",
   workModels: {

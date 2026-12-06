@@ -4,6 +4,7 @@ import { render } from "preact";
 import { App } from "./components/App.js";
 import { en } from "./i18n/en.js";
 import { indexedDbCacheStore } from "./indexeddb-cache-store.js";
+import { localStorageMarkStore } from "./marks-store.js";
 import { loadRadar } from "./radar.js";
 import "./styles.css";
 
@@ -25,4 +26,7 @@ function browserStorage() {
 }
 
 const root = document.getElementById("app");
-if (root) render(<App load={load} messages={en} storage={browserStorage()} />, root);
+if (root) {
+  const storage = browserStorage();
+  render(<App load={load} messages={en} storage={storage} markStore={localStorageMarkStore(storage)} />, root);
+}

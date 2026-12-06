@@ -106,7 +106,7 @@ function radarConfig(companies: readonly CompanyEntry[], settings: Readonly<Reco
 }
 
 /** Whether `url` is safe to open as a link: http or https, never `javascript:` or `data:`. */
-function isWebUrl(url: string): boolean {
+export function isWebUrl(url: string): boolean {
   const protocol = URL.parse(url)?.protocol;
   return protocol === "http:" || protocol === "https:";
 }

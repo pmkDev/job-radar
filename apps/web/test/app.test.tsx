@@ -3,10 +3,14 @@ import { jobSummary, type RegionDefinition, type RunResult, type SourceStatus } 
 import { render } from "preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/components/App.js";
+import { localStorageMarkStore, type MarkStore } from "../src/marks-store.js";
+import { markOf, markPosting, NO_MARKS } from "../src/marks.js";
 import { en } from "../src/i18n/en.js";
 import { radarView, type RadarView } from "../src/radar.js";
 import { VIEW_STORAGE_KEY, type KeyValueStore } from "../src/view-settings.js";
 import { fakeBoard } from "./support/fake-plugins.js";
+import { memoryMarkStore } from "./support/memory-mark-store.js";
+import { memoryStorage } from "./support/memory-storage.js";
 
 const plugins = [
   fakeBoard("fakeboard", "Fake Board"),
@@ -93,12 +97,6 @@ const filterResult: RunResult = {
   sources: [status({ source: "fakeboard", label: "Fake Board", state: "ok", jobs: 4 })],
 };
 
-/** A storage that keeps its values in a map, like the browser's. */
-function memoryStorage(initial: Record<string, string> = {}): KeyValueStore {
-  const values = new Map(Object.entries(initial));
-  return { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => void values.set(key, value) };
-}
-
 /** A storage whose saved view shows jobs anywhere, so that no job is hidden by the default region. */
 function anywhere(): KeyValueStore {
   return memoryStorage({ [VIEW_STORAGE_KEY]: JSON.stringify({ filters: { region: "" } }) });
@@ -108,10 +106,14 @@ const NOW = Date.UTC(2026, 11, 6, 12);
 
 let container: HTMLElement | undefined;
 
-function mount(load: (region: RegionDefinition | undefined) => Promise<RadarView>, storage: KeyValueStore = anywhere()): HTMLElement {
+function mount(
+  load: (region: RegionDefinition | undefined) => Promise<RadarView>,
+  storage: KeyValueStore = anywhere(),
+  markStore: MarkStore = memoryMarkStore(),
+): HTMLElement {
   container = document.createElement("div");
   document.body.append(container);
-  render(<App load={load} messages={en} storage={storage} now={() => NOW} />, container);
+  render(<App load={load} messages={en} storage={storage} markStore={markStore} now={() => NOW} />, container);
   return container;
 }
 
@@ -146,6 +148,13 @@ function cellTexts(row: Element): string[] {
   return [...row.querySelectorAll("td")].map((cell) => cell.textContent?.trim() ?? "");
 }
 
+/** The id of the posting with `title` in `filterResult`. */
+function jobIdOf(title: string): string {
+  const row = radarView(plugins, filterResult).rows.find((candidate) => candidate.title === title);
+  if (!row) throw new Error(`No job ${title}`);
+  return row.id;
+}
+
 function sourceLine(root: HTMLElement, label: string): string {
   const line = [...root.querySelectorAll("[data-source]")].find((item) => item.textContent?.includes(label));
   return line?.textContent?.replace(/\s+/g, " ").trim() ?? "";
@@ -157,8 +166,8 @@ describe("App", () => {
 
     await vi.waitFor(() => expect(root.querySelectorAll("tbody tr")).toHaveLength(2));
     const [first, second] = root.querySelectorAll("tbody tr");
-    expect(cellTexts(first!)).toEqual(["Acme Widgets", "Backend Engineer", "Berlin, Remote", "Hybrid", "EUR 70,000 - 90,000", "2026-11-30", "Fake Board", "Open posting"]);
-    expect(cellTexts(second!)).toEqual(["Globex", "Data Analyst", "", "Not stated", "", "", "Fake Board", "Open posting"]);
+    expect(cellTexts(first!).slice(0, 8)).toEqual(["Acme Widgets", "Backend Engineer", "Berlin, Remote", "Hybrid", "EUR 70,000 - 90,000", "2026-11-30", "Fake Board", "Open posting"]);
+    expect(cellTexts(second!).slice(0, 8)).toEqual(["Globex", "Data Analyst", "", "Not stated", "", "", "Fake Board", "Open posting"]);
     expect(first!.querySelector("a")?.getAttribute("href")).toBe("https://fakeboard.invalid/acme/a1?ref=radar");
     expect(root.textContent).toContain("2 jobs");
 
@@ -309,5 +318,151 @@ describe("App filters and sorting", () => {
 
     await vi.waitFor(() => expect(titles(root)).toEqual(["Data Analyst", "Backend Engineer", "Frontend Developer"]));
     expect(search.value).toBe("");
+  });
+});
+
+describe("App marks and views", () => {
+  /** `filterResult` holds Backend Engineer, Data Analyst, Product Designer and Frontend Developer. */
+  async function ready(markStore: MarkStore = memoryMarkStore(), storage?: KeyValueStore): Promise<HTMLElement> {
+    const root = mount(async () => radarView(plugins, filterResult), storage, markStore);
+    await vi.waitFor(() => expect(root.querySelectorAll("tbody tr").length).toBeGreaterThan(0));
+    return root;
+  }
+
+  function rowOf(root: HTMLElement, title: string): HTMLElement {
+    const found = [...root.querySelectorAll<HTMLElement>("tbody tr")].find((row) => row.querySelector(".title")?.textContent === title);
+    if (!found) throw new Error(`No row ${title}`);
+    return found;
+  }
+
+  function mark(root: HTMLElement, title: string, action: "interesting" | "applied" | "hidden"): void {
+    button(rowOf(root, title), `Mark ${action}`).click();
+  }
+
+  async function inView(root: HTMLElement, name: string, expected: string[]): Promise<void> {
+    button(root, name).click();
+    await vi.waitFor(() => expect(titles(root)).toEqual(expected));
+  }
+
+  it("shows the open postings first, and a mark button state per row", async () => {
+    const root = await ready();
+
+    expect(button(root, "Open").getAttribute("aria-pressed")).toBe("true");
+    expect(titles(root)).toHaveLength(4);
+    expect(button(rowOf(root, "Data Analyst"), "Mark interesting").getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("marks a posting as interesting, lists it under interesting, and unmarks it with a second click", async () => {
+    const root = await ready();
+
+    mark(root, "Data Analyst", "interesting");
+    await vi.waitFor(() => expect(button(rowOf(root, "Data Analyst"), "Mark interesting").getAttribute("aria-pressed")).toBe("true"));
+    await inView(root, "Interesting", ["Data Analyst"]);
+
+    mark(root, "Data Analyst", "interesting");
+    await vi.waitFor(() => expect(root.textContent).toContain("Nothing in this list yet."));
+    expect(titles(root)).toEqual([]);
+  });
+
+  it("moves an applied posting out of open, dates it with today and lets the user change the date", async () => {
+    const markStore = memoryMarkStore();
+    const root = await ready(markStore);
+
+    mark(root, "Backend Engineer", "applied");
+    await vi.waitFor(() => expect(titles(root)).not.toContain("Backend Engineer"));
+    await inView(root, "Applied", ["Backend Engineer"]);
+    const date = control<HTMLInputElement>(root, "Applied on", "input");
+    expect(date.value).toBe("2026-12-06");
+
+    date.value = "2026-11-28";
+    date.dispatchEvent(new Event("change", { bubbles: true }));
+
+    await vi.waitFor(() => expect(markOf(markStore.saved, jobIdOf("Backend Engineer"))?.appliedOn).toBe("2026-11-28"));
+  });
+
+  it("hides a posting from open and shows it under hidden and all", async () => {
+    const root = await ready();
+
+    mark(root, "Product Designer", "hidden");
+    await vi.waitFor(() => expect(titles(root)).toHaveLength(3));
+    await inView(root, "Hidden", ["Product Designer"]);
+    await vi.waitFor(() => expect(button(rowOf(root, "Product Designer"), "Mark hidden").getAttribute("aria-pressed")).toBe("true"));
+
+    button(root, "All").click();
+    await vi.waitFor(() => expect(titles(root)).toHaveLength(4));
+  });
+
+  it("replaces a mark with another one", async () => {
+    const root = await ready();
+    mark(root, "Data Analyst", "interesting");
+    await inView(root, "Interesting", ["Data Analyst"]);
+
+    mark(root, "Data Analyst", "hidden");
+
+    await vi.waitFor(() => expect(root.textContent).toContain("Nothing in this list yet."));
+    await inView(root, "Hidden", ["Data Analyst"]);
+  });
+
+  it("keeps a marked posting that is no longer advertised in its view and says so", async () => {
+    const closed = radarView(plugins, filterResult).rows[0]!;
+    const gone = { ...closed, id: "fakeboard:closed", title: "Support Engineer" };
+    const root = await ready(memoryMarkStore(markPosting(NO_MARKS, gone, "applied", "2026-11-20")));
+
+    expect(titles(root)).not.toContain("Support Engineer");
+    await inView(root, "Applied", ["Support Engineer"]);
+    expect(rowOf(root, "Support Engineer").textContent).toContain("No longer advertised");
+    expect(control<HTMLInputElement>(root, "Applied on", "input").value).toBe("2026-11-20");
+  });
+
+  it("combines a view with the filters", async () => {
+    const root = await ready();
+    mark(root, "Data Analyst", "interesting");
+    mark(root, "Frontend Developer", "interesting");
+    await inView(root, "Interesting", ["Data Analyst", "Frontend Developer"]);
+
+    choose(root, "Work model", "remote");
+
+    await vi.waitFor(() => expect(titles(root)).toEqual(["Frontend Developer"]));
+    expect(root.querySelector("[role=status]")?.textContent).toBe("1 of 2 jobs");
+  });
+
+  it("keeps marks and the chosen view across reloads", async () => {
+    const browser = memoryStorage();
+    const view = anywhere();
+    const first = await ready(localStorageMarkStore(browser), view);
+    mark(first, "Data Analyst", "interesting");
+    await inView(first, "Interesting", ["Data Analyst"]);
+    render(null, container as HTMLElement);
+    container?.remove();
+
+    const second = await ready(localStorageMarkStore(browser), view);
+
+    expect(titles(second)).toEqual(["Data Analyst"]);
+    expect(button(second, "Interesting").getAttribute("aria-pressed")).toBe("true");
+    expect(button(rowOf(second, "Data Analyst"), "Mark interesting").getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("does not touch marks it cannot read and offers no mark buttons", async () => {
+    const unreadable: MarkStore = {
+      load: async () => {
+        throw new Error("marks are from a newer version");
+      },
+      save: vi.fn(async () => {}),
+    };
+    const root = await ready(unreadable);
+
+    expect(root.textContent).toContain("Your marks could not be read and stay untouched: marks are from a newer version");
+    expect(root.querySelectorAll("tbody button")).toHaveLength(0);
+    expect(unreadable.save).not.toHaveBeenCalled();
+  });
+
+  it("says when marks cannot be saved and keeps working", async () => {
+    const markStore: MarkStore = { load: async () => NO_MARKS, save: async () => Promise.reject(new Error("storage is full")) };
+    const root = await ready(markStore);
+
+    mark(root, "Data Analyst", "interesting");
+
+    await vi.waitFor(() => expect(root.textContent).toContain("Your marks could not be saved: storage is full"));
+    expect(button(rowOf(root, "Data Analyst"), "Mark interesting").getAttribute("aria-pressed")).toBe("true");
   });
 });
