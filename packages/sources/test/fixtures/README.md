@@ -52,6 +52,14 @@ fixed-term job in Austria with an external URL; a job in Switzerland with home o
 France (not kept); a job without places (kept); and an entry without reference number, which the plugin
 counts as dropped. The fixtures contain no personal data and no API key.
 
+`smartrecruiters-list.json` and `smartrecruiters-posting.json` are invented responses of SmartRecruiters'
+public Posting API (`api.smartrecruiters.com/v1/companies/<CompanyId>/postings?limit=100&offset=0&country=de`
+and `.../postings/<id>`). Company, company id, posting ids, titles, locations, dates and texts are invented
+(the ids are low-entropy and no real posting is copied); field names, nesting and value types follow the
+real API. The list page covers a hybrid job with department, function and employment type, a remote job
+whose `fullLocation` has an empty part, and an on-site job without function and employment type. The
+posting response holds the HTML `jobAd.sections`, one of them empty. The fixtures contain no personal data.
+
 `personio-feed.xml` is an invented response of Personio's public XML feed
 (`<slug>.jobs.personio.de/xml`), root `<workzag-jobs>` with `<position>` elements. Company, slug,
 ids, titles, offices, dates, salaries and texts are invented; element names, nesting and the CDATA

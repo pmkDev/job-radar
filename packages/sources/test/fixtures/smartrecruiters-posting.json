@@ -1,0 +1,33 @@
+{
+  "id": "700000000000001",
+  "name": "Senior Example Engineer",
+  "uuid": "00000000-0000-4000-8000-000000000001",
+  "jobId": "00000000-0000-4000-8000-0000000000b1",
+  "refNumber": "REF-0001",
+  "company": { "identifier": "ExampleCo", "name": "ExampleCo Inc" },
+  "releasedDate": "2026-11-02T09:30:00.000Z",
+  "postingUrl": "https://jobs.smartrecruiters.com/ExampleCo/700000000000001-senior-example-engineer",
+  "applyUrl": "https://jobs.smartrecruiters.com/ExampleCo/700000000000001-senior-example-engineer?oga=true",
+  "active": true,
+  "visibility": "PUBLIC",
+  "jobAd": {
+    "sections": {
+      "companyDescription": {
+        "title": "Company Description",
+        "text": "<p>Example text about the company &amp; its team.</p>"
+      },
+      "jobDescription": {
+        "title": "Job Description",
+        "text": "<p>Example text about the role.</p><ul><li>Example task one.</li><li>Example task two.</li></ul>"
+      },
+      "qualifications": {
+        "title": "Qualifications",
+        "text": "<ul><li>Example requirement one.</li><li>Example requirement two.</li></ul>"
+      },
+      "additionalInformation": {
+        "title": "Additional Information",
+        "text": ""
+      }
+    }
+  }
+}
