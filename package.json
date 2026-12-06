@@ -14,6 +14,7 @@
   ],
   "scripts": {
     "fetch": "node --conditions=job-radar-source --import tsx apps/cli/src/cli.ts",
+    "snapshot": "node --conditions=job-radar-source --import tsx apps/cli/src/cli.ts snapshot",
     "typecheck": "tsc && npm run typecheck --workspaces",
     "test": "vitest run --passWithNoTests",
     "build": "npm run build --workspaces --if-present",

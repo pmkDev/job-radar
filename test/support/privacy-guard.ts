@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { join, posix } from "node:path";
+import { workspaceFolders } from "./architecture-rules.js";
 
 const EMAIL = /[\w.+-]+@([\w-]+(?:\.[\w-]+)+)/g;
 const N8N_CLOUD_HOST = /\b[\w-]+\.app\.n8n\.cloud\b/g;
@@ -67,4 +68,55 @@ export function scanForPrivacyIssues(root: string, paths: readonly string[]): st
   return paths
     .flatMap((path) => filesUnder(root, path))
     .flatMap((file) => findPrivacyIssues(file, readFileSync(join(root, file), "utf8")));
+}
+
+/** Everything published as sample data: examples, every test fixture and the example profile. */
+export function sampleDataPaths(root: string): string[] {
+  return [
+    "examples",
+    "test/fixtures",
+    ...workspaceFolders(root).map((workspace) => posix.join(workspace, "test", "fixtures")),
+    "profile.example.json",
+  ];
+}
+
+const BEARER_VALUE = /\bBearer\s+(?=[\w.~+/=-]*\d)[\w.~+/=-]{16,}/i;
+const KNOWN_TOKEN_PREFIX = /\b(?:(?:ghp|gho|ghs|ghu)_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16})\b/;
+const KEY_ASSIGNMENT = /(?:api[_-]?key|apikey|token|secret|password|passwd)["']?\s*[:=]\s*["']?([\w\-./+=~]{16,})/gi;
+/** Values that start with a word marking them as invented, or read from the environment, so that tests and docs can show a key without having one. */
+const INVENTED_VALUE = /^(?:invented|example|placeholder|dummy|fake|your)\b|^process\./i;
+
+/** Returns one line per API key, token or bearer value in a file; the value itself is never printed. */
+export function findSecretIssues(path: string, content: string): string[] {
+  const issues: string[] = [];
+  if (BEARER_VALUE.test(content)) issues.push(`${path}: bearer value`);
+  const values = [...content.matchAll(KEY_ASSIGNMENT)].map(([, value]) => value ?? "");
+  if (values.some((value) => /\d/.test(value) && !INVENTED_VALUE.test(value))) issues.push(`${path}: API key value`);
+  if (KNOWN_TOKEN_PREFIX.test(content)) issues.push(`${path}: token with a known prefix`);
+  return issues;
+}
+
+/** Reports a JSON file that holds a snapshot of jobs: a list of jobs next to a list of source statuses. */
+export function findJobDataIssues(path: string, content: string): string[] {
+  const parsed = parseJson(content);
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return [];
+  const record = parsed as Record<string, unknown>;
+  return Array.isArray(record["jobs"]) && Array.isArray(record["sources"]) ? [`${path}: job snapshot`] : [];
+}
+
+function localDataKind(path: string): string | undefined {
+  const name = posix.basename(path);
+  if (path.split("/").includes(".job-radar")) return "local data";
+  if (/^companies(\..+)?\.json$/.test(name)) return "company list";
+  if (/^\.env(\..+)?$/.test(name) && name !== ".env.example") return "environment file";
+  if (name === "profile.local.json") return "local profile";
+  return undefined;
+}
+
+/** Reports tracked paths that belong on the user's machine only: snapshots, caches, company lists, environment and profile files. */
+export function findLocalDataPathIssues(trackedPaths: readonly string[]): string[] {
+  return trackedPaths.flatMap((path) => {
+    const kind = localDataKind(path);
+    return kind ? [`${path}: ${kind} must not be tracked`] : [];
+  });
 }

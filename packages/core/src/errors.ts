@@ -6,6 +6,7 @@ export type JobRadarErrorCode =
   | "RESPONSE_TOO_LARGE"
   | "UNEXPECTED_RESPONSE"
   | "NOT_CACHED"
+  | "INVALID_CONFIG"
   | "PLUGIN_ERROR"
   | "UNKNOWN_SOURCE"
   | "INVALID_OPTION";

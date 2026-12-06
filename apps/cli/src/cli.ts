@@ -5,6 +5,7 @@ import { parseArgs } from "node:util";
 import { JobRadarError, type CacheStore, type Transport } from "@job-radar/core";
 import { defaultCacheDirectory, fileCacheStore, nodeTransport } from "@job-radar/core/node";
 import { resolvePosting } from "@job-radar/sources";
+import { DEFAULT_DATA_DIRECTORY, runSnapshot } from "./snapshot.js";
 
 export interface CliIo {
   stdout: (text: string) => void;
@@ -13,11 +14,16 @@ export interface CliIo {
   transport?: Transport;
   /** Replaces the file cache. */
   cache?: CacheStore;
-  /** The environment variables the CLI reads (`JOB_RADAR_CACHE_DIR`, `XDG_CACHE_HOME`, …); defaults to `process.env`. */
+  /** The environment variables the CLI reads (`JOB_RADAR_CACHE_DIR`, `XDG_CACHE_HOME`, `JOB_RADAR_*` for `snapshot`, …); defaults to `process.env`. */
   env?: Readonly<Record<string, string | undefined>>;
+  /** Replaces the local data directory `.job-radar` (company list and snapshot) in the working directory. */
+  directory?: string;
+  /** Replaces the clock, in milliseconds. */
+  now?: () => number;
 }
 
 const USAGE = `usage: job-radar [--cache-dir <directory>] <posting-url>
+       job-radar [--cache-dir <directory>] snapshot
   The cache directory defaults to job-radar in the user's cache directory (XDG_CACHE_HOME on Linux);
   JOB_RADAR_CACHE_DIR overrides it, and --cache-dir overrides both.
 `;
@@ -36,25 +42,39 @@ function parseCliArguments(args: readonly string[]): { positionals: string[]; ca
   }
 }
 
-/** Runs the CLI and returns the exit code: 0 success, 1 fetch failed, 2 wrong usage. */
+/** The exit code for a failure: 2 for a configuration the user has to fix, 1 otherwise. */
+function failureCode(error: JobRadarError): number {
+  return error.code === "INVALID_CONFIG" ? 2 : 1;
+}
+
+/** Runs the CLI and returns the exit code: 0 success, 1 fetch failed, 2 wrong usage or invalid configuration. */
 export async function runCli(args: readonly string[], io: CliIo): Promise<number> {
   const parsed = parseCliArguments(args);
-  const [url, ...extra] = parsed?.positionals ?? [];
-  if (!parsed || !url || extra.length > 0) {
+  const [first, ...extra] = parsed?.positionals ?? [];
+  if (!parsed || !first || extra.length > 0) {
     io.stderr(USAGE);
     return 2;
   }
   try {
-    const posting = await resolvePosting(url, {
-      transport: io.transport ?? nodeTransport(),
-      cache: { store: io.cache ?? fileCacheStore(parsed.cacheDir ? resolve(parsed.cacheDir) : defaultCacheDirectory({ env: io.env ?? process.env })) },
-    });
+    const env = io.env ?? process.env;
+    const cache = io.cache ?? fileCacheStore(parsed.cacheDir ? resolve(parsed.cacheDir) : defaultCacheDirectory({ env }));
+    if (first === "snapshot") {
+      return await runSnapshot({
+        stdout: io.stdout,
+        env,
+        directory: io.directory ?? DEFAULT_DATA_DIRECTORY,
+        transport: io.transport ?? nodeTransport(),
+        cache,
+        now: io.now ?? Date.now,
+      });
+    }
+    const posting = await resolvePosting(first, { transport: io.transport ?? nodeTransport(), cache: { store: cache } });
     io.stdout(`${JSON.stringify(posting, null, 2)}\n`);
     return 0;
   } catch (error) {
     if (error instanceof JobRadarError) {
       io.stderr(`${error.code}: ${error.message}\n`);
-      return 1;
+      return failureCode(error);
     }
     throw error;
   }

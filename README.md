@@ -47,6 +47,25 @@ On failure the CLI prints one line such as `POSTING_NOT_FOUND: …` to stderr an
 
 For jobs a run returned, `loadDescription(job, { transport, cache })` from `@job-radar/sources` loads the full text on demand. With a cache, a text is reused for 30 days (`descriptionTtlMs` in the cache options) unless the job's change stamp changes; mode `cached` answers from the cache only. For Ashby the text comes from the board listing, so after a run with the same cache no further request is needed. A job whose source has no plugin fails with `UNKNOWN_SOURCE`.
 
+## Snapshot
+
+`npm run snapshot` fetches every enabled source for a list of companies and writes the jobs and the status of each source to `.job-radar/snapshot.json` in the working directory (git ignores `.job-radar/`; job data is never committed or published). It prints a table with source, jobs, origin (`loaded`, `unchanged`, `cache` or `old`), the age of cached pages, transferred bytes and a note on what was skipped or failed. The snapshot uses the same cache directory as `fetch` (`JOB_RADAR_CACHE_DIR` or `--cache-dir <directory>`, see above), not `.job-radar/`. The exit code is 1 when a source loaded nothing (the previous snapshot file is then left as it is), 2 for an invalid configuration. Only Ashby is implemented; unofficial sources will be off by default.
+
+Companies come from two lists that are merged:
+
+- the [neutral starter list](docs/starter-companies.md) in the repository (a few public Ashby boards; the rule for choosing them is documented there), and
+- your own list in `.job-radar/companies.json` (or the file named in `JOB_RADAR_COMPANIES`), which stays on your machine. It is a JSON list of `{ "system": "ashby", "slug": "ExampleCo" }` entries, with an optional `"name"`; a wrong system, slug or extra field is rejected with `INVALID_CONFIG`.
+
+Environment options:
+
+| Variable | Values | Effect |
+|---|---|---|
+| `JOB_RADAR_SOURCES` | comma-separated source ids, e.g. `ashby` | only these sources (default: every official source) |
+| `JOB_RADAR_CACHE_MODE` | `stale` (default), `force`, `cached`, `off` | `force` ignores the freshness window but still revalidates, `cached` uses no network, `off` neither reads nor writes the cache |
+| `JOB_RADAR_COMPANIES` | path | local company list instead of `.job-radar/companies.json` |
+
+Filtering by region is not implemented yet.
+
 See the [roadmap](ROADMAP.md) for what works today and what comes next.
 
 ## MCP server

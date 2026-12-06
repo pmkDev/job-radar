@@ -1,0 +1,310 @@
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { memoryCacheStore, type Transport, type TransportRequest } from "@job-radar/core";
+import { starterCompanies } from "@job-radar/sources";
+import { runCli } from "../src/cli.js";
+
+const HOUR = 3_600_000;
+const START = Date.parse("2026-12-05T10:00:00.000Z");
+const BOARD_BYTES = 2048;
+const board: { jobs: Record<string, unknown>[] } = JSON.parse(
+  readFileSync(new URL("./fixtures/ashby-board.json", import.meta.url), "utf8"),
+);
+const starterSlugs = starterCompanies.filter(({ system }) => system === "ashby").map(({ slug }) => slug);
+
+/** The fixture board with ids and URLs made unique per company, so that boards do not collapse into one. */
+function boardOf(slug: string): string {
+  const jobs = board.jobs.map((job) => ({
+    ...job,
+    id: `${slug}-${String(job["id"])}`,
+    jobUrl: `https://jobs.ashbyhq.com/${slug}/${slug}-${String(job["id"])}`,
+  }));
+  return JSON.stringify({ ...board, jobs });
+}
+
+interface FakeBoards {
+  transport: Transport;
+  requested: string[];
+  /** Slugs that answer 404, as a board that does not exist does. */
+  missing: Set<string>;
+}
+
+/** Serves one board per company slug with an ETag and answers 304 to a matching conditional request. */
+function fakeBoards(): FakeBoards {
+  const requested: string[] = [];
+  const missing = new Set<string>();
+  const transport: Transport = async (request: TransportRequest) => {
+    const slug = decodeURIComponent(new URL(request.url).pathname.split("/").pop() ?? "");
+    requested.push(slug);
+    if (missing.has(slug)) return { status: 404, text: "Not Found", headers: {}, bytes: 9 };
+    if (request.validators?.etag === `"${slug}"`) return { status: 304, text: "", headers: {}, bytes: 100 };
+    return { status: 200, text: boardOf(slug), headers: { etag: `"${slug}"` }, bytes: BOARD_BYTES };
+  };
+  return { transport, requested, missing };
+}
+
+interface Workspace {
+  directory: string;
+  /** Runs `job-radar <args>` with the given environment at the given time. */
+  run(args: string[], options?: { env?: Record<string, string>; at?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>;
+  snapshot(): { fetchedAt: string; sources: Record<string, unknown>[]; jobs: { id: string }[] };
+  boards: FakeBoards;
+}
+
+function workspace(): Workspace {
+  const directory = join(mkdtempSync(join(tmpdir(), "job-radar-cli-")), ".job-radar");
+  const boards = fakeBoards();
+  const cache = memoryCacheStore();
+  return {
+    directory,
+    boards,
+    async run(args, { env = {}, at = START } = {}) {
+      let stdout = "";
+      let stderr = "";
+      const exitCode = await runCli(args, {
+        transport: boards.transport,
+        cache,
+        env,
+        directory,
+        now: () => at,
+        stdout: (text) => (stdout += text),
+        stderr: (text) => (stderr += text),
+      });
+      return { exitCode, stdout, stderr };
+    },
+    snapshot: () => JSON.parse(readFileSync(join(directory, "snapshot.json"), "utf8")),
+  };
+}
+
+function writeLocalFile(path: string, content: unknown): void {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, typeof content === "string" ? content : JSON.stringify(content));
+}
+
+describe("job-radar snapshot", () => {
+  it("fetches the starter list and writes the jobs and the source status to the data directory", async () => {
+    const w = workspace();
+    const { exitCode, stderr } = await w.run(["snapshot"]);
+
+    expect(stderr).toBe("");
+    expect(exitCode).toBe(0);
+    const snapshot = w.snapshot();
+    expect(snapshot.fetchedAt).toBe("2026-12-05T10:00:00.000Z");
+    expect(snapshot.jobs.map(({ id }) => id).sort()).toEqual(
+      starterSlugs.map((slug) => `ashby:${slug}-11111111-1111-4111-8111-111111111111`).sort(),
+    );
+    expect(snapshot.sources).toHaveLength(1);
+    expect(snapshot.sources[0]).toMatchObject({ source: "ashby", state: "ok", jobs: starterSlugs.length, bytes: BOARD_BYTES * starterSlugs.length });
+    expect([...w.boards.requested].sort()).toEqual([...starterSlugs].sort());
+  });
+
+  it("prints a status table with source, jobs, origin, age and bytes", async () => {
+    const w = workspace();
+    const first = await w.run(["snapshot"]);
+    const [header, row] = first.stdout.split("\n");
+    expect(header?.split(/\s{2,}/)).toEqual(["Source", "Jobs", "Origin", "Age", "Bytes", "Note"]);
+    expect(row?.split(/\s{2,}/)).toEqual(["Ashby", String(starterSlugs.length), "loaded", "-", "6.0 KB"]);
+
+    const second = await w.run(["snapshot"], { at: START + HOUR });
+    expect(second.stdout.split("\n")[1]?.split(/\s{2,}/)).toEqual(["Ashby", String(starterSlugs.length), "cache", "1 h", "0 B"]);
+  });
+
+  it("merges the local company list with the starter list", async () => {
+    const w = workspace();
+    writeLocalFile(join(w.directory, "companies.json"), [
+      { system: "ashby", slug: "LocalCo", name: "Local Co" },
+      { system: "ashby", slug: starterSlugs[0] },
+    ]);
+
+    const { exitCode } = await w.run(["snapshot"]);
+
+    expect(exitCode).toBe(0);
+    expect([...w.boards.requested].sort()).toEqual([...starterSlugs, "LocalCo"].sort());
+    const local = w.snapshot().jobs.find(({ id }) => id.includes("LocalCo"));
+    expect(local).toMatchObject({ company: "Local Co" });
+  });
+
+  it("reads the local company list from the path in JOB_RADAR_COMPANIES", async () => {
+    const w = workspace();
+    const elsewhere = join(mkdtempSync(join(tmpdir(), "job-radar-lists-")), "my-companies.json");
+    writeLocalFile(elsewhere, [{ system: "ashby", slug: "ElsewhereCo" }]);
+
+    const { exitCode } = await w.run(["snapshot"], { env: { JOB_RADAR_COMPANIES: elsewhere } });
+
+    expect(exitCode).toBe(0);
+    expect(w.boards.requested).toContain("ElsewhereCo");
+  });
+
+  it("rejects a local company list that breaks the schema and writes nothing", async () => {
+    const w = workspace();
+    writeLocalFile(join(w.directory, "companies.json"), [{ system: "nosuchsystem", slug: "example" }]);
+
+    const { exitCode, stdout, stderr } = await w.run(["snapshot"]);
+
+    expect(exitCode).toBe(2);
+    expect(stdout).toBe("");
+    expect(stderr).toMatch(/^INVALID_CONFIG: .*companies\.json: companies\[0\]: unknown system "nosuchsystem"/);
+    expect(existsSync(join(w.directory, "snapshot.json"))).toBe(false);
+    expect(w.boards.requested).toEqual([]);
+  });
+
+  it("rejects a local company list that is no JSON", async () => {
+    const w = workspace();
+    writeLocalFile(join(w.directory, "companies.json"), "not json");
+
+    const { exitCode, stderr } = await w.run(["snapshot"]);
+
+    expect(exitCode).toBe(2);
+    expect(stderr).toMatch(/^INVALID_CONFIG: .*companies\.json.* is not valid JSON/);
+  });
+
+  it("rejects a company list path that does not exist", async () => {
+    const w = workspace();
+
+    const { exitCode, stderr } = await w.run(["snapshot"], { env: { JOB_RADAR_COMPANIES: join(w.directory, "missing.json") } });
+
+    expect(exitCode).toBe(2);
+    expect(stderr).toMatch(/^INVALID_CONFIG: .*missing\.json.* does not exist/);
+  });
+
+  it("keeps the jobs of the companies that answer and reports the one that does not", async () => {
+    const w = workspace();
+    const [unknown, ...others] = starterSlugs;
+    w.boards.missing.add(unknown ?? "");
+
+    const { exitCode, stdout } = await w.run(["snapshot"]);
+
+    expect(exitCode).toBe(0);
+    expect(w.snapshot().jobs).toHaveLength(others.length);
+    expect(w.snapshot().sources[0]).toMatchObject({ state: "partial" });
+    expect(stdout).toContain(`${unknown}: `);
+  });
+
+  it("exits 1 and keeps the previous snapshot when no source loads anything", async () => {
+    const w = workspace();
+    await w.run(["snapshot"]);
+    const before = w.snapshot();
+    for (const slug of starterSlugs) w.boards.missing.add(slug);
+
+    const { exitCode, stdout } = await w.run(["snapshot"], { env: { JOB_RADAR_CACHE_MODE: "off" }, at: START + HOUR });
+
+    expect(exitCode).toBe(1);
+    expect(stdout).toContain("Ashby");
+    expect(stdout).toContain("No source loaded; the snapshot was not changed");
+    expect(w.snapshot()).toEqual(before);
+  });
+
+  it("writes no snapshot file when the first run loads nothing", async () => {
+    const w = workspace();
+    for (const slug of starterSlugs) w.boards.missing.add(slug);
+
+    const { exitCode } = await w.run(["snapshot"]);
+
+    expect(exitCode).toBe(1);
+    expect(existsSync(join(w.directory, "snapshot.json"))).toBe(false);
+  });
+
+  it("counts each company once", async () => {
+    const w = workspace();
+    writeLocalFile(join(w.directory, "companies.json"), [{ system: "ashby", slug: starterSlugs[0] }, { system: "ashby", slug: "LocalCo" }]);
+
+    const { stdout } = await w.run(["snapshot"]);
+
+    expect(stdout).toContain(`from ${starterSlugs.length + 1} companies`);
+  });
+
+  it("reports an unwritable data directory as an error, not a crash", async () => {
+    const w = workspace();
+    mkdirSync(join(w.directory, "snapshot.json"), { recursive: true });
+
+    const { exitCode, stderr } = await w.run(["snapshot"]);
+
+    expect(exitCode).toBe(2);
+    expect(stderr).toMatch(/^INVALID_CONFIG: Could not write the snapshot/);
+  });
+
+  describe("environment options", () => {
+    it("JOB_RADAR_CACHE_MODE=force asks the sources again within the freshness window", async () => {
+      const w = workspace();
+      await w.run(["snapshot"]);
+      w.boards.requested.length = 0;
+
+      const { stdout } = await w.run(["snapshot"], { env: { JOB_RADAR_CACHE_MODE: "force" }, at: START + HOUR });
+
+      expect(w.boards.requested).toHaveLength(starterSlugs.length);
+      expect(stdout.split("\n")[1]?.split(/\s{2,}/).slice(0, 4)).toEqual(["Ashby", String(starterSlugs.length), "unchanged", "0 min"]);
+    });
+
+    it("JOB_RADAR_CACHE_MODE=cached sends no request and fails for what is not cached", async () => {
+      const w = workspace();
+      const cold = await w.run(["snapshot"], { env: { JOB_RADAR_CACHE_MODE: "cached" } });
+      expect(cold.exitCode).toBe(1);
+      expect(w.boards.requested).toEqual([]);
+
+      await w.run(["snapshot"]);
+      w.boards.requested.length = 0;
+      const warm = await w.run(["snapshot"], { env: { JOB_RADAR_CACHE_MODE: "cached" }, at: START + 100 * HOUR });
+      expect(warm.exitCode).toBe(0);
+      expect(w.boards.requested).toEqual([]);
+      expect(w.snapshot().jobs).toHaveLength(starterSlugs.length);
+    });
+
+    it("JOB_RADAR_CACHE_MODE=off neither reads nor writes the cache", async () => {
+      const w = workspace();
+      await w.run(["snapshot"], { env: { JOB_RADAR_CACHE_MODE: "off" } });
+      const again = await w.run(["snapshot"], { env: { JOB_RADAR_CACHE_MODE: "off" }, at: START + 1000 });
+
+      expect(w.boards.requested).toHaveLength(2 * starterSlugs.length);
+      expect(again.stdout.split("\n")[1]).toContain("loaded");
+      const cached = await w.run(["snapshot"], { env: { JOB_RADAR_CACHE_MODE: "cached" } });
+      expect(cached.exitCode).toBe(1);
+    });
+
+    it("JOB_RADAR_SOURCES selects sources by id", async () => {
+      const w = workspace();
+      const { exitCode } = await w.run(["snapshot"], { env: { JOB_RADAR_SOURCES: " ashby " } });
+      expect(exitCode).toBe(0);
+      expect(w.snapshot().sources.map((status) => status["source"])).toEqual(["ashby"]);
+    });
+
+    it.each([
+      ["an unknown source", { JOB_RADAR_SOURCES: "ashby,nosuchsource" }, 'unknown source "nosuchsource"; known sources: ashby'],
+      ["an unknown cache mode", { JOB_RADAR_CACHE_MODE: "sometimes" }, 'JOB_RADAR_CACHE_MODE must be one of stale, force, cached, off, not "sometimes"'],
+    ])("rejects %s", async (_label, env, message) => {
+      const w = workspace();
+      const { exitCode, stderr } = await w.run(["snapshot"], { env });
+      expect(exitCode).toBe(2);
+      expect(stderr).toBe(`INVALID_CONFIG: ${message}\n`);
+      expect(w.boards.requested).toEqual([]);
+    });
+  });
+
+  it("takes no arguments", async () => {
+    const w = workspace();
+    const { exitCode, stderr } = await w.run(["snapshot", "extra"]);
+    expect(exitCode).toBe(2);
+    expect(stderr).toContain("job-radar [--cache-dir <directory>] snapshot");
+  });
+
+  it("keeps its cache in the cache directory of the CLI, not in the data directory", async () => {
+    const w = workspace();
+    const cacheDirectory = join(mkdtempSync(join(tmpdir(), "job-radar-cache-")), "cache");
+    let stdout = "";
+
+    const exitCode = await runCli(["snapshot"], {
+      transport: w.boards.transport,
+      env: { JOB_RADAR_CACHE_DIR: cacheDirectory },
+      directory: w.directory,
+      now: () => START,
+      stdout: (text) => (stdout += text),
+      stderr: () => undefined,
+    });
+
+    expect(exitCode).toBe(0);
+    expect(readdirSync(cacheDirectory).length).toBeGreaterThan(0);
+    expect(existsSync(join(w.directory, "cache"))).toBe(false);
+    expect(stdout).toContain("loaded");
+  });
+});
