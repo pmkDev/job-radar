@@ -1,0 +1,64 @@
+{
+  "name": "ExampleCo Inc",
+  "description": "Invented company text.",
+  "jobs": [
+    {
+      "title": "Senior Example Engineer",
+      "shortcode": "AAAA000001",
+      "code": "",
+      "employment_type": "Full-time",
+      "telecommuting": false,
+      "department": "Engineering",
+      "url": "https://apply.workable.com/j/AAAA000001",
+      "shortlink": "https://apply.workable.com/j/AAAA000001",
+      "application_url": "https://apply.workable.com/j/AAAA000001/apply",
+      "published_on": "2026-11-02",
+      "created_at": "2026-11-01",
+      "country": "Germany",
+      "city": "Example City",
+      "state": "Example Region",
+      "education": "",
+      "experience": "",
+      "function": "Engineering",
+      "industry": "Computer Software",
+      "locations": [
+        { "country": "Germany", "countryCode": "DE", "city": "Example City", "region": "Example Region", "hidden": false },
+        { "country": "Austria", "countryCode": "AT", "city": "Example Town", "region": null, "hidden": false },
+        { "country": "France", "countryCode": "FR", "city": "", "region": null, "hidden": true }
+      ]
+    },
+    {
+      "title": "Example Support Specialist - Remote",
+      "shortcode": "AAAA000002",
+      "code": "",
+      "employment_type": "Contract",
+      "telecommuting": true,
+      "department": "",
+      "url": "https://apply.workable.com/j/AAAA000002",
+      "shortlink": "https://apply.workable.com/j/AAAA000002",
+      "application_url": "https://apply.workable.com/j/AAAA000002/apply",
+      "published_on": "2026-08-03",
+      "created_at": "2026-08-03",
+      "country": "United States",
+      "city": "",
+      "state": "",
+      "education": "",
+      "experience": "",
+      "function": "Customer Service",
+      "industry": "Computer Software",
+      "locations": [{ "country": "United States", "countryCode": "US", "city": "", "region": null, "hidden": true }]
+    },
+    {
+      "title": "Example Analyst",
+      "shortcode": "AAAA000003",
+      "code": "",
+      "telecommuting": false,
+      "url": "https://apply.workable.com/j/AAAA000003",
+      "shortlink": "https://apply.workable.com/j/AAAA000003",
+      "published_on": "not a date",
+      "country": "Switzerland",
+      "city": "Example City",
+      "state": ""
+    }
+  ]
+}

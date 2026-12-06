@@ -87,3 +87,12 @@ re-checked live for this repository. It covers: a job restricted to Germany and 
 band and a description with a heading and a list; a worldwide job (no restrictions) without salary;
 a job with a single salary figure; an expired job (`expiryDate` in the past), which the plugin leaves out; and an entry without a title, which the plugin counts as dropped.
 The fixture contains no personal data and no API key.
+
+`workable-widget.json` and `workable-job.json` are invented responses of Workable's unofficial widget
+API (`apply.workable.com/api/v1/widget/accounts/<slug>`) and of the job detail request
+(`apply.workable.com/api/v2/accounts/<slug>/jobs/<shortcode>`). Company, slug, shortcodes, titles,
+places, dates and texts are invented (low-entropy ids, no real posting copied); field names, nesting and
+value types follow the real responses. The list covers: a job with three places (one hidden) and a
+department; a remote job whose only place is hidden, without department; and a job without
+`locations`, `employment_type` and `department`, with an unreadable date. The detail response holds the
+HTML `description`, `requirements` and an empty `benefits`. The fixtures contain no personal data.
