@@ -5,6 +5,7 @@ Only what is implemented and covered by tests is listed under Done.
 ## Done
 
 - Repository with CI (typecheck, tests, build), secret scanning and an automated two-axis review gate for pull requests.
+- Arbeitnow plugin (aggregator): reads the newest 10 pages of the job-board API, filters to DACH or remote itself and takes the full text from the listing; its attribution (link back to Arbeitnow) is declared in the plugin; no output shows it yet.
 - Ashby plugin: loads a posting by its URL from Ashby's public job-board API, including the salary band when published.
 - Greenhouse plugin: lists a board from Greenhouse's public Job Board API with pay bands (no `content`), loads a job's text from its detail request and resolves Greenhouse posting URLs; the starter list holds three Greenhouse boards.
 - Plugin contract with pure plugins (they build requests and parse responses, no I/O), a runner that sends every request through an injected transport (pagination with a hard page limit, fallback URLs, a status per source) and a `fetch` transport with timeout and size limits. Ashby is the first plugin on it.

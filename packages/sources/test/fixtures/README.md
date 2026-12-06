@@ -13,6 +13,15 @@ value types) is the one the real API returns. It covers:
 `descriptionHtml` and the address details in `secondaryLocations` are kept short; the plugin does not
 read them. The fixture contains no personal data.
 
+`arbeitnow-page.json` is an invented page of Arbeitnow's job-board API
+(`www.arbeitnow.com/api/job-board-api?page=1`). Companies, slugs, ids, titles, locations, dates and
+texts are invented; the structure (`data`, `links`, `meta`, field names and value types, `created_at`
+in Unix seconds, `description` as HTML) is the one the real API returns. It covers: a job in Berlin
+with tags, job types and a description with headings, a list and a line break; a job with the remote
+flag; a job with "Homeoffice" in the location; a job in London (not kept); and an entry without a
+title, which the plugin counts as dropped. The contact text in `meta.terms` is a placeholder. The
+fixture contains no personal data.
+
 `greenhouse-board.json` and `greenhouse-job.json` are invented responses of Greenhouse's public Job
 Board API (`boards-api.greenhouse.io/v1/boards/<slug>/jobs?pay_transparency=true` and
 `.../jobs/<id>`). Company, slug, ids, titles, locations, dates, pay bands and texts are invented;
