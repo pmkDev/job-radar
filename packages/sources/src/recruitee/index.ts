@@ -9,6 +9,9 @@ import {
 } from "@job-radar/core";
 
 const SOURCE = "recruitee";
+const HOST = /^([a-z0-9][a-z0-9-]*)\.recruitee\.com$/i;
+/** Subdomains of recruitee.com that are no company boards. */
+const RESERVED = new Set(["www", "api", "app", "docs"]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -27,6 +30,24 @@ function optionalString(record: Record<string, unknown>, field: string): string 
 function boardEntries(body: unknown): unknown[] {
   if (!isRecord(body) || !Array.isArray(body["offers"])) throw unexpected('the response has no "offers" list');
   return body["offers"];
+}
+
+/** The board's offer records by job id, built once per response body. */
+const recordIndex = new WeakMap<object, Map<string, Record<string, unknown>>>();
+
+function recordsById(body: unknown): Map<string, Record<string, unknown>> {
+  const known = isRecord(body) ? recordIndex.get(body) : undefined;
+  if (known) return known;
+  const index = new Map<string, Record<string, unknown>>();
+  for (const entry of boardEntries(body)) {
+    if (!isRecord(entry)) continue;
+    const nativeId = nativeIdOf(entry);
+    if (nativeId === undefined) continue;
+    const id = jobId(SOURCE, nativeId);
+    if (!index.has(id)) index.set(id, entry);
+  }
+  if (isRecord(body)) recordIndex.set(body, index);
+  return index;
 }
 
 /** The offer's id, which is a number in the API. */
@@ -61,8 +82,10 @@ function compensation(record: Record<string, unknown>): string | undefined {
   if (!isRecord(salary)) return undefined;
   const amount = (field: string): string | undefined => {
     const value = salary[field];
-    if (typeof value === "number" && Number.isFinite(value)) return String(value);
-    return typeof value === "string" && /^\d+(\.\d+)?$/.test(value.trim()) ? value.trim() : undefined;
+    // A band of 0 means "not filled in".
+    if (typeof value === "number") return Number.isFinite(value) && value !== 0 ? String(value) : undefined;
+    const text = typeof value === "string" ? value.trim() : "";
+    return /^\d+(\.\d+)?$/.test(text) && Number(text) !== 0 ? text : undefined;
   };
   const min = amount("min");
   const max = amount("max");
@@ -114,11 +137,17 @@ export const recruiteePlugin: SourcePlugin = {
   credentials: [],
 
   requests: ({ companies = [] }) =>
-    companies.map((company) => ({
-      url: `https://${encodeURIComponent(company.slug)}.recruitee.com/api/offers/`,
-      label: company.slug,
-      context: { company },
-    })),
+    companies.map((company) => {
+      // A dot or an underscore would make the host name another host or an invalid one.
+      if (/[._]/.test(company.slug)) {
+        throw new JobRadarError("INVALID_CONFIG", `Recruitee: invalid slug ${JSON.stringify(company.slug)} (no "." or "_" allowed)`);
+      }
+      return {
+        url: `https://${encodeURIComponent(company.slug)}.recruitee.com/api/offers/`,
+        label: company.slug,
+        context: { company },
+      };
+    }),
 
   // An offer the plugin cannot read is left out and counted, so that one odd record does not hide
   // the whole board.
@@ -133,15 +162,22 @@ export const recruiteePlugin: SourcePlugin = {
     return { jobs, dropped };
   },
 
+  board: {
+    fromUrl(url) {
+      const slug = HOST.exec(url.hostname)?.[1]?.toLowerCase();
+      return slug && !RESERVED.has(slug) ? { slug } : undefined;
+    },
+    caseInsensitive: true,
+    slugHint: "the part before .recruitee.com",
+  },
+
   parseDescription(body, job) {
-    const record = boardEntries(body).find(
-      (entry): entry is Record<string, unknown> => isRecord(entry) && nativeIdOf(entry) !== undefined && jobId(SOURCE, nativeIdOf(entry) ?? "") === job.id,
-    );
+    const record = recordsById(body).get(job.id);
     if (!record) return undefined;
-    // The API sends null for an empty field; a job with neither text is a response we do not understand.
+    // The API sends null for an empty field; an offer with neither text has no description.
     const description = optionalString(record, "description");
     const requirements = optionalString(record, "requirements");
-    if (description === undefined && requirements === undefined) throw unexpected(`job ${job.id} has no text`);
-    return [description, requirements].filter((part): part is string => part !== undefined).map(htmlToText).filter(Boolean).join("\n\n");
+    const text = [description, requirements].filter((part): part is string => part !== undefined).map(htmlToText).filter(Boolean).join("\n\n");
+    return text === "" ? undefined : text;
   },
 };

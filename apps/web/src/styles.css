@@ -142,6 +142,11 @@ button:disabled {
   font-variant-numeric: tabular-nums;
 }
 
+.jobs .no-date {
+  color: var(--muted);
+  font-style: italic;
+}
+
 .jobs a {
   color: var(--accent);
 }

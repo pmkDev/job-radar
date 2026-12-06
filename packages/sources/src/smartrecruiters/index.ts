@@ -1,5 +1,6 @@
 import {
   JobRadarError,
+  firstPathSegment,
   genericRegionId,
   htmlToText,
   jobId,
@@ -14,6 +15,7 @@ import {
 const SOURCE = "smartrecruiters";
 const API = "https://api.smartrecruiters.com/v1/companies/";
 const POSTING_HOST = "jobs.smartrecruiters.com";
+const BOARD_HOSTS: ReadonlySet<string> = new Set([POSTING_HOST, "careers.smartrecruiters.com"]);
 const PAGE_SIZE = 100;
 /**
  * The country codes of the generic regions that are a few countries. Big boards list thousands of
@@ -196,4 +198,19 @@ export const smartrecruitersPlugin: SourcePlugin = {
   },
 
   postingFromUrl,
+
+  board: {
+    fromUrl(url) {
+      const slug = BOARD_HOSTS.has(url.hostname) ? firstPathSegment(url) : undefined;
+      return slug ? { slug } : undefined;
+    },
+    caseInsensitive: false,
+    slugHint: "the company id after jobs.smartrecruiters.com/",
+    // The first page lists 100 postings; the response states how many the company has.
+    countJobs(body) {
+      const total = isRecord(body) ? body["totalFound"] : undefined;
+      if (typeof total !== "number" || !Number.isInteger(total) || total < 0) throw unexpected('no "totalFound" number');
+      return total;
+    },
+  },
 };

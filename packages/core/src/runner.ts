@@ -235,24 +235,32 @@ export async function loadBody(
 }
 
 /**
- * Keeps the full texts of a listing's jobs in the description cache, for a plugin whose listing holds
- * them. Best effort: a job whose text the plugin cannot read is left out here and reports its error
- * when its text is asked for.
+ * Keeps the full texts of a run's jobs in the description cache, for a plugin whose listing holds
+ * them. Only jobs of the result get an entry, so a large feed does not fill the cache with texts
+ * nobody reads. Best effort: a job whose text the plugin cannot read is left out here and reports
+ * its error when its text is asked for.
  */
-async function keepDescriptions(plugin: SourcePlugin, body: unknown, jobs: readonly JobSummary[], cache: PageCache, now: number) {
+export async function keepDescriptions(plugin: SourcePlugin, listings: readonly LoadedPage[], kept: ReadonlySet<string>, cache: PageCache) {
   if (plugin.descriptionRequest || !plugin.parseDescription) return;
+  const parse = plugin.parseDescription;
   // One write after another, so that a large board does not open a file per job at once.
-  for (const job of jobs) {
-    let text: string | undefined;
-    try {
-      text = plugin.parseDescription(body, job);
-    } catch {
-      continue;
+  for (const { body, jobs, fetchedAt: now } of listings) {
+    for (const job of jobs) {
+      if (kept.has(job.id)) await keepDescription(parse, body, job, cache, now);
     }
-    if (typeof text !== "string") continue;
-    const entry = { fetchedAt: now, ...(job.changeStamp === undefined ? {} : { changeStamp: job.changeStamp }), text };
-    await cache.store.set(descriptionKey(job), serializeDescription(entry));
   }
+}
+
+async function keepDescription(parse: NonNullable<SourcePlugin["parseDescription"]>, body: unknown, job: JobSummary, cache: PageCache, now: number) {
+  let text: string | undefined;
+  try {
+    text = parse(body, job);
+  } catch {
+    return;
+  }
+  if (typeof text !== "string") return;
+  const entry = { fetchedAt: now, ...(job.changeStamp === undefined ? {} : { changeStamp: job.changeStamp }), text };
+  await cache.store.set(descriptionKey(job), serializeDescription(entry));
 }
 
 /**
@@ -331,7 +339,6 @@ async function loadPage(
         bytes: response.bytes,
       };
       await cache.store.set(key, serializeEntry(fresh));
-      await keepDescriptions(plugin, body, jobs, cache, now);
     }
     return { body, jobs, dropped, page, next, origin: "loaded", fetchedAt: now, bytes: response.bytes };
   } catch (error) {
@@ -374,7 +381,7 @@ export async function* loadPages(
 }
 
 /** Lets at most `max` requests run at once. */
-function limitConcurrency(transport: Transport, max: number): Transport {
+export function limitConcurrency(transport: Transport, max: number): Transport {
   let active = 0;
   const waiting: (() => void)[] = [];
   return async (request) => {
@@ -422,6 +429,19 @@ function pluginConfig(configured: SourceConfig, settings: SourceSettings, region
   return { ...rest, settings, ...(region ? { region } : {}) };
 }
 
+/** The configuration for reloading a source's whole listing outside a run: its settings resolved, no region. */
+export function listingConfig(plugin: SourcePlugin, configured: SourceConfig): SourceConfig {
+  const { maxPages, maxAgeDays } = resolveSettings(plugin, configured.settings, DEFAULT_MAX_PAGES);
+  return pluginConfig(configured, { maxPages, ...(maxAgeDays === undefined ? {} : { maxAgeDays }) }, undefined);
+}
+
+/** What one source gave: its jobs, its status and the listings loaded from the source this run. */
+interface SourceRun {
+  jobs: JobSummary[];
+  status: SourceStatus;
+  listings: LoadedPage[];
+}
+
 async function runSource(
   plugin: SourcePlugin,
   configured: SourceConfig,
@@ -429,7 +449,7 @@ async function runSource(
   runMaxPages: number,
   cache: PageCache | undefined,
   filters: JobFilters,
-): Promise<{ jobs: JobSummary[]; status: SourceStatus }> {
+): Promise<SourceRun> {
   const status: SourceStatus = {
     source: plugin.id,
     label: plugin.label,
@@ -442,7 +462,7 @@ async function runSource(
     dropped: 0,
     errors: [],
   };
-  const skipped = (note: string) => ({ jobs: [], status: { ...status, state: "skipped" as const, note } });
+  const skipped = (note: string) => ({ jobs: [], listings: [], status: { ...status, state: "skipped" as const, note } });
 
   let requests: readonly SourceRequest[];
   let config: SourceConfig;
@@ -456,7 +476,7 @@ async function runSource(
     requests = callPlugin(plugin, () => requestsOf(plugin, config));
   } catch (error) {
     const { code, message } = asJobRadarError(error);
-    return { jobs: [], status: { ...status, state: "error", errors: [{ target: plugin.id, code, message }] } };
+    return { jobs: [], listings: [], status: { ...status, state: "error", errors: [{ target: plugin.id, code, message }] } };
   }
   if (requests.length === 0) return skipped("No companies or search terms configured");
 
@@ -513,7 +533,7 @@ async function runSource(
     status.errors.push({ target: plugin.id, code, message });
     status.state = "error";
     if (notes.length > 0) status.note = notes.join("; ");
-    return { jobs: [], status };
+    return { jobs: [], listings: [], status };
   }
   const filtered: NonNullable<SourceStatus["filtered"]> = {};
   const { region, roles } = filters;
@@ -537,7 +557,7 @@ async function runSource(
   status.jobs = jobs.length;
   if (status.errors.length > 0) status.state = pages.length > 0 ? "partial" : "error";
   if (notes.length > 0) status.note = notes.join("; ");
-  return { jobs, status };
+  return { jobs, status, listings: pages.filter(({ origin }) => origin === "loaded") };
 }
 
 /**
@@ -563,16 +583,21 @@ export async function runSources(
     roles: options.roles === false ? undefined : (options.roles ?? ROLE_PRESETS),
     now: options.now ?? options.cache?.now ?? Date.now,
   };
+  const caches = plugins.map((plugin) => pageCacheFor(plugin, cache));
   const results = await Promise.all(
-    plugins.map((plugin) =>
-      runSource(plugin, config[plugin.id] ?? {}, limited, maxPages, pageCacheFor(plugin, cache), filters),
-    ),
+    plugins.map((plugin, index) => runSource(plugin, config[plugin.id] ?? {}, limited, maxPages, caches[index], filters)),
   );
   const sources = results.map(({ status }) => status);
   const jobs = results.flatMap(({ jobs }) => jobs);
-  if (options.dedupe === false) return { sources, jobs };
-  const unique = dedupeJobs(jobs, Object.fromEntries(plugins.map(({ id, kind }) => [id, kind])));
+  const unique = options.dedupe === false ? jobs : dedupeJobs(jobs, Object.fromEntries(plugins.map(({ id, kind }) => [id, kind])));
+  const keptIds = new Set(unique.map((job) => job.id));
   const kept = new Set(unique);
+  // After every filter and the dedupe, so that only the result's jobs get a description entry.
+  for (const [index, plugin] of plugins.entries()) {
+    const pageCache = caches[index];
+    if (pageCache && pageCache.mode !== "cached") await keepDescriptions(plugin, results[index]?.listings ?? [], keptIds, pageCache);
+  }
+  if (options.dedupe === false) return { sources, jobs };
   for (const status of sources) {
     const removed = jobs.filter((job) => job.source === status.source && !kept.has(job)).length;
     if (removed === 0) continue;

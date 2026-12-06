@@ -98,6 +98,8 @@ export const en = {
     mark: "Mark",
   },
   openPosting: "Open posting",
+  /** Shown in the date column of a job without a posting date. */
+  noDate: "no date",
   workModels: {
     remote: "Remote",
     hybrid: "Hybrid",

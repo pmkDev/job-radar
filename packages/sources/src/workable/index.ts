@@ -1,5 +1,6 @@
 import {
   JobRadarError,
+  firstPathSegment,
   htmlToText,
   jobId,
   jobSummary,
@@ -139,4 +140,14 @@ export const workablePlugin: SourcePlugin = {
   },
 
   postingFromUrl,
+
+  board: {
+    fromUrl(url) {
+      const slug = url.hostname === POSTING_HOST ? firstPathSegment(url) : undefined;
+      // `/j/<shortcode>` is the short link of a posting and `/api/` the API; neither names a company.
+      return slug && slug !== "j" && slug !== "api" ? { slug } : undefined;
+    },
+    caseInsensitive: false,
+    slugHint: "the part after apply.workable.com/",
+  },
 };

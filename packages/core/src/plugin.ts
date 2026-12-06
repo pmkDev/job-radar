@@ -93,6 +93,18 @@ export interface PostingRef {
   nativeId: string;
 }
 
+/** What a board system offers for finding a company on it. */
+export interface BoardSupport {
+  /** The company a board or posting URL of this system points to; undefined for any other URL. */
+  fromUrl(url: URL): CompanyRef | undefined;
+  /** Whether the system treats upper and lower case in a slug alike, so that one spelling is enough to probe. */
+  caseInsensitive: boolean;
+  /** Where to find the slug, for a form field (for example "the part after jobs.lever.co/"). */
+  slugHint: string;
+  /** The number of open jobs in a listing response, when the first page does not hold them all. */
+  countJobs?(body: unknown): number;
+}
+
 /**
  * One job source. A plugin is pure: it builds requests and parses responses, and the runner sends
  * the requests. A response body reaches the plugin as parsed JSON for format `json` and as text for
@@ -145,4 +157,6 @@ export interface SourcePlugin {
   parseDescription?(body: unknown, job: JobSummary): string | undefined;
   /** The company and native id of one of this source's posting URLs. */
   postingFromUrl?(url: URL): PostingRef | undefined;
+  /** How to find a company on this board system; boards that support `findCompany` declare it. */
+  board?: BoardSupport;
 }

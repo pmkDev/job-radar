@@ -1,5 +1,6 @@
 import {
   JobRadarError,
+  firstPathSegment,
   htmlToText,
   jobId,
   jobSummary,
@@ -172,4 +173,13 @@ export const leverPlugin: SourcePlugin = {
   },
 
   postingFromUrl,
+
+  board: {
+    fromUrl(url) {
+      const slug = POSTING_HOSTS.has(url.hostname) ? firstPathSegment(url) : undefined;
+      return slug ? { slug } : undefined;
+    },
+    caseInsensitive: false,
+    slugHint: "the part after jobs.lever.co/",
+  },
 };

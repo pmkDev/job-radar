@@ -12,7 +12,7 @@ export interface JobFilters {
   text: string;
   department: string;
   employmentType: string;
-  /** Only jobs posted within this many days; 0 for any age. Jobs without a date never pass. */
+  /** Only jobs posted within this many days; 0 for any age. Jobs without a date stay, as in the core runner. */
   maxAgeDays: number;
   /** Only jobs that state a salary. */
   salaryGiven: boolean;
@@ -68,7 +68,7 @@ export function filterJobs(rows: readonly JobRow[], filters: JobFilters, context
     }
     if (filters.department !== "" && row.department !== filters.department) return false;
     if (filters.employmentType !== "" && row.employmentType !== filters.employmentType) return false;
-    if (earliest !== undefined && (row.postedOn === undefined || row.postedOn < earliest)) return false;
+    if (earliest !== undefined && row.postedOn !== undefined && row.postedOn < earliest) return false;
     if (filters.salaryGiven && row.compensation === undefined) return false;
     if (filters.source !== "" && row.sourceId !== filters.source) return false;
     return true;

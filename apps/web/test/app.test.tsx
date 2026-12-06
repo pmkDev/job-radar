@@ -167,7 +167,7 @@ describe("App", () => {
     await vi.waitFor(() => expect(root.querySelectorAll("tbody tr")).toHaveLength(2));
     const [first, second] = root.querySelectorAll("tbody tr");
     expect(cellTexts(first!).slice(0, 8)).toEqual(["Acme Widgets", "Backend Engineer", "Berlin, Remote", "Hybrid", "EUR 70,000 - 90,000", "2026-11-30", "Fake Board", "Open posting"]);
-    expect(cellTexts(second!).slice(0, 8)).toEqual(["Globex", "Data Analyst", "", "Not stated", "", "", "Fake Board", "Open posting"]);
+    expect(cellTexts(second!).slice(0, 8)).toEqual(["Globex", "Data Analyst", "", "Not stated", "", "no date", "Fake Board", "Open posting"]);
     expect(first!.querySelector("a")?.getAttribute("href")).toBe("https://fakeboard.invalid/acme/a1?ref=radar");
     expect(root.textContent).toContain("2 jobs");
 

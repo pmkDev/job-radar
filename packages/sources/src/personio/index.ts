@@ -43,6 +43,13 @@ function postingFromUrl(url: URL): PostingRef | undefined {
   }
 }
 
+/** `<slug>.jobs.personio.(de|com)` with any path. A `.com` board keeps its host as slug, like a posting. */
+function boardFromUrl(url: URL): CompanyRef | undefined {
+  const match = HOST_SUFFIX.exec(url.hostname);
+  if (!match?.[1]) return undefined;
+  return { slug: match[2]?.toLowerCase() === "com" ? url.hostname.toLowerCase() : match[1].toLowerCase() };
+}
+
 function unexpected(detail: string): JobRadarError {
   return new JobRadarError("UNEXPECTED_RESPONSE", `Unexpected Personio response: ${detail}`);
 }
@@ -156,4 +163,10 @@ export const personioPlugin: SourcePlugin = {
   },
 
   postingFromUrl,
+
+  board: {
+    fromUrl: boardFromUrl,
+    caseInsensitive: true,
+    slugHint: "the part before .jobs.personio.de",
+  },
 };

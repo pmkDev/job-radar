@@ -83,18 +83,20 @@ describe("filterJobs", () => {
 
   it.each([
     // now is 2026-12-06, so the oldest date a window admits is 7 days, 30 days or 90 days earlier
-    [7, ["1", "5"]],
-    [30, ["1", "2", "5"]],
-    [90, ["1", "2", "5"]],
-    [100, ["1", "2", "3", "5"]],
-  ])("keeps the jobs posted within %i days, and drops the undated ones", (days, expected) => {
+    // job 4 has no date and stays in every window, like in the runner's maxAgeDays
+    [7, ["1", "4", "5"]],
+    [30, ["1", "2", "4", "5"]],
+    [90, ["1", "2", "4", "5"]],
+    [100, ["1", "2", "3", "4", "5"]],
+  ])("keeps the jobs posted within %i days, and the undated ones", (days, expected) => {
     expect(ids({ maxAgeDays: days })).toEqual(expected);
   });
 
   it("counts the day exactly the window ago as inside", () => {
     const edge = jobRow({ id: "e1", title: "Edge", postedOn: "2026-11-29" });
     const before = jobRow({ id: "e2", title: "Before", postedOn: "2026-11-28" });
-    expect(ids({ maxAgeDays: 7 }, [edge, before])).toEqual(["e1"]);
+    const undated = jobRow({ id: "e3", title: "Undated" });
+    expect(ids({ maxAgeDays: 7 }, [edge, before, undated])).toEqual(["e1", "e3"]);
   });
 
   it("keeps only the jobs that state a salary", () => {
