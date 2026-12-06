@@ -11,3 +11,7 @@ personal data.
 `packages/sources`: five entries (one outside DACH and not remote, one without a title) in the real
 response structure. Companies, slugs, ids, titles, locations and texts are invented. It contains no
 personal data.
+
+`lever-board.json` is a copy of the invented Lever board fixture of `packages/sources` (three postings, the
+structure of the real Postings API response), kept here for the same reason. The snapshot test with
+Lever serves it through a fake transport. It contains no personal data.
