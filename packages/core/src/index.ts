@@ -7,6 +7,7 @@ export {
   type CacheOptions,
   type CacheStore,
 } from "./cache.js";
+export { testCredential, type CredentialTestResult } from "./credential-test.js";
 export { dedupeJobs } from "./dedupe.js";
 export { loadDescriptionWith, type DescriptionOptions } from "./descriptions.js";
 export { JobRadarError, type JobRadarErrorCode } from "./errors.js";
@@ -42,7 +43,19 @@ export {
   type SourceState,
   type SourceStatus,
 } from "./runner.js";
-export { earliestDate, parseSourceSettings } from "./settings.js";
+export { isChoiceOnlySource, searchTermsFor, type SearchSelection } from "./search-terms.js";
+export { earliestDate, parseSourceSettings, sourceSettingsProblem } from "./settings.js";
+export {
+  setupValues,
+  startSetup,
+  stepSetup,
+  type KeyOutcome,
+  type KeyStep,
+  type SetupEvent,
+  type SetupSource,
+  type SetupState,
+  type TestOutcome,
+} from "./setup-flow.js";
 export { SECTION_KINDS, splitSections, type PostingSection, type SectionKind } from "./sections.js";
 export { firstPathSegment } from "./url.js";
 export { parseXml, xmlChild, xmlChildren, xmlText, type XmlElement } from "./xml.js";

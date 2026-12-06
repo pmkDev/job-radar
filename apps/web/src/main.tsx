@@ -4,17 +4,26 @@ import { render } from "preact";
 import { App } from "./components/App.js";
 import { en } from "./i18n/en.js";
 import { indexedDbCacheStore } from "./indexeddb-cache-store.js";
+import { keyTester } from "./key-tester.js";
 import { localStorageMarkStore } from "./marks-store.js";
 import { loadRadar } from "./radar.js";
+import { radarOptionsOf, type RunSettings } from "./radar-settings.js";
 import "./styles.css";
 
 // The browser revalidates through its own HTTP cache (`cache: "no-cache"`), never with `If-*` headers,
 // which would trigger CORS preflights. Normalized results stay in IndexedDB between visits.
 const transport = fetchTransport({ revalidation: "browser-cache" });
-const cache = { store: indexedDbCacheStore() };
+const store = indexedDbCacheStore();
 
-const load = (region: RegionDefinition | undefined, companies: readonly CompanyEntry[]) =>
-  loadRadar({ plugins: defaultPlugins, companies, transport, cache, ...(region ? { region } : {}) });
+const load = (region: RegionDefinition | undefined, companies: readonly CompanyEntry[], run?: RunSettings) =>
+  loadRadar({
+    plugins: defaultPlugins,
+    companies,
+    transport,
+    cache: { store, ...(run ? { freshnessMs: run.freshnessMs } : {}) },
+    ...(region ? { region } : {}),
+    ...(run ? radarOptionsOf(defaultPlugins, run) : {}),
+  });
 
 // A company search asks every board system a browser can call.
 const find = (query: string) => findCompany(query, { plugins: defaultPlugins.filter(({ cors }) => cors !== false), transport });
@@ -54,6 +63,8 @@ if (root) {
       starterCompanies={starterCompanies}
       systems={systems}
       find={find}
+      plugins={defaultPlugins}
+      testKey={keyTester(transport)}
       saveFile={saveFile}
     />,
     root,
