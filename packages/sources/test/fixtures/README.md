@@ -78,3 +78,11 @@ re-checked live for this repository. It covers: a job restricted to Germany and 
 band and a description with a heading and a list; a worldwide job (no restrictions) without salary;
 a job with a single salary figure; an expired job (`expiryDate` in the past), which the plugin leaves out; and an entry without a title, which the plugin counts as dropped.
 The fixture contains no personal data and no API key.
+
+`recruitee-offers.json` is an invented response of Recruitee's public careers API
+(`<slug>.recruitee.com/api/offers/`). Company, slug, ids, titles, places, dates and texts are invented (the ids are
+low-entropy and no real posting is copied); field names, nesting and value types follow the real API, where
+salary amounts are text. It covers a hybrid job with a salary band and a department, a job flagged remote and
+hybrid at once (remote wins) with an empty `locations` list that falls back to `location`, and an on-site
+job without a salary, department change stamp or requirements and with a place that has no city. The
+fixture contains no personal data.

@@ -1,0 +1,158 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { JobRadarError, runSources } from "@job-radar/core";
+import { defaultPlugins, loadDescription } from "@job-radar/sources";
+import { recruiteePlugin } from "@job-radar/sources/recruitee";
+import { fakeTransport } from "./support/ashby.js";
+
+const text = readFileSync(new URL("./fixtures/recruitee-offers.json", import.meta.url), "utf8");
+const offers = () => JSON.parse(text) as { offers: Record<string, unknown>[] };
+const company = { slug: "exampleco" };
+const API = "https://exampleco.recruitee.com/api/offers/";
+
+describe("Recruitee plugin: requests", () => {
+  it("asks each company's own subdomain, with the slug escaped", () => {
+    expect(recruiteePlugin.requests({ companies: [company, { slug: "a/b" }] })).toEqual([
+      { url: API, label: "exampleco", context: { company } },
+      { url: "https://a%2Fb.recruitee.com/api/offers/", label: "a/b", context: { company: { slug: "a/b" } } },
+    ]);
+  });
+
+  it("is registered, needs no credential and allows browsers", () => {
+    expect(defaultPlugins.map(({ id }) => id)).toContain("recruitee");
+    expect(recruiteePlugin.credentials).toEqual([]);
+    expect(recruiteePlugin.cors).not.toBe(false);
+    expect(recruiteePlugin.descriptionRequest).toBeUndefined();
+  });
+});
+
+describe("Recruitee plugin: parse", () => {
+  it("turns every offer into a job summary", () => {
+    const { jobs, dropped } = recruiteePlugin.parse(offers(), { company });
+    expect(dropped).toBe(0);
+    expect(jobs).toEqual([
+      {
+        id: "recruitee:1000001",
+        source: "recruitee",
+        company: "ExampleCo Inc",
+        title: "Senior Example Engineer",
+        department: "Engineering",
+        employmentType: "fulltime_permanent",
+        locations: ["Example City, Germany"],
+        workModel: "hybrid",
+        remote: false,
+        postedOn: "2026-10-02",
+        url: "https://exampleco.recruitee.com/o/senior-example-engineer",
+        compensation: "EUR 60000–73000 per year",
+        board: "exampleco",
+        changeStamp: "2026-10-20 11:15:00 UTC",
+      },
+      {
+        id: "recruitee:1000002",
+        source: "recruitee",
+        company: "ExampleCo Inc",
+        title: "Example Support Specialist",
+        department: "Operations",
+        employmentType: "parttime_permanent",
+        locations: ["Homeoffice"],
+        workModel: "remote",
+        remote: true,
+        postedOn: "2026-08-03",
+        url: "https://exampleco.recruitee.com/o/example-support-specialist",
+        board: "exampleco",
+        changeStamp: "2026-09-01 10:00:00 UTC",
+      },
+      {
+        id: "recruitee:1000003",
+        source: "recruitee",
+        company: "ExampleCo Inc",
+        title: "Example Site Technician",
+        employmentType: "fulltime_permanent",
+        locations: ["Example Town, Austria", "Example Village"],
+        workModel: "on-site",
+        remote: false,
+        postedOn: "2026-10-01",
+        url: "https://exampleco.recruitee.com/o/example-site-technician",
+        board: "exampleco",
+      },
+    ]);
+  });
+
+  it("names the company by its configured name when there is one", () => {
+    const [job] = recruiteePlugin.parse(offers(), { company: { slug: "exampleco", name: "Example Company" } }).jobs;
+    expect(job?.company).toBe("Example Company");
+  });
+
+  it("leaves out offers it cannot read, counts them and keeps the rest", () => {
+    const [first, second, third] = offers().offers;
+    const { title: _title, ...withoutTitle } = first ?? {};
+    const { jobs, dropped } = recruiteePlugin.parse({ offers: [withoutTitle, second, "no offer", third] }, { company });
+    expect(jobs.map(({ title }) => title)).toEqual(["Example Support Specialist", "Example Site Technician"]);
+    expect(dropped).toBe(2);
+  });
+
+  it("accepts a board without offers", () => {
+    expect(recruiteePlugin.parse({ offers: [] }, { company })).toEqual({ jobs: [], dropped: 0 });
+  });
+
+  it.each([
+    ["no offers list", { error: "not found" }],
+    ["a list as body", []],
+    ["a text body", "maintenance"],
+  ])("rejects %s with UNEXPECTED_RESPONSE", (_label, body) => {
+    expect(() => recruiteePlugin.parse(body, { company })).toThrow(
+      expect.objectContaining({ code: "UNEXPECTED_RESPONSE" }) as JobRadarError,
+    );
+  });
+});
+
+describe("Recruitee plugin: parseDescription", () => {
+  it("joins description and requirements as text", () => {
+    const [job] = recruiteePlugin.parse(offers(), { company }).jobs;
+    if (!job) throw new Error("fixture has no job");
+    expect(recruiteePlugin.parseDescription?.(offers(), job)).toBe(
+      "Example text about the role.\n\n• Example requirement one.\n• Example & requirement two.",
+    );
+  });
+
+  it("returns the description alone when there are no requirements", () => {
+    const [, , job] = recruiteePlugin.parse(offers(), { company }).jobs;
+    if (!job) throw new Error("fixture has no third job");
+    expect(recruiteePlugin.parseDescription?.(offers(), job)).toBe("Only a description.");
+  });
+
+  it("returns undefined for a job that is not in the response", () => {
+    const [job] = recruiteePlugin.parse(offers(), { company }).jobs;
+    if (!job) throw new Error("fixture has no job");
+    expect(recruiteePlugin.parseDescription?.({ offers: [] }, job)).toBeUndefined();
+  });
+
+  it("rejects an offer without description text", () => {
+    const [first] = offers().offers;
+    const [job] = recruiteePlugin.parse({ offers: [first] }, { company }).jobs;
+    const { description: _description, ...rest } = first ?? {};
+    if (!job) throw new Error("fixture has no job");
+    expect(() => recruiteePlugin.parseDescription?.({ offers: [rest] }, job)).toThrow(
+      expect.objectContaining({ code: "UNEXPECTED_RESPONSE" }) as JobRadarError,
+    );
+  });
+});
+
+describe("Recruitee through the runner", () => {
+  it("lists a board and loads a full text from the same listing without a second request", async () => {
+    const transport = fakeTransport({ [API]: text });
+    const radar = await runSources([recruiteePlugin], { recruitee: { companies: [company] } }, transport);
+    expect(radar.sources[0]).toMatchObject({ source: "recruitee", state: "ok", jobs: 3 });
+    const job = radar.jobs[0];
+    if (!job) throw new Error("no job");
+    expect(await loadDescription(job, { transport })).toContain("Example text about the role.");
+    expect(transport.requests.map(({ url }) => url)).toEqual([API, API]);
+  });
+
+  it("sends no cache validators on the second run, because the board offers none", async () => {
+    const transport = fakeTransport({ [API]: text });
+    await runSources([recruiteePlugin], { recruitee: { companies: [company] } }, transport);
+    await runSources([recruiteePlugin], { recruitee: { companies: [company] } }, transport);
+    expect(transport.requests.every((request) => request.validators === undefined)).toBe(true);
+  });
+});

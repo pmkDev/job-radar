@@ -36,6 +36,11 @@
       "types": "./dist/lever/index.d.ts",
       "default": "./dist/lever/index.js"
     },
+    "./recruitee": {
+      "job-radar-source": "./src/recruitee/index.ts",
+      "types": "./dist/recruitee/index.d.ts",
+      "default": "./dist/recruitee/index.js"
+    },
     "./smartrecruiters": {
       "job-radar-source": "./src/smartrecruiters/index.ts",
       "types": "./dist/smartrecruiters/index.d.ts",
