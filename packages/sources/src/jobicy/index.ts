@@ -40,8 +40,13 @@ function entries(body: unknown): unknown[] {
 
 /** The salary as the source words it, for example `50000–70000 EUR yearly`. */
 function compensation(record: Record<string, unknown>): string | undefined {
-  const min = text(record, "salaryMin");
-  const max = text(record, "salaryMax");
+  // A 0 stands for "not given" in feeds like this one.
+  const amount = (field: string): string | undefined => {
+    const value = text(record, field);
+    return value && Number(value) !== 0 ? value : undefined;
+  };
+  const min = amount("salaryMin");
+  const max = amount("salaryMax");
   if (!min && !max) return undefined;
   const range = min && max ? (min === max ? min : `${min}–${max}`) : min ? `from ${min}` : `up to ${max}`;
   return [range, text(record, "salaryCurrency"), text(record, "salaryPeriod")].filter(Boolean).join(" ");

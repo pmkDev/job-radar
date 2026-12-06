@@ -62,6 +62,13 @@ describe("Jobicy plugin: parse", () => {
     expect(jobs[2]).not.toHaveProperty("compensation");
   });
 
+  it("treats a salary of 0 as not given", () => {
+    const body = { jobs: [{ ...feed().jobs[0], salaryMin: "0", salaryMax: 0 }, { ...feed().jobs[0], id: 1, salaryMin: 0, salaryMax: "70000" }] };
+    const { jobs } = jobicyPlugin.parse(body, context);
+    expect(jobs[0]).not.toHaveProperty("compensation");
+    expect(jobs[1]).toMatchObject({ compensation: "up to 70000 EUR yearly" });
+  });
+
   it("rejects a response without a jobs list", () => {
     expect(() => jobicyPlugin.parse({ message: "nope" }, context)).toThrow(JobRadarError);
     expect(() => jobicyPlugin.parse(null, context)).toThrow(/Unexpected Jobicy response/);
