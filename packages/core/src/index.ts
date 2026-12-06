@@ -7,6 +7,7 @@ export {
   type CacheOptions,
   type CacheStore,
 } from "./cache.js";
+export { dedupeJobs } from "./dedupe.js";
 export { loadDescriptionWith, type DescriptionOptions } from "./descriptions.js";
 export { JobRadarError, type JobRadarErrorCode } from "./errors.js";
 export { jobId, jobSummary, type JobFields } from "./job.js";
@@ -22,6 +23,8 @@ export type {
   SourceTerms,
 } from "./plugin.js";
 export { WORK_MODELS, type JobPosting, type JobSummary, type WorkModel } from "./posting.js";
+export { findRegion, inRegion, parseRegionDefinitions, REGIONS, type RegionDefinition } from "./regions.js";
+export { matchesRole, matchingRoles, parseRolePresets, ROLE_PRESETS, searchTermsOf, type RolePreset } from "./roles.js";
 export { resolveWith, type ResolveOptions } from "./resolve.js";
 export {
   DEFAULT_MAX_PAGES,
