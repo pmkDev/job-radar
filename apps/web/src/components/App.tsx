@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks"
 import { addCompany, exportCompanies, importCompanies, removeCompany } from "../company-list.js";
 import { loadCompanies, saveCompanies } from "../company-store.js";
 import type { Messages } from "../i18n/en.js";
+import type { LanguageSwitch } from "../i18n/language.js";
 import { effectiveFilters, filterJobs, filterOptions, type JobFilters } from "../job-filters.js";
 import { sortJobs, toggleSort, type SortKey } from "../job-sort.js";
 import { postingsInView, refinePostings, type MarkView, type Posting } from "../mark-views.js";
@@ -31,6 +32,8 @@ interface AppProps {
   /** Loads what the radar shows, for the selected region (none for jobs anywhere), the user's companies and, with `plugins`, the user's run settings; called on start, on every refresh and when any of them change. */
   load: (region: RegionDefinition | undefined, companies: readonly CompanyEntry[], run?: RunSettings) => Promise<RadarView>;
   messages: Messages;
+  /** The switch shown in the settings; without it the settings have no language control. */
+  language?: LanguageSwitch | undefined;
   /** Where the filters and the sort order are kept between visits; without it they start from the defaults every time. */
   storage?: KeyValueStore | undefined;
   /** Where the marks are kept between visits. */
@@ -58,7 +61,7 @@ function messageOf(error: unknown): string {
 }
 
 /** The radar: a refresh button, the status of every source, the lists of postings, the filters and the job table. */
-export function App({ load, messages, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, plugins, testKey = untested, now = Date.now }: AppProps) {
+export function App({ load, messages, language, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, plugins, testKey = untested, now = Date.now }: AppProps) {
   const [phase, setPhase] = useState<Phase>({ name: "loading" });
   const [settings, setSettings] = useState<ViewSettings>(() => loadViewSettings(storage));
   // Changes made before the next render build on each other instead of on the same old settings.
@@ -75,8 +78,9 @@ export function App({ load, messages, storage, markStore, starterCompanies = [],
   const [companies, setCompanies] = useState<readonly CompanyEntry[]>(() => stored.list ?? starterCompanies);
   const latestCompanies = useRef(companies);
   const [companiesOpen, setCompaniesOpen] = useState(false);
-  const [companyNotice, setCompanyNotice] = useState<{ kind: "info" | "problem"; text: string } | undefined>(
-    stored.problem === undefined ? undefined : { kind: "problem", text: messages.companies.unreadable(stored.problem) },
+  // A notice keeps how to word itself, not the words: after a language switch it is worded in the new language.
+  const [companyNotice, setCompanyNotice] = useState<{ kind: "info" | "problem"; text: (texts: Messages) => string } | undefined>(
+    stored.problem === undefined ? undefined : { kind: "problem", text: (t) => t.companies.unreadable(stored.problem ?? "") },
   );
   const changeCompanies = (change: (current: readonly CompanyEntry[]) => readonly CompanyEntry[]) => {
     const next = change(latestCompanies.current);
@@ -88,14 +92,14 @@ export function App({ load, messages, storage, markStore, starterCompanies = [],
       saveCompanies(storage, next);
       setCompanyNotice(undefined);
     } catch (error) {
-      setCompanyNotice({ kind: "problem", text: messages.companies.notSaved(messageOf(error)) });
+      setCompanyNotice({ kind: "problem", text: (t) => t.companies.notSaved(messageOf(error)) });
     }
   };
   const addFoundCompany = (entry: CompanyEntry) => {
     try {
       changeCompanies((current) => addCompany(current, entry));
     } catch (error) {
-      setCompanyNotice({ kind: "problem", text: messageOf(error) });
+      setCompanyNotice({ kind: "problem", text: () => messageOf(error) });
     }
   };
   const importFile = (text: string) => {
@@ -104,11 +108,11 @@ export function App({ load, messages, storage, markStore, starterCompanies = [],
       changeCompanies(() => list);
       setCompanyNotice(
         stored.problem === undefined
-          ? { kind: "info", text: messages.companies.imported(added, skipped) }
-          : { kind: "problem", text: messages.companies.importNotSaved(added) },
+          ? { kind: "info", text: (t) => t.companies.imported(added, skipped) }
+          : { kind: "problem", text: (t) => t.companies.importNotSaved(added) },
       );
     } catch (error) {
-      setCompanyNotice({ kind: "problem", text: messages.companies.importFailed(messageOf(error)) });
+      setCompanyNotice({ kind: "problem", text: (t) => t.companies.importFailed(messageOf(error)) });
     }
   };
 
@@ -120,6 +124,7 @@ export function App({ load, messages, storage, markStore, starterCompanies = [],
     return result;
   };
 
+  // Problems keep their reason, not the words: the message is worded at render time, in the current language.
   // The marks stay unset until they are read. Marks that cannot be read are never replaced: the list works without them.
   const [marks, setMarks] = useState<Marks | undefined>();
   const [unreadable, setUnreadable] = useState<string | undefined>();
@@ -134,11 +139,11 @@ export function App({ load, messages, storage, markStore, starterCompanies = [],
         setMarks(loaded);
       },
       (error: unknown) => {
-        setUnreadable(messages.marks.loadFailed(messageOf(error)));
+        setUnreadable(messageOf(error));
         setMarks(NO_MARKS);
       },
     );
-  }, [markStore, messages]);
+  }, [markStore]);
   /**
    * Applies `change` to the marks on screen at once and to the stored marks when it saves, so that marks another tab
    * saved in the meantime are kept. A change must therefore mean the same on both: set or remove a mark, never toggle.
@@ -153,7 +158,7 @@ export function App({ load, messages, storage, markStore, starterCompanies = [],
       .then(async () => markStore.save(change(await markStore.load())))
       .then(
         () => setSaveProblem(undefined),
-        (error: unknown) => setSaveProblem(messages.marks.saveFailed(messageOf(error))),
+        (error: unknown) => setSaveProblem(messageOf(error)),
       );
   };
   const toggle = ({ row }: Posting, kind: MarkKind) => {
@@ -191,7 +196,7 @@ export function App({ load, messages, storage, markStore, starterCompanies = [],
   const options = useMemo(() => filterOptions(everything.map(({ row }) => row)), [everything]);
   const filters = effectiveFilters(settings.filters, options);
   const listed = known ? postingsInView(known.view, known.marks, settings.markView) : [];
-  const shown = refinePostings(listed, (rows) => sortJobs(filterJobs(rows, filters, { now: now() }), settings.sort));
+  const shown = refinePostings(listed, (rows) => sortJobs(filterJobs(rows, filters, { now: now() }), settings.sort, messages.locale));
   const changeFilters = (next: JobFilters) => changeSettings((current) => ({ ...current, filters: next }));
   return (
     <main class="radar">
@@ -220,19 +225,19 @@ export function App({ load, messages, storage, markStore, starterCompanies = [],
           companies={companies}
           systems={systems}
           messages={messages}
-          notice={companyNotice}
+          notice={companyNotice && { kind: companyNotice.kind, text: companyNotice.text(messages) }}
           find={find}
           onAdd={addFoundCompany}
           onRemove={({ system, slug }) => changeCompanies((current) => removeCompany(current, system, slug))}
           onExport={() => saveFile?.("companies.json", exportCompanies(latestCompanies.current))}
           onImport={importFile}
-          onImportUnreadable={() => setCompanyNotice({ kind: "problem", text: messages.companies.importFailed(messages.companies.fileUnreadable) })}
+          onImportUnreadable={() => setCompanyNotice({ kind: "problem", text: (t) => t.companies.importFailed(t.companies.fileUnreadable) })}
         />
       )}
-      {plugins && <SetupPanels setup={setup} plugins={plugins} messages={messages} testKey={testKey} onImportCompanies={importCompaniesForSetup} />}
+      {plugins && <SetupPanels setup={setup} plugins={plugins} messages={messages} testKey={testKey} onImportCompanies={importCompaniesForSetup} language={language} />}
       {(unreadable ?? saveProblem) !== undefined && (
         <p class="problem" role="alert">
-          {unreadable ?? saveProblem}
+          {unreadable === undefined ? messages.marks.saveFailed(saveProblem ?? "") : messages.marks.loadFailed(unreadable)}
         </p>
       )}
       {view && <SourceStatusList sources={view.sources} messages={messages} />}

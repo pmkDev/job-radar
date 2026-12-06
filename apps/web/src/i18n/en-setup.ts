@@ -1,6 +1,7 @@
 import type { KeyOutcome } from "@job-radar/core";
+import { formatsFor } from "./formats.js";
 
-const numbers = new Intl.NumberFormat("en");
+const formats = formatsFor("en");
 
 /** English texts of the setup assistant and the settings. */
 export const enSetup = {
@@ -42,7 +43,7 @@ export const enSetup = {
       return `${label}: saved, could not be tested here`;
     },
     companiesResult: (imported: { added: number; skipped: number } | undefined) =>
-      imported ? `Companies: ${numbers.format(imported.added)} added, ${numbers.format(imported.skipped)} already on the list.` : "Companies: no list imported.",
+      imported ? `Companies: ${formats.number(imported.added)} added, ${formats.number(imported.skipped)} already on the list.` : "Companies: no list imported.",
     notSaved: (message: string) => `Your choices could not be saved: ${message}`,
     done: "Done",
   },
@@ -54,9 +55,9 @@ export const enSetup = {
     freshness: "Freshness window (hours)",
     maxAge: "Maximum age (days)",
     maxPages: "Page limit",
-    defaultValue: (value: number) => `default ${numbers.format(value)}`,
+    defaultValue: (value: number) => `default ${formats.number(value)}`,
     outOfRange: (name: string, min: number, max: number | undefined) =>
-      `${name} must be a whole number ${max === undefined ? `of at least ${numbers.format(min)}` : `from ${numbers.format(min)} to ${numbers.format(max)}`}.`,
+      `${name} must be a whole number ${max === undefined ? `of at least ${formats.number(min)}` : `from ${formats.number(min)} to ${formats.number(max)}`}.`,
     keys: "API keys",
     keysHint: "Keys stay in this browser. They are never part of an export or the cache.",
     keySet: "saved",
@@ -71,11 +72,13 @@ export const enSetup = {
     export: "Export settings",
     import: "Import settings",
     imported: (sources: number, ignored: readonly string[]) =>
-      `Settings of ${numbers.format(sources)} ${sources === 1 ? "source" : "sources"} imported.${ignored.length > 0 ? ` Ignored, the web app has no equivalent: ${ignored.join(", ")}.` : ""}`,
+      `Settings of ${formats.counted(sources, { one: "source", other: "sources" })} imported.${ignored.length > 0 ? ` Ignored, the web app has no equivalent: ${ignored.join(", ")}.` : ""}`,
     importFailed: (message: string) => `The file could not be imported: ${message}`,
     fileUnreadable: "The file could not be read.",
     notSaved: (message: string) => `Your settings could not be saved: ${message}`,
     keysNotSaved: (message: string) => `Your keys could not be saved and are lost when you reload the page: ${message}`,
     close: "Close settings",
+    language: "Language",
+    languageAuto: "Same as the browser",
   },
 };

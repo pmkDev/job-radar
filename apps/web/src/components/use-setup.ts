@@ -35,7 +35,8 @@ export function useSetup({ plugins, storage, messages, roles, saveFile }: UseSet
   const latest = useRef({ settings, keys });
   const [view, setView] = useState<SetupView>(() => (plugins && storage && !settings.setupDone ? "assistant" : "closed"));
   // `origin` says which action the notice is about, so that a later success clears only its own problem.
-  const [notice, setNotice] = useState<{ kind: "info" | "problem"; text: string; origin: "settings" | "keys" | "file" } | undefined>();
+  const [notice, setNotice] = useState<{ kind: "info" | "problem"; text: (texts: Messages["setup"]) => string; origin: "settings" | "keys" | "file" } | undefined>();
+  // A notice keeps how to word itself, not the words: after a language switch it is worded in the new language.
   const clearNotice = (origin: "settings" | "keys") => setNotice((current) => (current?.origin === origin ? undefined : current));
 
   const changeSettings = (change: (current: RadarSettings) => RadarSettings) => {
@@ -43,7 +44,7 @@ export function useSetup({ plugins, storage, messages, roles, saveFile }: UseSet
     latest.current = { ...latest.current, settings: next };
     setSettings(next);
     if (saveRadarSettings(storage, next)) clearNotice("settings");
-    else setNotice({ kind: "problem", text: text.settings.notSaved("browser storage is not available or full"), origin: "settings" });
+    else setNotice({ kind: "problem", text: (t) => t.settings.notSaved("browser storage is not available or full"), origin: "settings" });
   };
   const changeKeys = (change: (current: Record<string, string>) => Record<string, string>) => {
     const next = change(latest.current.keys);
@@ -54,7 +55,7 @@ export function useSetup({ plugins, storage, messages, roles, saveFile }: UseSet
       clearNotice("keys");
     } catch (error) {
       // The keys stay in memory for this visit; the notice tells that a reload loses them.
-      setNotice({ kind: "problem", text: text.settings.keysNotSaved(messageOf(error)), origin: "keys" });
+      setNotice({ kind: "problem", text: (t) => t.settings.keysNotSaved(messageOf(error)), origin: "keys" });
     }
   };
 
@@ -71,7 +72,7 @@ export function useSetup({ plugins, storage, messages, roles, saveFile }: UseSet
     settings,
     keys,
     keysSet,
-    notice,
+    notice: notice && { kind: notice.kind, text: notice.text(text) },
     chosen: new Set((plugins ?? []).filter((plugin) => isEnabled(settings, plugin)).map(({ id }) => id)),
     toggleSettings: () => setView((current) => (current === "settings" ? "closed" : "settings")),
     reopenSetup: () => setView("assistant"),
@@ -98,11 +99,11 @@ export function useSetup({ plugins, storage, messages, roles, saveFile }: UseSet
       try {
         const { settings: next, sources, ignored } = importSettings(latest.current.settings, plugins ?? [], content);
         changeSettings(() => next);
-        setNotice((current) => (current?.kind === "problem" ? current : { kind: "info", text: text.settings.imported(sources, ignored), origin: "file" }));
+        setNotice((current) => (current?.kind === "problem" ? current : { kind: "info", text: (t) => t.settings.imported(sources, ignored), origin: "file" }));
       } catch (error) {
-        setNotice({ kind: "problem", text: text.settings.importFailed(messageOf(error)), origin: "file" });
+        setNotice({ kind: "problem", text: (t) => t.settings.importFailed(messageOf(error)), origin: "file" });
       }
     },
-    importUnreadable: () => setNotice({ kind: "problem", text: text.settings.importFailed(text.settings.fileUnreadable), origin: "file" }),
+    importUnreadable: () => setNotice({ kind: "problem", text: (t) => t.settings.importFailed(t.settings.fileUnreadable), origin: "file" }),
   };
 }
