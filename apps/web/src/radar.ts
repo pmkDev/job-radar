@@ -45,8 +45,8 @@ export interface JobRow {
   postedOn?: string;
   /** The label of the source the job came from. */
   source: string;
-  /** The original posting URL, unchanged. */
-  url: string;
+  /** The original posting URL, unchanged; left out unless it is an http or https URL. */
+  url?: string;
 }
 
 /** What the radar shows: the jobs and the state of every source. */
@@ -85,6 +85,12 @@ function radarConfig(companies: readonly CompanyEntry[]): RunConfig {
   return config;
 }
 
+/** Whether `url` is safe to open as a link: http or https, never `javascript:` or `data:`. */
+function isWebUrl(url: string): boolean {
+  const protocol = URL.parse(url)?.protocol;
+  return protocol === "http:" || protocol === "https:";
+}
+
 function jobRow(job: JobSummary, labels: ReadonlyMap<string, string>): JobRow {
   return {
     id: job.id,
@@ -94,7 +100,7 @@ function jobRow(job: JobSummary, labels: ReadonlyMap<string, string>): JobRow {
     workModel: job.workModel,
     ...(job.postedOn === undefined ? {} : { postedOn: job.postedOn }),
     source: labels.get(job.source) ?? job.source,
-    url: job.url,
+    ...(isWebUrl(job.url) ? { url: job.url } : {}),
   };
 }
 

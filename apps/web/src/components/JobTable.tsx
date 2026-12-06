@@ -34,9 +34,11 @@ export function JobTable({ rows, messages }: JobTableProps) {
               <td class="date">{row.postedOn}</td>
               <td>{row.source}</td>
               <td>
-                <a href={row.url} target="_blank" rel="noopener noreferrer">
-                  {messages.openPosting}
-                </a>
+                {row.url !== undefined && (
+                  <a href={row.url} target="_blank" rel="noopener noreferrer">
+                    {messages.openPosting}
+                  </a>
+                )}
               </td>
             </tr>
           ))}

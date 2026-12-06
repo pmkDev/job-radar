@@ -131,6 +131,22 @@ describe("loadRadar", () => {
     });
   });
 
+  it("links only to http and https postings", async () => {
+    const { transport } = fakeTransport({
+      "https://fakeboard.invalid/acme": boardBody([{ id: "a1", title: "Backend Engineer" }]),
+    });
+    const scripted = fakeBoard("fakeboard", "Fake Board", {
+      parse: (body, context) => {
+        const { jobs } = board.parse(body, context);
+        return { jobs: jobs.map((job) => ({ ...job, url: "javascript:alert(1)" })) };
+      },
+    });
+    const view = await loadRadar({ plugins: [scripted], companies: [{ system: "fakeboard", slug: "acme" }], transport });
+
+    expect(view.rows).toHaveLength(1);
+    expect(view.rows[0]).not.toHaveProperty("url");
+  });
+
   it("answers a second load within the freshness window from the cache", async () => {
     const store = memoryCacheStore();
     let now = Date.UTC(2026, 11, 1, 8);

@@ -99,6 +99,29 @@ describe("App", () => {
     expect(load).toHaveBeenCalledTimes(2);
   });
 
+  it("keeps the last jobs on screen when a refresh fails", async () => {
+    const load = vi
+      .fn<() => Promise<RadarView>>()
+      .mockResolvedValueOnce(radarView(plugins, runnerResult))
+      .mockRejectedValueOnce(new Error("storage is gone"));
+    const root = mount(load);
+    await vi.waitFor(() => expect(root.querySelectorAll("tbody tr")).toHaveLength(2));
+
+    root.querySelector<HTMLButtonElement>("button")?.click();
+
+    await vi.waitFor(() => expect(root.textContent).toContain("Could not load jobs: storage is gone"));
+    expect(root.querySelectorAll("tbody tr")).toHaveLength(2);
+  });
+
+  it("links a job only when it has a link", async () => {
+    const view = radarView(plugins, runnerResult);
+    const { url: _url, ...withoutLink } = view.rows[1]!;
+    const root = mount(async () => ({ ...view, rows: [view.rows[0]!, withoutLink] }));
+
+    await vi.waitFor(() => expect(root.querySelectorAll("tbody tr")).toHaveLength(2));
+    expect(root.querySelectorAll("tbody a")).toHaveLength(1);
+  });
+
   it("says why nothing could be loaded", async () => {
     const root = mount(async () => {
       throw new Error("maxPages must be a whole number of at least 1");

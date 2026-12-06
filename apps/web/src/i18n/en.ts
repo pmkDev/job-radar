@@ -4,17 +4,20 @@ const plural = new Intl.PluralRules("en");
 
 const HOUR_MS = 3_600_000;
 const MINUTE_MS = 60_000;
+const DAY_MS = 24 * HOUR_MS;
 
 /** `count` with the singular or plural noun. */
 function counted(count: number, one: string, other: string): string {
   return `${numbers.format(count)} ${plural.select(count) === "one" ? one : other}`;
 }
 
-/** How long ago, in the largest unit that fits: minutes, hours or days. */
+/** How long ago, in the largest unit that fits after rounding: minutes, hours or days. */
 function ago(ms: number): string {
-  if (ms < HOUR_MS) return relativeTime.format(-Math.round(ms / MINUTE_MS), "minute");
-  if (ms < 24 * HOUR_MS) return relativeTime.format(-Math.round(ms / HOUR_MS), "hour");
-  return relativeTime.format(-Math.round(ms / (24 * HOUR_MS)), "day");
+  const minutes = Math.round(ms / MINUTE_MS);
+  if (minutes < 60) return relativeTime.format(-minutes, "minute");
+  const hours = Math.round(ms / HOUR_MS);
+  if (hours < 24) return relativeTime.format(-hours, "hour");
+  return relativeTime.format(-Math.round(ms / DAY_MS), "day");
 }
 
 /**

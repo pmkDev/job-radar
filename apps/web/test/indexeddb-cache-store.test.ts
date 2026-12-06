@@ -56,6 +56,25 @@ describe("indexedDbCacheStore", () => {
     expect(second.sources[0]?.pages.cache).toBe(1);
   });
 
+  it("opens the database again after an open failed, so that the next run has a cache again", async () => {
+    const real = new IDBFactory();
+    let failNext = true;
+    const flaky = {
+      open(name: string, version?: number) {
+        if (failNext) {
+          failNext = false;
+          throw new DOMException("The database is blocked", "AbortError");
+        }
+        return real.open(name, version);
+      },
+    };
+    const store = indexedDbCacheStore("radar-test", flaky);
+
+    await expect(store.get("key")).rejects.toThrow("blocked");
+    await store.set("key", "value");
+    expect(await store.get("key")).toBe("value");
+  });
+
   it("lets a run go on without a cache where the browser has no IndexedDB", async () => {
     const { transport, counter } = countingTransport();
     const result = await runSources([board], config, transport, { cache: { store: indexedDbCacheStore("radar-test", undefined) } });

@@ -4,7 +4,11 @@ import type { RadarView } from "../radar.js";
 import { JobTable } from "./JobTable.js";
 import { SourceStatusList } from "./SourceStatusList.js";
 
-type Phase = { name: "loading"; view?: RadarView } | { name: "ready"; view: RadarView } | { name: "failed"; message: string };
+/** The view stays on screen while it reloads and when a reload fails. */
+type Phase =
+  | { name: "loading"; view?: RadarView }
+  | { name: "ready"; view: RadarView }
+  | { name: "failed"; message: string; view?: RadarView };
 
 interface AppProps {
   /** Loads what the radar shows; called on start and on every refresh. */
@@ -16,15 +20,18 @@ interface AppProps {
 export function App({ load, messages }: AppProps) {
   const [phase, setPhase] = useState<Phase>({ name: "loading" });
   const refresh = useCallback(() => {
-    setPhase((current) => ({ name: "loading", ...("view" in current ? { view: current.view } : {}) }));
+    setPhase(({ view }) => ({ name: "loading", ...(view ? { view } : {}) }));
     load().then(
       (view) => setPhase({ name: "ready", view }),
-      (error: unknown) => setPhase({ name: "failed", message: error instanceof Error ? error.message : String(error) }),
+      (error: unknown) => {
+        const message = error instanceof Error ? error.message : String(error);
+        setPhase(({ view }) => ({ name: "failed", message, ...(view ? { view } : {}) }));
+      },
     );
   }, [load]);
   useEffect(refresh, [refresh]);
 
-  const view = "view" in phase ? phase.view : undefined;
+  const { view } = phase;
   return (
     <main class="radar">
       <header class="top">
