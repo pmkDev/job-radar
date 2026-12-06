@@ -1,3 +1,4 @@
+import { inRegion } from "@job-radar/core";
 import { markOf, type Mark, type Marks } from "./marks.js";
 import type { JobRow, RadarView } from "./radar.js";
 
@@ -7,8 +8,9 @@ export const MARK_VIEWS = ["open", "interesting", "applied", "hidden", "all"] as
 export type MarkView = (typeof MARK_VIEWS)[number];
 
 /**
- * Whether a source advertises a posting: `gone` when its source answered completely and the posting is
- * not in the answer, `unconfirmed` when the source did not answer completely, so that nothing is known.
+ * Whether a source advertises a posting: `gone` when its source answered completely and the posting, which
+ * lies in the region the jobs were loaded for, is not in the answer; `unconfirmed` when the source left
+ * jobs out or failed, or the posting lies outside the region, so that nothing is known.
  */
 export type PostingStatus = "advertised" | "gone" | "unconfirmed";
 
@@ -21,7 +23,9 @@ export interface Posting {
 
 /** Every posting the radar knows: the advertised ones, then the marked ones that are not advertised, from the copy kept with the mark. */
 function allPostings(radar: RadarView, marks: Marks): Posting[] {
-  const complete = new Set(radar.sources.filter(({ state }) => state === "ok").map(({ source }) => source));
+  const complete = new Set(radar.sources.filter((line) => line.complete).map(({ source }) => source));
+  const isGone = ({ posting }: Mark) =>
+    complete.has(posting.sourceId) && (radar.region === undefined || inRegion(posting, radar.region));
   const advertised = new Set(radar.rows.map(({ id }) => id));
   const live = radar.rows.map((row): Posting => {
     const mark = markOf(marks, row.id);
@@ -29,7 +33,7 @@ function allPostings(radar: RadarView, marks: Marks): Posting[] {
   });
   const kept = marks.marks
     .filter(({ id }) => !advertised.has(id))
-    .map((mark): Posting => ({ row: mark.posting, mark, status: complete.has(mark.posting.sourceId) ? "gone" : "unconfirmed" }));
+    .map((mark): Posting => ({ row: mark.posting, mark, status: isGone(mark) ? "gone" : "unconfirmed" }));
   return [...live, ...kept];
 }
 

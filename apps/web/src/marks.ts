@@ -39,11 +39,6 @@ export function unmarkPosting(marks: Marks, id: string): Marks {
   return markOf(marks, id) ? { ...marks, marks: marks.marks.filter((mark) => mark.id !== id) } : marks;
 }
 
-/** `marks` with `posting` marked as `kind`, or, when it already carries that mark, without a mark. */
-export function toggleMark(marks: Marks, posting: JobRow, kind: MarkKind, day: string): Marks {
-  return markOf(marks, posting.id)?.kind === kind ? unmarkPosting(marks, posting.id) : markPosting(marks, posting, kind, day);
-}
-
 /** The date `now` (milliseconds) falls on in the user's time zone, as `YYYY-MM-DD`. */
 export function today(now: number): string {
   const date = new Date(now);
@@ -51,11 +46,17 @@ export function today(now: number): string {
   return `${pad(date.getFullYear(), 4)}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-/** `marks` with another application date on the applied posting `id`; the same object for any other posting. */
+/** `marks` with another application date on the applied posting `id`; the same object for any other posting or a date that is no `YYYY-MM-DD` day. */
 export function setAppliedOn(marks: Marks, id: string, appliedOn: string): Marks {
   const current = markOf(marks, id);
-  if (current?.kind !== "applied") return marks;
+  if (current?.kind !== "applied" || !isDay(appliedOn)) return marks;
   return { ...marks, marks: marks.marks.map((mark) => (mark.id === id ? { ...mark, appliedOn } : mark)) };
+}
+
+/** Whether two rows hold the same values, whatever the order of their fields. */
+function sameRow(a: JobRow, b: JobRow): boolean {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)] as (keyof JobRow)[]);
+  return [...keys].every((key) => JSON.stringify(a[key]) === JSON.stringify(b[key]));
 }
 
 /** `marks` with the kept copy of every marked posting that `rows` advertises replaced by the advertised one; the same object when nothing changed. */
@@ -64,7 +65,7 @@ export function refreshPostings(marks: Marks, rows: readonly JobRow[]): Marks {
   let changed = false;
   const refreshed = marks.marks.map((mark) => {
     const row = advertised.get(mark.id);
-    if (!row || JSON.stringify(row) === JSON.stringify(mark.posting)) return mark;
+    if (!row || sameRow(row, mark.posting)) return mark;
     changed = true;
     return { ...mark, posting: row };
   });
@@ -90,7 +91,8 @@ function isText(value: unknown): value is string {
   return typeof value === "string";
 }
 
-function isDate(value: unknown): value is string {
+/** Whether `value` is a real calendar day written `YYYY-MM-DD`. */
+export function isDay(value: unknown): value is string {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const time = Date.parse(`${value}T00:00:00Z`);
   return !Number.isNaN(time) && new Date(time).toISOString().startsWith(value);
@@ -136,7 +138,7 @@ function markFrom(value: unknown): Mark {
   const posting = postingFrom(value["posting"]);
   if (value["id"] !== posting.id) throw unreadable("a mark does not belong to its posting");
   if (kind !== "applied") return { id: posting.id, kind, posting };
-  if (!isDate(value["appliedOn"])) throw unreadable("an applied posting has no valid date");
+  if (!isDay(value["appliedOn"])) throw unreadable("an applied posting has no valid date");
   return { id: posting.id, kind, appliedOn: value["appliedOn"], posting };
 }
 

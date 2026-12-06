@@ -5,7 +5,7 @@ import { effectiveFilters, filterJobs, filterOptions, type JobFilters } from "..
 import { sortJobs, toggleSort, type SortKey } from "../job-sort.js";
 import { postingsInView, refinePostings, type MarkView, type Posting } from "../mark-views.js";
 import type { MarkStore } from "../marks-store.js";
-import { NO_MARKS, refreshPostings, setAppliedOn, toggleMark, today, type MarkKind, type Marks } from "../marks.js";
+import { markOf, markPosting, NO_MARKS, refreshPostings, setAppliedOn, today, unmarkPosting, type MarkKind, type Marks } from "../marks.js";
 import type { RadarView } from "../radar.js";
 import { DEFAULT_VIEW, loadViewSettings, saveViewSettings, type KeyValueStore, type ViewSettings } from "../view-settings.js";
 import { FilterBar } from "./FilterBar.js";
@@ -66,6 +66,10 @@ export function App({ load, messages, storage, markStore, now = Date.now }: AppP
       },
     );
   }, [markStore, messages]);
+  /**
+   * Applies `change` to the marks on screen at once and to the stored marks when it saves, so that marks another tab
+   * saved in the meantime are kept. A change must therefore mean the same on both: set or remove a mark, never toggle.
+   */
   const changeMarks = (change: (current: Marks) => Marks) => {
     const next = change(latestMarks.current);
     if (next === latestMarks.current) return;
@@ -73,11 +77,16 @@ export function App({ load, messages, storage, markStore, now = Date.now }: AppP
     setMarks(next);
     // Saves run one after the other, so that an older state never replaces a newer one.
     saving.current = saving.current
-      .then(() => markStore.save(next))
+      .then(async () => markStore.save(change(await markStore.load())))
       .then(
         () => setSaveProblem(undefined),
         (error: unknown) => setSaveProblem(messages.marks.saveFailed(messageOf(error))),
       );
+  };
+  const toggle = ({ row }: Posting, kind: MarkKind) => {
+    const day = today(now());
+    const removing = markOf(latestMarks.current, row.id)?.kind === kind;
+    changeMarks((current) => (removing ? unmarkPosting(current, row.id) : markPosting(current, row, kind, day)));
   };
 
   // The selected region goes to the sources, so that those which filter by place ask for the region's jobs
@@ -156,7 +165,7 @@ export function App({ load, messages, storage, markStore, now = Date.now }: AppP
               marking={
                 canMark
                   ? {
-                      onToggle: ({ row }: Posting, kind: MarkKind) => changeMarks((current) => toggleMark(current, row, kind, today(now()))),
+                      onToggle: toggle,
                       onAppliedOn: (id: string, date: string) => changeMarks((current) => setAppliedOn(current, id, date)),
                     }
                   : undefined

@@ -380,6 +380,41 @@ describe("App marks and views", () => {
     await vi.waitFor(() => expect(markOf(markStore.saved, jobIdOf("Backend Engineer"))?.appliedOn).toBe("2026-11-28"));
   });
 
+  it("restores the stored date when the date field is cleared or holds no day", async () => {
+    const root = await ready();
+    mark(root, "Backend Engineer", "applied");
+    await inView(root, "Applied", ["Backend Engineer"]);
+    const date = control<HTMLInputElement>(root, "Applied on", "input");
+
+    for (const typed of ["", "20266-11-28"]) {
+      date.value = typed;
+      date.dispatchEvent(new Event("change", { bubbles: true }));
+      expect(date.value).toBe("2026-12-06");
+    }
+  });
+
+  it("names the posting on each mark button", async () => {
+    const root = await ready();
+
+    expect([...rowOf(root, "Data Analyst").querySelectorAll("button.mark")].map((item) => item.getAttribute("aria-label"))).toEqual([
+      "Mark interesting: Data Analyst at Globex",
+      "Mark applied: Data Analyst at Globex",
+      "Mark hidden: Data Analyst at Globex",
+    ]);
+  });
+
+  it("keeps marks that another tab saved in the meantime", async () => {
+    const markStore = memoryMarkStore();
+    const root = await ready(markStore);
+    const other = radarView(plugins, filterResult).rows.find(({ title }) => title === "Product Designer");
+    if (!other) throw new Error("No Product Designer");
+    markStore.saved = markPosting(markStore.saved, other, "hidden", "2026-12-05");
+
+    mark(root, "Data Analyst", "interesting");
+
+    await vi.waitFor(() => expect(markStore.saved.marks.map(({ kind }) => kind).sort()).toEqual(["hidden", "interesting"]));
+  });
+
   it("hides a posting from open and shows it under hidden and all", async () => {
     const root = await ready();
 

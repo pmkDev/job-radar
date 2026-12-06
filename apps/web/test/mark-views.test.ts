@@ -1,3 +1,4 @@
+import { REGIONS } from "@job-radar/core";
 import { describe, expect, it } from "vitest";
 import { markPosting, NO_MARKS } from "../src/marks.js";
 import { DEFAULT_FILTERS, filterJobs } from "../src/job-filters.js";
@@ -84,6 +85,25 @@ describe("postings that are no longer advertised", () => {
 
       expect(unconfirmed, state).toMatchObject({ row: closed, status: "unconfirmed" });
     }
+  });
+
+  it("stay unconfirmed while their source left jobs out, for example at its page limit", () => {
+    const view: RadarView = { rows: allJobs, sources: [sourceLine("fakeboard", "ok", false), sourceLine("otherboard", "ok")] };
+
+    expect(postingsInView(view, marked, "applied")[1]).toMatchObject({ row: closed, status: "unconfirmed" });
+  });
+
+  it("are gone only when they lie in the region the jobs were loaded for", () => {
+    const dach = REGIONS.find(({ id }) => id === "dach");
+    const berlin = { ...closed, id: "10", locations: ["Berlin"] };
+    const austin = { ...closed, id: "11", locations: ["Austin, TX"] };
+    const both = markPosting(markPosting(NO_MARKS, berlin, "interesting", TODAY), austin, "interesting", TODAY);
+    const view: RadarView = { rows: [], sources: [sourceLine("fakeboard", "ok")], ...(dach ? { region: dach } : {}) };
+
+    expect(postingsInView(view, both, "interesting").map(({ row, status }) => [row.id, status])).toEqual([
+      ["10", "gone"],
+      ["11", "unconfirmed"],
+    ]);
   });
 
   it("stay visible when nothing is advertised at all", () => {

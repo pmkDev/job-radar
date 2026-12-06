@@ -1,6 +1,6 @@
 import { JobRadarError } from "@job-radar/core";
 import { describe, expect, it } from "vitest";
-import { markOf, markPosting, NO_MARKS, parseMarks, refreshPostings, serializeMarks, setAppliedOn, toggleMark, today, unmarkPosting } from "../src/marks.js";
+import { markOf, markPosting, NO_MARKS, parseMarks, refreshPostings, serializeMarks, setAppliedOn, today, unmarkPosting } from "../src/marks.js";
 import { jobs } from "./support/job-rows.js";
 
 const TODAY = "2026-12-06";
@@ -37,6 +37,8 @@ describe("marking", () => {
 
     expect(markOf(changed, "1")?.appliedOn).toBe("2026-11-28");
     expect(setAppliedOn(applied, "2", "2026-11-28")).toBe(applied);
+    expect(setAppliedOn(applied, "1", "20266-11-28")).toBe(applied);
+    expect(setAppliedOn(applied, "1", "")).toBe(applied);
   });
 
   it("unmarks a posting and leaves the others alone", () => {
@@ -45,18 +47,6 @@ describe("marking", () => {
 
     expect(unmarked.marks.map(({ id }) => id)).toEqual(["2"]);
     expect(unmarkPosting(unmarked, "99")).toBe(unmarked);
-  });
-});
-
-describe("toggling a mark", () => {
-  it("marks an unmarked posting, replaces another mark and removes the same mark", () => {
-    const interesting = toggleMark(NO_MARKS, jobs.backend, "interesting", TODAY);
-    expect(markOf(interesting, "1")?.kind).toBe("interesting");
-
-    const hidden = toggleMark(interesting, jobs.backend, "hidden", TODAY);
-    expect(markOf(hidden, "1")?.kind).toBe("hidden");
-
-    expect(toggleMark(hidden, jobs.backend, "hidden", TODAY)).toEqual(NO_MARKS);
   });
 });
 
@@ -76,6 +66,12 @@ describe("refreshing kept postings", () => {
 
     expect(markOf(refreshed, "1")?.posting).toEqual(retitled);
     expect(refreshed.marks).toHaveLength(1);
+  });
+
+  it("sees no change in a posting that was stored and read back", () => {
+    const stored = parseMarks(serializeMarks(markPosting(NO_MARKS, jobs.backend, "interesting", TODAY)));
+
+    expect(refreshPostings(stored, [jobs.backend])).toBe(stored);
   });
 
   it("leaves marks alone, and returns the same object, when nothing changed or the posting is gone", () => {

@@ -1,7 +1,7 @@
 import type { Messages } from "../i18n/en.js";
 import type { SortKey, SortState } from "../job-sort.js";
 import type { Posting } from "../mark-views.js";
-import type { MarkKind } from "../marks.js";
+import { isDay, type MarkKind } from "../marks.js";
 
 /** What the mark column does; a table without it only lists the postings. */
 export interface MarkActions {
@@ -73,6 +73,7 @@ export function JobTable({ postings, sort, messages, onSort, marking }: JobTable
                           class="mark"
                           key={kind}
                           aria-pressed={mark?.kind === kind}
+                          aria-label={messages.marks.actionOn(kind, row)}
                           onClick={() => marking.onToggle(posting, kind)}
                         >
                           {messages.marks.actions[kind]}
@@ -85,7 +86,12 @@ export function JobTable({ postings, sort, messages, onSort, marking }: JobTable
                         <input
                           type="date"
                           value={mark.appliedOn}
-                          onChange={(event) => event.currentTarget.value !== "" && marking.onAppliedOn(row.id, event.currentTarget.value)}
+                          onChange={(event) => {
+                            const { value } = event.currentTarget;
+                            // A cleared field or a typed year with too many digits is no day: the stored date comes back.
+                            if (isDay(value)) marking.onAppliedOn(row.id, value);
+                            else event.currentTarget.value = mark.appliedOn ?? "";
+                          }}
                         />
                       </label>
                     )}
