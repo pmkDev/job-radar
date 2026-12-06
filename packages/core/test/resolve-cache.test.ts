@@ -3,6 +3,7 @@ import {
   jobSummary,
   memoryCacheStore,
   resolveWith,
+  runSources,
   type SourcePlugin,
   type Transport,
   type TransportRequest,
@@ -73,6 +74,31 @@ describe("resolveWith and a cache", () => {
 
     expect(posting).toMatchObject({ id: "example:8", descriptionText: "Full text of job 8." });
     expect(requests.map((request) => request.url)).toEqual([LISTING_URL, `${LISTING_URL}/7`, LISTING_URL, `${LISTING_URL}/8`]);
+  });
+});
+
+describe("resolveWith after a run with a named company", () => {
+  it("finds the listing a run cached, although the URL carries no company name", async () => {
+    const { transport, requests } = server();
+    const cache = { store: memoryCacheStore(), now: () => 0 };
+    await runSources([plugin], { example: { companies: [{ slug: "alpha", name: "Alpha Inc" }] } }, transport, { cache });
+    requests.length = 0;
+
+    const posting = await resolveWith("https://example.test/alpha/7", { plugins: [plugin], transport, cache });
+
+    expect(posting).toMatchObject({ id: "example:7", descriptionText: "Full text of job 7." });
+    expect(requests.map((request) => request.url)).toEqual([`${LISTING_URL}/7`]);
+  });
+
+  it("finds the listing a resolved URL cached when a run later names the company", async () => {
+    const { transport, requests } = server();
+    const cache = { store: memoryCacheStore(), now: () => 0 };
+    await resolveWith("https://example.test/alpha/7", { plugins: [plugin], transport, cache });
+    requests.length = 0;
+
+    await runSources([plugin], { example: { companies: [{ slug: "alpha", name: "Alpha Inc" }] } }, transport, { cache });
+
+    expect(requests).toEqual([]);
   });
 });
 
