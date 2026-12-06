@@ -23,7 +23,7 @@ function unexpected(detail: string): JobRadarError {
 
 function optionalString(record: Record<string, unknown>, field: string): string | undefined {
   const value = record[field];
-  return typeof value === "string" ? value : undefined;
+  return typeof value === "string" && value.trim() !== "" ? value : undefined;
 }
 
 /** `apply.workable.com/<slug>/j/<shortcode>[/][?query][#fragment]`; the short link `/j/<shortcode>` names no company. */
@@ -36,7 +36,8 @@ function postingFromUrl(url: URL): PostingRef | undefined {
     return undefined; // malformed percent-encoding: not a posting URL we understand
   }
   const [slug, marker, nativeId, ...rest] = segments;
-  if (!slug || slug === "j" || slug === "api" || marker !== "j" || !nativeId || rest.length > 0) return undefined;
+  const tail = rest.length === 0 || (rest.length === 1 && rest[0] === "apply");
+  if (!slug || slug === "j" || slug === "api" || marker !== "j" || !nativeId || !tail) return undefined;
   return { company: { slug }, nativeId };
 }
 
@@ -52,8 +53,9 @@ function places(record: Record<string, unknown>): string[] {
   const visible = listed.filter(isRecord).filter((location) => location["hidden"] !== true).map(place);
   if (visible.length > 0) return visible;
   if (listed.length === 0) return [[optionalString(record, "city"), optionalString(record, "country")].filter(Boolean).join(", ")];
-  const country = listed.filter(isRecord).map((location) => optionalString(location, "country"));
-  return [...new Set(country)].map((name) => name ?? "");
+  const countries = listed.filter(isRecord).map((location) => optionalString(location, "country"));
+  const known = [...new Set(countries.filter((name): name is string => name !== undefined))];
+  return known.length > 0 ? known : [optionalString(record, "country") ?? ""];
 }
 
 /** The job in `record`, or undefined when it lacks its shortcode, title or URL. */
@@ -119,10 +121,11 @@ export const workablePlugin: SourcePlugin = {
   },
 
   descriptionRequest: (job) => {
+    if (!job.board) throw new JobRadarError("UNEXPECTED_RESPONSE", `Workable job ${job.id} has no board slug`);
     const nativeId = decodeURIComponent(job.id.slice(`${SOURCE}:`.length));
     return {
-      url: `${API}v2/accounts/${encodeURIComponent(job.board ?? "")}/jobs/${encodeURIComponent(nativeId)}`,
-      label: job.board ?? job.id,
+      url: `${API}v2/accounts/${encodeURIComponent(job.board)}/jobs/${encodeURIComponent(nativeId)}`,
+      label: job.board,
     };
   },
 

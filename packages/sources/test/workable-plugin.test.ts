@@ -116,12 +116,26 @@ describe("Workable plugin: parse", () => {
   });
 });
 
+describe("Workable plugin: blank fields", () => {
+  it("treats empty strings like missing fields", () => {
+    const base = workableList().jobs[0];
+    const record = { ...base, url: "", shortlink: "https://apply.workable.com/j/AAAA000001", published_on: "", created_at: "2026-08-03", locations: [{ hidden: true, country: null }], country: "Germany" };
+    const { jobs } = workablePlugin.parse({ name: "", jobs: [record] }, { company });
+    expect(jobs[0]).toMatchObject({ url: "https://apply.workable.com/j/AAAA000001", postedOn: "2026-08-03", company: "exampleco", locations: ["Germany"] });
+  });
+});
+
 describe("Workable plugin: full text", () => {
   const [job] = workablePlugin.parse(workableList(), { company }).jobs;
   if (!job) throw new Error("fixture has no job");
 
   it("requests the job's detail", () => {
     expect(workablePlugin.descriptionRequest?.(job, {})).toMatchObject({ url: "https://apply.workable.com/api/v2/accounts/exampleco/jobs/AAAA000001" });
+  });
+
+  it("refuses a job without board slug", () => {
+    const { board: _board, ...orphan } = job;
+    expect(thrown(() => workablePlugin.descriptionRequest?.(orphan, {}))).toMatchObject({ code: "UNEXPECTED_RESPONSE" });
   });
 
   it("joins description and requirements as text and skips the empty benefits", () => {
@@ -148,6 +162,7 @@ describe("Workable plugin: posting URLs", () => {
     ["with a trailing slash", workablePostingUrl],
     ["without it", "https://apply.workable.com/exampleco/j/AAAA000001"],
     ["with a query", `${workablePostingUrl}?utm=x`],
+    ["of the application page", "https://apply.workable.com/exampleco/j/AAAA000001/apply/"],
   ])("resolves a URL %s to the full posting", async (_label, url) => {
     const posting = await resolvePosting(url, { transport });
     expect(posting).toMatchObject({ id: "workable:AAAA000001", title: "Senior Example Engineer" });
