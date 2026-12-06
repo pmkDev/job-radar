@@ -4,11 +4,13 @@
 
 ## Rule for choosing entries
 
-For every board system that has a plugin, the list holds two to three companies, chosen by this rule:
+For every board system that has a plugin, the list holds two to three companies, chosen by this rule (one entry is allowed when the pool holds no further neutral board, see the end of the rule):
 
 1. **The vendor's own board**, if the vendor runs one on its own system and it lists jobs on the endpoint the plugin uses. The size does not matter: a vendor board below 50 jobs is still in (Greenhouse, 18 jobs), a vendor board that lists no jobs on that endpoint is not (Lever, 0 jobs on the US host).
-2. **The largest boards of a fixed candidate pool that answer live**, filled up to three. The pool is a set of widely known companies with a public board on that system, assembled by whoever adds the entries and recorded below together with every result, so that anyone can repeat the selection. Only boards with 50 to 200 listed jobs qualify, so that the first run stays small and no board with thousands of jobs dominates; among those, the largest come first.
+2. **The largest boards of a fixed candidate pool that answer live**, filled up to three. The pool is a set of widely known companies with a public board on that system, assembled by whoever adds the entries and recorded below together with every result, so that anyone can repeat the selection. Only boards with 50 to 200 listed jobs qualify, so that the first run stays small and no board with thousands of jobs dominates; among those, the largest come first. If no board of the pool is in that range, the largest live boards below the range are taken instead.
 3. The answer is checked live (HTTP 200 and a job list) on the day the entry is added.
+
+If the pool holds no second neutral board that answers live, the system has one entry, and the section of that system says why.
 
 The pool names the companies and the measurement; it never contains a company from a personal list. A contributor who adds a company states in the pull request which rule it follows.
 
@@ -101,8 +103,36 @@ Pool: SmartRecruiters (vendor), BoschGroup, Sixt, Continental, Ubisoft2, CERN, E
 
 Only two boards of the pool are in range, so SmartRecruiters has two entries (the list allows two to three). `Continental` is close to the upper limit (199 at the time of the check). The API answered the same for `cern` and `CERN` and for `Continental` and `continental`; the entries use the spelling of the board's own `company.identifier`.
 
-Boards of other systems are added together with their plugin, applying the same rule. A test fails if a board system with a plugin has fewer than two or more than three entries, and the schema test rejects unknown systems, invalid slugs, extra fields and duplicates.
+## Personio (checked on 2026-12-06)
+
+Pool: Personio (vendor), Celonis, FlixBus, Sennder, N26, Mambu, Taxfix, SumUp, Raisin, Enpal, Forto, Wefox, Idealo, Heyjobs, Omio, Babbel, Cognigy, Staffbase, Contentful, Mytheresa, Tado, Clark, Billie, Pliant, Choco, Sonnen, 1komma5, Joblift, Auto1, Trivago, Sixt, Ecosia, Mymuesli, Check24, Freeletics, Jobrad, Knowunity, Adjust, Tourlane, Scout24, HelloFresh, Bitpanda, Swisscom, Kununu, Dynatrace, Refurbed, HomeToGo, Wunderflats, Lieferando, Mytaxi, Vivid, Moss, Mimi, Cargo, Ada, Xentral, Personio-Demo. Every slug was asked on the `.de` feed host (`<slug>.jobs.personio.de/xml`, HTTP 200 and a `<workzag-jobs>` document); the `.com` host was not checked for the pool. Listed jobs at the time of the check:
+
+| Slug | Listed jobs | Result |
+|---|---|---|
+| `personio` | 13 | vendor's own board: in (rule 1 applies whatever its size) |
+| `vivid` | 17 | no board of the pool is in range, so the fallback of rule 2 applies: the largest board below the range: in |
+| `clark` | 4 | below the range, smaller than `vivid` |
+| `ada` | 1 | below the range, smaller than `vivid` |
+| `tado`, `freeletics` | 0 | feed answers, but lists no jobs |
+| all other slugs of the pool | - | no board answered under that slug (404) |
+
+No board of the pool lists 50 to 200 jobs, so Personio has two entries (the list allows two to three). The vendor's feed answers with CORS and an ETag (a conditional request returns 304).
+
+
+## Recruitee (checked on 2026-12-06)
+
+Pool: Recruitee (vendor), bunq, Mollie, Tier, Bolt, Miro, Wefox, Sennder, Trivago, Picnic, Coolblue, Framer, Catawiki, Bynder, Sendcloud, MessageBird, Backbase, Mendix, TomTom, Otrium. Every slug was asked on `<slug>.recruitee.com/api/offers/`. Listed jobs at the time of the check:
+
+| Slug | Listed jobs | Result |
+|---|---|---|
+| `bunq` | 16 | no board of the pool is in range, so the fallback of rule 2 applies: the largest board below the range: in |
+| `recruitee` | - | the vendor's own board does not exist on the endpoint (404): not used |
+| all other slugs of the pool | - | no board answered under that slug (404) |
+
+Recruitee has one entry: `bunq` is the only neutral board of the pool that answers, so the list holds one instead of two to three. The API mirrors the request's origin (CORS) and sends no cache validators.
+
+Boards of other systems are added together with their plugin, applying the same rule. A test fails if a board system with a plugin has no entry or more than three entries, and the schema test rejects unknown systems, invalid slugs, extra fields and duplicates.
 
 ## Terms
 
-The entries are boards that their companies publish through Ashby's, Greenhouse's, Lever's or SmartRecruiters' public job-board APIs. The list holds slugs only; no job data is stored in the repository.
+The entries are boards that their companies publish through Ashby's, Greenhouse's, Lever's, SmartRecruiters', Personio's or Recruitee's public job-board APIs. The list holds slugs only; no job data is stored in the repository.

@@ -25,5 +25,13 @@ personal data and no API key.
 postings, the structure of the real Posting API response). The snapshot test serves it through a fake transport.
 It contains no personal data.
 
+`personio-feed.xml` is a copy of the invented Personio feed fixture of `packages/sources` (three
+positions and one without id, in the structure of the real XML feed), kept here for the same reason.
+The snapshot test serves it through a fake transport. It contains no personal data.
+
 `jobicy-feed.json` is a copy of the invented Jobicy feed in `packages/sources/test/fixtures/`; see the
 README there for what it covers.
+
+`recruitee-offers.json` is a copy of the invented Recruitee offers fixture of `packages/sources` (three offers, the
+structure of the real careers API response). The snapshot test serves it through a fake transport. It contains no
+personal data.

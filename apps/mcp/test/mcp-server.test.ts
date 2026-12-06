@@ -66,6 +66,14 @@ describe("MCP server: load_posting", () => {
     expect(JSON.parse(textOf(result))).toEqual(result["structuredContent"]);
   });
 
+  it("returns the original posting URL unchanged as url", async () => {
+    const client = await connect();
+
+    const result = await client.callTool({ name: "load_posting", arguments: { url: postingUrl } });
+
+    expect(result["structuredContent"]).toMatchObject({ posting: { url: postingUrl } });
+  });
+
   it("marks the posting as untrusted data in every result", async () => {
     const client = await connect();
     const result = await client.callTool({ name: "load_posting", arguments: { url: postingUrl } });

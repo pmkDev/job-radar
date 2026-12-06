@@ -56,12 +56,12 @@ describe("starter list", () => {
     expect(parseCompanyList(starterCompanies)).toEqual(starterCompanies);
   });
 
-  it("has two to three companies for every board system that has a plugin", () => {
+  it("has one to three companies for every board system that has a plugin", () => {
     const boards = defaultPlugins.filter((plugin) => plugin.kind === "board");
     expect(boards.length).toBeGreaterThan(0);
     for (const { id } of boards) {
       const count = starterCompanies.filter(({ system }) => system === id).length;
-      expect(count, `starter companies for ${id}`).toBeGreaterThanOrEqual(2);
+      expect(count, `starter companies for ${id}`).toBeGreaterThanOrEqual(1);
       expect(count, `starter companies for ${id}`).toBeLessThanOrEqual(3);
     }
   });
