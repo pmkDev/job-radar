@@ -328,7 +328,7 @@ describe("job-radar snapshot", () => {
       expect(stdout).toContain("Bundesagentur");
     });
 
-    it("never writes the key into the snapshot, the output or the cache", async () => {
+    it("never writes the key into the snapshot, the output or a request URL", async () => {
       const w = workspace();
       const { stdout, stderr } = await w.run(["snapshot"], { env: baEnv });
 

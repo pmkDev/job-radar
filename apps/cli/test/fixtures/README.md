@@ -14,5 +14,5 @@ personal data.
 
 `ba-search.json` is an invented page of the Bundesagentur für Arbeit's Jobsuche API, a copy of the
 fixture in `packages/sources`: six entries (one outside DACH, one without a reference number) in the
-real response structure. Companies, reference numbers, places and dates are invented. It contains no
+response structure the plugin's fixture follows (see `packages/sources`). Companies, reference numbers, places and dates are invented. It contains no
 personal data and no API key.

@@ -93,6 +93,11 @@ describe("BA plugin: next", () => {
     expect(baPlugin.next?.({ ...search(), ergebnisliste: [] }, request, 1)).toBeUndefined();
     expect(baPlugin.next?.({ message: "odd" }, request, 1)).toBeUndefined();
   });
+
+  it("does not guess the age of a request whose URL has none", () => {
+    const request = { ...firstRequest(), url: `${API}/pc/v6/jobs?was=x&page=1` };
+    expect(baPlugin.next?.(search(), request, 1)).toBeUndefined();
+  });
 });
 
 describe("BA plugin: parse", () => {
@@ -161,6 +166,39 @@ describe("BA plugin: keep", () => {
 
   it("keeps jobs in Germany, Austria and Switzerland and jobs without a place, and drops the rest", () => {
     expect(jobs.map((job) => baPlugin.keep?.(job, config))).toEqual([true, true, true, false, true]);
+  });
+});
+
+describe("BA plugin: keep, places", () => {
+  const keepPlaces = (stellenlokationen: unknown[]): boolean | undefined => {
+    const record = { ...(search().ergebnisliste[0] as Record<string, unknown>), stellenlokationen };
+    const [job] = baPlugin.parse({ ...search(), ergebnisliste: [record] }, context).jobs;
+    return job && baPlugin.keep?.(job, config);
+  };
+  const place = (adresse: Record<string, unknown>) => ({ adresse });
+
+  it("keeps a job that has one place in DACH among others abroad, and Liechtenstein", () => {
+    expect(keepPlaces([place({ ort: "Exempleville", land: "FRANKREICH" }), place({ ort: "Beispielstadt", land: "DEUTSCHLAND" })])).toBe(true);
+    expect(keepPlaces([place({ ort: "Beispieldorf", land: "LIECHTENSTEIN" })])).toBe(true);
+  });
+
+  it("drops a job whose places are all abroad, with the country's name in capitals and words", () => {
+    expect(keepPlaces([place({ ort: "Exampletown", land: "VEREINIGTE_STAATEN" })])).toBe(false);
+  });
+
+  it("keeps a job whose places name no country or no town, because they cannot be told apart", () => {
+    expect(keepPlaces([place({ ort: "Beispielstadt" })])).toBe(true);
+    expect(keepPlaces([place({ land: "FRANKREICH" })])).toBe(true);
+    expect(keepPlaces([{}, null])).toBe(true);
+  });
+
+  it("does not read a comma in a town name as the start of a country", () => {
+    expect(keepPlaces([place({ ort: "Beispielfurt, Oder" })])).toBe(true);
+    const [job] = baPlugin.parse(
+      { ...search(), ergebnisliste: [{ ...(search().ergebnisliste[0] as object), stellenlokationen: [place({ ort: "Beispielfurt, Oder" })] }] },
+      context,
+    ).jobs;
+    expect(job?.locations).toEqual(["Beispielfurt Oder"]);
   });
 });
 

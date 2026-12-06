@@ -84,9 +84,11 @@ function places(record: Record<string, unknown>): string[] {
   return locations.flatMap((entry) => {
     const address = isRecord(entry) ? entry["adresse"] : undefined;
     if (!isRecord(address)) return [];
-    const town = text(address, "ort");
+    // A comma in a town name would read as the start of the country; a place without a town is unknown.
+    const town = text(address, "ort")?.replaceAll(",", " ").replace(/\s+/g, " ").trim();
     const land = text(address, "land");
-    return [[town, land && countryName(land)].filter(Boolean).join(", ")];
+    if (!town) return [];
+    return [land ? `${town}, ${countryName(land)}` : town];
   });
 }
 
@@ -187,9 +189,9 @@ export const baPlugin: SourcePlugin = {
     if (typeof total !== "number" || page >= MAX_PAGES || page * PAGE_SIZE >= total) return undefined;
     const current = URL.parse(request.url);
     const term = current?.searchParams.get("was");
-    const days = Number(current?.searchParams.get("veroeffentlichtseit"));
-    if (term === null || term === undefined || !Number.isInteger(days)) return undefined;
-    return { ...request, url: searchUrl(term, days, page + 1) };
+    const age = current?.searchParams.get("veroeffentlichtseit");
+    if (term === null || term === undefined || age === null || age === undefined || !Number.isInteger(Number(age))) return undefined;
+    return { ...request, url: searchUrl(term, Number(age), page + 1) };
   },
 
   // An entry the plugin cannot read is left out and counted, so that one odd record does not hide the page.
@@ -205,7 +207,7 @@ export const baPlugin: SourcePlugin = {
   },
 
   // The list holds jobs of the German, Austrian and Swiss employment services and some abroad. A place
-  // that names no country stays; a job is dropped only when every place names a country outside DACH.
+  // that names no country, or no town, stays; a job is dropped only when every place names a country outside DACH.
   keep: (job) =>
     job.locations.length === 0 ||
     job.locations.some((place) => {
