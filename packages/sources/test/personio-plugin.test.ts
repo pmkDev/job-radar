@@ -76,8 +76,16 @@ describe("Personio plugin: parse", () => {
   });
 
   it("builds the posting URL on a full-host slug", () => {
-    const { jobs } = personioPlugin.parse(feed, { company: { slug: "careers.example.test" } });
-    expect(jobs[2]?.url).toBe("https://careers.example.test/job/1000003");
+    const { jobs } = personioPlugin.parse(feed, { company: { slug: "exampleco.jobs.personio.com" } });
+    expect(jobs[2]?.url).toBe("https://exampleco.jobs.personio.com/job/1000003");
+  });
+
+  it("does not show an empty salary field as 0 and falls back to the slug for an empty subcompany", () => {
+    const body = feed
+      .replace("<min>70000.00</min>", "<min></min>")
+      .replace("<subcompany>Example Company GmbH</subcompany>", "<subcompany/>");
+    expect(jobsOf(body)[0]).toMatchObject({ compensation: "EUR 90000 (yearly)", company: "exampleco" });
+    expect(jobsOf(body.replace("<max>90000.00</max>", "<max/>"))[0]?.compensation).toBeUndefined();
   });
 
   it("accepts a feed without positions", () => {
@@ -117,7 +125,7 @@ describe("Personio plugin: parseDescription", () => {
 describe("Personio plugin: posting URLs", () => {
   it.each([
     ["https://exampleco.jobs.personio.de/job/1000001", "exampleco", "1000001"],
-    ["https://ExampleCo.jobs.personio.com/job/1000001?language=en#apply", "exampleco", "1000001"],
+    ["https://ExampleCo.jobs.personio.com/job/1000001?language=en#apply", "exampleco.jobs.personio.com", "1000001"],
   ])("recognizes %s", (url, slug, nativeId) => {
     expect(personioPlugin.postingFromUrl?.(new URL(url))).toEqual({ company: { slug }, nativeId });
   });
@@ -140,10 +148,15 @@ describe("Personio plugin: declaration", () => {
     expect(personioPlugin.terms.url).toMatch(/^https:\/\//);
   });
 
+  it("refuses a slug that names another host", () => {
+    expect(personioPlugin.skip?.({ companies: [{ slug: "internal.corp.example" }] })).toContain("no Personio board");
+    expect(personioPlugin.skip?.({ companies: [company, { slug: "exampleco.jobs.personio.com" }] })).toBeUndefined();
+  });
+
   it("asks the .de host and falls back to .com; a full host has no fallback", () => {
-    const [plain, full] = personioPlugin.requests({ companies: [company, { slug: "careers.example.test" }] });
+    const [plain, full] = personioPlugin.requests({ companies: [company, { slug: "exampleco.jobs.personio.com" }] });
     expect(plain).toMatchObject({ url: DE, fallbacks: [COM], label: "exampleco" });
-    expect(full).toMatchObject({ url: "https://careers.example.test/xml", fallbacks: [] });
+    expect(full).toMatchObject({ url: "https://exampleco.jobs.personio.com/xml", fallbacks: [] });
   });
 });
 

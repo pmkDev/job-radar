@@ -21,16 +21,23 @@ const REMOTE = /\bremote\b|home ?office|mobiles? arbeiten|anywhere/i;
 
 /** The feed host of a company: a slug with a dot is a full host, any other slug a `.jobs.personio.de` subdomain. */
 function hostOf(company: CompanyRef): string {
-  return company.slug.includes(".") ? company.slug : `${company.slug}.jobs.personio.de`;
+  return company.slug.includes(".") ? company.slug.toLowerCase() : `${company.slug}.jobs.personio.de`;
+}
+
+/** Whether the slug is a bare name or a Personio feed host; any other host is not requested. */
+function isPersonioSlug(slug: string): boolean {
+  return !slug.includes(".") || HOST_SUFFIX.test(slug);
 }
 
 /** `<slug>.jobs.personio.(de|com)/job/<id>[?query][#fragment]`. Hosts on other Personio domains are not recognized. */
 function postingFromUrl(url: URL): PostingRef | undefined {
-  const slug = HOST_SUFFIX.exec(url.hostname)?.[1];
+  const match = HOST_SUFFIX.exec(url.hostname);
   const [prefix, nativeId] = url.pathname.split("/").filter(Boolean);
-  if (!slug || prefix !== "job" || !nativeId) return undefined;
+  if (!match?.[1] || prefix !== "job" || !nativeId) return undefined;
+  // A `.com` posting keeps its host, so that the runner does not ask the `.de` host about it.
+  const slug = match[2]?.toLowerCase() === "com" ? url.hostname.toLowerCase() : match[1].toLowerCase();
   try {
-    return { company: { slug: slug.toLowerCase() }, nativeId: decodeURIComponent(nativeId) };
+    return { company: { slug }, nativeId: decodeURIComponent(nativeId) };
   } catch {
     return undefined; // malformed percent-encoding: not a posting URL we understand
   }
@@ -64,7 +71,7 @@ function compensation(position: XmlElement): string | undefined {
   const min = xmlText(info, "min");
   const max = xmlText(info, "max");
   const number = (value: string | undefined): string | undefined => {
-    const parsed = value === undefined ? NaN : Number(value);
+    const parsed = value === undefined || value.trim() === "" ? NaN : Number(value);
     return Number.isFinite(parsed) ? `${parsed}` : undefined;
   };
   const low = number(min);
@@ -87,7 +94,7 @@ function toJob(position: XmlElement, context: ParseContext): JobSummary | undefi
   return jobSummary({
     source: SOURCE,
     nativeId,
-    company: company.name ?? xmlText(position, "subcompany") ?? company.slug,
+    company: company.name ?? (xmlText(position, "subcompany") || company.slug),
     title,
     url: xmlText(position, "applyUrl") || `https://${hostOf(company)}/job/${encodeURIComponent(nativeId)}`,
     department: xmlText(position, "department"),
@@ -116,6 +123,11 @@ export const personioPlugin: SourcePlugin = {
   official: true,
   terms: { url: "https://developer.personio.de/docs/retrieving-open-job-positions" },
   credentials: [],
+
+  skip: ({ companies = [] }) => {
+    const other = companies.find(({ slug }) => !isPersonioSlug(slug));
+    return other ? `"${other.slug}" is no Personio board: use the slug or a <slug>.jobs.personio.de host` : undefined;
+  },
 
   requests: ({ companies = [] }) =>
     companies.map((company) => {

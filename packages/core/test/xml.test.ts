@@ -17,6 +17,10 @@ describe("parseXml", () => {
     expect(xmlText(root, "c")).toBe("<p>a &amp; b</p>");
   });
 
+  it("leaves entity names that are no XML entities alone, also names of built-in properties", () => {
+    expect(xmlText(parseXml("<a><b>&constructor; &toString;</b></a>"), "b")).toBe("&constructor; &toString;");
+  });
+
   it("skips attributes, also with > inside quotes", () => {
     const root = parseXml('<a x="1>2" y=\'3\'><b k="v">t</b></a>');
     expect(xmlText(root, "b")).toBe("t");

@@ -7,7 +7,7 @@ export interface XmlElement {
   children: XmlElement[];
 }
 
-const NAMED_ENTITIES: Readonly<Record<string, string>> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+const NAMED_ENTITIES: ReadonlyMap<string, string> = new Map([["amp", "&"], ["lt", "<"], ["gt", ">"], ["quot", '"'], ["apos", "'"]]);
 
 function malformed(detail: string): JobRadarError {
   return new JobRadarError("UNEXPECTED_RESPONSE", `Malformed XML: ${detail}`);
@@ -15,7 +15,7 @@ function malformed(detail: string): JobRadarError {
 
 function decodeEntities(text: string): string {
   return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, entity: string) => {
-    if (!entity.startsWith("#")) return NAMED_ENTITIES[entity] ?? match;
+    if (!entity.startsWith("#")) return NAMED_ENTITIES.get(entity) ?? match;
     const code = /^#x/i.test(entity) ? parseInt(entity.slice(2), 16) : parseInt(entity.slice(1), 10);
     const surrogate = code >= 0xd800 && code <= 0xdfff;
     return code > 0 && code <= 0x10ffff && !surrogate ? String.fromCodePoint(code) : match;
