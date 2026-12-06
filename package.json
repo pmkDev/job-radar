@@ -18,6 +18,7 @@
     "typecheck": "tsc && npm run typecheck --workspaces",
     "test": "vitest run --passWithNoTests",
     "build": "npm run build --workspaces --if-present",
+    "dev": "npm run dev --workspace @job-radar/web",
     "mcp": "node --conditions=job-radar-source --import tsx apps/mcp/src/mcp.ts",
     "split:local": "node --conditions=job-radar-source --import tsx scripts/split-local.ts",
     "smoke:mcp": "node --conditions=job-radar-source --import tsx apps/mcp/scripts/smoke-mcp.ts"

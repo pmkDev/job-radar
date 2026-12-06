@@ -3,8 +3,9 @@ import { WORK_MODELS, type JobSummary } from "./posting.js";
 
 /**
  * Where the runner keeps its cache entries: text values by text key. Implementations: a memory
- * store (`memoryCacheStore`), files in Node (`fileCacheStore` from `@job-radar/core/node`) and,
- * later, IndexedDB in browsers. A store may fail; the runner then carries on without a cache.
+ * store (`memoryCacheStore`), files in Node (`fileCacheStore` from `@job-radar/core/node`) and
+ * IndexedDB in browsers (`indexedDbCacheStore` of the web app). A store may fail; the runner then
+ * carries on without a cache.
  */
 export interface CacheStore {
   get(key: string): Promise<string | undefined>;

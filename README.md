@@ -68,6 +68,10 @@ Filtering by region is not implemented yet.
 
 See the [roadmap](ROADMAP.md) for what works today and what comes next.
 
+## Web app
+
+`npm run dev` starts the web app ([`apps/web`](apps/web), Preact built by Vite) at `http://localhost:5173/`. Your browser queries the sources directly: the app runs the official sources that allow requests from browsers (CORS) for the [neutral starter list](docs/starter-companies.md) and shows a table with company, title, locations, work model, posting date, source and a link to the original posting (unchanged), plus a status per source: how many jobs it returned, where its pages came from (`loaded`, `unchanged`, `from cache`, `old state`), why it was skipped and what failed. A source without CORS is listed as "not available in the browser"; unofficial sources are off. Results are kept in the browser's IndexedDB with the same freshness windows as the CLI, so a reload within the window sends no request; after it, the browser revalidates through its own HTTP cache instead of sending `If-*` headers, which would trigger CORS preflights. `npm run build` writes the app as static files (HTML, JavaScript, CSS) to `apps/web/dist`. Filters, marks, your own company list, setup and a German UI are planned.
+
 ## MCP server
 
 The MCP server lets an assistant load a posting from its URL. It runs locally and talks over stdio only; there is no HTTP mode yet. It has two tools:
@@ -114,8 +118,8 @@ To check the server against the live API without Claude Desktop, run `npm run sm
 ## More
 
 - [`examples/n8n/`](examples/n8n/): an n8n workflow that rates an Ashby posting against a profile and emails the result, with the three nodes the Ashby plugin replaces.
-- Layout: an npm workspace with the packages [`packages/core`](packages/core) (posting model, plugin contract, runner, single-posting resolver, `fetch` transport with its timeout and size limits) and [`packages/sources`](packages/sources) (one plugin per job source), and the apps [`apps/cli`](apps/cli) and [`apps/mcp`](apps/mcp). Repository-wide tests (architecture rules, privacy guard, review gate) live in [`test/`](test).
-- Development: `npm run typecheck`, `npm test`, `npm run build` at the root cover every workspace; each workspace has the same three scripts (for example `npm test -w @job-radar/core`). A new workspace under `packages/*` or `apps/*` is picked up automatically (root `npm run build` runs each workspace's own `build`, and a workspace's `tsconfig.build.json` lists the projects it depends on in `references`); it only needs the same three scripts. Rules for contributions are in [`CODING_STANDARDS.md`](CODING_STANDARDS.md).
+- Layout: an npm workspace with the packages [`packages/core`](packages/core) (posting model, plugin contract, runner, single-posting resolver, `fetch` transport with its timeout and size limits) and [`packages/sources`](packages/sources) (one plugin per job source), and the apps [`apps/cli`](apps/cli), [`apps/mcp`](apps/mcp) and [`apps/web`](apps/web). Repository-wide tests (architecture rules, privacy guard, review gate) live in [`test/`](test).
+- Development: `npm run typecheck`, `npm test`, `npm run build` at the root cover every workspace; each workspace has the same three scripts (for example `npm test -w @job-radar/core`). A new workspace under `packages/*` or `apps/*` is picked up automatically (root `npm run build` runs each workspace's own `build`, and a workspace's `tsconfig.build.json` lists the projects it depends on in `references`; the web app is bundled by Vite instead); it only needs the same three scripts. Rules for contributions are in [`CODING_STANDARDS.md`](CODING_STANDARDS.md).
 - Every pull request is reviewed automatically on two axes (standards and spec) with the [`code-review` skill by Matt Pocock](https://github.com/mattpocock/skills) (MIT); the policy is in [`REVIEW.md`](REVIEW.md).
 
 ## License
