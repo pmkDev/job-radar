@@ -15,7 +15,9 @@ const DEFAULT_PAGES = 10;
 
 const HOME_OFFICE = /\bremote\b|home ?office/i;
 const DACH =
-  /germany|deutschland|berlin|munich|münchen|muenchen|hamburg|frankfurt|cologne|köln|koeln|stuttgart|düsseldorf|duesseldorf|leipzig|dresden|nürnberg|nuremberg|hannover|bremen|dortmund|\bessen\b|\bbonn\b|mannheim|karlsruhe|heidelberg|freiburg|augsburg|münster|aachen|potsdam|mainz|wiesbaden|darmstadt|regensburg|\bulm\b|\bkiel\b|lübeck|rostock|erlangen|ingolstadt|wolfsburg|braunschweig|\bjena\b|bochum|duisburg|bielefeld|walldorf|baden-württemberg|bayern|bavaria|nordrhein|\bnrw\b|hessen|niedersachsen|sachsen|thüringen|brandenburg|schleswig-holstein|rheinland|saarland|mecklenburg|austria|österreich|oesterreich|vienna|\bwien\b|\bgraz\b|\blinz\b|salzburg|innsbruck|klagenfurt|switzerland|schweiz|suisse|svizzera|zurich|zürich|geneva|genf|genève|basel|\bbern\b|lausanne|lucerne|luzern|\bzug\b|st\.? ?gallen|winterthur|lugano|liechtenstein|\bdach\b/i;
+  /germany|deutschland|berlin|munich|münchen|muenchen|hamburg|frankfurt|cologne|köln|koeln|stuttgart|düsseldorf|duesseldorf|leipzig|dresden|nürnberg|nuremberg|hannover|bremen|dortmund|\bessen\b|\bbonn\b|mannheim|karlsruhe|heidelberg|freiburg|augsburg|münster|aachen|potsdam|mainz|wiesbaden|darmstadt|regensburg|\bulm\b|\bkiel\b|lübeck|rostock|erlangen|ingolstadt|wolfsburg|braunschweig|\bjena\b|bochum|duisburg|bielefeld|walldorf|baden-württemberg|bayern|bavaria|nordrhein|\bnrw\b|hessen|niedersachsen|sachsen|thüringen|brandenburg|schleswig-holstein|rheinland|saarland|mecklenburg|austria|österreich|oesterreich|vienna|\bwien\b|\bgraz\b|\blinz\b|salzburg|innsbruck|klagenfurt|switzerland|schweiz|suisse|svizzera|zurich|zürich|geneva|genf|genève|basel|\bbern\b|lausanne|lucerne|luzern|\bzug\b|st\.? ?gallen|winterthur|lugano|liechtenstein|\bdach\b|würzburg|kassel|trier|erfurt|magdeburg|chemnitz|osnabrück|oldenburg|konstanz|heilbronn|bamberg|wuppertal|paderborn|göttingen|halle|gießen|giessen|reutlingen|pforzheim|ludwigshafen|saarbrücken|koblenz|flensburg|villach|dornbirn|bregenz|st\. pölten|chur|schaffhausen|dusseldorf|nurnberg|munchen/i;
+/** A US-style place such as "Vienna, VA": a comma and a two-letter state that is no DACH country code. */
+const STATE_SUFFIX = /,\s*(?!DE\b|AT\b|CH\b)[A-Z]{2}$/;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -113,7 +115,7 @@ export const arbeitnowPlugin: SourcePlugin = {
     return { jobs, dropped };
   },
 
-  keep: (job) => job.remote || DACH.test(job.locations.join(" | ")),
+  keep: (job) => job.remote || job.locations.some((place) => DACH.test(place) && !STATE_SUFFIX.test(place)),
 
   parseDescription(body, job) {
     const record = entries(body).find(

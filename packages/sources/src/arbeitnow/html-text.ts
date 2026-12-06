@@ -1,4 +1,4 @@
-const NAMED_ENTITIES: Readonly<Record<string, string>> = {
+const NAMED_ENTITIES: ReadonlyMap<string, string> = new Map(Object.entries({
   amp: "&",
   lt: "<",
   gt: ">",
@@ -15,7 +15,7 @@ const NAMED_ENTITIES: Readonly<Record<string, string>> = {
   euro: "€",
   ndash: "–",
   mdash: "—",
-};
+}));
 
 function decodeEntities(text: string): string {
   return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, entity: string) => {
@@ -23,7 +23,7 @@ function decodeEntities(text: string): string {
       const code = /^#x/i.test(entity) ? parseInt(entity.slice(2), 16) : parseInt(entity.slice(1), 10);
       return code > 0 && code < 0x110000 ? String.fromCodePoint(code) : match;
     }
-    return NAMED_ENTITIES[entity] ?? NAMED_ENTITIES[entity.toLowerCase()] ?? match;
+    return NAMED_ENTITIES.get(entity) ?? NAMED_ENTITIES.get(entity.toLowerCase()) ?? match;
   });
 }
 
@@ -31,9 +31,11 @@ function decodeEntities(text: string): string {
 export function htmlToText(html: string): string {
   return decodeEntities(
     html
+      .replace(/<!--[\s\S]*?-->/g, "")
       .replace(/<(script|style)[\s\S]*?<\/\1>/gi, "")
       .replace(/<br\s*\/?>/gi, "\n")
-      .replace(/<li[^>]*>/gi, "\n• ")
+      .replace(/<li(\s[^>]*)?>/gi, "\n• ")
+      .replace(/<\/(td|th)>/gi, " ")
       .replace(/<\/(p|div|h[1-6]|li|ul|ol|tr|section)>/gi, "\n")
       .replace(/<[^>]+>/g, ""),
   )

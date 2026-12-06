@@ -83,6 +83,28 @@ describe("Arbeitnow plugin: keep", () => {
   });
 });
 
+describe("Arbeitnow plugin: keep, places", () => {
+  const keepPlace = (location: string): boolean | undefined => {
+    const record = { ...(page().data[0] as Record<string, unknown>), location };
+    const [job] = arbeitnowPlugin.parse({ ...page(), data: [record] }, context).jobs;
+    return job && arbeitnowPlugin.keep?.(job, {});
+  };
+
+  it("keeps places in Germany, Austria and Switzerland that are not in a short list of big cities", () => {
+    expect(["Würzburg", "Kassel", "Dusseldorf", "Linz, Austria", "Example Town, Deutschland"].map(keepPlace)).toEqual([
+      true,
+      true,
+      true,
+      true,
+      true,
+    ]);
+  });
+
+  it("drops a US place that shares its name with a DACH city", () => {
+    expect(["Vienna, VA", "Hamburg, PA", "Berlin, NH"].map(keepPlace)).toEqual([false, false, false]);
+  });
+});
+
 describe("Arbeitnow plugin: parseDescription", () => {
   const { jobs } = arbeitnowPlugin.parse(page(), context);
 
@@ -90,6 +112,19 @@ describe("Arbeitnow plugin: parseDescription", () => {
     expect(arbeitnowPlugin.parseDescription?.(page(), jobs[0] as never)).toBe(
       "We build examples & more.\nYour tasks\n• Write examples\n• Review examples\nLine one\nLine two",
     );
+  });
+
+  it("does not turn an entity named like an object property into code", () => {
+    const body = page();
+    (body.data[0] as Record<string, unknown>)["description"] = "<p>A &constructor; B &toString; C</p>";
+    expect(arbeitnowPlugin.parseDescription?.(body, jobs[0] as never)).toBe("A &constructor; B &toString; C");
+  });
+
+  it("keeps table cells apart and ignores comments and link tags", () => {
+    const body = page();
+    (body.data[0] as Record<string, unknown>)["description"] =
+      '<!-- a > b --><link rel="x"><table><tr><td>Place</td><td>Berlin</td></tr></table>';
+    expect(arbeitnowPlugin.parseDescription?.(body, jobs[0] as never)).toBe("Place Berlin");
   });
 
   it("returns undefined for a job that is not on the page", () => {
