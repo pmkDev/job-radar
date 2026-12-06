@@ -27,9 +27,9 @@ const plugin: SourcePlugin = {
   credentials: [],
   requests: ({ companies = [] }) =>
     companies.map((company) => ({ url: LISTING_URL, label: company.slug, context: { company } })),
-  parse: (body) => ({
+  parse: (body, context) => ({
     jobs: (body as { ids: string[] }).ids.map((id) =>
-      jobSummary({ source: "example", nativeId: id, company: "alpha", title: `Job ${id}`, url: `https://example.test/alpha/${id}` }),
+      jobSummary({ source: "example", nativeId: id, company: context.company?.name ?? "alpha", title: `Job ${id}`, url: `https://example.test/alpha/${id}` }),
     ),
   }),
   descriptionRequest: (job) => ({ url: `${LISTING_URL}/${job.id.split(":")[1] ?? ""}` }),
@@ -96,9 +96,10 @@ describe("resolveWith after a run with a named company", () => {
     await resolveWith("https://example.test/alpha/7", { plugins: [plugin], transport, cache });
     requests.length = 0;
 
-    await runSources([plugin], { example: { companies: [{ slug: "alpha", name: "Alpha Inc" }] } }, transport, { cache });
+    const { jobs } = await runSources([plugin], { example: { companies: [{ slug: "alpha", name: "Alpha Inc" }] } }, transport, { cache });
 
     expect(requests).toEqual([]);
+    expect(jobs.map((job) => job.company)).toEqual(["Alpha Inc"]);
   });
 });
 
