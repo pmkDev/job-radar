@@ -6,6 +6,7 @@ import { greenhousePlugin } from "./greenhouse/index.js";
 import { himalayasPlugin } from "./himalayas/index.js";
 import { jobicyPlugin } from "./jobicy/index.js";
 import { leverPlugin } from "./lever/index.js";
+import { smartrecruitersPlugin } from "./smartrecruiters/index.js";
 
 /** Every plugin, in the order the resolver asks them. */
-export const defaultPlugins: readonly SourcePlugin[] = [ashbyPlugin, arbeitnowPlugin, leverPlugin, greenhousePlugin, baPlugin, jobicyPlugin, himalayasPlugin];
+export const defaultPlugins: readonly SourcePlugin[] = [ashbyPlugin, arbeitnowPlugin, leverPlugin, greenhousePlugin, smartrecruitersPlugin, baPlugin, jobicyPlugin, himalayasPlugin];

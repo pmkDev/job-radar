@@ -14,4 +14,6 @@ export const starterCompanies: readonly CompanyEntry[] = [
   { system: "greenhouse", slug: "greenhouse", name: "Greenhouse" },
   { system: "greenhouse", slug: "airbnb", name: "Airbnb" },
   { system: "greenhouse", slug: "robinhood", name: "Robinhood" },
+  { system: "smartrecruiters", slug: "Continental", name: "Continental" },
+  { system: "smartrecruiters", slug: "CERN", name: "CERN" },
 ];

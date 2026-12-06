@@ -8,6 +8,7 @@ import { runCli } from "../src/cli.js";
 
 const HOUR = 3_600_000;
 const START = Date.parse("2026-12-05T10:00:00.000Z");
+const smartrecruitersList = readFileSync(new URL("./fixtures/smartrecruiters-list.json", import.meta.url), "utf8");
 const leverBoard = readFileSync(new URL("./fixtures/lever-board.json", import.meta.url), "utf8");
 const BOARD_BYTES = 2048;
 const board: { jobs: Record<string, unknown>[] } = JSON.parse(
@@ -52,6 +53,10 @@ function fakeBoards(): FakeBoards {
     if (new URL(request.url).host === "www.arbeitnow.com") {
       requested.push("arbeitnow");
       return { status: 200, text: arbeitnowPage, headers: {}, bytes: BOARD_BYTES };
+    }
+    if (new URL(request.url).host === "api.smartrecruiters.com") {
+      requested.push("smartrecruiters");
+      return { status: 200, text: smartrecruitersList, headers: {}, bytes: BOARD_BYTES };
     }
     if (new URL(request.url).host === "api.lever.co") {
       requested.push("lever");
@@ -295,15 +300,16 @@ describe("job-radar snapshot", () => {
       expect(w.snapshot().sources.map((status) => status["source"])).toEqual(["ashby"]);
     });
 
-    it("runs Greenhouse and Arbeitnow with the other official sources when no source is selected", async () => {
+    it("runs Greenhouse, SmartRecruiters, Jobicy and Arbeitnow with the other official sources when no source is selected", async () => {
       const w = workspace();
       const { exitCode } = await w.run(["snapshot"], { env: { JOB_RADAR_SOURCES: "", JOB_RADAR_ROLE_FILTER: "off" } });
       expect(exitCode).toBe(0);
       const snapshot = w.snapshot();
-      expect(snapshot.sources.map((status) => status["source"])).toEqual(["ashby", "arbeitnow", "lever", "greenhouse", "jobicy"]);
+      expect(snapshot.sources.map((status) => status["source"])).toEqual(["ashby", "arbeitnow", "lever", "greenhouse", "smartrecruiters", "jobicy"]);
       expect(snapshot.sources[2]).toMatchObject({ source: "lever", state: "ok", jobs: 3 });
       expect(snapshot.sources[1]).toMatchObject({ source: "arbeitnow", state: "ok", jobs: 3 });
-      expect(snapshot.sources[4]).toMatchObject({ source: "jobicy", state: "ok", jobs: 4 });
+      expect(snapshot.sources[4]).toMatchObject({ source: "smartrecruiters", state: "ok" });
+      expect(snapshot.sources[5]).toMatchObject({ source: "jobicy", state: "ok", jobs: 4 });
       expect(snapshot.jobs.filter(({ id }) => id.startsWith("arbeitnow:")).map(({ id }) => id)).toEqual([
         "arbeitnow:example-engineer-berlin-100001",
         "arbeitnow:example-analyst-remote-100002",
@@ -320,7 +326,7 @@ describe("job-radar snapshot", () => {
     });
 
     it.each([
-      ["an unknown source", { JOB_RADAR_SOURCES: "ashby,nosuchsource" }, 'unknown source "nosuchsource"; known sources: ashby, arbeitnow, lever, greenhouse, ba, jobicy, himalayas'],
+      ["an unknown source", { JOB_RADAR_SOURCES: "ashby,nosuchsource" }, 'unknown source "nosuchsource"; known sources: ashby, arbeitnow, lever, greenhouse, smartrecruiters, ba, jobicy, himalayas'],
       ["an unknown cache mode", { JOB_RADAR_CACHE_MODE: "sometimes" }, 'JOB_RADAR_CACHE_MODE must be one of stale, force, cached, off, not "sometimes"'],
     ])("rejects %s", async (_label, env, message) => {
       const w = workspace();
