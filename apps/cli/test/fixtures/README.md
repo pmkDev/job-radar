@@ -20,3 +20,6 @@ Lever serves it through a fake transport. It contains no personal data.
 fixture in `packages/sources`: six entries (one outside DACH, one without a reference number) in the
 response structure the plugin's fixture follows (see `packages/sources`). Companies, reference numbers, places and dates are invented. It contains no
 personal data and no API key.
+
+`jobicy-feed.json` is a copy of the invented Jobicy feed in `packages/sources/test/fixtures/`; see the
+README there for what it covers.

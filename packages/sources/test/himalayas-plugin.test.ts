@@ -188,7 +188,7 @@ describe("Himalayas plugin: declaration", () => {
 describe("Himalayas plugin through the runner", () => {
   it("runs without a key and sends no Authorization header", async () => {
     const transport = fakeTransport({ "*": JSON.stringify({ ...search(), totalCount: 3 }) });
-    const { sources, jobs } = await runSources([himalayasPlugin], { himalayas: config }, transport);
+    const { sources, jobs } = await runSources([himalayasPlugin], { himalayas: config }, transport, { roles: false });
     expect(sources[0]).toMatchObject({ state: "ok", jobs: 3, dropped: 1 });
     expect(jobs).toHaveLength(3);
     expect(transport.requests).toHaveLength(1);
@@ -197,7 +197,7 @@ describe("Himalayas plugin through the runner", () => {
 
   it("sends the key only in a header", async () => {
     const transport = fakeTransport({ "*": JSON.stringify({ ...search(), totalCount: 3 }) });
-    await runSources([himalayasPlugin], { himalayas: keyed }, transport);
+    await runSources([himalayasPlugin], { himalayas: keyed }, transport, { roles: false });
     expect(transport.requests[0]?.headers).toMatchObject({ Authorization: `Bearer ${KEY}` });
     expect(transport.requests[0]?.url).not.toContain(KEY);
   });
