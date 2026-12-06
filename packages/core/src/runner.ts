@@ -429,6 +429,12 @@ function pluginConfig(configured: SourceConfig, settings: SourceSettings, region
   return { ...rest, settings, ...(region ? { region } : {}) };
 }
 
+/** The configuration for reloading a source's whole listing outside a run: its settings resolved, no region. */
+export function listingConfig(plugin: SourcePlugin, configured: SourceConfig): SourceConfig {
+  const { maxPages, maxAgeDays } = resolveSettings(plugin, configured.settings, DEFAULT_MAX_PAGES);
+  return pluginConfig(configured, { maxPages, ...(maxAgeDays === undefined ? {} : { maxAgeDays }) }, undefined);
+}
+
 /** What one source gave: its jobs, its status and the listings loaded from the source this run. */
 interface SourceRun {
   jobs: JobSummary[];
