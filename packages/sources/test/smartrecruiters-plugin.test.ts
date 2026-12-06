@@ -221,8 +221,8 @@ describe("SmartRecruiters plugin: full text", () => {
     expect(smartrecruitersPlugin.parseDescription?.(smartrecruitersPosting(), job)).toBe(
       [
         "Company Description\n\nExample text about the company & its team.",
-        "Job Description\n\nExample text about the role.\n\n- Example task one.\n- Example task two.",
-        "Qualifications\n\n- Example requirement one.\n- Example requirement two.",
+        "Job Description\n\nExample text about the role.\n• Example task one.\n• Example task two.",
+        "Qualifications\n\n• Example requirement one.\n• Example requirement two.",
       ].join("\n\n"),
     );
   });

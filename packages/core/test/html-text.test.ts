@@ -15,4 +15,8 @@ describe("htmlToText", () => {
   it("leaves unknown and object-property-like entities as they are", () => {
     expect(htmlToText("<p>&constructor; &toString; &nosuch;</p>")).toBe("&constructor; &toString; &nosuch;");
   });
+
+  it("decodes typographic quotes and keeps references to surrogates or beyond Unicode as they are", () => {
+    expect(htmlToText("<p>&ldquo;it&rsquo;s&rdquo; &#xD800; &#99999999;</p>")).toBe("“it’s” &#xD800; &#99999999;");
+  });
 });

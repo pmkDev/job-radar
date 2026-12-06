@@ -15,13 +15,18 @@ const NAMED_ENTITIES: ReadonlyMap<string, string> = new Map(Object.entries({
   euro: "€",
   ndash: "–",
   mdash: "—",
+  lsquo: "‘",
+  rsquo: "’",
+  ldquo: "“",
+  rdquo: "”",
 }));
 
 function decodeEntities(text: string): string {
   return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, entity: string) => {
     if (entity.startsWith("#")) {
       const code = /^#x/i.test(entity) ? parseInt(entity.slice(2), 16) : parseInt(entity.slice(1), 10);
-      return code > 0 && code < 0x110000 ? String.fromCodePoint(code) : match;
+      const surrogate = code >= 0xd800 && code <= 0xdfff;
+      return code > 0 && code < 0x110000 && !surrogate ? String.fromCodePoint(code) : match;
     }
     return NAMED_ENTITIES.get(entity) ?? NAMED_ENTITIES.get(entity.toLowerCase()) ?? match;
   });

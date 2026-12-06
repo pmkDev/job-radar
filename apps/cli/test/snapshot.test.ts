@@ -10,6 +10,7 @@ const HOUR = 3_600_000;
 const START = Date.parse("2026-12-05T10:00:00.000Z");
 const smartrecruitersList = readFileSync(new URL("./fixtures/smartrecruiters-list.json", import.meta.url), "utf8");
 const leverBoard = readFileSync(new URL("./fixtures/lever-board.json", import.meta.url), "utf8");
+const recruiteeOffers = readFileSync(new URL("./fixtures/recruitee-offers.json", import.meta.url), "utf8");
 const personioFeed = readFileSync(new URL("./fixtures/personio-feed.xml", import.meta.url), "utf8");
 const BOARD_BYTES = 2048;
 const board: { jobs: Record<string, unknown>[] } = JSON.parse(
@@ -58,6 +59,10 @@ function fakeBoards(): FakeBoards {
     if (new URL(request.url).host === "api.smartrecruiters.com") {
       requested.push("smartrecruiters");
       return { status: 200, text: smartrecruitersList, headers: {}, bytes: BOARD_BYTES };
+    }
+    if (new URL(request.url).host.endsWith(".recruitee.com")) {
+      requested.push("recruitee");
+      return { status: 200, text: recruiteeOffers, headers: {}, bytes: BOARD_BYTES };
     }
     if (new URL(request.url).host.endsWith(".jobs.personio.de")) {
       requested.push("personio");
@@ -305,17 +310,18 @@ describe("job-radar snapshot", () => {
       expect(w.snapshot().sources.map((status) => status["source"])).toEqual(["ashby"]);
     });
 
-    it("runs Greenhouse, SmartRecruiters, Personio, Jobicy and Arbeitnow with the other official sources when no source is selected", async () => {
+    it("runs Greenhouse, SmartRecruiters, Personio, Recruitee, Jobicy and Arbeitnow with the other official sources when no source is selected", async () => {
       const w = workspace();
       const { exitCode } = await w.run(["snapshot"], { env: { JOB_RADAR_SOURCES: "", JOB_RADAR_ROLE_FILTER: "off" } });
       expect(exitCode).toBe(0);
       const snapshot = w.snapshot();
-      expect(snapshot.sources.map((status) => status["source"])).toEqual(["ashby", "arbeitnow", "lever", "greenhouse", "smartrecruiters", "personio", "jobicy"]);
+      expect(snapshot.sources.map((status) => status["source"])).toEqual(["ashby", "arbeitnow", "lever", "greenhouse", "smartrecruiters", "personio", "recruitee", "jobicy"]);
       expect(snapshot.sources[5]).toMatchObject({ source: "personio", state: "ok", jobs: 3 });
       expect(snapshot.sources[2]).toMatchObject({ source: "lever", state: "ok", jobs: 3 });
       expect(snapshot.sources[1]).toMatchObject({ source: "arbeitnow", state: "ok", jobs: 3 });
       expect(snapshot.sources[4]).toMatchObject({ source: "smartrecruiters", state: "ok" });
-      expect(snapshot.sources[6]).toMatchObject({ source: "jobicy", state: "ok", jobs: 4 });
+      expect(snapshot.sources[6]).toMatchObject({ source: "recruitee", state: "ok", jobs: 3 });
+      expect(snapshot.sources[7]).toMatchObject({ source: "jobicy", state: "ok", jobs: 4 });
       expect(snapshot.jobs.filter(({ id }) => id.startsWith("arbeitnow:")).map(({ id }) => id)).toEqual([
         "arbeitnow:example-engineer-berlin-100001",
         "arbeitnow:example-analyst-remote-100002",
@@ -332,7 +338,7 @@ describe("job-radar snapshot", () => {
     });
 
     it.each([
-      ["an unknown source", { JOB_RADAR_SOURCES: "ashby,nosuchsource" }, 'unknown source "nosuchsource"; known sources: ashby, arbeitnow, lever, greenhouse, smartrecruiters, personio, ba, jobicy, himalayas, workable'],
+      ["an unknown source", { JOB_RADAR_SOURCES: "ashby,nosuchsource" }, 'unknown source "nosuchsource"; known sources: ashby, arbeitnow, lever, greenhouse, smartrecruiters, personio, recruitee, ba, jobicy, himalayas, workable'],
       ["an unknown cache mode", { JOB_RADAR_CACHE_MODE: "sometimes" }, 'JOB_RADAR_CACHE_MODE must be one of stale, force, cached, off, not "sometimes"'],
     ])("rejects %s", async (_label, env, message) => {
       const w = workspace();
@@ -384,6 +390,52 @@ describe("job-radar snapshot", () => {
 
       expect(stdout).toContain("No companies or search terms configured");
       expect(w.boards.baRequests).toEqual([]);
+    });
+
+    describe("without JOB_RADAR_SEARCH_TERMS", () => {
+      const env = { JOB_RADAR_SOURCES: "ba", JOB_RADAR_BA_API_KEY: BA_KEY, JOB_RADAR_ROLE_FILTER: "off" };
+      const firstPageTerms = (w: ReturnType<typeof workspace>) =>
+        w.boards.baRequests.map(({ url }) => new URL(url).searchParams).filter((search) => search.get("page") === "1").map((search) => search.get("was"));
+
+      it("runs one broad search when no role is chosen, and says so in the status line", async () => {
+        const w = workspace();
+        const { stdout } = await w.run(["snapshot"], { env });
+
+        expect(firstPageTerms(w)).toEqual(["Software"]);
+        expect(stdout).toContain("search: Software");
+      });
+
+      it("searches only with the terms of the roles in JOB_RADAR_ROLES", async () => {
+        const w = workspace();
+        const { stdout } = await w.run(["snapshot"], { env: { ...env, JOB_RADAR_ROLES: "backend" } });
+
+        expect(firstPageTerms(w)).toEqual(["Backend Engineer", "Backend Developer"]);
+        expect(stdout).toContain("search: Backend Engineer, Backend Developer");
+      });
+
+      it("searches with the search terms of the presets file when it names some", async () => {
+        const w = workspace();
+        writeLocalFile(join(w.directory, "presets.json"), { searchTerms: ["Example Welder"] });
+        await w.run(["snapshot"], { env });
+
+        expect(firstPageTerms(w)).toEqual(["Example Welder"]);
+      });
+
+      it("searches with the terms of a role defined in the presets file", async () => {
+        const w = workspace();
+        writeLocalFile(join(w.directory, "presets.json"), { roles: [{ id: "welding", label: "Welding", titlePatterns: ["weld"], searchTerms: ["Example Welder"] }] });
+        await w.run(["snapshot"], { env });
+
+        expect(firstPageTerms(w)).toEqual(["Example Welder"]);
+      });
+
+      it("lets JOB_RADAR_SEARCH_TERMS override the chosen roles", async () => {
+        const w = workspace();
+        const { stdout } = await w.run(["snapshot"], { env: { ...env, JOB_RADAR_ROLES: "backend", JOB_RADAR_SEARCH_TERMS: "Platform" } });
+
+        expect(firstPageTerms(w)).toEqual(["Platform"]);
+        expect(stdout).toContain("search: Platform");
+      });
     });
 
     it("leaves the unofficial Bundesagentur off unless it is selected", async () => {
