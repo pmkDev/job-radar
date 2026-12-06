@@ -173,6 +173,29 @@ describe("runSources", () => {
     ]);
   });
 
+  it("runs the other companies when the plugin refuses one of them, and names the refused company", async () => {
+    const plugin = examplePlugin({
+      requests: ({ companies = [] }) =>
+        companies.map((company) => {
+          if (company.slug.includes("_")) throw new JobRadarError("INVALID_CONFIG", `Example: invalid slug ${JSON.stringify(company.slug)}`);
+          return { url: `https://example.test/${company.slug}?page=1`, label: company.slug, context: { company } };
+        }),
+    });
+    const { transport } = fakeTransport({
+      "https://example.test/good-one?page=1": ok({ titles: ["A"], more: false }),
+      "https://example.test/good-two?page=1": ok({ titles: ["B"], more: false }),
+    });
+    const run = await runSources(
+      [plugin],
+      { example: { companies: [{ slug: "good-one" }, { slug: "bad_one" }, { slug: "good-two" }] } },
+      transport,
+    );
+    const status = run.sources[0]!;
+    expect(status.state).toBe("partial");
+    expect(status.jobs).toBe(2);
+    expect(status.errors).toEqual([{ target: "bad_one", code: "INVALID_CONFIG", message: 'Example: invalid slug "bad_one"' }]);
+  });
+
   it("keeps the jobs that loaded and reports the source as partial when some requests fail", async () => {
     const { transport } = fakeTransport({
       "https://example.test/alpha?page=1": ok({ titles: ["a1"], more: false }),

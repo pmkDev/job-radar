@@ -159,6 +159,25 @@ export function requestsOf(plugin: SourcePlugin, config: SourceConfig): readonly
   return requests;
 }
 
+/**
+ * The requests for `config`. When the plugin refuses the list because of one company (it throws),
+ * the companies are tried one by one, so that the others still run; the refused ones come back as
+ * errors that name the company.
+ */
+function requestsPerCompany(plugin: SourcePlugin, config: SourceConfig): { requests: SourceRequest[]; errors: SourceError[] } {
+  const requests: SourceRequest[] = [];
+  const errors: SourceError[] = [];
+  for (const company of config.companies ?? []) {
+    try {
+      requests.push(...callPlugin(plugin, () => requestsOf(plugin, { ...config, companies: [company] })));
+    } catch (error) {
+      const { code, message } = asJobRadarError(error);
+      errors.push({ target: company.slug, code, message });
+    }
+  }
+  return { requests, errors };
+}
+
 /** The host of `url` for messages, or `url` itself when it does not parse. */
 function hostOf(url: string): string {
   return URL.parse(url)?.host ?? url;
@@ -465,6 +484,7 @@ async function runSource(
   const skipped = (note: string) => ({ jobs: [], listings: [], status: { ...status, state: "skipped" as const, note } });
 
   let requests: readonly SourceRequest[];
+  let buildErrors: SourceError[] = [];
   let config: SourceConfig;
   let maxPages: number;
   let maxAgeDays: number | undefined;
@@ -473,7 +493,13 @@ async function runSource(
     config = pluginConfig(configured, { maxPages, ...(maxAgeDays === undefined ? {} : { maxAgeDays }) }, filters.region);
     const reason = callPlugin(plugin, () => plugin.skip?.(config));
     if (reason) return skipped(reason);
-    requests = callPlugin(plugin, () => requestsOf(plugin, config));
+    try {
+      requests = callPlugin(plugin, () => requestsOf(plugin, config));
+    } catch (error) {
+      if ((config.companies?.length ?? 0) < 2) throw error;
+      ({ requests, errors: buildErrors } = requestsPerCompany(plugin, config));
+      if (requests.length === 0) throw error;
+    }
   } catch (error) {
     const { code, message } = asJobRadarError(error);
     return { jobs: [], listings: [], status: { ...status, state: "error", errors: [{ target: plugin.id, code, message }] } };
@@ -507,7 +533,7 @@ async function runSource(
     }),
   );
   const pages = chains.flatMap((chain) => chain.pages);
-  status.errors = chains.flatMap((chain) => (chain.error ? [chain.error] : []));
+  status.errors = [...buildErrors, ...chains.flatMap((chain) => (chain.error ? [chain.error] : []))];
   const notes = chains.flatMap((chain) => (chain.note ? [chain.note] : []));
   for (const { origin, bytes, dropped } of pages) {
     status.pages[origin]++;

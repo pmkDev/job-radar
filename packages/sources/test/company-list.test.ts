@@ -54,6 +54,27 @@ describe("company list schema", () => {
   });
 });
 
+describe("board-specific slug rules", () => {
+  it.each(["example.co", "example_co"])("rejects the Recruitee slug %s and names the company and the board", (slug) => {
+    const message = rejection([
+      { system: "recruitee", slug: "fine-one" },
+      { system: "recruitee", slug, name: "Example Co" },
+    ]);
+    expect(message).toContain("companies[1]");
+    expect(message).toContain("Example Co");
+    expect(message).toContain(slug);
+    expect(message).toContain("Recruitee");
+  });
+
+  it("accepts dots and underscores on boards that allow them, and plain slugs on Recruitee", () => {
+    const list = [
+      { system: "ashby", slug: "example.two_1" },
+      { system: "recruitee", slug: "example-two" },
+    ];
+    expect(parseCompanyList(list)).toEqual(list);
+  });
+});
+
 describe("starter list", () => {
   it("matches the schema", () => {
     expect(parseCompanyList(starterCompanies)).toEqual(starterCompanies);
