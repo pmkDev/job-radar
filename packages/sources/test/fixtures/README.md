@@ -95,3 +95,12 @@ salary amounts are text. It covers a hybrid job with a salary band and a departm
 hybrid at once (remote wins) with an empty `locations` list that falls back to `location`, and an on-site
 job without a salary, department change stamp or requirements and with a place that has no city. The
 fixture contains no personal data.
+
+`workable-widget.json` and `workable-job.json` are invented responses of Workable's unofficial widget
+API (`apply.workable.com/api/v1/widget/accounts/<slug>`) and of the job detail request
+(`apply.workable.com/api/v2/accounts/<slug>/jobs/<shortcode>`). Company, slug, shortcodes, titles,
+places, dates and texts are invented (low-entropy ids, no real posting copied); field names, nesting and
+value types follow the responses of one real board, checked live on 2026-12-06. The list covers: a job with three places (one hidden) and a
+department; a remote job whose only place is hidden, without department; and a job without
+`locations`, `employment_type` and `department`, with an unreadable date. The detail response holds the
+HTML `description`, `requirements` and an empty `benefits`. The fixtures contain no personal data.

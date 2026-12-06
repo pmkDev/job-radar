@@ -1,0 +1,16 @@
+{
+  "id": 1000001,
+  "shortcode": "AAAA000001",
+  "title": "Senior Example Engineer",
+  "remote": false,
+  "location": { "city": "Example City", "country": "Germany", "countryCode": "DE", "region": "Example Region" },
+  "state": "published",
+  "published": "2026-11-02T00:00:00.000Z",
+  "type": "full",
+  "language": "en",
+  "department": ["Engineering"],
+  "workplace": "on_site",
+  "description": "<p>Example text about the role &amp; the team.</p><ul><li>Example task one.</li><li>Example task two.</li></ul>",
+  "requirements": "<p>Example requirements:</p><ul><li>Example requirement one.</li></ul>",
+  "benefits": ""
+}
