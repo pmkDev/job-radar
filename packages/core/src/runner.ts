@@ -218,19 +218,18 @@ export async function loadBody(
  */
 async function keepDescriptions(plugin: SourcePlugin, body: unknown, jobs: readonly JobSummary[], cache: PageCache, now: number) {
   if (plugin.descriptionRequest || !plugin.parseDescription) return;
-  await Promise.all(
-    jobs.map(async (job) => {
-      let text: string | undefined;
-      try {
-        text = plugin.parseDescription?.(body, job);
-      } catch {
-        return;
-      }
-      if (typeof text !== "string") return;
-      const entry = { fetchedAt: now, ...(job.changeStamp === undefined ? {} : { changeStamp: job.changeStamp }), text };
-      await cache.store.set(descriptionKey(job), serializeDescription(entry));
-    }),
-  );
+  // One write after another, so that a large board does not open a file per job at once.
+  for (const job of jobs) {
+    let text: string | undefined;
+    try {
+      text = plugin.parseDescription(body, job);
+    } catch {
+      continue;
+    }
+    if (typeof text !== "string") continue;
+    const entry = { fetchedAt: now, ...(job.changeStamp === undefined ? {} : { changeStamp: job.changeStamp }), text };
+    await cache.store.set(descriptionKey(job), serializeDescription(entry));
+  }
 }
 
 /** A page served from a cache entry. The follow-up request gets the current request's headers back. */

@@ -59,9 +59,10 @@ function textIn(plugin: SourcePlugin, job: JobSummary, body: unknown): string {
 
 /** Loads the listing of the job's board from the source until a page contains the job, and returns the text in it. */
 async function textFromListing(plugin: SourcePlugin, job: JobSummary, transport: Transport, pages: PageCache | undefined) {
-  if (plugin.kind !== "board" || !job.board) {
+  if (plugin.kind !== "board") {
     throw new JobRadarError("NOT_CACHED", `${plugin.label} has the full text of ${job.id} only in the listing it came from`);
   }
+  if (!job.board) throw new JobRadarError("PLUGIN_ERROR", `Plugin ${plugin.id} left out the board of ${job.id}`);
   const load = { maxPages: DEFAULT_MAX_PAGES, cache: pages, needBody: true };
   for (const first of callPlugin(plugin, () => requestsOf(plugin, { companies: [{ slug: job.board ?? "" }] }))) {
     for await (const { body, jobs } of loadPages(plugin, first, transport, load)) {
@@ -90,17 +91,19 @@ export async function describeJob(
   { cache, pages, listingBody }: DescribeOptions = {},
 ): Promise<string> {
   const key = descriptionKey(job);
-  const entry = cache && parseDescriptionEntry(await cache.store.get(key));
+  // A listing just loaded from the source is newer than any cached text from it.
+  const inListing = listingBody !== undefined && !plugin.descriptionRequest;
+  const entry = cache && !inListing ? parseDescriptionEntry(await cache.store.get(key)) : undefined;
   if (cache && entry && entry.changeStamp === job.changeStamp) {
     if (cache.mode === "cached" || (cache.mode === "stale" && cache.now() - entry.fetchedAt < cache.ttlMs)) return entry.text;
   }
-  if (cache?.mode === "cached") throw new JobRadarError("NOT_CACHED", `${plugin.label}: no cached full text for ${job.id}`);
+  if (cache?.mode === "cached" && !inListing) throw new JobRadarError("NOT_CACHED", `${plugin.label}: no cached full text for ${job.id}`);
 
   const request = callPlugin(plugin, () => plugin.descriptionRequest?.(job));
   let text: string;
   if (request) {
     text = textIn(plugin, job, await loadBody(plugin, request, transport, () => postingNotFound(plugin, job)));
-  } else if (listingBody !== undefined) {
+  } else if (inListing) {
     text = textIn(plugin, job, listingBody);
   } else {
     text = await textFromListing(plugin, job, transport, pages);

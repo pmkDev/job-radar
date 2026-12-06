@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   jobSummary,
   loadDescriptionWith,
+  resolveWith,
   memoryCacheStore,
   runSources,
   type CacheOptions,
@@ -225,6 +226,10 @@ const listingPlugin: SourcePlugin = {
     if (entry.text === undefined) throw new TypeError("no text");
     return entry.text;
   },
+  postingFromUrl(url) {
+    const [slug, nativeId] = url.pathname.split("/").filter(Boolean);
+    return url.host === "example.test" && slug && nativeId ? { company: { slug }, nativeId } : undefined;
+  },
 };
 
 describe("loadDescriptionWith a source whose listing holds the full text", () => {
@@ -280,5 +285,31 @@ describe("loadDescriptionWith a source whose listing holds the full text", () =>
     expect(radar.sources[0]).toMatchObject({ state: "ok", jobs: 2 });
     expect(error).toMatchObject({ code: "PLUGIN_ERROR" });
     expect(text).toBe("Listed text of 8");
+  });
+
+  it("does not answer with a cached text once the listing loaded from the source no longer has it", async () => {
+    let jobs: { id: string; text?: string }[] = [{ id: "7", text: "Listed text of 7" }];
+    const server = fakeServer(() => ok({ jobs }));
+    const clock = fakeClock();
+    const options = { plugins: [listingPlugin], transport: server.transport, cache: { store: memoryCacheStore(), now: clock.now } };
+
+    await resolveWith("https://example.test/alpha/7", options);
+    jobs = [{ id: "7" }];
+    clock.set(7 * 3_600_000);
+    const error = await resolveWith("https://example.test/alpha/7", options).catch((e: unknown) => e);
+
+    expect(error).toMatchObject({ code: "PLUGIN_ERROR" });
+  });
+
+  it("reports a board job without its board as a plugin bug", async () => {
+    const server = fakeServer(() => ok(listing));
+    const { board: _board, ...summary } = { ...job("7"), id: "listing:7", source: "listing" };
+
+    const error = await loadDescriptionWith(summary, { plugins: [listingPlugin], transport: server.transport }).catch(
+      (e: unknown) => e,
+    );
+
+    expect(error).toMatchObject({ code: "PLUGIN_ERROR" });
+    expect(server.requests).toHaveLength(0);
   });
 });
