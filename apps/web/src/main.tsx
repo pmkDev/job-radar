@@ -6,6 +6,7 @@ import { en } from "./i18n/en.js";
 import { indexedDbCacheStore } from "./indexeddb-cache-store.js";
 import { localStorageMarkStore } from "./marks-store.js";
 import { loadRadar } from "./radar.js";
+import { sourceCredits } from "./source-credits.js";
 import "./styles.css";
 
 // The browser revalidates through its own HTTP cache (`cache: "no-cache"`), never with `If-*` headers,
@@ -55,6 +56,7 @@ if (root) {
       systems={systems}
       find={find}
       saveFile={saveFile}
+      credits={sourceCredits(defaultPlugins)}
     />,
     root,
   );

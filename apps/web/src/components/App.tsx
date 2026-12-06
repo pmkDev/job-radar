@@ -10,11 +10,13 @@ import { postingsInView, refinePostings, type MarkView, type Posting } from "../
 import type { MarkStore } from "../marks-store.js";
 import { markOf, markPosting, NO_MARKS, refreshPostings, setAppliedOn, today, unmarkPosting, type MarkKind, type Marks } from "../marks.js";
 import type { RadarView } from "../radar.js";
+import type { SourceCredit } from "../source-credits.js";
 import { DEFAULT_VIEW, loadViewSettings, saveViewSettings, type KeyValueStore, type ViewSettings } from "../view-settings.js";
 import { CompanyPanel } from "./CompanyPanel.js";
 import { FilterBar } from "./FilterBar.js";
 import { JobTable } from "./JobTable.js";
 import { MarkViewBar } from "./MarkViewBar.js";
+import { SourceFooter } from "./SourceFooter.js";
 import { SourceStatusList } from "./SourceStatusList.js";
 
 /** The view stays on screen while it reloads and when a reload fails. */
@@ -39,6 +41,8 @@ interface AppProps {
   find?: (query: string) => Promise<FindResult>;
   /** Offers `text` to the user as a file called `name`. */
   saveFile?: (name: string, text: string) => void;
+  /** The sources named and linked in the footer, from the plugins' declarations. */
+  credits?: readonly SourceCredit[];
   /** The clock for the posting age filter and the application date; defaults to `Date.now`. */
   now?: () => number;
 }
@@ -48,7 +52,7 @@ function messageOf(error: unknown): string {
 }
 
 /** The radar: a refresh button, the status of every source, the lists of postings, the filters and the job table. */
-export function App({ load, messages, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, now = Date.now }: AppProps) {
+export function App({ load, messages, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, credits = [], now = Date.now }: AppProps) {
   const [phase, setPhase] = useState<Phase>({ name: "loading" });
   const [settings, setSettings] = useState<ViewSettings>(() => loadViewSettings(storage));
   // Changes made before the next render build on each other instead of on the same old settings.
@@ -247,6 +251,7 @@ export function App({ load, messages, storage, markStore, starterCompanies = [],
           )}
         </>
       )}
+      {credits.length > 0 && <SourceFooter credits={credits} messages={messages} />}
     </main>
   );
 }

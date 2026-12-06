@@ -55,7 +55,15 @@ export function JobTable({ postings, sort, messages, onSort, marking }: JobTable
                 <td>{messages.workModels[row.workModel]}</td>
                 <td>{row.compensation}</td>
                 <td class="date">{row.postedOn ?? <span class="no-date">{messages.noDate}</span>}</td>
-                <td>{row.source}</td>
+                <td>
+                  {row.sourceUrl === undefined ? (
+                    row.source
+                  ) : (
+                    <a href={row.sourceUrl} target="_blank" rel="noopener noreferrer" title={messages.openSource(row.source)}>
+                      {row.source}
+                    </a>
+                  )}
+                </td>
                 <td>
                   {row.url !== undefined && (
                     <a href={row.url} target="_blank" rel="noopener noreferrer">
