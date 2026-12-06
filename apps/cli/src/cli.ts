@@ -2,7 +2,7 @@ import { realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { JobRadarError, type CacheStore, type Transport } from "@job-radar/core";
+import { JobRadarError, type CacheStore, type SourcePlugin, type Transport } from "@job-radar/core";
 import { defaultCacheDirectory, fileCacheStore, nodeTransport } from "@job-radar/core/node";
 import { resolvePosting } from "@job-radar/sources";
 import { DEFAULT_DATA_DIRECTORY, runSnapshot } from "./snapshot.js";
@@ -12,6 +12,8 @@ export interface CliIo {
   stderr: (text: string) => void;
   /** Replaces the default Node transport, so tests run without a network. */
   transport?: Transport;
+  /** Replaces the plugins `snapshot` runs; defaults to the ones of `@job-radar/sources`. */
+  plugins?: readonly SourcePlugin[];
   /** Replaces the file cache. */
   cache?: CacheStore;
   /** The environment variables the CLI reads (`JOB_RADAR_CACHE_DIR`, `XDG_CACHE_HOME`, `JOB_RADAR_*` for `snapshot`, …); defaults to `process.env`. */
@@ -63,6 +65,7 @@ export async function runCli(args: readonly string[], io: CliIo): Promise<number
         stdout: io.stdout,
         env,
         directory: io.directory ?? DEFAULT_DATA_DIRECTORY,
+        ...(io.plugins ? { plugins: io.plugins } : {}),
         transport: io.transport ?? nodeTransport(),
         cache,
         now: io.now ?? Date.now,

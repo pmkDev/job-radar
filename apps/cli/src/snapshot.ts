@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   JobRadarError,
@@ -7,11 +7,14 @@ import {
   type CacheOptions,
   type CacheStore,
   type RunConfig,
+  type SourceConfig,
   type SourcePlugin,
   type SourceStatus,
   type Transport,
 } from "@job-radar/core";
 import { defaultPlugins, parseCompanyList, starterCompanies, type CompanyEntry } from "@job-radar/sources";
+import { invalidConfig as invalid, readLocalJson } from "./local-file.js";
+import { readSelection } from "./presets.js";
 
 /** Where the CLI keeps its local data (cache, company list, snapshot), relative to the working directory. Ignored by git. */
 export const DEFAULT_DATA_DIRECTORY = ".job-radar";
@@ -20,6 +23,8 @@ export interface SnapshotIo {
   stdout: (text: string) => void;
   env: Readonly<Record<string, string | undefined>>;
   directory: string;
+  /** The sources that can run; defaults to the plugins of `@job-radar/sources`. */
+  plugins?: readonly SourcePlugin[];
   transport: Transport;
   /** The cache, used unless the environment turns it off. */
   cache: CacheStore;
@@ -28,10 +33,6 @@ export interface SnapshotIo {
 
 const CACHE_SETTINGS = ["stale", "force", "cached", "off"] as const;
 type CacheSetting = (typeof CACHE_SETTINGS)[number];
-
-function invalid(message: string): JobRadarError {
-  return new JobRadarError("INVALID_CONFIG", message);
-}
 
 function isCacheSetting(value: string): value is CacheSetting {
   return (CACHE_SETTINGS as readonly string[]).includes(value);
@@ -48,18 +49,14 @@ function cacheSetting(env: SnapshotIo["env"]): CacheSetting {
 }
 
 /** `JOB_RADAR_SOURCES`: comma-separated plugin ids. Without it, every official source runs. */
-function selectedPlugins(env: SnapshotIo["env"]): readonly SourcePlugin[] {
+function selectedPlugins(env: SnapshotIo["env"], available: readonly SourcePlugin[]): readonly SourcePlugin[] {
   const listed = env["JOB_RADAR_SOURCES"]?.split(",").map((id) => id.trim()).filter(Boolean) ?? [];
-  if (listed.length === 0) return defaultPlugins.filter((plugin) => plugin.official);
-  const known = defaultPlugins.map(({ id }) => id);
+  if (listed.length === 0) return available.filter((plugin) => plugin.official);
+  const known = available.map(({ id }) => id);
   for (const id of listed) {
     if (!known.includes(id)) throw invalid(`unknown source ${JSON.stringify(id)}; known sources: ${known.join(", ")}`);
   }
-  return defaultPlugins.filter(({ id }) => listed.includes(id));
-}
-
-function isMissingFile(error: unknown): boolean {
-  return error instanceof Error && "code" in error && error.code === "ENOENT";
+  return available.filter(({ id }) => listed.includes(id));
 }
 
 /**
@@ -67,39 +64,30 @@ function isMissingFile(error: unknown): boolean {
  * directory. The default file may be absent; a file the user named must exist.
  */
 async function localCompanies(io: SnapshotIo): Promise<CompanyEntry[]> {
-  const named = io.env["JOB_RADAR_COMPANIES"]?.trim();
-  const path = named || join(io.directory, "companies.json");
-  let text: string;
+  const file = await readLocalJson("company list", io.env["JOB_RADAR_COMPANIES"]?.trim(), join(io.directory, "companies.json"));
+  if (!file) return [];
   try {
-    text = await readFile(path, "utf8");
+    return parseCompanyList(file.value);
   } catch (error) {
-    if (!isMissingFile(error)) throw invalid(`Could not read the company list ${path}: ${String(error)}`);
-    if (named) throw invalid(`The company list ${path} does not exist`);
-    return [];
-  }
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    throw invalid(`The company list ${path} is not valid JSON`);
-  }
-  try {
-    return parseCompanyList(parsed);
-  } catch (error) {
-    if (error instanceof JobRadarError) throw invalid(`${path}: ${error.message}`);
+    if (error instanceof JobRadarError) throw invalid(`${file.path}: ${error.message}`);
     throw error;
   }
 }
 
-/** The starter list plus the local list, each company once, grouped as the runner wants them. */
-function runConfig(companies: readonly CompanyEntry[]): Record<string, { companies: { slug: string; name?: string }[] }> {
-  const config: Record<string, { companies: { slug: string; name?: string }[] }> = {};
+/**
+ * The starter list plus the local list, each company once, grouped as the runner wants them, and the
+ * search terms for every aggregator.
+ */
+function runConfig(companies: readonly CompanyEntry[], plugins: readonly SourcePlugin[], searchTerms: readonly string[]): RunConfig {
+  const config: Record<string, SourceConfig & { companies?: { slug: string; name?: string }[] }> = {};
+  for (const { id, kind } of plugins) if (kind === "aggregator") config[id] = { searchTerms };
   const seen = new Set<string>();
   for (const { system, slug, name } of companies) {
     const key = `${system}\u0000${slug}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    (config[system] ??= { companies: [] }).companies.push({ slug, ...(name === undefined ? {} : { name }) });
+    const entry = (config[system] ??= {});
+    (entry.companies ??= []).push({ slug, ...(name === undefined ? {} : { name }) });
   }
   return config;
 }
@@ -139,10 +127,22 @@ function formatOrigin({ pages }: SourceStatus): string {
   return used.length > 0 ? used.join("+") : "-";
 }
 
-function formatNote({ note, errors }: SourceStatus): string {
-  const [first, ...rest] = errors;
+/** "2 outside region, 1 off role, 1 duplicate": what the run left out of a source's jobs. */
+function formatFiltered({ filtered }: SourceStatus): string | undefined {
+  if (!filtered) return undefined;
+  const { region, role, duplicates } = filtered;
+  const parts = [
+    region ? `${region} outside region` : undefined,
+    role ? `${role} off role` : undefined,
+    duplicates ? `${duplicates} ${duplicates === 1 ? "duplicate" : "duplicates"}` : undefined,
+  ];
+  return parts.filter(Boolean).join(", ");
+}
+
+function formatNote(status: SourceStatus): string {
+  const [first, ...rest] = status.errors;
   const failure = first ? `${first.target}: ${first.message}${rest.length > 0 ? ` (+${rest.length} more)` : ""}` : undefined;
-  return [note, failure].filter(Boolean).join("; ");
+  return [status.note, failure, formatFiltered(status)].filter(Boolean).join("; ");
 }
 
 /** One line per source: source, jobs, origin, age, bytes and a note on what was skipped or failed. */
@@ -165,16 +165,21 @@ export function formatStatusTable(sources: readonly SourceStatus[]): string {
 /** Runs every selected source for the starter and local companies and writes `snapshot.json` into the data directory. */
 export async function runSnapshot(io: SnapshotIo): Promise<number> {
   const setting = cacheSetting(io.env);
-  const plugins = selectedPlugins(io.env);
+  const plugins = selectedPlugins(io.env, io.plugins ?? defaultPlugins);
+  const selection = await readSelection(io.env, io.directory);
   const companies = [...starterCompanies, ...(await localCompanies(io))];
   const cache: CacheOptions | undefined =
     setting === "off" ? undefined : { store: io.cache, mode: setting satisfies CacheMode, now: io.now };
 
-  const config = runConfig(companies);
+  const config = runConfig(companies, plugins, selection.searchTerms);
   const selected = new Set(plugins.map(({ id }) => id));
-  const requested = Object.entries(config).reduce((sum, [system, { companies: list }]) => (selected.has(system) ? sum + list.length : sum), 0);
+  const requested = Object.entries(config).reduce((sum, [system, { companies: list = [] }]) => (selected.has(system) ? sum + list.length : sum), 0);
 
-  const result = await runSources(plugins, config, io.transport, cache ? { cache } : {});
+  const result = await runSources(plugins, config, io.transport, {
+    roles: selection.roles,
+    ...(selection.region ? { region: selection.region } : {}),
+    ...(cache ? { cache } : {}),
+  });
   const table = formatStatusTable(result.sources);
 
   // A run that loaded nothing must not replace the last good snapshot with an empty one.

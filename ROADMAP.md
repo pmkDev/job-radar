@@ -14,6 +14,7 @@ Only what is implemented and covered by tests is listed under Done.
 - Privacy guard: tests fail if examples or fixtures contain email addresses, n8n credentials or account identifiers.
 - Architecture tests (`test/architecture.test.ts`): plugins import no other plugin and no I/O or Node-only module, the core's main entry imports no Node-only module, and apps (tests included) import packages only through their public exports. Each rule is tested against a deliberately broken temporary example and against the repository.
 - `job-radar snapshot`: runs the enabled sources for the neutral starter list (Ashby boards chosen by a documented rule) merged with an untracked local company list, writes the jobs and the per-source status to an ignored local file and prints a status table. Environment options select sources and the cache mode (`stale`, `force`, `cached`, `off`). The starter list has a schema test; the privacy guard also scans the fixtures of every workspace, fails on API key or bearer values in tracked files, and checks that local data (company list, environment file, snapshot) is ignored and untracked.
+- Cross-source de-duplication, generic regions and role presets (data in the core), applied by the runner and the snapshot (`JOB_RADAR_REGION`, `JOB_RADAR_ROLE_FILTER`, `JOB_RADAR_ROLES`); local regions, role presets and search terms in an untracked presets file. Tested with worked examples (German and English place names, gender markers).
 - Sanitized example n8n workflow that rates a posting against a profile.
 - Local MCP server (stdio) with two tools: `load_posting` and `split_posting`, which cuts the description into sections with kind hints by fixed rules. A smoke script checks it against the live API.
 
@@ -23,7 +24,7 @@ Only what is implemented and covered by tests is listed under Done.
 
 ## Next
 
-- More sources and cross-source de-duplication in the runner (see `docs/spec/monorepo-multi-source-radar.md`).
+- More sources (see `docs/spec/monorepo-multi-source-radar.md`).
 - Company research from public sources with citations (funding, team size, culture).
 - Cheat sheet generated from the posting, the research and a local profile.
 - MCP tool for company research, once the research exists.
