@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findRegion, JobRadarError, runSources, type RegionDefinition, type SourceRequest } from "@job-radar/core";
+import { findRegion, JobRadarError, runSources, type RegionDefinition, type SourceRequest, type Transport } from "@job-radar/core";
 import { defaultPlugins, loadDescription, resolvePosting } from "@job-radar/sources";
 import { smartrecruitersPlugin } from "@job-radar/sources/smartrecruiters";
 import { fakeTransport } from "./support/ashby.js";
@@ -283,6 +283,23 @@ describe("SmartRecruiters plugin in a run", () => {
     const transport = fakeTransport(smartrecruitersRoutes);
     await runSources([smartrecruitersPlugin], { smartrecruiters: { companies: [company] } }, transport, { region: region("dach") });
     expect(transport.requests.map(({ url }) => new URL(url).searchParams.get("country"))).toEqual(["de", "at", "ch"]);
+  });
+
+  it("reads at most 10 pages per board by default, and the configured number", async () => {
+    const page = smartrecruitersList();
+    const endless: Transport = async (request) => {
+      const offset = Number(new URL(request.url).searchParams.get("offset"));
+      const text = JSON.stringify({ ...page, offset, totalFound: 99_999 });
+      return { status: 200, text, headers: {}, bytes: text.length };
+    };
+    const byDefault = await runSources([smartrecruitersPlugin], { smartrecruiters: { companies: [company] } }, endless);
+    expect(byDefault.sources[0]).toMatchObject({ requests: 10, note: "Stopped after 10 pages for ExampleCo" });
+    const configured = await runSources(
+      [smartrecruitersPlugin],
+      { smartrecruiters: { companies: [company], settings: { maxPages: 3 } } },
+      endless,
+    );
+    expect(configured.sources[0]).toMatchObject({ requests: 3 });
   });
 
   it("follows the pages of the board until the total is reached", async () => {

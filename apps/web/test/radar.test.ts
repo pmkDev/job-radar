@@ -1,6 +1,6 @@
 import { findRegion, memoryCacheStore, type RegionDefinition, type Transport, type TransportRequest } from "@job-radar/core";
 import { describe, expect, it } from "vitest";
-import { loadRadar } from "../src/radar.js";
+import { loadRadar, radarLoader } from "../src/radar.js";
 import { boardBody, fakeBoard } from "./support/fake-plugins.js";
 
 const HOUR_MS = 3_600_000;
@@ -177,5 +177,31 @@ describe("loadRadar", () => {
     expect(second.sent).toEqual([]);
     expect(view.rows).toHaveLength(3);
     expect(view.sources[0]).toMatchObject({ state: "ok", pages: { cache: 2, unchanged: 0, loaded: 0, old: 0 }, cacheAgeMs: HOUR_MS });
+  });
+});
+
+describe("radarLoader", () => {
+  it("loads with the default region DACH or remote until the app has a region setting", async () => {
+    const { transport, sent } = fakeTransport({
+      ...bodies,
+      "https://fakeboard.invalid/acme": boardBody([
+        { id: "a1", title: "Backend Engineer", locations: ["Berlin"] },
+        { id: "a2", title: "Product Designer", workplace: "Remote" },
+        { id: "a3", title: "Data Analyst", locations: ["Austin, TX"] },
+      ]),
+    });
+    const regions: (string | undefined)[] = [];
+    const watched = fakeBoard("fakeboard", "Fake Board", {
+      requests: (config) => {
+        regions.push(config.region?.id);
+        return board.requests(config);
+      },
+    });
+
+    const view = await radarLoader({ plugins: [watched], companies, transport })();
+
+    expect(regions).toEqual(["dach-or-remote"]);
+    expect(sent).toHaveLength(2);
+    expect(view.rows.map(({ id }) => id)).toEqual(["fakeboard:a1", "fakeboard:a2", "fakeboard:g1"]);
   });
 });

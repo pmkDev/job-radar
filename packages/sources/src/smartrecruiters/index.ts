@@ -158,6 +158,9 @@ export const smartrecruitersPlugin: SourcePlugin = {
   terms: { url: "https://developers.smartrecruiters.com/docs/posting-api" },
   credentials: [],
 
+  // A whole board can list thousands of postings; 10 pages are its first 1000 unless configured otherwise.
+  settings: { maxPages: { default: 10 } },
+
   requests({ companies = [], region }) {
     const id = genericRegionId(region);
     const countries = id === undefined ? undefined : COUNTRIES.get(id);

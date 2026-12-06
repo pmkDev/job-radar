@@ -1,4 +1,5 @@
 import {
+  findRegion,
   runSources,
   type CacheOptions,
   type JobSummary,
@@ -153,4 +154,13 @@ export async function loadRadar(options: LoadRadarOptions): Promise<RadarView> {
     ...(now ? { now } : {}),
   });
   return radarView(plugins, result);
+}
+
+/** The region the radar loads with until the app has a region setting: DACH plus remote jobs open to Europe or worldwide. */
+const DEFAULT_REGION_ID = "dach-or-remote";
+
+/** The radar's load function for the app: `loadRadar` with `options` and the default region. */
+export function radarLoader(options: LoadRadarOptions): () => Promise<RadarView> {
+  const region = options.region ?? findRegion(DEFAULT_REGION_ID);
+  return () => loadRadar({ ...options, ...(region ? { region } : {}) });
 }
