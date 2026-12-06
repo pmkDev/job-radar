@@ -1,4 +1,5 @@
 import type { RegionDefinition, RolePreset } from "@job-radar/core";
+import { enSetup } from "./en-setup.js";
 
 const numbers = new Intl.NumberFormat("en");
 const relativeTime = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
@@ -112,6 +113,7 @@ export const en = {
     fileUnreadable: "The file could not be read.",
     importFailed: (message: string) => `The file could not be imported: ${message}`,
   },
+  setup: enSetup,
   sourcesLabel: "Sources",
   columns: {
     company: "Company",

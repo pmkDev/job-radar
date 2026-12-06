@@ -1,8 +1,10 @@
 import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
+  isChoiceOnlySource,
   JobRadarError,
   runSources,
+  searchTermsFor,
   type CacheMode,
   type CacheOptions,
   type CacheStore,
@@ -82,18 +84,6 @@ function searchTerms(env: SnapshotIo["env"]): string[] {
   return env["JOB_RADAR_SEARCH_TERMS"]?.split(",").map((term) => term.trim()).filter(Boolean) ?? [];
 }
 
-/** Sources that search only with what the user chose (a rule of this CLI, not of the plugin), and the one broad term they use without a choice. */
-const BROAD_SEARCH_TERMS: ReadonlyMap<string, string> = new Map([["ba", "Software"]]);
-
-/** The terms a source searches with: the override, else (for a choice-only source) the chosen or broad terms, else the selection's. */
-function termsFor(plugin: SourcePlugin, override: readonly string[], { searchTerms, chosenSearchTerms }: Selection): readonly string[] {
-  if (override.length > 0) return override;
-  if (plugin.kind !== "aggregator") return [];
-  const broad = BROAD_SEARCH_TERMS.get(plugin.id);
-  if (broad === undefined) return searchTerms;
-  return chosenSearchTerms ?? [broad];
-}
-
 /** The credential values the plugin declares, read from their environment variables. Used in request headers only. */
 function credentialsOf(plugin: SourcePlugin, env: SnapshotIo["env"]): Record<string, string> {
   const values: Record<string, string> = {};
@@ -129,7 +119,7 @@ function runConfig(
   const result: Record<string, SourceConfig> = { ...config };
   for (const plugin of plugins) {
     const credentials = credentialsOf(plugin, env);
-    const terms = termsFor(plugin, override, selection);
+    const terms = searchTermsFor(plugin, override, selection);
     const settings = selection.sourceSettings[plugin.id];
     result[plugin.id] = {
       ...result[plugin.id],
@@ -197,7 +187,7 @@ function formatNote(status: SourceStatus): string {
 
 /** Names the terms of a choice-only source in its note, so the user sees what it searched for. */
 function withSearchTerms(status: SourceStatus, config: Record<string, SourceConfig>): SourceStatus {
-  const terms = BROAD_SEARCH_TERMS.has(status.source) ? config[status.source]?.searchTerms : undefined;
+  const terms = isChoiceOnlySource(status.source) ? config[status.source]?.searchTerms : undefined;
   if (!terms || terms.length === 0 || status.state === "skipped") return status;
   return { ...status, note: [`search: ${terms.join(", ")}`, status.note].filter(Boolean).join("; ") };
 }

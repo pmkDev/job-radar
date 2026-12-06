@@ -1,0 +1,103 @@
+import type { SourcePlugin } from "@job-radar/core";
+import { useMemo, useRef, useState } from "preact/hooks";
+import { loadKeys, saveKeys } from "../key-store.js";
+import type { Messages } from "../i18n/en.js";
+import { isEnabled, loadRadarSettings, runSettingsOf, saveRadarSettings, type RadarSettings, type RunSettings } from "../radar-settings.js";
+import { exportSettings, importSettings } from "../settings-file.js";
+import type { KeyValueStore } from "../view-settings.js";
+
+export type SetupView = "closed" | "assistant" | "settings";
+
+interface UseSetupOptions {
+  /** The sources the app knows; without them there is no setup and no settings. */
+  plugins: readonly SourcePlugin[] | undefined;
+  /** Browser storage for the settings and the keys. The assistant opens on its own only where settings can be kept. */
+  storage: KeyValueStore | undefined;
+  messages: Messages;
+  /** The ids of the roles chosen in the filters. */
+  roles: readonly string[];
+  saveFile?: ((name: string, text: string) => void) | undefined;
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * The settings, the keys and which of the setup assistant and the settings panel is open, with the run
+ * settings the radar loads with. The keys stay in this hook and the browser storage; the panels get the
+ * names of the keys that are set, never their values.
+ */
+export function useSetup({ plugins, storage, messages, roles, saveFile }: UseSetupOptions) {
+  const text = messages.setup;
+  const [settings, setSettings] = useState<RadarSettings>(() => loadRadarSettings(storage));
+  const [keys, setKeys] = useState<Record<string, string>>(() => loadKeys(storage));
+  const latest = useRef({ settings, keys });
+  const [view, setView] = useState<SetupView>(() => (plugins && storage && !settings.setupDone ? "assistant" : "closed"));
+  const [notice, setNotice] = useState<{ kind: "info" | "problem"; text: string } | undefined>();
+
+  const changeSettings = (change: (current: RadarSettings) => RadarSettings) => {
+    const next = change(latest.current.settings);
+    latest.current = { ...latest.current, settings: next };
+    setSettings(next);
+    setNotice(saveRadarSettings(storage, next) ? undefined : { kind: "problem", text: text.settings.notSaved("browser storage is not available or full") });
+  };
+  const changeKeys = (change: (current: Record<string, string>) => Record<string, string>) => {
+    const next = change(latest.current.keys);
+    latest.current = { ...latest.current, keys: next };
+    setKeys(next);
+    try {
+      saveKeys(storage, next);
+    } catch (error) {
+      setNotice({ kind: "problem", text: text.settings.notSaved(messageOf(error)) });
+    }
+  };
+
+  const rolesKey = roles.join(",");
+  const run: RunSettings | undefined = useMemo(
+    () => (plugins ? runSettingsOf(plugins, settings, keys, rolesKey === "" ? [] : rolesKey.split(",")) : undefined),
+    [plugins, settings, keys, rolesKey],
+  );
+  const keysSet = useMemo(() => new Set(Object.keys(keys)), [keys]);
+
+  return {
+    run,
+    view,
+    settings,
+    keys,
+    keysSet,
+    notice,
+    chosen: new Set((plugins ?? []).filter((plugin) => isEnabled(settings, plugin)).map(({ id }) => id)),
+    toggleSettings: () => setView((current) => (current === "settings" ? "closed" : "settings")),
+    reopenSetup: () => setView("assistant"),
+    close: () => setView("closed"),
+    /** Closes the assistant without changes; it does not open on its own again. */
+    cancelSetup: () => {
+      changeSettings((current) => ({ ...current, setupDone: true }));
+      setView("closed");
+    },
+    finishSetup: ({ selected, entered }: { selected: readonly string[]; entered: Readonly<Record<string, string>> }) => {
+      changeSettings((current) => ({ ...current, sources: [...selected], setupDone: true }));
+      if (Object.keys(entered).length > 0) changeKeys((current) => ({ ...current, ...entered }));
+      setView("closed");
+    },
+    changeSettings,
+    saveKey: (envVar: string, value: string) => changeKeys((current) => ({ ...current, [envVar]: value })),
+    removeKey: (envVar: string) =>
+      changeKeys((current) => {
+        const { [envVar]: _removed, ...others } = current;
+        return others;
+      }),
+    exportFile: () => saveFile?.("presets.json", exportSettings(latest.current.settings)),
+    importFile: (content: string) => {
+      try {
+        const { settings: next, sources, ignored } = importSettings(latest.current.settings, plugins ?? [], content);
+        changeSettings(() => next);
+        setNotice((current) => current ?? { kind: "info", text: text.settings.imported(sources, ignored) });
+      } catch (error) {
+        setNotice({ kind: "problem", text: text.settings.importFailed(messageOf(error)) });
+      }
+    },
+    importUnreadable: () => setNotice({ kind: "problem", text: text.settings.importFailed(text.settings.fileUnreadable) }),
+  };
+}

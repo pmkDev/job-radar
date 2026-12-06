@@ -1,8 +1,7 @@
-import { runSources, type SourcePlugin, type Transport } from "@job-radar/core";
+import { setupValues, startSetup, stepSetup, testCredential, type CredentialTestResult, type KeyOutcome, type KeyStep, type SetupState, type SourcePlugin, type Transport } from "@job-radar/core";
 import { envFilePath } from "@job-radar/core/node";
 import { saveEnvValues } from "./env-file.js";
 import { selectedPlugins } from "./snapshot.js";
-import { setupValues, startSetup, stepSetup, type KeyOutcome, type KeyStep, type SetupState } from "./setup-flow.js";
 
 /** The terminal as the setup uses it; tests replace it with scripted answers. */
 export interface SetupTerminal {
@@ -25,34 +24,19 @@ export interface SetupIo {
   transport: Transport;
 }
 
-/** Removes every occurrence of a secret from a message. */
-function withoutSecret(message: string, secret: string): string {
-  return message.split(secret).join("***");
-}
-
 /**
- * Sends one request that uses the key, through the runner, and says whether the source accepted it.
- * The other keys the plugin declares come from the environment. Messages never contain the key.
+ * Sends one request that uses the key and says whether the source accepted it. The other keys the
+ * plugin declares come from the environment. Messages never contain the key.
  */
-async function testKey(io: SetupIo, key: KeyStep, value: string): Promise<{ result: "works" | "unverified" | "failed"; message?: string }> {
+async function testKey(io: SetupIo, key: KeyStep, value: string): Promise<CredentialTestResult> {
   const plugin = io.plugins.find(({ id }) => id === key.sourceId);
   if (!plugin) return { result: "unverified" };
-  const credentials: Record<string, string> = {};
+  const others: Record<string, string> = {};
   for (const { id, envVar } of plugin.credentials) {
     const existing = io.env[envVar]?.trim();
-    if (existing) credentials[id] = existing;
+    if (existing) others[id] = existing;
   }
-  credentials[key.id] = value;
-  const config = { searchTerms: ["engineer"], credentials, settings: { maxPages: 1 } };
-  try {
-    const { sources } = await runSources([plugin], { [plugin.id]: config }, io.transport, { roles: false, dedupe: false, maxPages: 1 });
-    const status = sources[0];
-    if (!status || status.state === "skipped") return { result: "unverified" };
-    if (status.state === "error") return { result: "failed", message: withoutSecret(status.errors[0]?.message ?? "The source did not accept the request", value) };
-    return { result: "works" };
-  } catch (error) {
-    return { result: "failed", message: withoutSecret(error instanceof Error ? error.message : "The test request failed", value) };
-  }
+  return testCredential(plugin, key.id, value, others, io.transport);
 }
 
 function chosenSources(state: Extract<SetupState, { step: "sources" }>, io: SetupIo): void {
