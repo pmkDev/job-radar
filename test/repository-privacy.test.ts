@@ -54,6 +54,7 @@ describe("repository privacy", () => {
   it.each([
     ".job-radar/companies.json",
     ".job-radar/snapshot.json",
+    ".job-radar/presets.json",
     ".job-radar/cache/0123abcd.json",
     ".env",
     ".env.local",

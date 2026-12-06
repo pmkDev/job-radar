@@ -65,10 +65,28 @@ Environment options:
 | `JOB_RADAR_SOURCES` | comma-separated source ids, e.g. `ashby` | only these sources (default: every official source) |
 | `JOB_RADAR_CACHE_MODE` | `stale` (default), `force`, `cached`, `off` | `force` ignores the freshness window but still revalidates, `cached` uses no network, `off` neither reads nor writes the cache |
 | `JOB_RADAR_COMPANIES` | path | local company list instead of `.job-radar/companies.json` |
-| `JOB_RADAR_SEARCH_TERMS` | comma-separated terms, e.g. `Example Developer, Platform` | search terms for the sources that search (the Bundesagentur; every selected source gets them, the others ignore them); a term cannot contain a comma; a stopgap until role presets exist |
+| `JOB_RADAR_REGION` | `dach`, `dach-or-remote`, `europe`, `germany`, `us`, `remote-worldwide`, or an id from your presets file | keep only jobs in that region, from every source (default: no region filter) |
+| `JOB_RADAR_ROLE_FILTER` | `on` (default), `off` | aggregators only: leave out jobs whose title names none of the role presets; boards are never filtered by role |
+| `JOB_RADAR_ROLES` | comma-separated preset ids, e.g. `backend,data` | use only these role presets for the filter and the search terms (default: all) |
+| `JOB_RADAR_PRESETS` | path | local presets file instead of `.job-radar/presets.json` |
+| `JOB_RADAR_SEARCH_TERMS` | comma-separated terms, e.g. `Example Developer, Platform` | search terms for the sources that search (the Bundesagentur; every selected source gets them, the others ignore them); a term cannot contain a comma; replaces the search terms of the role presets and of your presets file |
 | `JOB_RADAR_BA_API_KEY` | the Jobsuche API key | the key of the Bundesagentur source; without it the source is skipped with "no key". It goes into request headers only; never commit it |
 
-Filtering by region is not implemented yet.
+Jobs that several sources list are de-duplicated across sources: two jobs are the same when company, title and first location are the same after normalizing (legal forms such as GmbH, gender markers such as (m/w/d), accents and umlauts, city aliases such as Munich/München). A board wins over an aggregator; a remote job from an aggregator is also a duplicate of a board job with the same company and title. Same-named jobs within one source stay. The status table's note says how many jobs each source lost to the region, the role filter and de-duplication.
+
+Regions and role presets are data in `@job-radar/core` (`REGIONS`, `ROLE_PRESETS`, generic ones: DACH, DACH or remote, Europe, Germany, US, remote worldwide; backend, frontend, full-stack, data, ML/AI, platform/DevOps, engineering management, product, design). `inRegion(job, region)`, `matchesRole(title, presets)` and `dedupeJobs(jobs, kinds)` are exported, and `runSources` takes `region`, `roles` (presets or `false`) and `dedupe` options. The region matches the job's locations as whole words, ignoring case and accents; remote jobs without a location are only in regions that say so ("DACH or remote"). Role patterns are regular expressions on the lower-cased, accent-free title.
+
+Your own regions, role presets and search terms live in `.job-radar/presets.json` (untracked). A preset with the id of a generic one replaces it. The search terms are sent to every aggregator, together with those of the active role presets, unless `JOB_RADAR_SEARCH_TERMS` is set, which replaces them:
+
+```json
+{
+  "regions": [{ "id": "nordics", "label": "Nordics", "places": ["Stockholm", "Oslo"], "remotePlaces": ["Scandinavia"], "remoteWithoutPlace": false }],
+  "roles": [{ "id": "technical-writing", "label": "Technical writing", "titlePatterns": ["technical writer"], "excludePatterns": [], "searchTerms": ["Technical Writer"] }],
+  "searchTerms": ["Rust Engineer"]
+}
+```
+
+An invalid file is rejected with `INVALID_CONFIG` before any request is sent.
 
 See the [roadmap](ROADMAP.md) for what works today and what comes next.
 

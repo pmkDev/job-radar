@@ -119,6 +119,7 @@ describe("privacy guard: job data and local data files", () => {
   it.each([
     [".job-radar/companies.json", "local data"],
     [".job-radar/snapshot.json", "local data"],
+    [".job-radar/presets.json", "local data"],
     [".job-radar/cache/abc.json", "local data"],
     ["companies.json", "company list"],
     ["config/companies.local.json", "company list"],

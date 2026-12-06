@@ -14,9 +14,12 @@ import {
   type CacheOptions,
   type CacheStore,
 } from "./cache.js";
+import { dedupeJobs } from "./dedupe.js";
 import { JobRadarError, type JobRadarErrorCode } from "./errors.js";
 import type { SourceConfig, SourcePlugin, SourceRequest } from "./plugin.js";
 import type { JobSummary } from "./posting.js";
+import { inRegion, type RegionDefinition } from "./regions.js";
+import { matchesRole, ROLE_PRESETS, type RolePreset } from "./roles.js";
 import type { Transport, TransportResponse, Validators } from "./transport.js";
 
 /** No request chain follows more pages than this, whatever the source says. */
@@ -33,6 +36,15 @@ export interface RunOptions {
   concurrency?: number;
   /** Without it, every page is loaded from the source. Storage errors turn the cache off, never fail a run. */
   cache?: CacheOptions;
+  /** Jobs outside the region are left out, from every source. Without it, no region filter applies. */
+  region?: RegionDefinition;
+  /**
+   * Jobs of aggregators whose title names none of these roles are left out; boards are never
+   * filtered by role. Defaults to the generic presets; `false` turns the filter off.
+   */
+  roles?: readonly RolePreset[] | false;
+  /** Removes jobs that several sources list (see `dedupeJobs`). On by default. */
+  dedupe?: boolean;
 }
 
 export type SourceState = "ok" | "partial" | "error" | "skipped";
@@ -57,7 +69,7 @@ export interface SourceStatus {
   kind: SourcePlugin["kind"];
   /** `partial`: some requests failed but pages loaded or came from the cache; `error`: nothing loaded. */
   state: SourceState;
-  /** Jobs returned for this source. */
+  /** Jobs of this source in the result, after the filters and de-duplication. */
   jobs: number;
   /** HTTP requests sent, fallbacks included. */
   requests: number;
@@ -69,6 +81,8 @@ export interface SourceStatus {
   bytes: number;
   /** Items in the responses that the plugin could not read and left out. */
   dropped: number;
+  /** Jobs left out of the result, by reason; only the reasons that applied. */
+  filtered?: { region?: number; role?: number; duplicates?: number };
   errors: SourceError[];
   /** Why the source was skipped, or that a request chain hit the page limit. */
   note?: string;
@@ -380,6 +394,13 @@ export function pageCacheFor(plugin: SourcePlugin, options: CacheOptions | undef
   };
 }
 
+/** The filters a run applies to every source's jobs. */
+interface JobFilters {
+  region?: RegionDefinition | undefined;
+  /** Applied to aggregators only. */
+  roles?: readonly RolePreset[] | undefined;
+}
+
 interface Chain {
   jobs: JobSummary[];
   pages: LoadedPage[];
@@ -393,6 +414,7 @@ async function runSource(
   transport: Transport,
   maxPages: number,
   cache: PageCache | undefined,
+  filters: JobFilters,
 ): Promise<{ jobs: JobSummary[]; status: SourceStatus }> {
   const status: SourceStatus = {
     source: plugin.id,
@@ -474,6 +496,19 @@ async function runSource(
     if (notes.length > 0) status.note = notes.join("; ");
     return { jobs: [], status };
   }
+  const filtered: NonNullable<SourceStatus["filtered"]> = {};
+  const { region, roles } = filters;
+  if (region) {
+    const inside = jobs.filter((job) => inRegion(job, region));
+    if (inside.length < jobs.length) filtered.region = jobs.length - inside.length;
+    jobs = inside;
+  }
+  if (roles && plugin.kind === "aggregator") {
+    const onRole = jobs.filter((job) => matchesRole(job.title, roles));
+    if (onRole.length < jobs.length) filtered.role = jobs.length - onRole.length;
+    jobs = onRole;
+  }
+  if (Object.keys(filtered).length > 0) status.filtered = filtered;
   status.jobs = jobs.length;
   if (status.errors.length > 0) status.state = pages.length > 0 ? "partial" : "error";
   if (notes.length > 0) status.note = notes.join("; ");
@@ -498,13 +533,22 @@ export async function runSources(
   }
   const cache = options.cache && { ...options.cache, store: guardedStore(options.cache.store) };
   if (cache && cache.mode !== "cached") await pruneExpired(cache);
+  const filters: JobFilters = { region: options.region, roles: options.roles === false ? undefined : (options.roles ?? ROLE_PRESETS) };
   const results = await Promise.all(
     plugins.map((plugin) =>
-      runSource(plugin, config[plugin.id] ?? {}, limited, maxPages, pageCacheFor(plugin, cache)),
+      runSource(plugin, config[plugin.id] ?? {}, limited, maxPages, pageCacheFor(plugin, cache), filters),
     ),
   );
-  return {
-    sources: results.map(({ status }) => status),
-    jobs: results.flatMap(({ jobs }) => jobs),
-  };
+  const sources = results.map(({ status }) => status);
+  const jobs = results.flatMap(({ jobs }) => jobs);
+  if (options.dedupe === false) return { sources, jobs };
+  const unique = dedupeJobs(jobs, Object.fromEntries(plugins.map(({ id, kind }) => [id, kind])));
+  const kept = new Set(unique);
+  for (const status of sources) {
+    const removed = jobs.filter((job) => job.source === status.source && !kept.has(job)).length;
+    if (removed === 0) continue;
+    status.jobs -= removed;
+    status.filtered = { ...status.filtered, duplicates: removed };
+  }
+  return { sources, jobs: unique };
 }
