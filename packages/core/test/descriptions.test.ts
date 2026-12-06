@@ -155,6 +155,25 @@ describe("loadDescriptionWith a description request", () => {
     expect(server.requests).toHaveLength(1);
   });
 
+  it("removes cached full texts older than their window at the start of the next run", async () => {
+    const server = fakeServer(() => ok({ text: "Cached text" }));
+    const clock = fakeClock();
+    const store = memoryCacheStore();
+    const cache: CacheOptions = { store, now: clock.now };
+    const offline = { plugins: [detailPlugin], transport: server.transport, cache: { ...cache, mode: "cached" as const } };
+
+    await loadDescriptionWith(job("7"), { plugins: [detailPlugin], transport: server.transport, cache });
+    clock.set(20 * DAY);
+    await runSources([detailPlugin], {}, server.transport, { cache });
+    const young = await loadDescriptionWith(job("7"), offline);
+    clock.set(31 * DAY);
+    await runSources([detailPlugin], {}, server.transport, { cache });
+    const old = await loadDescriptionWith(job("7"), offline).catch((e: unknown) => e);
+
+    expect(young).toBe("Cached text");
+    expect(old).toMatchObject({ code: "NOT_CACHED" });
+  });
+
   it("reloads within 30 days in mode force", async () => {
     const server = fakeServer(() => ok({ text: "Text" }));
     const store = memoryCacheStore();
@@ -313,3 +332,97 @@ describe("loadDescriptionWith a source whose listing holds the full text", () =>
     expect(server.requests).toHaveLength(0);
   });
 });
+
+describe("loadDescriptionWith after the source confirmed the listing", () => {
+  const listing = { jobs: [{ id: "7", text: "Listed text of 7" }] };
+  const withEtag = (body: unknown): TransportResponse => ({ ...ok(body), headers: { etag: '"v1"' } });
+  const notModified: TransportResponse = { status: 304, text: "", headers: {}, bytes: 0 };
+  /** A board that answers 200 with an ETag, and 304 to a request that sends it back. */
+  const board = (body: () => unknown = () => listing) =>
+    fakeServer((request) => (request.validators?.etag === '"v1"' ? notModified : withEtag(body())));
+  const alpha = { listing: { companies: [{ slug: "alpha" }] } };
+  const seven = { ...job("7"), id: "listing:7", source: "listing" };
+
+  it("keeps the texts fresh on a 304, so they are never loaded again by a board that does not change", async () => {
+    const server = board();
+    const clock = fakeClock();
+    const cache: CacheOptions = { store: memoryCacheStore(), now: clock.now };
+    const options = { plugins: [listingPlugin], transport: server.transport, cache };
+
+    await runSources([listingPlugin], alpha, server.transport, { cache });
+    clock.set(20 * DAY);
+    await runSources([listingPlugin], alpha, server.transport, { cache });
+    clock.set(40 * DAY);
+    await runSources([listingPlugin], alpha, server.transport, { cache });
+    const text = await loadDescriptionWith(seven, options);
+
+    expect(text).toBe("Listed text of 7");
+    expect(server.requests.map((request) => request.validators?.etag)).toEqual([undefined, '"v1"', '"v1"']);
+  });
+
+  it("asks the source whether the listing changed once the text is older than 30 days, instead of downloading it", async () => {
+    const server = board();
+    const clock = fakeClock();
+    const cache: CacheOptions = { store: memoryCacheStore(), now: clock.now };
+    const options = { plugins: [listingPlugin], transport: server.transport, cache };
+
+    await runSources([listingPlugin], alpha, server.transport, { cache });
+    clock.set(40 * DAY);
+    const confirmed = await loadDescriptionWith(seven, options);
+    const again = await loadDescriptionWith(seven, options);
+
+    expect([confirmed, again]).toEqual(["Listed text of 7", "Listed text of 7"]);
+    expect(server.requests.map((request) => request.validators?.etag)).toEqual([undefined, '"v1"']);
+  });
+
+  it("asks the source whether the listing changed in mode force, instead of downloading it", async () => {
+    const server = board();
+    const store = memoryCacheStore();
+
+    await runSources([listingPlugin], alpha, server.transport, { cache: { store, now: () => 0 } });
+    const text = await loadDescriptionWith(seven, {
+      plugins: [listingPlugin],
+      transport: server.transport,
+      cache: { store, now: () => 1, mode: "force" },
+    });
+
+    expect(text).toBe("Listed text of 7");
+    expect(server.requests.map((request) => request.validators?.etag)).toEqual([undefined, '"v1"']);
+  });
+
+  it("takes the new text from the listing when the source answers with a changed one after 30 days", async () => {
+    let current = "Listed text of 7";
+    const server = fakeServer((request) =>
+      request.validators?.etag === '"v1"' && current === "Listed text of 7" ? notModified : withEtag({ jobs: [{ id: "7", text: current }] }),
+    );
+    const clock = fakeClock();
+    const cache: CacheOptions = { store: memoryCacheStore(), now: clock.now };
+
+    await runSources([listingPlugin], alpha, server.transport, { cache });
+    current = "Rewritten text of 7";
+    clock.set(40 * DAY);
+    const text = await loadDescriptionWith(seven, { plugins: [listingPlugin], transport: server.transport, cache });
+
+    expect(text).toBe("Rewritten text of 7");
+  });
+
+  it("reports the source's error instead of an expired text when the source cannot be reached", async () => {
+    let up = true;
+    const server = fakeServer((request) => {
+      if (!up) return { status: 503, text: "", headers: {}, bytes: 0 };
+      return request.validators ? notModified : withEtag(listing);
+    });
+    const clock = fakeClock();
+    const cache: CacheOptions = { store: memoryCacheStore(), now: clock.now };
+
+    await runSources([listingPlugin], alpha, server.transport, { cache });
+    up = false;
+    clock.set(40 * DAY);
+    const error = await loadDescriptionWith(seven, { plugins: [listingPlugin], transport: server.transport, cache }).catch(
+      (e: unknown) => e,
+    );
+
+    expect(error).toMatchObject({ code: "NETWORK" });
+  });
+});
+

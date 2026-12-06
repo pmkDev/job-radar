@@ -121,6 +121,17 @@ describe("runSources", () => {
     expect(result.sources[0]).toMatchObject({ state: "ok", requests: 3, note: "Stopped after 3 pages for alpha" });
   });
 
+  it.each([0, -1, 2.5, Number.NaN, Number.POSITIVE_INFINITY])("rejects maxPages %s with a clear error", async (maxPages) => {
+    const { transport, requests } = fakeTransport({});
+
+    const error = await runSources([examplePlugin()], { example: { companies: [{ slug: "alpha" }] } }, transport, {
+      maxPages,
+    }).catch((e: unknown) => e);
+
+    expect(error).toMatchObject({ code: "INVALID_OPTION", message: expect.stringContaining("maxPages") });
+    expect(requests).toHaveLength(0);
+  });
+
   it("tries the fallback URL when the first one answers 404", async () => {
     const plugin = examplePlugin({
       requests: () => [

@@ -2,9 +2,11 @@ import {
   cacheKey,
   DEFAULT_FRESHNESS_MS,
   descriptionKey,
+  parseDescriptionEntry,
   serializeDescription,
   guardedStore,
   parseEntry,
+  pruneExpired,
   serializeEntry,
   storedRequest,
   type CacheEntry,
@@ -106,8 +108,12 @@ export interface PageCache {
 export interface LoadOptions {
   maxPages: number;
   cache?: PageCache | undefined;
-  /** Loads every page from the source, so that its body is available, and still stores it. */
-  needBody?: boolean;
+  /**
+   * `window`: asks the source even within the freshness window, with the stored validators, so that
+   * a page can come back as `unchanged`. `entries`: loads every page from the source without
+   * validators, so that its body is available, and still stores it.
+   */
+  ignore?: "window" | "entries";
 }
 
 function asJobRadarError(error: unknown): JobRadarError {
@@ -232,6 +238,19 @@ async function keepDescriptions(plugin: SourcePlugin, body: unknown, jobs: reado
   }
 }
 
+/**
+ * After the source confirmed a listing, restarts the clock of the full texts that came with it, so
+ * that a board that does not change never has its texts loaded again.
+ */
+async function confirmDescriptions(plugin: SourcePlugin, jobs: readonly JobSummary[], cache: PageCache, now: number) {
+  if (plugin.descriptionRequest || !plugin.parseDescription) return;
+  for (const job of jobs) {
+    const key = descriptionKey(job);
+    const entry = parseDescriptionEntry(await cache.store.get(key));
+    if (entry && entry.changeStamp === job.changeStamp) await cache.store.set(key, serializeDescription({ ...entry, fetchedAt: now }));
+  }
+}
+
 /** A page served from a cache entry. The follow-up request gets the current request's headers back. */
 function fromEntry(entry: CacheEntry, request: SourceRequest, page: number, origin: PageOrigin): LoadedPage {
   const next = entry.next && (request.headers ? { ...entry.next, headers: request.headers } : entry.next);
@@ -245,17 +264,17 @@ async function loadPage(
   page: number,
   transport: Transport,
   cache: PageCache | undefined,
-  needBody: boolean,
+  ignore: LoadOptions["ignore"],
 ): Promise<LoadedPage> {
   const key = cacheKey(plugin, request);
   const stored = cache ? await cache.store.get(key) : undefined;
-  const entry = stored === undefined || needBody ? undefined : parseEntry(stored);
+  const entry = stored === undefined || ignore === "entries" ? undefined : parseEntry(stored);
   const now = cache?.now() ?? Date.now();
   if (cache?.mode === "cached") {
     if (entry) return fromEntry(entry, request, page, "cache");
     throw new JobRadarError("NOT_CACHED", `${plugin.label}: no cached response for ${request.label ?? request.url}`);
   }
-  if (entry && cache?.mode === "stale" && now - entry.fetchedAt < cache.freshnessMs) {
+  if (entry && cache?.mode === "stale" && ignore !== "window" && now - entry.fetchedAt < cache.freshnessMs) {
     return fromEntry(entry, request, page, "cache");
   }
 
@@ -268,6 +287,7 @@ async function loadPage(
     if (response.status === 304 && entry) {
       const confirmed = { ...entry, fetchedAt: now };
       await cache?.store.set(key, serializeEntry(confirmed));
+      if (cache) await confirmDescriptions(plugin, entry.jobs, cache, now);
       return { ...fromEntry(confirmed, request, page, "unchanged"), bytes: response.bytes };
     }
     const body = decode(plugin, request, response.text);
@@ -302,27 +322,31 @@ async function loadPage(
 
 /**
  * Loads the pages of one request chain, at most `maxPages`. Once a page falls back to its cached
- * state, the rest of the chain comes from the cache too, without asking the source again.
+ * state, the rest of the chain comes from the cache too, without asking the source again. A page
+ * the cache does not have ends the chain with `NOT_CACHED`, after the pages before it were yielded.
  */
 export async function* loadPages(
   plugin: SourcePlugin,
   first: SourceRequest,
   transport: Transport,
-  { maxPages, cache, needBody = false }: LoadOptions,
+  { maxPages, cache, ignore }: LoadOptions,
 ): AsyncGenerator<LoadedPage> {
   let request: SourceRequest | undefined = first;
-  let fallenBack = false;
+  let fallenBack: JobRadarError | undefined;
   for (let page = 1; request && page <= maxPages; page++) {
     let loaded: LoadedPage;
     if (fallenBack && cache) {
       try {
-        loaded = { ...(await loadPage(plugin, request, page, transport, { ...cache, mode: "cached" }, false)), origin: "old" };
+        loaded = { ...(await loadPage(plugin, request, page, transport, { ...cache, mode: "cached" }, undefined)), origin: "old" };
       } catch {
-        return;
+        throw new JobRadarError(
+          "NOT_CACHED",
+          `${plugin.label}: page ${page} of ${first.label ?? first.url} is not cached, so the list ends after page ${page - 1} (${fallenBack.message})`,
+        );
       }
     } else {
-      loaded = await loadPage(plugin, request, page, transport, cache, needBody);
-      fallenBack = loaded.origin === "old";
+      loaded = await loadPage(plugin, request, page, transport, cache, ignore);
+      fallenBack = loaded.origin === "old" ? loaded.error : undefined;
     }
     yield loaded;
     request = loaded.next;
@@ -469,7 +493,11 @@ export async function runSources(
   const { concurrency = DEFAULT_CONCURRENCY } = options;
   const limited = limitConcurrency(transport, Number.isInteger(concurrency) && concurrency > 0 ? concurrency : 1);
   const maxPages = options.maxPages ?? DEFAULT_MAX_PAGES;
+  if (!Number.isInteger(maxPages) || maxPages < 1) {
+    throw new JobRadarError("INVALID_OPTION", `maxPages must be a whole number of at least 1, got ${String(maxPages)}`);
+  }
   const cache = options.cache && { ...options.cache, store: guardedStore(options.cache.store) };
+  if (cache && cache.mode !== "cached") await pruneExpired(cache);
   const results = await Promise.all(
     plugins.map((plugin) =>
       runSource(plugin, config[plugin.id] ?? {}, limited, maxPages, pageCacheFor(plugin, cache)),

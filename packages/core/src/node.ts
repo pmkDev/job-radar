@@ -3,8 +3,9 @@
  * here, so that the main entry stays usable in browsers and never imports this file.
  */
 import { createHash } from "node:crypto";
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
+import { isAbsolute, join, resolve } from "node:path";
 import type { CacheStore } from "./cache.js";
 import { fetchTransport, type FetchTransportOptions, type Transport } from "./transport.js";
 
@@ -16,6 +17,8 @@ export function nodeTransport(options: Omit<FetchTransportOptions, "revalidation
 function isMissingFile(error: unknown): boolean {
   return error instanceof Error && "code" in error && error.code === "ENOENT";
 }
+
+const ENTRY_FILE = /^[0-9a-f]{64}\.json$/;
 
 /**
  * A cache store with one file per key in `directory`, which it creates when needed. File names are
@@ -44,5 +47,48 @@ export function fileCacheStore(directory: string): CacheStore {
         throw error;
       }
     },
+    /** Only looks at files named like its own entries; anything else in the directory stays. */
+    async prune(isExpired) {
+      let names: string[];
+      try {
+        names = await readdir(directory);
+      } catch (error) {
+        if (isMissingFile(error)) return;
+        throw error;
+      }
+      for (const name of names.filter((candidate) => ENTRY_FILE.test(candidate))) {
+        const file = join(directory, name);
+        try {
+          if (isExpired(await readFile(file, "utf8"))) await rm(file, { force: true });
+        } catch (error) {
+          if (!isMissingFile(error)) throw error;
+        }
+      }
+    },
   };
+}
+
+export interface CacheDirectoryOptions {
+  /** Defaults to `process.env`. */
+  env?: Readonly<Record<string, string | undefined>>;
+  /** Defaults to `process.platform`. */
+  platform?: NodeJS.Platform;
+  /** The user's home directory; defaults to the one of the current user. */
+  home?: string;
+}
+
+/**
+ * Where the cache lives by default, the same whatever the working directory is. `JOB_RADAR_CACHE_DIR`
+ * overrides it. Otherwise by the conventions of the platform: `$XDG_CACHE_HOME/job-radar` or
+ * `~/.cache/job-radar` on Linux and other Unix systems, `~/Library/Caches/job-radar` on macOS and
+ * `%LOCALAPPDATA%\job-radar\cache` on Windows.
+ */
+export function defaultCacheDirectory({ env = process.env, platform = process.platform, home = homedir() }: CacheDirectoryOptions = {}): string {
+  const override = env["JOB_RADAR_CACHE_DIR"];
+  if (override) return resolve(override);
+  if (platform === "win32") return join(env["LOCALAPPDATA"] || join(home, "AppData", "Local"), "job-radar", "cache");
+  if (platform === "darwin") return join(home, "Library", "Caches", "job-radar");
+  // The XDG specification says a relative XDG_CACHE_HOME is invalid and to be ignored.
+  const xdg = env["XDG_CACHE_HOME"];
+  return join(xdg && isAbsolute(xdg) ? xdg : join(home, ".cache"), "job-radar");
 }

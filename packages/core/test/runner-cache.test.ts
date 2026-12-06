@@ -180,6 +180,34 @@ describe("runSources with a cache", () => {
     expect(result.sources[0]?.errors).toHaveLength(1);
   });
 
+  it("reports a chain that ends early because a later page is not cached", async () => {
+    const down: TransportResponse = { status: 503, text: "", headers: {}, bytes: 0 };
+    let up = true;
+    const server = fakeServer(() => (up ? ok({ titles: ["p1"], more: true }) : down));
+    const clock = fakeClock();
+    const cache: CacheOptions = { store: memoryCacheStore(), now: clock.now };
+
+    await runSources([examplePlugin()], config, server.transport, { cache, maxPages: 1 });
+    up = false;
+    clock.set(7 * HOUR);
+    const result = await runSources([examplePlugin()], config, server.transport, { cache });
+
+    expect(titlesOf(result.jobs)).toEqual(["p1"]);
+    expect(result.sources[0]).toMatchObject({
+      state: "partial",
+      jobs: 1,
+      requests: 1,
+      pages: { old: 1 },
+      errors: [
+        {
+          target: "alpha",
+          code: "NOT_CACHED",
+          message: "Example: page 2 of alpha is not cached, so the list ends after page 1 (Example answered with HTTP 503)",
+        },
+      ],
+    });
+  });
+
   it("revalidates within the window in mode force", async () => {
     const server = fakeServer((_request, call) => (call === 1 ? ok({ titles: ["a1"] }, { etag: '"v1"' }) : notModified));
     const clock = fakeClock();
@@ -353,3 +381,77 @@ describe("runSources with a cache", () => {
     ]);
   });
 });
+
+describe("runSources and expired cache entries", () => {
+  const DAY = 24 * HOUR;
+  const plugins = [examplePlugin()];
+  const slugs = (...names: string[]) => ({ example: { companies: names.map((slug) => ({ slug })) } });
+  const server = () => fakeServer(() => ok({ titles: ["t"] }));
+
+  it("removes listing entries older than 30 days at the start of a run and keeps younger ones", async () => {
+    const { transport } = server();
+    const clock = fakeClock();
+    const store = memoryCacheStore();
+    const cache = (mode?: CacheOptions["mode"]): CacheOptions => ({ store, now: clock.now, ...(mode ? { mode } : {}) });
+
+    await runSources(plugins, config, transport, { cache: cache() });
+    clock.set(20 * DAY);
+    await runSources(plugins, slugs("beta"), transport, { cache: cache() });
+    clock.set(35 * DAY);
+    await runSources(plugins, slugs("gamma"), transport, { cache: cache() });
+    const offline = await runSources(plugins, slugs("alpha", "beta", "gamma"), transport, { cache: cache("cached") });
+
+    expect(offline.sources[0]?.errors).toEqual([expect.objectContaining({ target: "alpha", code: "NOT_CACHED" })]);
+    expect(offline.sources[0]).toMatchObject({ jobs: 1, pages: { cache: 2 } });
+  });
+
+  it("takes the retention from the cache options", async () => {
+    const { transport } = server();
+    const clock = fakeClock();
+    const store = memoryCacheStore();
+
+    await runSources(plugins, config, transport, { cache: { store, now: clock.now, retentionMs: DAY } });
+    clock.set(2 * DAY);
+    await runSources(plugins, slugs("beta"), transport, { cache: { store, now: clock.now, retentionMs: DAY } });
+    const offline = await runSources(plugins, config, transport, { cache: { store, now: clock.now, mode: "cached" } });
+
+    expect(offline.sources[0]).toMatchObject({ state: "error", errors: [{ code: "NOT_CACHED" }] });
+  });
+
+  it("removes entries it cannot read", async () => {
+    const { transport } = server();
+    const clock = fakeClock();
+    const store = memoryCacheStore();
+    await store.set("junk", "not json");
+
+    await runSources(plugins, config, transport, { cache: { store, now: clock.now } });
+    clock.set(31 * DAY);
+    await runSources(plugins, {}, transport, { cache: { store, now: clock.now } });
+
+    expect(await store.get("junk")).toBeUndefined();
+  });
+
+  it("keeps everything in mode cached, which only reads", async () => {
+    const { transport } = server();
+    const clock = fakeClock();
+    const store = memoryCacheStore();
+
+    await runSources(plugins, config, transport, { cache: { store, now: clock.now } });
+    clock.set(90 * DAY);
+    await runSources(plugins, {}, transport, { cache: { store, now: clock.now, mode: "cached" } });
+    const offline = await runSources(plugins, config, transport, { cache: { store, now: clock.now, mode: "cached" } });
+
+    expect(offline.sources[0]).toMatchObject({ state: "ok", jobs: 1 });
+  });
+
+  it("carries on when the store cannot prune", async () => {
+    const { transport } = server();
+    const inner = memoryCacheStore();
+    const store: CacheStore = { ...inner, prune: async () => { throw new Error("disk gone"); } };
+
+    const result = await runSources(plugins, config, transport, { cache: { store } });
+
+    expect(result.sources[0]).toMatchObject({ state: "ok", jobs: 1 });
+  });
+});
+

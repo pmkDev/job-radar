@@ -56,6 +56,23 @@ describe("file cache store", () => {
     expect(await readdir(cacheDirectory)).toEqual([expect.stringMatching(/^[0-9a-f]{64}\.json$/)]);
   });
 
+  it("removes expired entries and leaves files that are not its own alone", async () => {
+    const { transport } = servingBoard();
+    const beta: SourcePlugin = { ...plugin, requests: () => [{ url: "https://example.test/beta", label: "beta" }] };
+    const day = 24 * 3_600_000;
+    await writeFile(join(directory, "notes.txt"), "mine");
+    await writeFile(join(directory, `${"0".repeat(64)}.json.bak`), "mine too");
+
+    await runSources([plugin], {}, transport, { cache: { store: fileCacheStore(directory), now: () => 0 } });
+    const [alphaFile] = (await readdir(directory)).filter((name) => /^[0-9a-f]{64}\.json$/.test(name));
+    await runSources([beta], {}, transport, { cache: { store: fileCacheStore(directory), now: () => 31 * day } });
+    const names = await readdir(directory);
+
+    expect(names).not.toContain(alphaFile);
+    expect(names.filter((name) => /^[0-9a-f]{64}\.json$/.test(name))).toHaveLength(1);
+    expect(names).toEqual(expect.arrayContaining(["notes.txt", `${"0".repeat(64)}.json.bak`]));
+  });
+
   it("does not fail a run when the cache directory cannot be created", async () => {
     const blocked = join(directory, "a-file");
     await writeFile(blocked, "not a directory");
