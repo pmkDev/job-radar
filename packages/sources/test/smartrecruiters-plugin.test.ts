@@ -85,7 +85,7 @@ describe("SmartRecruiters plugin: parse", () => {
         title: "Example Analyst",
         department: "Finance",
         locations: ["Example City, Switzerland"],
-        workModel: "on-site",
+        workModel: "unknown",
         remote: false,
         postedOn: "2026-09-01",
         url: "https://jobs.smartrecruiters.com/ExampleCo/700000000000003",
@@ -99,10 +99,23 @@ describe("SmartRecruiters plugin: parse", () => {
     expect(job).toMatchObject({ company: "Example Company", board: "ExampleCo" });
   });
 
-  it("leaves the work model unknown when the location does not say", () => {
-    const entry = { ...smartrecruitersList().content[0], location: { city: "Example City", country: "de" } };
-    const [job] = smartrecruitersPlugin.parse({ content: [entry] }, { company }).jobs;
-    expect(job).toMatchObject({ workModel: "unknown", remote: false, locations: ["Example City, de"] });
+  it("leaves the work model unknown when the flags say nothing, also when both are false", () => {
+    const [job] = smartrecruitersPlugin.parse(smartrecruitersList(), { company }).jobs.slice(2);
+    expect(job).toMatchObject({ workModel: "unknown", remote: false });
+  });
+
+  it("builds the location from city and country name when fullLocation is missing or empty", () => {
+    const base = smartrecruitersList().content[0];
+    const jobs = [{ city: "Example City", country: "ch" }, { city: "Example City", country: "ch", fullLocation: "" }].map(
+      (location) => smartrecruitersPlugin.parse({ content: [{ ...base, location }] }, { company }).jobs[0],
+    );
+    expect(jobs.map((job) => job?.locations)).toEqual([["Example City, Switzerland"], ["Example City, Switzerland"]]);
+  });
+
+  it("does not turn an entity-shaped word of the text into a built-in property", () => {
+    const [job] = smartrecruitersPlugin.parse(smartrecruitersList(), { company }).jobs;
+    const posting = { ...smartrecruitersPosting(), jobAd: { sections: { a: { title: "A", text: "<p>x &constructor; y</p>" } } } };
+    expect(job && smartrecruitersPlugin.parseDescription?.(posting, job)).toBe("A\n\nx &constructor; y");
   });
 
   it("leaves out the postings it cannot read, counts them and keeps the rest of the page", () => {
@@ -152,12 +165,19 @@ describe("SmartRecruiters plugin: pagination", () => {
   });
 
   it("stops at the last page", () => {
-    expect(smartrecruitersPlugin.next?.(page(200, 30, 230), first, 3)).toBeUndefined();
+    const third = { ...first, url: "https://api.smartrecruiters.com/v1/companies/ExampleCo/postings?limit=100&offset=200&country=de" };
+    expect(smartrecruitersPlugin.next?.(page(200, 30, 230), third, 3)).toBeUndefined();
     expect(smartrecruitersPlugin.next?.(page(0, 3, 3), first, 1)).toBeUndefined();
   });
 
   it("stops when a page is empty although the total says more", () => {
     expect(smartrecruitersPlugin.next?.(page(100, 0, 230), first, 2)).toBeUndefined();
+  });
+
+  it("takes the offset from its own request when the page leaves it out", () => {
+    const second = { ...first, url: "https://api.smartrecruiters.com/v1/companies/ExampleCo/postings?limit=100&offset=100&country=de" };
+    const { offset: _offset, ...withoutOffset } = page(100, 100, 250);
+    expect(smartrecruitersPlugin.next?.(withoutOffset, second, 2)?.url).toContain("offset=200&country=de");
   });
 
   it("rejects a page without a content list with UNEXPECTED_RESPONSE", () => {
@@ -210,6 +230,8 @@ describe("SmartRecruiters plugin: posting URLs", () => {
 
   it.each([
     ["a board URL without a posting", "https://jobs.smartrecruiters.com/ExampleCo"],
+    ["a path with more segments", "https://jobs.smartrecruiters.com/oneclick-ui/company/ExampleCo/publication/700000000000001"],
+    ["a page that is no posting", "https://jobs.smartrecruiters.com/ExampleCo/about"],
     ["another host", "https://careers.example.org/ExampleCo/700000000000001"],
     ["a malformed escape", "https://jobs.smartrecruiters.com/%E0%A4%A/700000000000001"],
   ])("rejects %s with UNSUPPORTED_URL", async (_label, url) => {

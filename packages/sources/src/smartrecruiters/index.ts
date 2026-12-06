@@ -16,6 +16,8 @@ const PAGE_SIZE = 100;
 /** Big boards list thousands of jobs worldwide, so a board is read per country; these are the defaults. */
 const COUNTRIES: readonly string[] = ["de", "at", "ch"];
 
+const COUNTRY_NAMES = new Intl.DisplayNames(["en"], { type: "region", fallback: "code" });
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -35,7 +37,7 @@ function label(record: Record<string, unknown>, field: string): string | undefin
   return isRecord(value) ? optionalString(value, "label") : undefined;
 }
 
-/** The company id is case-sensitive, so it is passed on exactly as configured. */
+/** The company id is passed on exactly as configured. */
 function listUrl(slug: string, country: string, offset: number): string {
   return `${API}${encodeURIComponent(slug)}/postings?limit=${PAGE_SIZE}&offset=${offset}&country=${country}`;
 }
@@ -49,16 +51,17 @@ function postingFromUrl(url: URL): PostingRef | undefined {
   } catch {
     return undefined; // malformed percent-encoding: not a posting URL we understand
   }
-  const [slug, last] = segments;
+  const [slug, last, ...rest] = segments;
   const nativeId = last?.split("-")[0];
-  if (!slug || !nativeId) return undefined;
+  if (!slug || !nativeId || rest.length > 0 || !/^\d+$/.test(nativeId)) return undefined;
   return { company: { slug }, nativeId };
 }
 
 /** "Berlin, Germany" from the parts of a location; the source's `fullLocation` repeats empty parts. */
 function place(location: Record<string, unknown>): string | undefined {
-  const full = optionalString(location, "fullLocation");
-  const text = full ?? [optionalString(location, "city"), optionalString(location, "country")].filter(Boolean).join(", ");
+  const country = optionalString(location, "country");
+  const countryName = country ? (COUNTRY_NAMES.of(country.toUpperCase()) ?? country) : undefined;
+  const text = optionalString(location, "fullLocation")?.trim() || [optionalString(location, "city"), countryName].filter(Boolean).join(", ");
   return text
     .split(",")
     .map((part) => part.trim())
@@ -69,7 +72,8 @@ function place(location: Record<string, unknown>): string | undefined {
 function workModel(location: Record<string, unknown>): string | undefined {
   if (location["remote"] === true) return "remote";
   if (location["hybrid"] === true) return "hybrid";
-  return location["remote"] === false && location["hybrid"] === false ? "on-site" : undefined;
+  // `remote: false, hybrid: false` is also sent where the flags were never set, so it says nothing.
+  return undefined;
 }
 
 /** The job in `record`, or undefined when it lacks its id or title. */
@@ -97,7 +101,7 @@ function toJob(record: Record<string, unknown>, context: ParseContext): JobSumma
   });
 }
 
-const ENTITIES: Readonly<Record<string, string>> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+const ENTITIES: ReadonlyMap<string, string> = new Map(Object.entries({ amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " }));
 
 function decodeEntities(text: string): string {
   return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, name: string) => {
@@ -106,7 +110,7 @@ function decodeEntities(text: string): string {
       const surrogate = code >= 0xd800 && code <= 0xdfff;
       return Number.isInteger(code) && code > 0 && code <= 0x10ffff && !surrogate ? String.fromCodePoint(code) : match;
     }
-    return ENTITIES[name.toLowerCase()] ?? match;
+    return ENTITIES.get(name.toLowerCase()) ?? match;
   });
 }
 
@@ -128,8 +132,9 @@ function htmlToText(html: string): string {
 /**
  * SmartRecruiters' public Posting API: one request chain per company and country lists its postings
  * (100 per page, paged by offset); a posting's text is not in the list and comes from its detail
- * request. The company id is case-sensitive. Without a country in the configuration the plugin asks
- * for Germany, Austria and Switzerland.
+ * request. The plugin asks for Germany, Austria and Switzerland; the countries are fixed. The listing
+ * has no change date, so a job carries no change stamp and its cached text is reloaded only after
+ * the 30 days of the description cache.
  */
 export const smartrecruitersPlugin: SourcePlugin = {
   id: SOURCE,
@@ -166,7 +171,8 @@ export const smartrecruitersPlugin: SourcePlugin = {
 
   next(body, request): SourceRequest | undefined {
     if (!isRecord(body) || !Array.isArray(body["content"])) throw unexpected('no "content" list');
-    const offset = typeof body["offset"] === "number" ? body["offset"] : 0;
+    const requested = Number(new URL(request.url).searchParams.get("offset"));
+    const offset = Number.isInteger(requested) && requested >= 0 ? requested : 0;
     const total = body["totalFound"];
     const reached = offset + body["content"].length;
     if (body["content"].length === 0 || typeof total !== "number" || reached >= total) return undefined;
