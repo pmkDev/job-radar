@@ -98,6 +98,24 @@ describe("Greenhouse plugin: parse", () => {
     expect(job).toMatchObject({ workModel: "on-site", remote: false });
   });
 
+  it("reads the next metadata entry when the first has no value, and keeps cents and every pay band", () => {
+    const entry = {
+      ...greenhouseBoard().jobs[2],
+      first_published: null,
+      metadata: [
+        { name: "Workplace Type", value: "" },
+        { name: "Location Type", value: ["Remote"] },
+      ],
+      pay_input_ranges: [
+        { min_cents: 4550, max_cents: 6075, currency_type: "USD" },
+        { min_cents: 5000000, max_cents: 7000000, currency_type: "GBP" },
+      ],
+    };
+    const [job] = greenhousePlugin.parse({ jobs: [entry] }, { company }).jobs;
+    expect(job).toMatchObject({ workModel: "remote", compensation: "45.5 – 60.75 USD; 50,000 – 70,000 GBP" });
+    expect(job).not.toHaveProperty("postedOn");
+  });
+
   it("leaves out the jobs it cannot read, counts them and keeps the rest of the board", () => {
     const board = greenhouseBoard();
     const { title: _dropped, ...withoutTitle } = board.jobs[0];
@@ -165,6 +183,7 @@ describe("Greenhouse plugin: posting URLs", () => {
   it.each([
     ["a board URL without a job", "https://job-boards.greenhouse.io/exampleco"],
     ["an embed URL without a token", "https://boards.greenhouse.io/embed/job_app?for=exampleco"],
+    ["an EU host the plugin does not serve", "https://job-boards.eu.greenhouse.io/exampleco/jobs/1000000001"],
     ["a malformed escape", "https://boards.greenhouse.io/%E0%A4%A/jobs/1"],
   ])("rejects %s with UNSUPPORTED_URL", async (_label, url) => {
     expect(await resolvePosting(url, { transport }).catch((e: unknown) => e)).toMatchObject({ code: "UNSUPPORTED_URL" });

@@ -10,7 +10,7 @@ import {
 
 const SOURCE = "greenhouse";
 const API = "https://boards-api.greenhouse.io/v1/boards/";
-const POSTING_HOSTS = new Set(["boards.greenhouse.io", "job-boards.greenhouse.io", "job-boards.eu.greenhouse.io"]);
+const POSTING_HOSTS = new Set(["boards.greenhouse.io", "job-boards.greenhouse.io"]);
 const REMOTE_WORDS = /\bremote\b|anywhere|home ?office|home[- ]based|work from home|\bwfh\b/i;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -51,8 +51,8 @@ function metadataText(record: Record<string, unknown>, name: RegExp): string | u
   for (const entry of metadata) {
     if (!isRecord(entry) || !name.test(optionalString(entry, "name") ?? "")) continue;
     const value = entry["value"];
-    if (typeof value === "string") return value;
-    if (Array.isArray(value)) return value.filter((item) => typeof item === "string").join(", ");
+    const text = Array.isArray(value) ? value.filter((item) => typeof item === "string").join(", ") : value;
+    if (typeof text === "string" && text !== "") return text;
   }
   return undefined;
 }
@@ -70,19 +70,21 @@ function workModel(record: Record<string, unknown>, location: string): string {
 }
 
 function amount(cents: unknown): string | undefined {
-  return typeof cents === "number" ? Math.round(cents / 100).toLocaleString("en-US") : undefined;
+  return typeof cents === "number" ? (cents / 100).toLocaleString("en-US", { maximumFractionDigits: 2 }) : undefined;
 }
 
-/** The first pay band as "80,000 – 100,000 EUR". */
+/** The pay bands as "80,000 – 100,000 EUR", several bands separated by "; ". */
 function compensation(record: Record<string, unknown>): string | undefined {
   const ranges = record["pay_input_ranges"];
-  const band = Array.isArray(ranges) ? ranges[0] : undefined;
-  if (!isRecord(band)) return undefined;
-  const min = amount(band["min_cents"]);
-  const max = amount(band["max_cents"]);
-  const currency = optionalString(band, "currency_type");
-  if (!min || !max || !currency) return undefined;
-  return `${min} – ${max} ${currency}`;
+  if (!Array.isArray(ranges)) return undefined;
+  const bands = ranges.flatMap((band: unknown) => {
+    if (!isRecord(band)) return [];
+    const min = amount(band["min_cents"]);
+    const max = amount(band["max_cents"]);
+    const currency = optionalString(band, "currency_type");
+    return min && max && currency ? [`${min} – ${max} ${currency}`] : [];
+  });
+  return bands.length > 0 ? bands.join("; ") : undefined;
 }
 
 function nativeIdOf(record: Record<string, unknown>): string | undefined {
@@ -110,7 +112,7 @@ function toJob(record: Record<string, unknown>, context: ParseContext): JobSumma
     employmentType: metadataText(record, /employment type|time type|types? of hiring/i),
     locations: place.split(/\s*[;|]\s*/),
     workModel: workModel(record, place),
-    postedAt: optionalString(record, "first_published") ?? optionalString(record, "updated_at"),
+    postedAt: optionalString(record, "first_published"),
     compensation: compensation(record),
     board: slug,
     changeStamp: optionalString(record, "updated_at"),
