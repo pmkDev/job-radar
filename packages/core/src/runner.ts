@@ -271,7 +271,10 @@ async function confirmDescriptions(plugin: SourcePlugin, jobs: readonly JobSumma
 /** A page served from a cache entry. The follow-up request gets the current request's headers back. */
 function fromEntry(entry: CacheEntry, request: SourceRequest, page: number, origin: PageOrigin): LoadedPage {
   const next = entry.next && (request.headers ? { ...entry.next, headers: request.headers } : entry.next);
-  return { body: undefined, jobs: entry.jobs, dropped: entry.dropped, page, next, origin, fetchedAt: entry.fetchedAt, bytes: 0 };
+  // The key names a company by its slug, so the entry may come from a request with another display name.
+  const name = request.context?.company?.name;
+  const jobs = name === undefined ? entry.jobs : entry.jobs.map((job) => ({ ...job, company: name }));
+  return { body: undefined, jobs, dropped: entry.dropped, page, next, origin, fetchedAt: entry.fetchedAt, bytes: 0 };
 }
 
 /** Loads one page from the cache or the source, following the cache mode, and keeps the cache current. */

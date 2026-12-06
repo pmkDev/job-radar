@@ -126,7 +126,17 @@ export interface CacheEntry {
 
 const ENTRY_VERSION = 1;
 
-/** The cache key of a request: source, method, URL, body and parse context, never headers. */
+/** The parse context as the key sees it: a company by its slug only, so its display name does not split the cache. */
+function identityOf(context: SourceRequest["context"]): object {
+  if (!context?.company) return context ?? {};
+  return { ...context, company: { slug: context.company.slug } };
+}
+
+/**
+ * The cache key of a request: source, method, URL, body and parse context, never headers. The
+ * context names a company by its slug, not its display name, so a run that knows the name and a
+ * posting resolved from a URL that does not share their entries.
+ */
 export function cacheKey(plugin: SourcePlugin, request: SourceRequest): string {
   return JSON.stringify([
     ENTRY_VERSION,
@@ -134,7 +144,7 @@ export function cacheKey(plugin: SourcePlugin, request: SourceRequest): string {
     request.method ?? "GET",
     request.url,
     request.body ?? null,
-    request.context ?? {},
+    identityOf(request.context),
   ]);
 }
 
