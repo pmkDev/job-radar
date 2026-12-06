@@ -71,6 +71,8 @@ export const en = {
     link: "Link",
   },
   openPosting: "Open posting",
+  /** Shown in the date column of a job without a posting date. */
+  noDate: "no date",
   workModels: {
     remote: "Remote",
     hybrid: "Hybrid",
