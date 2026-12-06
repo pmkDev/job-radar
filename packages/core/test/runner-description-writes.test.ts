@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   jobSummary,
+  loadDescriptionWith,
   memoryCacheStore,
   runSources,
   type CacheStore,
@@ -105,5 +106,74 @@ describe("runSources writes description entries", () => {
     // The feed's "Keep 0" is the same posting as the board's, so only the board's copy is kept.
     expect(result.jobs.map((job) => job.id)).toEqual(["board:1", "feed:100", "feed:200"]);
     expect(descriptionWrites).toHaveLength(3);
+  });
+});
+
+describe("opening the text of a job whose entry a cached listing never wrote", () => {
+  // Filter A keeps "Keep 0"; filter B (a different role of the same feed) also keeps "Keep 7".
+  const bothTitles = (index: number) => (index === 0 ? "Keep 0" : index === 7 ? "Keep 7" : `Skip ${index}`);
+  const plugin = (keepOnly: string) => feedPlugin({ keep: (job) => job.title === keepOnly });
+
+  async function twoRuns(mode?: "cached") {
+    const { store, descriptionWrites } = recordingStore();
+    const requests: string[] = [];
+    const transport = async (request: { url: string }) => {
+      requests.push(request.url);
+      return feed(bothTitles);
+    };
+    const cache = { store, now: () => 0 };
+    const runA = await runSources([plugin("Keep 0")], {}, transport, { cache, roles: false });
+    const runB = await runSources([plugin("Keep 7")], {}, transport, { cache, roles: false });
+    const job = runB.jobs[0]!;
+    const open = () =>
+      loadDescriptionWith(job, { plugins: [plugin("Keep 7")], transport, cache: { ...cache, ...(mode ? { mode } : {}) } });
+    return { runA, runB, requests, descriptionWrites, open };
+  }
+
+  it("costs no request when the filter changes, one listing request on opening, none on opening again", async () => {
+    const { runA, runB, requests, open } = await twoRuns();
+
+    expect(runA.jobs.map((job) => job.id)).toEqual(["feed:0"]);
+    expect(runB.jobs.map((job) => job.id)).toEqual(["feed:7"]);
+    expect(requests).toHaveLength(1);
+
+    expect(await open()).toBe("Text 7");
+    expect(requests).toHaveLength(2);
+    expect(await open()).toBe("Text 7");
+    expect(requests).toHaveLength(2);
+  });
+
+  it("reports NOT_CACHED without a request in mode cached", async () => {
+    const { requests, open } = await twoRuns("cached");
+
+    const error = await open().catch((e: unknown) => e);
+
+    expect(error).toMatchObject({ code: "NOT_CACHED" });
+    expect(requests).toHaveLength(1);
+  });
+
+  it("does not rewrite existing entries", async () => {
+    const { descriptionWrites, open } = await twoRuns();
+    expect(descriptionWrites).toEqual(["feed:0"].map((id) => expect.stringContaining(id)));
+
+    await open();
+
+    // Only the opened job gets an entry; the one from run 1 stays as it was.
+    expect(descriptionWrites).toHaveLength(2);
+    expect(descriptionWrites[1]).toContain("feed:7");
+  });
+
+  it("reports the posting as gone when the reloaded listing no longer has it", async () => {
+    const { store } = recordingStore();
+    const cache = { store, now: () => 0 };
+    let gone = false;
+    const transport = async () => feed(gone ? () => "Skip" : bothTitles);
+    const runB = await runSources([plugin("Keep 7")], {}, transport, { cache, roles: false });
+    gone = true;
+    const missing = { ...runB.jobs[0]!, id: "feed:9999" };
+
+    const error = await loadDescriptionWith(missing, { plugins: [plugin("Keep 7")], transport, cache }).catch((e: unknown) => e);
+
+    expect(error).toMatchObject({ code: "POSTING_NOT_FOUND" });
   });
 });

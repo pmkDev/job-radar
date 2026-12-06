@@ -11,7 +11,7 @@ import {
 import { JobRadarError } from "./errors.js";
 import type { SourceConfig, SourcePlugin } from "./plugin.js";
 import type { JobSummary } from "./posting.js";
-import { callPlugin, DEFAULT_MAX_PAGES, keepDescriptions, loadBody, loadPages, pageCacheFor, requestsOf, type PageCache } from "./runner.js";
+import { callPlugin, DEFAULT_MAX_PAGES, keepDescriptions, listingConfig, loadBody, loadPages, pageCacheFor, requestsOf, type PageCache } from "./runner.js";
 import type { Transport } from "./transport.js";
 
 export interface DescriptionOptions {
@@ -64,26 +64,35 @@ function textIn(plugin: SourcePlugin, job: JobSummary, body: unknown): string {
  * With `revalidate`, the listing is only asked for with the stored validators, and the result is
  * undefined when the source confirmed the page that has the job: its text is then in the description cache.
  */
-function textFromListing(plugin: SourcePlugin, job: JobSummary, transport: Transport, pages: PageCache | undefined, revalidate: false): Promise<string>;
-function textFromListing(plugin: SourcePlugin, job: JobSummary, transport: Transport, pages: PageCache | undefined, revalidate: boolean): Promise<string | undefined>;
+function textFromListing(plugin: SourcePlugin, job: JobSummary, transport: Transport, pages: PageCache | undefined, sourceConfig: SourceConfig, revalidate: false): Promise<string>;
+function textFromListing(plugin: SourcePlugin, job: JobSummary, transport: Transport, pages: PageCache | undefined, sourceConfig: SourceConfig, revalidate: boolean): Promise<string | undefined>;
 async function textFromListing(
   plugin: SourcePlugin,
   job: JobSummary,
   transport: Transport,
   pages: PageCache | undefined,
+  sourceConfig: SourceConfig,
   revalidate: boolean,
 ): Promise<string | undefined> {
-  if (plugin.kind !== "board") {
-    throw new JobRadarError("NOT_CACHED", `${plugin.label} has the full text of ${job.id} only in the listing it came from`);
+  let config: SourceConfig;
+  if (plugin.kind === "board") {
+    if (!job.board) throw new JobRadarError("PLUGIN_ERROR", `Plugin ${plugin.id} left out the board of ${job.id}`);
+    config = { companies: [{ slug: job.board }] };
+  } else {
+    // An aggregator's text exists only in its listing. A run that took the listing from the cache
+    // wrote no entry for this job, so the listing is loaded once more, here, when its text is opened.
+    config = listingConfig(plugin, sourceConfig);
   }
-  if (!job.board) throw new JobRadarError("PLUGIN_ERROR", `Plugin ${plugin.id} left out the board of ${job.id}`);
-  const load = { maxPages: DEFAULT_MAX_PAGES, cache: pages, ignore: revalidate ? ("window" as const) : ("entries" as const) };
-  for (const first of callPlugin(plugin, () => requestsOf(plugin, { companies: [{ slug: job.board ?? "" }] }))) {
+  // The listing is walked as far as a run would walk it, not further.
+  const maxPages = config.settings?.maxPages ?? DEFAULT_MAX_PAGES;
+  const load = { maxPages, cache: pages, ignore: revalidate ? ("window" as const) : ("entries" as const) };
+  for (const first of callPlugin(plugin, () => requestsOf(plugin, config))) {
     for await (const page of loadPages(plugin, first, transport, load)) {
       const { body, jobs, origin, error } = page;
       if (origin === "old" && error) throw error;
       // The board was asked for by name, so the texts of its other jobs are likely to be asked for next.
-      if (pages && origin === "loaded") await keepDescriptions(plugin, [page], new Set(jobs.map((job) => job.id)), pages);
+      // An aggregator's listing is large and mostly unread, so only the requested job gets an entry.
+      if (pages && origin === "loaded" && plugin.kind === "board") await keepDescriptions(plugin, [page], new Set(jobs.map((job) => job.id)), pages);
       if (!jobs.some((candidate) => candidate.id === job.id)) continue;
       return body === undefined ? undefined : textIn(plugin, job, body);
     }
@@ -129,13 +138,13 @@ export async function describeJob(
   } else {
     // A text that is only expired, or forced, can be confirmed by asking whether the listing changed.
     const known = entry !== undefined && entry.changeStamp === job.changeStamp;
-    const listed = await textFromListing(plugin, job, transport, pages, known);
+    const listed = await textFromListing(plugin, job, transport, pages, config, known);
     if (listed !== undefined) {
       text = listed;
     } else {
       // The source confirmed the listing, which restarted the clock of the cached text.
       const kept = parseDescriptionEntry(await cache?.store.get(key));
-      text = kept && kept.changeStamp === job.changeStamp ? kept.text : await textFromListing(plugin, job, transport, pages, false);
+      text = kept && kept.changeStamp === job.changeStamp ? kept.text : await textFromListing(plugin, job, transport, pages, config, false);
     }
   }
   if (cache) {
