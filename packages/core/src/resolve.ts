@@ -2,7 +2,7 @@ import { JobRadarError } from "./errors.js";
 import { jobId } from "./job.js";
 import type { SourcePlugin } from "./plugin.js";
 import type { JobPosting } from "./posting.js";
-import { guardedStore, type CacheOptions } from "./cache.js";
+import { guardedStore, pruneExpired, type CacheOptions } from "./cache.js";
 import { describeJob, descriptionCacheFor } from "./descriptions.js";
 import { callPlugin, DEFAULT_MAX_PAGES, loadPages, pageCacheFor, requestsOf } from "./runner.js";
 import type { Transport } from "./transport.js";
@@ -35,6 +35,7 @@ export async function resolveWith(input: string, options: ResolveOptions): Promi
   const { plugin, ref } = match;
   const id = jobId(plugin.id, ref.nativeId);
   const guarded = options.cache && { ...options.cache, store: guardedStore(options.cache.store) };
+  if (guarded && guarded.mode !== "cached") await pruneExpired(guarded);
   const cache = pageCacheFor(plugin, guarded);
   const descriptions = descriptionCacheFor(guarded);
   // A posting can be newer than a listing still within its freshness window: before reporting it

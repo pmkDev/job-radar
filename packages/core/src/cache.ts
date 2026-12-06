@@ -33,9 +33,10 @@ export interface CacheOptions {
   /** How long a job's full text counts as fresh, in milliseconds; defaults to `DESCRIPTION_TTL_MS`. */
   descriptionTtlMs?: number;
   /**
-   * How long a listing entry is kept after the source last sent or confirmed it, in milliseconds;
-   * defaults to `DEFAULT_RETENTION_MS`. A run removes older entries and full texts older than
-   * `descriptionTtlMs` before it starts, except in mode `cached`, which only reads.
+   * How long an entry, a listing page or a full text, is kept after the source last sent or
+   * confirmed it, in milliseconds; defaults to `DEFAULT_RETENTION_MS`. `runSources` and `resolveWith`
+   * remove older entries before they start, except in mode `cached`, which only reads. An entry
+   * past its window but within the retention is revalidated, not downloaded again.
    */
   retentionMs?: number;
 }
@@ -89,13 +90,14 @@ export function guardedStore(store: CacheStore): CacheStore {
         broken = true;
       }
     },
+    // Housekeeping only: a store that cannot prune can still be read and written.
     ...(store.prune && {
       async prune(isExpired: (value: string) => boolean) {
         if (broken) return;
         try {
           await store.prune?.(isExpired);
         } catch {
-          broken = true;
+          // Entries stay until the next run.
         }
       },
     }),
@@ -255,18 +257,29 @@ export function parseDescriptionEntry(text: string | undefined): DescriptionEntr
 }
 
 /**
- * Removes the entries of `options.store` that are expired at `options.now`: listing entries after
- * `retentionMs`, full texts after `descriptionTtlMs`, and anything that is not a readable entry.
+ * Whether `value` is an entry of this format version that was last sent or confirmed `retentionMs`
+ * ago or earlier, or text that is not JSON at all. Entries of another format version are left to the
+ * program that wrote them, which may share the directory.
+ */
+function isExpiredValue(value: string, now: number, retentionMs: number): boolean {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    return true;
+  }
+  if (!isRecord(parsed) || parsed["version"] !== ENTRY_VERSION) return false;
+  const { fetchedAt } = parsed;
+  return typeof fetchedAt !== "number" || !Number.isFinite(fetchedAt) || now - fetchedAt >= retentionMs;
+}
+
+/**
+ * Removes the entries of `options.store` that are older than `retentionMs`, listing entries and full
+ * texts alike, and text that is not JSON. Housekeeping: a store that fails here keeps working.
  * `options.store` should already be guarded.
  */
 export async function pruneExpired(options: CacheOptions): Promise<void> {
   const now = (options.now ?? Date.now)();
   const retentionMs = options.retentionMs ?? DEFAULT_RETENTION_MS;
-  const descriptionTtlMs = options.descriptionTtlMs ?? DESCRIPTION_TTL_MS;
-  await options.store.prune?.((value) => {
-    const description = parseDescriptionEntry(value);
-    if (description) return now - description.fetchedAt >= descriptionTtlMs;
-    const entry = parseEntry(value);
-    return entry ? now - entry.fetchedAt >= retentionMs : true;
-  });
+  await options.store.prune?.((value) => isExpiredValue(value, now, retentionMs));
 }

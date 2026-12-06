@@ -60,8 +60,8 @@ export function fileCacheStore(directory: string): CacheStore {
         const file = join(directory, name);
         try {
           if (isExpired(await readFile(file, "utf8"))) await rm(file, { force: true });
-        } catch (error) {
-          if (!isMissingFile(error)) throw error;
+        } catch {
+          // A file that cannot be read or removed stays; it does not stop the others.
         }
       }
     },
@@ -83,12 +83,13 @@ export interface CacheDirectoryOptions {
  * `~/.cache/job-radar` on Linux and other Unix systems, `~/Library/Caches/job-radar` on macOS and
  * `%LOCALAPPDATA%\job-radar\cache` on Windows.
  */
-export function defaultCacheDirectory({ env = process.env, platform = process.platform, home = homedir() }: CacheDirectoryOptions = {}): string {
+export function defaultCacheDirectory({ env = process.env, platform = process.platform, home }: CacheDirectoryOptions = {}): string {
+  const homeDirectory = () => home ?? homedir();
   const override = env["JOB_RADAR_CACHE_DIR"];
   if (override) return resolve(override);
-  if (platform === "win32") return join(env["LOCALAPPDATA"] || join(home, "AppData", "Local"), "job-radar", "cache");
-  if (platform === "darwin") return join(home, "Library", "Caches", "job-radar");
+  if (platform === "win32") return join(env["LOCALAPPDATA"] || join(homeDirectory(), "AppData", "Local"), "job-radar", "cache");
+  if (platform === "darwin") return join(homeDirectory(), "Library", "Caches", "job-radar");
   // The XDG specification says a relative XDG_CACHE_HOME is invalid and to be ignored.
   const xdg = env["XDG_CACHE_HOME"];
-  return join(xdg && isAbsolute(xdg) ? xdg : join(home, ".cache"), "job-radar");
+  return join(xdg && isAbsolute(xdg) ? xdg : join(homeDirectory(), ".cache"), "job-radar");
 }

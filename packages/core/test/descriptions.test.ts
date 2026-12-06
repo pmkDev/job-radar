@@ -155,7 +155,7 @@ describe("loadDescriptionWith a description request", () => {
     expect(server.requests).toHaveLength(1);
   });
 
-  it("removes cached full texts older than their window at the start of the next run", async () => {
+  it("removes cached full texts older than the retention at the start of the next run", async () => {
     const server = fakeServer(() => ok({ text: "Cached text" }));
     const clock = fakeClock();
     const store = memoryCacheStore();
@@ -252,6 +252,26 @@ const listingPlugin: SourcePlugin = {
 };
 
 describe("loadDescriptionWith a source whose listing holds the full text", () => {
+  it("removes expired entries before resolving a posting, which is what the CLI does", async () => {
+    const server = fakeServer(() => ok({ jobs: [{ id: "7", text: "Listed text of 7" }] }));
+    const clock = fakeClock();
+    const store = memoryCacheStore();
+    const options = (mode?: CacheOptions["mode"]) => ({
+      plugins: [listingPlugin],
+      transport: server.transport,
+      cache: { store, now: clock.now, ...(mode ? { mode } : {}) },
+    });
+
+    await resolveWith("https://example.test/alpha/7", options());
+    clock.set(31 * DAY);
+    await resolveWith("https://example.test/beta/7", options());
+    const alpha = await resolveWith("https://example.test/alpha/7", options("cached")).catch((e: unknown) => e);
+    const beta = await resolveWith("https://example.test/beta/7", options("cached"));
+
+    expect(alpha).toMatchObject({ code: "NOT_CACHED" });
+    expect(beta).toMatchObject({ descriptionText: "Listed text of 7" });
+  });
+
   const listing = { jobs: [{ id: "7", text: "Listed text of 7" }, { id: "8", text: "Listed text of 8" }] };
 
   it("takes the text from the listing the runner loaded, without another request", async () => {

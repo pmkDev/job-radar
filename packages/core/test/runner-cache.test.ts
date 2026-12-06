@@ -431,6 +431,17 @@ describe("runSources and expired cache entries", () => {
     expect(await store.get("junk")).toBeUndefined();
   });
 
+  it("leaves entries of another format version to the program that wrote them", async () => {
+    const { transport } = server();
+    const store = memoryCacheStore();
+    const foreign = JSON.stringify({ version: 99, fetchedAt: 0, anything: true });
+    await store.set("foreign", foreign);
+
+    await runSources(plugins, {}, transport, { cache: { store, now: () => 90 * DAY } });
+
+    expect(await store.get("foreign")).toBe(foreign);
+  });
+
   it("keeps everything in mode cached, which only reads", async () => {
     const { transport } = server();
     const clock = fakeClock();

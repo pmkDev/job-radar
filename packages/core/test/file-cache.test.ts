@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -71,6 +71,17 @@ describe("file cache store", () => {
     expect(names).not.toContain(alphaFile);
     expect(names.filter((name) => /^[0-9a-f]{64}\.json$/.test(name))).toHaveLength(1);
     expect(names).toEqual(expect.arrayContaining(["notes.txt", `${"0".repeat(64)}.json.bak`]));
+  });
+
+  it("keeps caching when a file in the directory cannot be read while pruning", async () => {
+    const { transport, requests } = servingBoard();
+    await mkdir(join(directory, `${"a".repeat(64)}.json`));
+    const cache = () => ({ store: fileCacheStore(directory), now: () => 0 });
+
+    await runSources([plugin], {}, transport, { cache: cache() });
+    await runSources([plugin], {}, transport, { cache: cache() });
+
+    expect(requests).toHaveLength(1);
   });
 
   it("does not fail a run when the cache directory cannot be created", async () => {
