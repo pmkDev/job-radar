@@ -83,7 +83,7 @@ describe("privacy guard: secrets", () => {
     ["a token assignment", `const token = '${value}';`, "API key value"],
     ["a GitHub token", `use ghp_${"a1B2c3".repeat(6)} to clone`, "token with a known prefix"],
     ["a lower-case bearer value", `Authorization: bearer ${value}`, "bearer value"],
-    ["a key that only ends in an invented word", `api_key: ${"sk_live_9f8e7d6c5b4a"}_example`, "API key value"],
+    ["a key that only ends in an invented word", `api_key: ${"ab12".repeat(4)}_example`, "API key value"],
     ["a secret key prefix", `OPENAI=sk-${value}`, "token with a known prefix"],
   ])("flags %s", (_label, content, issue) => {
     expect(findSecretIssues(FILE, content)).toEqual([`${FILE}: ${issue}`]);
