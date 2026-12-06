@@ -13,8 +13,10 @@ const SLUG = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
  * Slugs a board system cannot use, by system id. A slug the shared pattern accepts can still be
  * unusable on one board: Recruitee puts it into a host name, which takes no dots or underscores.
  */
+/** A Recruitee slug is a host name label: letters, digits and inner hyphens, at most 63 characters. */
+const RECRUITEE_SLUG = /^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/;
 const BOARD_SLUG_RULES: Readonly<Record<string, { label: string; pattern: RegExp; allowed: string }>> = {
-  recruitee: { label: "Recruitee", pattern: /^[A-Za-z0-9-]+$/, allowed: 'letters, digits and "-", no "." or "_"' },
+  recruitee: { label: "Recruitee", pattern: RECRUITEE_SLUG, allowed: 'letters, digits and inner "-", at most 63 characters, no "." or "_"' },
 };
 const FIELDS = new Set(["system", "slug", "name"]);
 

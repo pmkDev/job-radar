@@ -55,7 +55,7 @@ describe("company list schema", () => {
 });
 
 describe("board-specific slug rules", () => {
-  it.each(["example.co", "example_co"])("rejects the Recruitee slug %s and names the company and the board", (slug) => {
+  it.each(["example.co", "example_co", "example-"])("rejects the Recruitee slug %s and names the company and the board", (slug) => {
     const message = rejection([
       { system: "recruitee", slug: "fine-one" },
       { system: "recruitee", slug, name: "Example Co" },

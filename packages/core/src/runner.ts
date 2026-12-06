@@ -496,9 +496,12 @@ async function runSource(
     try {
       requests = callPlugin(plugin, () => requestsOf(plugin, config));
     } catch (error) {
-      if ((config.companies?.length ?? 0) < 2) throw error;
+      // Only a refusal of the configuration may be company-specific; any other error is a plugin bug.
+      if (!(error instanceof JobRadarError && error.code === "INVALID_CONFIG") || (config.companies?.length ?? 0) < 2) throw error;
       ({ requests, errors: buildErrors } = requestsPerCompany(plugin, config));
-      if (requests.length === 0) throw error;
+      if (requests.length === 0) {
+        return { jobs: [], listings: [], status: { ...status, state: "error", errors: buildErrors } };
+      }
     }
   } catch (error) {
     const { code, message } = asJobRadarError(error);
