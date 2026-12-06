@@ -9,6 +9,9 @@ import {
 } from "@job-radar/core";
 
 const SOURCE = "recruitee";
+const HOST = /^([a-z0-9][a-z0-9-]*)\.recruitee\.com$/i;
+/** Subdomains of recruitee.com that are no company boards. */
+const RESERVED = new Set(["www", "api", "app", "docs"]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -131,6 +134,15 @@ export const recruiteePlugin: SourcePlugin = {
       else dropped++;
     }
     return { jobs, dropped };
+  },
+
+  board: {
+    fromUrl(url) {
+      const slug = HOST.exec(url.hostname)?.[1]?.toLowerCase();
+      return slug && !RESERVED.has(slug) ? { slug } : undefined;
+    },
+    caseInsensitive: true,
+    slugHint: "the part before .recruitee.com",
   },
 
   parseDescription(body, job) {

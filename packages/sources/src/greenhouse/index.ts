@@ -3,6 +3,7 @@ import {
   jobId,
   jobSummary,
   type JobSummary,
+  type CompanyRef,
   type ParseContext,
   type PostingRef,
   type SourcePlugin,
@@ -43,6 +44,23 @@ function postingFromUrl(url: URL): PostingRef | undefined {
   const [slug, jobs, nativeId] = segments;
   if (!slug || jobs !== "jobs" || !nativeId) return undefined;
   return { company: { slug }, nativeId };
+}
+
+/** The first path segment, decoded; undefined when it is missing or malformed. */
+function firstSegment(url: URL): string | undefined {
+  try {
+    return url.pathname.split("/").filter(Boolean).map(decodeURIComponent)[0];
+  } catch {
+    return undefined; // malformed percent-encoding: not a board URL we understand
+  }
+}
+
+/** `<host>/<slug>[/...]`, or the embed form `<host>/embed/job_board?for=<slug>`. */
+function boardFromUrl(url: URL): CompanyRef | undefined {
+  if (!POSTING_HOSTS.has(url.hostname)) return undefined;
+  const first = firstSegment(url);
+  const slug = first === "embed" ? url.searchParams.get("for") : first;
+  return slug ? { slug } : undefined;
 }
 
 function metadataText(record: Record<string, unknown>, name: RegExp): string | undefined {
@@ -202,4 +220,10 @@ export const greenhousePlugin: SourcePlugin = {
   },
 
   postingFromUrl,
+
+  board: {
+    fromUrl: boardFromUrl,
+    caseInsensitive: false,
+    slugHint: "the part after boards.greenhouse.io/",
+  },
 };

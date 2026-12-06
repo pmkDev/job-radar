@@ -14,6 +14,7 @@ import {
 const SOURCE = "smartrecruiters";
 const API = "https://api.smartrecruiters.com/v1/companies/";
 const POSTING_HOST = "jobs.smartrecruiters.com";
+const BOARD_HOSTS: ReadonlySet<string> = new Set([POSTING_HOST, "careers.smartrecruiters.com"]);
 const PAGE_SIZE = 100;
 /**
  * The country codes of the generic regions that are a few countries. Big boards list thousands of
@@ -67,6 +68,15 @@ function postingFromUrl(url: URL): PostingRef | undefined {
   const nativeId = last?.split("-")[0];
   if (!slug || !nativeId || rest.length > 0 || !/^\d+$/.test(nativeId)) return undefined;
   return { company: { slug }, nativeId };
+}
+
+/** The first path segment, decoded; undefined when it is missing or malformed. */
+function firstSegment(url: URL): string | undefined {
+  try {
+    return url.pathname.split("/").filter(Boolean).map(decodeURIComponent)[0];
+  } catch {
+    return undefined; // malformed percent-encoding: not a board URL we understand
+  }
 }
 
 /** "Berlin, Germany" from the parts of a location; the source's `fullLocation` repeats empty parts. */
@@ -196,4 +206,19 @@ export const smartrecruitersPlugin: SourcePlugin = {
   },
 
   postingFromUrl,
+
+  board: {
+    fromUrl(url) {
+      const slug = BOARD_HOSTS.has(url.hostname) ? firstSegment(url) : undefined;
+      return slug ? { slug } : undefined;
+    },
+    caseInsensitive: false,
+    slugHint: "the company id after jobs.smartrecruiters.com/",
+    // The first page lists 100 postings; the response states how many the company has.
+    countJobs(body) {
+      const total = isRecord(body) ? body["totalFound"] : undefined;
+      if (typeof total !== "number" || !Number.isInteger(total) || total < 0) throw unexpected('no "totalFound" number');
+      return total;
+    },
+  },
 };

@@ -5,6 +5,7 @@ import { parseArgs } from "node:util";
 import { JobRadarError, type CacheStore, type SourcePlugin, type Transport } from "@job-radar/core";
 import { defaultCacheDirectory, envFilePath, fileCacheStore, loadEnvFile, nodeTransport } from "@job-radar/core/node";
 import { defaultPlugins, resolvePosting } from "@job-radar/sources";
+import { runFind } from "./find.js";
 import { runSetup, type SetupTerminal } from "./setup.js";
 import { DEFAULT_DATA_DIRECTORY, runSnapshot } from "./snapshot.js";
 import { runStatus } from "./status.js";
@@ -33,10 +34,12 @@ const USAGE = `usage: job-radar [--cache-dir <directory>] <posting-url>
        job-radar [--cache-dir <directory>] snapshot
        job-radar setup
        job-radar status
+       job-radar find <company name, slug or board URL>
   The cache directory defaults to job-radar in the user's cache directory (XDG_CACHE_HOME on Linux);
   JOB_RADAR_CACHE_DIR overrides it, and --cache-dir overrides both.
   setup asks which sources to use and for their keys, and writes the keys to .job-radar/.env (JOB_RADAR_ENV_FILE
   names another file), which every job-radar command reads. status shows sources, keys (set or not) and data age.
+  find asks every board system whether it has jobs for the company and prints the system, slug and job count.
 `;
 
 /** The positional arguments and the cache directory flag, or undefined when the arguments are wrong. */
@@ -62,7 +65,8 @@ function failureCode(error: JobRadarError): number {
 export async function runCli(args: readonly string[], io: CliIo): Promise<number> {
   const parsed = parseCliArguments(args);
   const [first, ...extra] = parsed?.positionals ?? [];
-  if (!parsed || !first || extra.length > 0) {
+  // `find` takes a company name of several words; every other command takes one argument.
+  if (!parsed || !first || (first === "find" ? extra.length === 0 : extra.length > 0)) {
     io.stderr(USAGE);
     return 2;
   }
@@ -81,6 +85,9 @@ export async function runCli(args: readonly string[], io: CliIo): Promise<number
     }
     if (first === "status") {
       return await runStatus({ stdout: io.stdout, env, directory, plugins: io.plugins ?? defaultPlugins, cacheDirectory, now: io.now ?? Date.now });
+    }
+    if (first === "find") {
+      return await runFind(extra.join(" "), { stdout: io.stdout, stderr: io.stderr, plugins: io.plugins ?? defaultPlugins, transport: io.transport ?? nodeTransport() });
     }
     if (first === "snapshot") {
       return await runSnapshot({

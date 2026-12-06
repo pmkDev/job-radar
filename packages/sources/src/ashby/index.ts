@@ -26,6 +26,15 @@ function postingFromUrl(url: URL): PostingRef | undefined {
   return { company: { slug }, nativeId };
 }
 
+/** The first path segment, decoded; undefined when it is missing or malformed. */
+function firstSegment(url: URL): string | undefined {
+  try {
+    return url.pathname.split("/").filter(Boolean).map(decodeURIComponent)[0];
+  } catch {
+    return undefined; // malformed percent-encoding: not a board URL we understand
+  }
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -151,4 +160,13 @@ export const ashbyPlugin: SourcePlugin = {
   },
 
   postingFromUrl,
+
+  board: {
+    fromUrl(url) {
+      const slug = url.hostname === POSTING_HOST ? firstSegment(url) : undefined;
+      return slug ? { slug } : undefined;
+    },
+    caseInsensitive: false,
+    slugHint: "the part after jobs.ashbyhq.com/",
+  },
 };
