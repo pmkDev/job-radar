@@ -20,3 +20,7 @@ Lever serves it through a fake transport. It contains no personal data.
 fixture in `packages/sources`: six entries (one outside DACH, one without a reference number) in the
 response structure the plugin's fixture follows (see `packages/sources`). Companies, reference numbers, places and dates are invented. It contains no
 personal data and no API key.
+
+`personio-feed.xml` is a copy of the invented Personio feed fixture of `packages/sources` (three
+positions and one without id, in the structure of the real XML feed), kept here for the same reason.
+The snapshot test serves it through a fake transport. It contains no personal data.

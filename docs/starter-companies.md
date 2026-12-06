@@ -84,8 +84,22 @@ Pool: Greenhouse (vendor), Airbnb, Stripe, Figma, Discord, Cloudflare, Datadog, 
 | `databricks` | 846 | above 200 |
 | `hubspot`, `grammarly` | - | no board answered under that slug (404) |
 
+## Personio (checked on 2026-12-06)
+
+Pool: Personio (vendor), Westwing, Capmo, Ottonova, Celonis, FlixBus, Sennder, N26, Mambu, Taxfix, SumUp, Raisin, Enpal, Forto, Wefox, Idealo, Heyjobs, Omio, Babbel, Cognigy. Every slug was asked on the `.de` feed host (`<slug>.jobs.personio.de/xml`, HTTP 200 and a `<workzag-jobs>` document); the `.com` host was not checked for the pool. Listed jobs at the time of the check:
+
+| Slug | Listed jobs | Result |
+|---|---|---|
+| `personio` | 13 | vendor's own board: in (rule 1 applies whatever its size) |
+| `westwing` | 57 | in range, largest: in |
+| `ottonova` | 10 | below 50 |
+| `capmo` | 9 | below 50 |
+| `celonis`, `flixbus`, `sennder`, `n26`, `mambu`, `taxfix`, `sumup`, `raisin`, `enpal`, `forto`, `wefox`, `idealo`, `heyjobs`, `omio`, `babbel`, `cognigy` | - | no board answered under that slug (404) |
+
+Only one board of the pool is in range, so Personio has two entries (the list allows two to three). The vendor's feed answers with CORS and an ETag (a conditional request returns 304).
+
 Boards of other systems are added together with their plugin, applying the same rule. A test fails if a board system with a plugin has fewer than two or more than three entries, and the schema test rejects unknown systems, invalid slugs, extra fields and duplicates.
 
 ## Terms
 
-The entries are boards that their companies publish through Ashby's, Greenhouse's or Lever's public job-board APIs. The list holds slugs only; no job data is stored in the repository.
+The entries are boards that their companies publish through Ashby's, Greenhouse's, Lever's or Personio's public job-board APIs. The list holds slugs only; no job data is stored in the repository.

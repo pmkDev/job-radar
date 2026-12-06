@@ -26,6 +26,11 @@
       "types": "./dist/arbeitnow/index.d.ts",
       "default": "./dist/arbeitnow/index.js"
     },
+    "./personio": {
+      "job-radar-source": "./src/personio/index.ts",
+      "types": "./dist/personio/index.d.ts",
+      "default": "./dist/personio/index.js"
+    },
     "./lever": {
       "job-radar-source": "./src/lever/index.ts",
       "types": "./dist/lever/index.d.ts",
