@@ -192,6 +192,11 @@ button.chip[aria-pressed="true"] {
   align-items: end;
 }
 
+.controls .field {
+  display: grid;
+  gap: 4px;
+}
+
 .controls label {
   display: grid;
   gap: 4px;
@@ -373,7 +378,6 @@ button.mark:focus-visible {
 .filters .hint {
   display: block;
   max-inline-size: 22em;
-  margin-block-start: 2px;
   font-size: 12px;
   font-weight: 400;
   color: var(--muted);

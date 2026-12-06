@@ -6,7 +6,7 @@ const DAY_MS = 24 * HOUR_MS;
 export interface Formats {
   /** A whole number with the language's digit grouping. */
   number: (value: number) => string;
-  /** `count` with the noun in the plural form the language picks. Languages with more than two forms pass them in `forms`. */
+  /** `count` with the noun in the plural form the language picks. A language with more plural categories passes them all in `forms`. */
   counted: (count: number, forms: PluralForms) => string;
   /** How long ago, in the largest unit that fits after rounding: minutes, hours or days. */
   ago: (ms: number) => string;
@@ -14,8 +14,8 @@ export interface Formats {
   day: (value: string) => string;
 }
 
-/** The noun by plural category; `other` is required, the others are used where the language has them. */
-export type PluralForms = { one: string; other: string };
+/** The noun by plural category (`Intl.PluralRules`: zero, one, two, few, many, other); `other` is required and used for a category not given. */
+export type PluralForms = Partial<Record<Intl.LDMLPluralRule, string>> & { other: string };
 
 /** The formatters of a BCP 47 language tag such as "en" or "de". */
 export function formatsFor(locale: string): Formats {
@@ -26,7 +26,7 @@ export function formatsFor(locale: string): Formats {
   const days = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" });
   return {
     number: (value) => numbers.format(value),
-    counted: (count, forms) => `${numbers.format(count)} ${plural.select(count) === "one" ? forms.one : forms.other}`,
+    counted: (count, forms) => `${numbers.format(count)} ${forms[plural.select(count)] ?? forms.other}`,
     ago: (ms) => {
       const minutes = Math.round(ms / MINUTE_MS);
       if (minutes < 60) return relativeTime.format(-minutes, "minute");

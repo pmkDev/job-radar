@@ -1,3 +1,4 @@
+import { useId } from "preact/hooks";
 import { REGIONS, ROLE_PRESETS, WORK_MODELS } from "@job-radar/core";
 import type { Messages } from "../i18n/en.js";
 import { AGE_WINDOWS, type FilterOptions, type JobFilters } from "../job-filters.js";
@@ -13,6 +14,7 @@ interface FilterBarProps {
 /** The controls that narrow the job list; every change hands the new filters to `onChange`. */
 export function FilterBar({ filters, options, messages, onChange, onReset }: FilterBarProps) {
   const text = messages.filters;
+  const ageHintId = useId();
   const change = (patch: Partial<JobFilters>) => onChange({ ...filters, ...patch });
   const toggleRole = (id: string) =>
     change({ roles: filters.roles.includes(id) ? filters.roles.filter((role) => role !== id) : [...filters.roles, id] });
@@ -86,20 +88,22 @@ export function FilterBar({ filters, options, messages, onChange, onReset }: Fil
             ))}
           </select>
         </label>
-        <label>
-          {text.age}
-          <select aria-describedby="age-hint" value={String(filters.maxAgeDays)} onChange={(event) => change({ maxAgeDays: Number(event.currentTarget.value) })}>
-            <option value="0">{text.anyAge}</option>
-            {AGE_WINDOWS.map((days) => (
-              <option value={String(days)} key={days}>
-                {text.lastDays(days)}
-              </option>
-            ))}
-          </select>
-          <small id="age-hint" class="hint">
+        <div class="field">
+          <label>
+            {text.age}
+            <select aria-describedby={ageHintId} value={String(filters.maxAgeDays)} onChange={(event) => change({ maxAgeDays: Number(event.currentTarget.value) })}>
+              <option value="0">{text.anyAge}</option>
+              {AGE_WINDOWS.map((days) => (
+                <option value={String(days)} key={days}>
+                  {text.lastDays(days)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <small id={ageHintId} class="hint">
             {text.ageHint}
           </small>
-        </label>
+        </div>
         <label>
           {text.source}
           <select value={filters.source} onChange={(event) => change({ source: event.currentTarget.value })}>

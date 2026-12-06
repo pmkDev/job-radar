@@ -10,6 +10,7 @@ import { radarView } from "../src/radar.js";
 import { SETTINGS_STORAGE_KEY } from "../src/radar-settings.js";
 import { VIEW_STORAGE_KEY } from "../src/view-settings.js";
 import { fakeBoard } from "./support/fake-plugins.js";
+import type { MarkStore } from "../src/marks-store.js";
 import { memoryMarkStore } from "./support/memory-mark-store.js";
 import { memoryStorage } from "./support/memory-storage.js";
 
@@ -25,7 +26,7 @@ const result: RunResult = {
 
 let container: HTMLElement | undefined;
 
-function mount(messages: typeof en, choice: LanguageChoice = "auto", onChange: (choice: LanguageChoice) => void = () => {}): HTMLElement {
+function mount(messages: typeof en, choice: LanguageChoice = "auto", onChange: (choice: LanguageChoice) => void = () => {}, markStore: MarkStore = memoryMarkStore()): HTMLElement {
   container = document.createElement("div");
   document.body.append(container);
   const storage = memoryStorage({
@@ -33,7 +34,7 @@ function mount(messages: typeof en, choice: LanguageChoice = "auto", onChange: (
     [SETTINGS_STORAGE_KEY]: JSON.stringify({ setupDone: true }),
   });
   render(
-    <App load={async () => radarView(plugins, result)} messages={messages} language={{ choice, onChange }} storage={storage} markStore={memoryMarkStore()} plugins={plugins} />,
+    <App load={async () => radarView(plugins, result)} messages={messages} language={{ choice, onChange }} storage={storage} markStore={markStore} plugins={plugins} />,
     container,
   );
   return container;
@@ -81,10 +82,12 @@ describe("the hint at the posting age filter", () => {
     const root = mount(messages);
     await vi.waitFor(() => expect(root.querySelector(".filters")).not.toBeNull());
 
-    const select = root.querySelector(`select[aria-describedby]`);
-    expect(select?.getAttribute("aria-describedby")).toBe("age-hint");
-    expect(root.querySelector("#age-hint")?.textContent).toBe(hint);
-    expect(select?.parentElement?.textContent).toContain(hint);
+    const select = root.querySelector("select[aria-describedby]");
+    const hintId = select?.getAttribute("aria-describedby");
+    expect(hintId).toBeTruthy();
+    expect(root.querySelector(`[id="${hintId}"]`)?.textContent).toBe(hint);
+    // The hint describes the select; it is not part of the label that names it.
+    expect(select?.closest("label")?.textContent).not.toContain(hint);
   });
 });
 
@@ -114,5 +117,37 @@ describe("the language switch in the settings", () => {
 
     expect(root.querySelector<HTMLSelectElement>(".settings .language select")?.value).toBe("de");
     expect(root.querySelector(".settings .language")?.textContent).toContain("Sprache");
+  });
+});
+
+/** Renders the same app again with other messages, as the language switch does. */
+function switchTo(root: HTMLElement, messages: typeof en, markStore: MarkStore): void {
+  const storage = memoryStorage({ [VIEW_STORAGE_KEY]: JSON.stringify({ filters: { region: "" } }), [SETTINGS_STORAGE_KEY]: JSON.stringify({ setupDone: true }) });
+  render(<App load={async () => radarView(plugins, result)} messages={messages} language={{ choice: "de", onChange: () => {} }} storage={storage} markStore={markStore} plugins={plugins} />, root);
+}
+
+describe("switching the language while the app runs", () => {
+  it("does not read the marks again", async () => {
+    const store = memoryMarkStore();
+    const load = vi.spyOn(store, "load");
+    const root = mount(en, "auto", () => {}, store);
+    await vi.waitFor(() => expect(root.querySelectorAll("tbody tr")).toHaveLength(2));
+    expect(load).toHaveBeenCalledTimes(1);
+
+    switchTo(root, de, store);
+    await vi.waitFor(() => expect(root.querySelector(".summary")?.textContent).toBe("2 Jobs"));
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it("words a notice that is already shown in the new language", async () => {
+    const unreadable: MarkStore = {
+      load: () => Promise.reject(new Error("damaged")),
+      save: async () => {},
+    };
+    const root = mount(en, "auto", () => {}, unreadable);
+    await vi.waitFor(() => expect(root.querySelector(".problem")?.textContent).toBe("Your marks could not be read and stay untouched: damaged"));
+
+    switchTo(root, de, unreadable);
+    await vi.waitFor(() => expect(root.querySelector(".problem")?.textContent).toBe("Deine Markierungen konnten nicht gelesen werden und bleiben unverändert: damaged"));
   });
 });

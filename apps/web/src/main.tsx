@@ -1,7 +1,7 @@
 import { fetchTransport, findCompany, type RegionDefinition } from "@job-radar/core";
 import { defaultPlugins, starterCompanies, type CompanyEntry } from "@job-radar/sources";
 import { render } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 import { App } from "./components/App.js";
 import { languageFor, loadLanguageChoice, messagesFor, saveLanguageChoice, type LanguageChoice } from "./i18n/language.js";
 import { indexedDbCacheStore } from "./indexeddb-cache-store.js";
@@ -63,9 +63,8 @@ function LanguageApp({ storage, markStore }: { storage: Storage | undefined; mar
   const [choice, setChoice] = useState<LanguageChoice>(() => loadLanguageChoice(storage));
   const language = languageFor(choice, browserLanguages());
   const messages = messagesFor(language);
-  useEffect(() => {
-    document.documentElement.lang = messages.locale;
-  }, [messages]);
+  // Set during the render, not in an effect, so that the first paint already has the right `lang`; setting it twice is harmless.
+  document.documentElement.lang = messages.locale;
   return (
     <App
       load={load}

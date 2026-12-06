@@ -78,8 +78,9 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   const [companies, setCompanies] = useState<readonly CompanyEntry[]>(() => stored.list ?? starterCompanies);
   const latestCompanies = useRef(companies);
   const [companiesOpen, setCompaniesOpen] = useState(false);
-  const [companyNotice, setCompanyNotice] = useState<{ kind: "info" | "problem"; text: string } | undefined>(
-    stored.problem === undefined ? undefined : { kind: "problem", text: messages.companies.unreadable(stored.problem) },
+  // A notice keeps how to word itself, not the words: after a language switch it is worded in the new language.
+  const [companyNotice, setCompanyNotice] = useState<{ kind: "info" | "problem"; text: (texts: Messages) => string } | undefined>(
+    stored.problem === undefined ? undefined : { kind: "problem", text: (t) => t.companies.unreadable(stored.problem ?? "") },
   );
   const changeCompanies = (change: (current: readonly CompanyEntry[]) => readonly CompanyEntry[]) => {
     const next = change(latestCompanies.current);
@@ -91,14 +92,14 @@ export function App({ load, messages, language, storage, markStore, starterCompa
       saveCompanies(storage, next);
       setCompanyNotice(undefined);
     } catch (error) {
-      setCompanyNotice({ kind: "problem", text: messages.companies.notSaved(messageOf(error)) });
+      setCompanyNotice({ kind: "problem", text: (t) => t.companies.notSaved(messageOf(error)) });
     }
   };
   const addFoundCompany = (entry: CompanyEntry) => {
     try {
       changeCompanies((current) => addCompany(current, entry));
     } catch (error) {
-      setCompanyNotice({ kind: "problem", text: messageOf(error) });
+      setCompanyNotice({ kind: "problem", text: () => messageOf(error) });
     }
   };
   const importFile = (text: string) => {
@@ -107,11 +108,11 @@ export function App({ load, messages, language, storage, markStore, starterCompa
       changeCompanies(() => list);
       setCompanyNotice(
         stored.problem === undefined
-          ? { kind: "info", text: messages.companies.imported(added, skipped) }
-          : { kind: "problem", text: messages.companies.importNotSaved(added) },
+          ? { kind: "info", text: (t) => t.companies.imported(added, skipped) }
+          : { kind: "problem", text: (t) => t.companies.importNotSaved(added) },
       );
     } catch (error) {
-      setCompanyNotice({ kind: "problem", text: messages.companies.importFailed(messageOf(error)) });
+      setCompanyNotice({ kind: "problem", text: (t) => t.companies.importFailed(messageOf(error)) });
     }
   };
 
@@ -123,6 +124,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
     return result;
   };
 
+  // Problems keep their reason, not the words: the message is worded at render time, in the current language.
   // The marks stay unset until they are read. Marks that cannot be read are never replaced: the list works without them.
   const [marks, setMarks] = useState<Marks | undefined>();
   const [unreadable, setUnreadable] = useState<string | undefined>();
@@ -137,11 +139,11 @@ export function App({ load, messages, language, storage, markStore, starterCompa
         setMarks(loaded);
       },
       (error: unknown) => {
-        setUnreadable(messages.marks.loadFailed(messageOf(error)));
+        setUnreadable(messageOf(error));
         setMarks(NO_MARKS);
       },
     );
-  }, [markStore, messages]);
+  }, [markStore]);
   /**
    * Applies `change` to the marks on screen at once and to the stored marks when it saves, so that marks another tab
    * saved in the meantime are kept. A change must therefore mean the same on both: set or remove a mark, never toggle.
@@ -156,7 +158,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
       .then(async () => markStore.save(change(await markStore.load())))
       .then(
         () => setSaveProblem(undefined),
-        (error: unknown) => setSaveProblem(messages.marks.saveFailed(messageOf(error))),
+        (error: unknown) => setSaveProblem(messageOf(error)),
       );
   };
   const toggle = ({ row }: Posting, kind: MarkKind) => {
@@ -223,19 +225,19 @@ export function App({ load, messages, language, storage, markStore, starterCompa
           companies={companies}
           systems={systems}
           messages={messages}
-          notice={companyNotice}
+          notice={companyNotice && { kind: companyNotice.kind, text: companyNotice.text(messages) }}
           find={find}
           onAdd={addFoundCompany}
           onRemove={({ system, slug }) => changeCompanies((current) => removeCompany(current, system, slug))}
           onExport={() => saveFile?.("companies.json", exportCompanies(latestCompanies.current))}
           onImport={importFile}
-          onImportUnreadable={() => setCompanyNotice({ kind: "problem", text: messages.companies.importFailed(messages.companies.fileUnreadable) })}
+          onImportUnreadable={() => setCompanyNotice({ kind: "problem", text: (t) => t.companies.importFailed(t.companies.fileUnreadable) })}
         />
       )}
       {plugins && <SetupPanels setup={setup} plugins={plugins} messages={messages} testKey={testKey} onImportCompanies={importCompaniesForSetup} language={language} />}
       {(unreadable ?? saveProblem) !== undefined && (
         <p class="problem" role="alert">
-          {unreadable ?? saveProblem}
+          {unreadable === undefined ? messages.marks.saveFailed(saveProblem ?? "") : messages.marks.loadFailed(unreadable)}
         </p>
       )}
       {view && <SourceStatusList sources={view.sources} messages={messages} />}

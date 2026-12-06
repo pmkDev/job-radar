@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { REGIONS, ROLE_PRESETS } from "@job-radar/core";
+import { formatsFor } from "../src/i18n/formats.js";
 import { de } from "../src/i18n/de.js";
 import { en } from "../src/i18n/en.js";
 
@@ -64,5 +65,13 @@ describe("German messages", () => {
   it("says in both languages that jobs without a date stay", () => {
     expect(en.filters.ageHint).toMatch(/without a posting date stay/);
     expect(de.filters.ageHint).toMatch(/ohne Veröffentlichungsdatum bleiben/);
+  });
+});
+
+describe("plural forms", () => {
+  it("picks the form of the language's plural category, not only one and other", () => {
+    const polish = formatsFor("pl");
+    const forms = { one: "praca", few: "prace", many: "prac", other: "pracy" };
+    expect([1, 2, 5, 22, 1.5].map((count) => polish.counted(count, forms))).toEqual(["1 praca", "2 prace", "5 prac", "22 prace", "1,5 pracy"]);
   });
 });
