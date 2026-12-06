@@ -16,10 +16,11 @@ import {
 } from "./cache.js";
 import { dedupeJobs } from "./dedupe.js";
 import { JobRadarError, type JobRadarErrorCode } from "./errors.js";
-import type { SourceConfig, SourcePlugin, SourceRequest } from "./plugin.js";
+import type { SourceConfig, SourcePlugin, SourceRequest, SourceSettings } from "./plugin.js";
 import type { JobSummary } from "./posting.js";
 import { inRegion, type RegionDefinition } from "./regions.js";
 import { matchesRole, ROLE_PRESETS, type RolePreset } from "./roles.js";
+import { earliestDate, resolveSettings } from "./settings.js";
 import type { Transport, TransportResponse, Validators } from "./transport.js";
 
 /** No request chain follows more pages than this, whatever the source says. */
@@ -30,7 +31,7 @@ const DEFAULT_CONCURRENCY = 8;
 export type RunConfig = Readonly<Record<string, SourceConfig>>;
 
 export interface RunOptions {
-  /** Hard limit of pages per request chain. */
+  /** Hard limit of pages per request chain, for every source; a source's own page limit stays below it. */
   maxPages?: number;
   /** Requests in flight at the same time, across all sources. */
   concurrency?: number;
@@ -45,6 +46,8 @@ export interface RunOptions {
   roles?: readonly RolePreset[] | false;
   /** Removes jobs that several sources list (see `dedupeJobs`). On by default. */
   dedupe?: boolean;
+  /** The clock for the age filter, in milliseconds; defaults to the cache's clock, then `Date.now`. */
+  now?: () => number;
 }
 
 export type SourceState = "ok" | "partial" | "error" | "skipped";
@@ -82,7 +85,7 @@ export interface SourceStatus {
   /** Items in the responses that the plugin could not read and left out. */
   dropped: number;
   /** Jobs left out of the result, by reason; only the reasons that applied. */
-  filtered?: { region?: number; role?: number; duplicates?: number };
+  filtered?: { age?: number; region?: number; role?: number; duplicates?: number };
   errors: SourceError[];
   /** Why the source was skipped, or that a request chain hit the page limit. */
   note?: string;
@@ -399,6 +402,8 @@ interface JobFilters {
   region?: RegionDefinition | undefined;
   /** Applied to aggregators only. */
   roles?: readonly RolePreset[] | undefined;
+  /** The clock for a source's maximum age. */
+  now: () => number;
 }
 
 interface Chain {
@@ -408,11 +413,17 @@ interface Chain {
   note?: string;
 }
 
+/** The configuration a plugin sees: the resolved settings and the run's region, never one given in the configuration. */
+function pluginConfig(configured: SourceConfig, settings: SourceSettings, region: RegionDefinition | undefined): SourceConfig {
+  const { region: _ignored, ...rest } = configured;
+  return { ...rest, settings, ...(region ? { region } : {}) };
+}
+
 async function runSource(
   plugin: SourcePlugin,
-  config: SourceConfig,
+  configured: SourceConfig,
   transport: Transport,
-  maxPages: number,
+  runMaxPages: number,
   cache: PageCache | undefined,
   filters: JobFilters,
 ): Promise<{ jobs: JobSummary[]; status: SourceStatus }> {
@@ -431,7 +442,12 @@ async function runSource(
   const skipped = (note: string) => ({ jobs: [], status: { ...status, state: "skipped" as const, note } });
 
   let requests: readonly SourceRequest[];
+  let config: SourceConfig;
+  let maxPages: number;
+  let maxAgeDays: number | undefined;
   try {
+    ({ maxPages, maxAgeDays } = resolveSettings(plugin, configured.settings, runMaxPages));
+    config = pluginConfig(configured, { maxPages, ...(maxAgeDays === undefined ? {} : { maxAgeDays }) }, filters.region);
     const reason = callPlugin(plugin, () => plugin.skip?.(config));
     if (reason) return skipped(reason);
     requests = callPlugin(plugin, () => requestsOf(plugin, config));
@@ -498,6 +514,12 @@ async function runSource(
   }
   const filtered: NonNullable<SourceStatus["filtered"]> = {};
   const { region, roles } = filters;
+  if (maxAgeDays !== undefined) {
+    const earliest = earliestDate(filters.now(), maxAgeDays);
+    const recent = jobs.filter((job) => job.postedOn === undefined || job.postedOn >= earliest);
+    if (recent.length < jobs.length) filtered.age = jobs.length - recent.length;
+    jobs = recent;
+  }
   if (region) {
     const inside = jobs.filter((job) => inRegion(job, region));
     if (inside.length < jobs.length) filtered.region = jobs.length - inside.length;
@@ -533,7 +555,11 @@ export async function runSources(
   }
   const cache = options.cache && { ...options.cache, store: guardedStore(options.cache.store) };
   if (cache && cache.mode !== "cached") await pruneExpired(cache);
-  const filters: JobFilters = { region: options.region, roles: options.roles === false ? undefined : (options.roles ?? ROLE_PRESETS) };
+  const filters: JobFilters = {
+    region: options.region,
+    roles: options.roles === false ? undefined : (options.roles ?? ROLE_PRESETS),
+    now: options.now ?? options.cache?.now ?? Date.now,
+  };
   const results = await Promise.all(
     plugins.map((plugin) =>
       runSource(plugin, config[plugin.id] ?? {}, limited, maxPages, pageCacheFor(plugin, cache), filters),

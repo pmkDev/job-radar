@@ -13,8 +13,17 @@ const SOURCE = "smartrecruiters";
 const API = "https://api.smartrecruiters.com/v1/companies/";
 const POSTING_HOST = "jobs.smartrecruiters.com";
 const PAGE_SIZE = 100;
-/** Big boards list thousands of jobs worldwide, so a board is read per country; these are the defaults. */
-const COUNTRIES: readonly string[] = ["de", "at", "ch"];
+/**
+ * The country codes of the generic regions that are a few countries. Big boards list thousands of
+ * jobs worldwide, so such a region is read per country. Every other region, and a run without one,
+ * reads the whole board, and the runner's region filter keeps what fits (remote jobs placed
+ * elsewhere included).
+ */
+const COUNTRIES: ReadonlyMap<string, readonly string[]> = new Map([
+  ["dach", ["de", "at", "ch"]],
+  ["germany", ["de"]],
+  ["us", ["us"]],
+]);
 
 const COUNTRY_NAMES = new Intl.DisplayNames(["en"], { type: "region", fallback: "code" });
 
@@ -38,8 +47,9 @@ function label(record: Record<string, unknown>, field: string): string | undefin
 }
 
 /** The company id is passed on exactly as configured. */
-function listUrl(slug: string, country: string, offset: number): string {
-  return `${API}${encodeURIComponent(slug)}/postings?limit=${PAGE_SIZE}&offset=${offset}&country=${country}`;
+function listUrl(slug: string, country: string | undefined, offset: number): string {
+  const filter = country === undefined ? "" : `&country=${country}`;
+  return `${API}${encodeURIComponent(slug)}/postings?limit=${PAGE_SIZE}&offset=${offset}${filter}`;
 }
 
 /** `jobs.smartrecruiters.com/<CompanyId>/<posting id>[-<title words>]`. */
@@ -132,7 +142,8 @@ function htmlToText(html: string): string {
 /**
  * SmartRecruiters' public Posting API: one request chain per company and country lists its postings
  * (100 per page, paged by offset); a posting's text is not in the list and comes from its detail
- * request. The plugin asks for Germany, Austria and Switzerland; the countries are fixed. The listing
+ * request. The plugin asks per country for the regions that are a few countries, otherwise for the
+ * whole board. The listing
  * has no change date, so a job carries no change stamp and its cached text is reloaded only after
  * the 30 days of the description cache.
  */
@@ -146,14 +157,14 @@ export const smartrecruitersPlugin: SourcePlugin = {
   terms: { url: "https://developers.smartrecruiters.com/docs/posting-api" },
   credentials: [],
 
-  requests: ({ companies = [] }) =>
-    companies.flatMap((company) =>
-      COUNTRIES.map((country) => ({
-        url: listUrl(company.slug, country, 0),
-        label: `${company.slug} ${country}`,
-        context: { company },
-      })),
-    ),
+  requests({ companies = [], region }) {
+    const countries = region && COUNTRIES.get(region.id);
+    return companies.flatMap((company) =>
+      countries
+        ? countries.map((country) => ({ url: listUrl(company.slug, country, 0), label: `${company.slug} ${country}`, context: { company } }))
+        : [{ url: listUrl(company.slug, undefined, 0), label: company.slug, context: { company } }],
+    );
+  },
 
   // A job the plugin cannot read is left out and counted, so that one odd record does not hide the
   // whole board.

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { JobRadarError } from "@job-radar/core";
+import { findRegion, JobRadarError, type RegionDefinition } from "@job-radar/core";
 import { jobicyPlugin } from "@job-radar/sources/jobicy";
 
 interface Feed {
@@ -13,13 +13,38 @@ const feed = (): Feed => JSON.parse(feedText) as Feed;
 const context = {};
 
 describe("Jobicy plugin: requests", () => {
-  it("asks for 100 jobs per geo value", () => {
-    expect(jobicyPlugin.requests({}).map(({ url, label }) => ({ url, label }))).toEqual(
-      ["germany", "austria", "switzerland", "europe", "anywhere"].map((geo) => ({
+  const region = (id: string) => findRegion(id) as RegionDefinition;
+  const geos = (regionId?: string) =>
+    jobicyPlugin.requests(regionId ? { region: region(regionId) } : {}).map(({ url }) => new URL(url).searchParams.get("geo"));
+
+  it("asks for the newest 100 jobs of every place without a region", () => {
+    expect(jobicyPlugin.requests({})).toEqual([{ url: "https://jobicy.com/api/v2/remote-jobs?count=100", label: "all" }]);
+  });
+
+  it("asks for 100 jobs per geo value of the region", () => {
+    expect(jobicyPlugin.requests({ region: region("dach") }).map(({ url, label }) => ({ url, label }))).toEqual(
+      ["germany", "austria", "switzerland"].map((geo) => ({
         url: `https://jobicy.com/api/v2/remote-jobs?count=100&geo=${geo}`,
         label: geo,
       })),
     );
+  });
+
+  it.each([
+    ["dach-or-remote", ["germany", "austria", "switzerland", "europe", "anywhere"]],
+    ["germany", ["germany"]],
+    ["europe", ["europe"]],
+    ["us", ["usa"]],
+    ["remote-worldwide", ["anywhere"]],
+  ])("translates the region %s into its geo values", (id, expected) => {
+    expect(geos(id)).toEqual(expected);
+  });
+
+  it("asks without a geo value for a region of the user's own", () => {
+    for (const id of ["texas", "constructor"]) {
+      const own: RegionDefinition = { id, label: id, places: ["Austin"] };
+      expect(jobicyPlugin.requests({ region: own }).map(({ url }) => new URL(url).searchParams.has("geo"))).toEqual([false]);
+    }
   });
 
   it("has no follow-up pages", () => {

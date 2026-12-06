@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { JobRadarError, runSources, type SourceConfig, type SourceRequest } from "@job-radar/core";
+import { findRegion, JobRadarError, runSources, type RegionDefinition, type SourceConfig, type SourceRequest } from "@job-radar/core";
 import { himalayasPlugin } from "@job-radar/sources/himalayas";
 import { fakeTransport } from "./support/ashby.js";
 
@@ -18,6 +18,8 @@ const config: SourceConfig = { searchTerms: ["Example Developer"] };
 const keyed: SourceConfig = { ...config, credentials: { "api-key": KEY } };
 const context = {};
 const API = "https://himalayas.app/jobs/api/search";
+const region = (id: string) => findRegion(id) as RegionDefinition;
+const germany: SourceConfig = { ...keyed, region: region("germany") };
 
 function firstRequest(settings: SourceConfig = config): SourceRequest {
   const [request] = himalayasPlugin.requests(settings);
@@ -26,11 +28,31 @@ function firstRequest(settings: SourceConfig = config): SourceRequest {
 }
 
 describe("Himalayas plugin: requests", () => {
-  it("searches per term, newest first, with the country filter and no header without a key", () => {
+  it("searches per term, newest first, without a country filter and without a header when it has no region and no key", () => {
     expect(himalayasPlugin.requests({ searchTerms: ["Example Developer", "Platform"] })).toEqual([
-      { url: `${API}?q=Example%20Developer&country=Germany&sort=recent&page=1`, label: "Example Developer" },
-      { url: `${API}?q=Platform&country=Germany&sort=recent&page=1`, label: "Platform" },
+      { url: `${API}?q=Example%20Developer&sort=recent&page=1`, label: "Example Developer" },
+      { url: `${API}?q=Platform&sort=recent&page=1`, label: "Platform" },
     ]);
+  });
+
+  it("searches per country of the region", () => {
+    expect(himalayasPlugin.requests({ ...config, region: region("dach") })).toEqual(
+      ["Germany", "Austria", "Switzerland"].map((country) => ({
+        url: `${API}?q=Example%20Developer&country=${country}&sort=recent&page=1`,
+        label: `Example Developer ${country}`,
+      })),
+    );
+  });
+
+  it.each([
+    ["germany", ["Germany"]],
+    ["us", ["United States"]],
+    ["europe", [null]],
+    ["dach-or-remote", [null]],
+    ["remote-worldwide", [null]],
+  ])("filters the region %s by its countries, or not at all where the region is wider", (id, countries) => {
+    const urls = himalayasPlugin.requests({ ...config, region: region(id) }).map(({ url }) => new URL(url).searchParams.get("country"));
+    expect(urls).toEqual(countries);
   });
 
   it("sends the key as a bearer token in a header only", () => {
@@ -57,18 +79,19 @@ describe("Himalayas plugin: next", () => {
   });
 
   it("follows the pages of the same search with the same header while the source has more", () => {
-    expect(himalayasPlugin.next?.(search(), firstRequest(keyed), 1)).toEqual({
+    expect(himalayasPlugin.next?.(search(), firstRequest(germany), 1)).toEqual({
       url: `${API}?q=Example%20Developer&country=Germany&sort=recent&page=2`,
       headers: { Authorization: `Bearer ${KEY}` },
-      label: "Example Developer",
+      label: "Example Developer Germany",
     });
+    expect(himalayasPlugin.next?.(search(), firstRequest(keyed), 1)?.url).toBe(`${API}?q=Example%20Developer&sort=recent&page=2`);
   });
 
-  it("stops at the last page, at an empty page and after 3 pages", () => {
+  it("stops at the last page and at an empty page", () => {
     const request = firstRequest(keyed);
     expect(himalayasPlugin.next?.({ ...search(), totalCount: 20 }, request, 1)).toBeUndefined();
     expect(himalayasPlugin.next?.({ ...search(), totalCount: 999 }, request, 2)).toMatchObject({ url: expect.stringContaining("page=3") });
-    expect(himalayasPlugin.next?.({ ...search(), totalCount: 999 }, request, 3)).toBeUndefined();
+    expect(himalayasPlugin.next?.({ ...search(), totalCount: 60 }, request, 3)).toBeUndefined();
     expect(himalayasPlugin.next?.({ ...search(), jobs: [] }, request, 1)).toBeUndefined();
     expect(himalayasPlugin.next?.({ message: "odd" }, request, 1)).toBeUndefined();
   });
@@ -193,6 +216,15 @@ describe("Himalayas plugin through the runner", () => {
     expect(jobs).toHaveLength(3);
     expect(transport.requests).toHaveLength(1);
     expect(transport.requests[0]?.headers?.["Authorization"]).toBeUndefined();
+  });
+
+  it("reads 3 pages per term with a key by default, and the configured number", async () => {
+    const transport = fakeTransport({ "*": JSON.stringify({ ...search(), totalCount: 999 }) });
+    await runSources([himalayasPlugin], { himalayas: keyed }, transport, { roles: false });
+    expect(transport.requests).toHaveLength(3);
+    const more = fakeTransport({ "*": JSON.stringify({ ...search(), totalCount: 999 }) });
+    await runSources([himalayasPlugin], { himalayas: { ...keyed, settings: { maxPages: 5 } } }, more, { roles: false });
+    expect(more.requests).toHaveLength(5);
   });
 
   it("sends the key only in a header", async () => {

@@ -14,7 +14,7 @@ import {
 } from "@job-radar/core";
 import { defaultPlugins, parseCompanyList, starterCompanies, type CompanyEntry } from "@job-radar/sources";
 import { invalidConfig as invalid, readLocalJson } from "./local-file.js";
-import { readSelection } from "./presets.js";
+import { readSelection, type Selection } from "./presets.js";
 
 /** Where the CLI keeps its local data (cache, company list, snapshot), relative to the working directory. Ignored by git. */
 export const DEFAULT_DATA_DIRECTORY = ".job-radar";
@@ -94,14 +94,15 @@ function credentialsOf(plugin: SourcePlugin, env: SnapshotIo["env"]): Record<str
 
 /**
  * The starter list plus the local list, each company once, grouped as the runner wants them, with
- * each plugin's terms and credentials. Aggregators ask for `defaultTerms` (from the role presets and
- * the local presets file) unless `JOB_RADAR_SEARCH_TERMS` names others, which every source gets.
+ * each plugin's terms, settings and credentials. Aggregators ask for the selection's terms (from the
+ * role presets and the local presets file) unless `JOB_RADAR_SEARCH_TERMS` names others, which every
+ * source gets.
  */
 function runConfig(
   companies: readonly CompanyEntry[],
   plugins: readonly SourcePlugin[],
   env: SnapshotIo["env"],
-  defaultTerms: readonly string[],
+  { searchTerms: defaultTerms, sourceSettings }: Selection,
 ): Record<string, SourceConfig> {
   const config: Record<string, SourceConfig & { companies?: { slug: string; name?: string }[] }> = {};
   const seen = new Set<string>();
@@ -117,9 +118,11 @@ function runConfig(
   for (const plugin of plugins) {
     const credentials = credentialsOf(plugin, env);
     const terms = override.length > 0 ? override : plugin.kind === "aggregator" ? defaultTerms : [];
+    const settings = sourceSettings[plugin.id];
     result[plugin.id] = {
       ...result[plugin.id],
       ...(terms.length > 0 ? { searchTerms: [...terms] } : {}),
+      ...(settings ? { settings } : {}),
       ...(Object.keys(credentials).length > 0 ? { credentials } : {}),
     };
   }
@@ -161,11 +164,12 @@ function formatOrigin({ pages }: SourceStatus): string {
   return used.length > 0 ? used.join("+") : "-";
 }
 
-/** "2 outside region, 1 off role, 1 duplicate": what the run left out of a source's jobs. */
+/** "1 too old, 2 outside region, 1 off role, 1 duplicate": what the run left out of a source's jobs. */
 function formatFiltered({ filtered }: SourceStatus): string | undefined {
   if (!filtered) return undefined;
-  const { region, role, duplicates } = filtered;
+  const { age, region, role, duplicates } = filtered;
   const parts = [
+    age ? `${age} too old` : undefined,
     region ? `${region} outside region` : undefined,
     role ? `${role} off role` : undefined,
     duplicates ? `${duplicates} ${duplicates === 1 ? "duplicate" : "duplicates"}` : undefined,
@@ -199,18 +203,20 @@ export function formatStatusTable(sources: readonly SourceStatus[]): string {
 /** Runs every selected source for the starter and local companies and writes `snapshot.json` into the data directory. */
 export async function runSnapshot(io: SnapshotIo): Promise<number> {
   const setting = cacheSetting(io.env);
-  const plugins = selectedPlugins(io.env, io.plugins ?? defaultPlugins);
-  const selection = await readSelection(io.env, io.directory);
+  const available = io.plugins ?? defaultPlugins;
+  const plugins = selectedPlugins(io.env, available);
+  const selection = await readSelection(io.env, io.directory, available.map(({ id }) => id));
   const companies = [...starterCompanies, ...(await localCompanies(io))];
   const cache: CacheOptions | undefined =
     setting === "off" ? undefined : { store: io.cache, mode: setting satisfies CacheMode, now: io.now };
 
-  const config = runConfig(companies, plugins, io.env, selection.searchTerms);
+  const config = runConfig(companies, plugins, io.env, selection);
   const selected = new Set(plugins.map(({ id }) => id));
   const requested = Object.entries(config).reduce((sum, [system, { companies: list = [] }]) => (selected.has(system) ? sum + list.length : sum), 0);
 
   const result = await runSources(plugins, config, io.transport, {
     roles: selection.roles,
+    now: io.now,
     ...(selection.region ? { region: selection.region } : {}),
     ...(cache ? { cache } : {}),
   });

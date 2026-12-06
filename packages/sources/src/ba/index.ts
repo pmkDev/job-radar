@@ -16,10 +16,6 @@ const KEY_HEADER = "X-API-Key";
 /** Offer type 1: regular jobs (no self-employment, training or internships). */
 const OFFER_TYPE = 1;
 const PAGE_SIZE = 100;
-/** Pages per search term; the unofficial API is asked for the newest 300 jobs of a term at most. */
-const MAX_PAGES = 3;
-const DEFAULT_MAX_AGE_DAYS = 30;
-const MAX_AGE_DAYS_LIMIT = 100;
 
 const COUNTRIES: Readonly<Record<string, string>> = {
   DEUTSCHLAND: "Deutschland",
@@ -47,20 +43,10 @@ function key(config: SourceConfig): string | undefined {
   return value ? value : undefined;
 }
 
-/** The days the search reaches back: the configured number, or the default. */
-function maxAgeDays(config: SourceConfig): number {
-  const days = config.maxAgeDays ?? DEFAULT_MAX_AGE_DAYS;
-  if (!Number.isInteger(days) || days < 0 || days > MAX_AGE_DAYS_LIMIT) {
-    throw new JobRadarError(
-      "INVALID_CONFIG",
-      `maxAgeDays for the Bundesagentur must be a whole number from 0 to ${MAX_AGE_DAYS_LIMIT}, got ${String(days)}`,
-    );
-  }
-  return days;
-}
-
-function searchUrl(term: string, days: number, page: number): string {
-  return `${BASE}/pc/v6/jobs?was=${encodeURIComponent(term)}&angebotsart=${OFFER_TYPE}&veroeffentlichtseit=${days}&size=${PAGE_SIZE}&page=${page}`;
+/** The search URL; without `days`, the search is not limited by age. */
+function searchUrl(term: string, days: number | undefined, page: number): string {
+  const age = days === undefined ? "" : `&veroeffentlichtseit=${days}`;
+  return `${BASE}/pc/v6/jobs?was=${encodeURIComponent(term)}&angebotsart=${OFFER_TYPE}${age}&size=${PAGE_SIZE}&page=${page}`;
 }
 
 /** The reference number as the detail request wants it: UTF-8 bytes in Base64. */
@@ -173,12 +159,15 @@ export const baPlugin: SourcePlugin = {
     },
   ],
 
+  // The unofficial API is asked for the newest 300 jobs of a term from the last 30 days unless configured otherwise.
+  settings: { maxPages: { default: 3, max: 10 }, maxAgeDays: { default: 30, max: 100 } },
+
   skip: (config) => (key(config) ? undefined : "no key"),
 
   requests(config) {
     const apiKey = key(config);
     if (!apiKey) return [];
-    const days = maxAgeDays(config);
+    const days = config.settings?.maxAgeDays;
     const terms = [...new Set((config.searchTerms ?? []).map((term) => term.trim()).filter(Boolean))];
     return terms.map((term) => ({ url: searchUrl(term, days, 1), headers: { [KEY_HEADER]: apiKey }, label: term }));
   },
@@ -187,11 +176,13 @@ export const baPlugin: SourcePlugin = {
   next(body, request: SourceRequest, page) {
     if (!isRecord(body) || !Array.isArray(body["ergebnisliste"]) || body["ergebnisliste"].length === 0) return undefined;
     const total = body["maxErgebnisse"];
-    if (typeof total !== "number" || page >= MAX_PAGES || page * PAGE_SIZE >= total) return undefined;
+    if (typeof total !== "number" || page * PAGE_SIZE >= total) return undefined;
     const current = URL.parse(request.url);
     const term = current?.searchParams.get("was");
     const age = current?.searchParams.get("veroeffentlichtseit");
-    if (term === null || term === undefined || age === null || age === undefined || !Number.isInteger(Number(age))) return undefined;
+    if (term === null || term === undefined) return undefined;
+    if (age === null || age === undefined) return { ...request, url: searchUrl(term, undefined, page + 1) };
+    if (!/^\d+$/.test(age)) return undefined;
     return { ...request, url: searchUrl(term, Number(age), page + 1) };
   },
 

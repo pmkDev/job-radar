@@ -18,9 +18,11 @@ export type {
   ParseContext,
   ParsedPage,
   PostingRef,
+  SettingLimit,
   SourceConfig,
   SourcePlugin,
   SourceRequest,
+  SourceSettings,
   SourceTerms,
 } from "./plugin.js";
 export { WORK_MODELS, type JobPosting, type JobSummary, type WorkModel } from "./posting.js";
@@ -38,6 +40,7 @@ export {
   type SourceState,
   type SourceStatus,
 } from "./runner.js";
+export { parseSourceSettings } from "./settings.js";
 export { SECTION_KINDS, splitSections, type PostingSection, type SectionKind } from "./sections.js";
 export {
   DEFAULT_MAX_BYTES,

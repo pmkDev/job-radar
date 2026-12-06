@@ -1,4 +1,4 @@
-import { memoryCacheStore, type Transport, type TransportRequest } from "@job-radar/core";
+import { findRegion, memoryCacheStore, type RegionDefinition, type Transport, type TransportRequest } from "@job-radar/core";
 import { describe, expect, it } from "vitest";
 import { loadRadar } from "../src/radar.js";
 import { boardBody, fakeBoard } from "./support/fake-plugins.js";
@@ -71,6 +71,21 @@ describe("loadRadar", () => {
       expect.objectContaining({ source: "fakeboard", label: "Fake Board", state: "ok", jobs: 3, errors: [] }),
     ]);
     expect(view.sources[0]?.pages).toEqual({ cache: 0, unchanged: 0, loaded: 2, old: 0 });
+  });
+
+  it("filters by the region it is given", async () => {
+    const { transport } = fakeTransport(bodies);
+    const view = await loadRadar({ plugins: [board], companies, transport, region: findRegion("dach") as RegionDefinition });
+
+    expect(view.rows.map(({ id }) => id)).toEqual(["fakeboard:a1", "fakeboard:g1"]);
+  });
+
+  it("hands the per-source settings to the run", async () => {
+    const { transport } = fakeTransport(bodies);
+    // Every day after the job's publication on 2026-11-30, an age of 0 days leaves it out; undated jobs stay.
+    const view = await loadRadar({ plugins: [board], companies, transport, settings: { fakeboard: { maxAgeDays: 0 } } });
+
+    expect(view.rows.map(({ id }) => id)).toEqual(["fakeboard:a2", "fakeboard:g1"]);
   });
 
   it("reports a source without CORS as not available in the browser and sends it no request", async () => {

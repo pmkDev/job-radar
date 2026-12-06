@@ -3,11 +3,13 @@ import {
   JobRadarError,
   parseRegionDefinitions,
   parseRolePresets,
+  parseSourceSettings,
   REGIONS,
   ROLE_PRESETS,
   searchTermsOf,
   type RegionDefinition,
   type RolePreset,
+  type SourceSettings,
 } from "@job-radar/core";
 import { invalidConfig, readLocalJson } from "./local-file.js";
 
@@ -16,6 +18,7 @@ interface LocalPresets {
   regions: RegionDefinition[];
   roles: RolePreset[];
   searchTerms: string[];
+  sources: Record<string, SourceSettings>;
 }
 
 /** What a run filters by and asks aggregators for. */
@@ -24,11 +27,13 @@ export interface Selection {
   /** The role filter for aggregators, or `false` for none. */
   roles: readonly RolePreset[] | false;
   searchTerms: string[];
+  /** Settings by source id, from the presets file. */
+  sourceSettings: Record<string, SourceSettings>;
 }
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-const LOCAL_KEYS = new Set(["regions", "roles", "searchTerms"]);
+const LOCAL_KEYS = new Set(["regions", "roles", "searchTerms", "sources"]);
 
 /** Wraps an error from a parser with the file it came from. */
 function inFile<T>(path: string, parse: () => T): T {
@@ -41,12 +46,13 @@ function inFile<T>(path: string, parse: () => T): T {
 }
 
 /**
- * The user's own regions, role presets and search terms: the file at `JOB_RADAR_PRESETS`, or
- * `presets.json` in the data directory. The default file may be absent.
+ * The user's own regions, role presets, search terms and per-source settings: the file at
+ * `JOB_RADAR_PRESETS`, or `presets.json` in the data directory. The default file may be absent.
+ * `knownSources` are the source ids the settings may name.
  */
-async function localPresets(env: Env, directory: string): Promise<LocalPresets> {
+async function localPresets(env: Env, directory: string, knownSources: readonly string[]): Promise<LocalPresets> {
   const file = await readLocalJson("presets file", env["JOB_RADAR_PRESETS"]?.trim(), join(directory, "presets.json"));
-  if (!file) return { regions: [], roles: [], searchTerms: [] };
+  if (!file) return { regions: [], roles: [], searchTerms: [], sources: {} };
   const { path, value } = file;
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw invalidConfig(`${path}: expected an object with regions, roles and searchTerms`);
   const record = value as Record<string, unknown>;
@@ -55,10 +61,15 @@ async function localPresets(env: Env, directory: string): Promise<LocalPresets> 
   if (terms !== undefined && (!Array.isArray(terms) || terms.some((term) => typeof term !== "string" || term.trim() === ""))) {
     throw invalidConfig(`${path}: searchTerms must be a list of non-empty strings`);
   }
+  const sources = inFile(path, () => parseSourceSettings(record["sources"] ?? {}));
+  for (const id of Object.keys(sources)) {
+    if (!knownSources.includes(id)) throw invalidConfig(`${path}: unknown source "${id}" in sources; known sources: ${knownSources.join(", ")}`);
+  }
   return {
     regions: inFile(path, () => parseRegionDefinitions(record["regions"] ?? [])),
     roles: inFile(path, () => parseRolePresets(record["roles"] ?? [])),
     searchTerms: ((terms ?? []) as string[]).map((term) => term.trim()),
+    sources,
   };
 }
 
@@ -97,14 +108,18 @@ function roleFilterOn(env: Env): boolean {
   throw invalidConfig(`JOB_RADAR_ROLE_FILTER must be on or off, not ${JSON.stringify(env["JOB_RADAR_ROLE_FILTER"])}`);
 }
 
-/** The region, role filter and search terms of a run, from the environment and the local presets file. */
-export async function readSelection(env: Env, directory: string): Promise<Selection> {
-  const local = await localPresets(env, directory);
+/**
+ * The region, role filter, search terms and per-source settings of a run, from the environment and
+ * the local presets file. `knownSources` are the ids of the sources the CLI has.
+ */
+export async function readSelection(env: Env, directory: string, knownSources: readonly string[]): Promise<Selection> {
+  const local = await localPresets(env, directory, knownSources);
   const roles = selectedRoles(env, merged(ROLE_PRESETS, local.roles));
   const region = selectedRegion(env, merged(REGIONS, local.regions));
   return {
     ...(region ? { region } : {}),
     roles: roleFilterOn(env) ? roles : false,
     searchTerms: [...new Set([...searchTermsOf(roles), ...local.searchTerms])],
+    sourceSettings: local.sources,
   };
 }

@@ -1,4 +1,5 @@
 import type { JobSummary } from "./posting.js";
+import type { RegionDefinition } from "./regions.js";
 
 /** A company on a board system, as the user configures it. */
 export interface CompanyRef {
@@ -32,12 +33,37 @@ export interface ParsedPage {
   dropped?: number;
 }
 
+/** Optional settings of one source; every source takes the same ones. */
+export interface SourceSettings {
+  /** Most pages per request chain; a whole number of at least 1. */
+  maxPages?: number;
+  /** Only jobs published within this many days; a whole number of at least 0 (0: today only). */
+  maxAgeDays?: number;
+}
+
+/** A plugin's default and upper bound for one setting. */
+export interface SettingLimit {
+  /** Applies when the configuration leaves the setting out. */
+  default?: number;
+  /** The largest value the source allows; a larger configured value is a configuration error. */
+  max?: number;
+}
+
 /** What the user configured for one source. */
 export interface SourceConfig {
   companies?: readonly CompanyRef[];
   searchTerms?: readonly string[];
-  /** Only jobs published within this many days, for sources that can filter by age; each source has its own default. */
-  maxAgeDays?: number;
+  /**
+   * The source's settings. The runner hands the plugin the resolved values: the configured ones, or
+   * the plugin's defaults.
+   */
+  settings?: SourceSettings;
+  /**
+   * The region of the run, set by the runner from its `region` option (a value given here is
+   * replaced). A plugin translates it into its own request parameters where the source can filter by
+   * place; the runner's region filter applies either way.
+   */
+  region?: RegionDefinition;
   /** Credential values by credential id. Used in request headers only. */
   credentials?: Readonly<Record<string, string>>;
 }
@@ -87,6 +113,12 @@ export interface SourcePlugin {
   cors?: boolean;
   terms: SourceTerms;
   credentials: readonly CredentialSpec[];
+  /**
+   * Defaults and bounds of the settings. The runner reads at most `maxPages` pages per request chain
+   * (the plugin's default, else the run's limit) and leaves out jobs older than `maxAgeDays`; a
+   * source that can filter by age also puts the resolved value into its requests.
+   */
+  settings?: { readonly maxPages?: SettingLimit; readonly maxAgeDays?: SettingLimit };
 
   /** The first request per company or search term. */
   requests(config: SourceConfig): readonly SourceRequest[];

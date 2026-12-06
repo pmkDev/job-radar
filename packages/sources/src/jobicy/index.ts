@@ -9,8 +9,19 @@ import {
 
 const SOURCE = "jobicy";
 const API = "https://jobicy.com/api/v2/remote-jobs";
-/** The API's own region values; `dach` is no value. A geo filter also returns broader jobs ("Europe", "Anywhere") that allow the place. */
-const GEOS = ["germany", "austria", "switzerland", "europe", "anywhere"] as const;
+/**
+ * The API's geo values for the generic regions; `dach` is no value. A geo filter also returns broader
+ * jobs ("Europe", "Anywhere") that allow the place, which the runner's region filter sorts out. A
+ * region of the user's own gets no geo value.
+ */
+const GEOS: ReadonlyMap<string, readonly string[]> = new Map([
+  ["dach", ["germany", "austria", "switzerland"]],
+  ["dach-or-remote", ["germany", "austria", "switzerland", "europe", "anywhere"]],
+  ["germany", ["germany"]],
+  ["europe", ["europe"]],
+  ["us", ["usa"]],
+  ["remote-worldwide", ["anywhere"]],
+]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -92,7 +103,11 @@ export const jobicyPlugin: SourcePlugin = {
   },
   credentials: [],
 
-  requests: () => GEOS.map((geo) => ({ url: `${API}?count=100&geo=${geo}`, label: geo })),
+  requests({ region }) {
+    const geos = region && GEOS.get(region.id);
+    if (!geos) return [{ url: `${API}?count=100`, label: "all" }];
+    return geos.map((geo) => ({ url: `${API}?count=100&geo=${geo}`, label: geo }));
+  },
 
   // An entry the plugin cannot read is left out and counted, so that one odd record does not hide the page.
   // The geo lists overlap, so an unreadable entry in several of them is counted once per list.
