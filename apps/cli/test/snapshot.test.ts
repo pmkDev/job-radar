@@ -326,7 +326,7 @@ describe("job-radar snapshot", () => {
     });
 
     it.each([
-      ["an unknown source", { JOB_RADAR_SOURCES: "ashby,nosuchsource" }, 'unknown source "nosuchsource"; known sources: ashby, arbeitnow, lever, greenhouse, smartrecruiters, ba, jobicy'],
+      ["an unknown source", { JOB_RADAR_SOURCES: "ashby,nosuchsource" }, 'unknown source "nosuchsource"; known sources: ashby, arbeitnow, lever, greenhouse, smartrecruiters, ba, jobicy, himalayas'],
       ["an unknown cache mode", { JOB_RADAR_CACHE_MODE: "sometimes" }, 'JOB_RADAR_CACHE_MODE must be one of stale, force, cached, off, not "sometimes"'],
     ])("rejects %s", async (_label, env, message) => {
       const w = workspace();

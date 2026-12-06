@@ -1,0 +1,87 @@
+{
+  "updatedAt": 1796491070,
+  "offset": 0,
+  "limit": 20,
+  "totalCount": 45,
+  "jobs": [
+    {
+      "title": "Example Platform Engineer",
+      "excerpt": "Build example platforms from anywhere in Germany or Austria.",
+      "companyName": "Example Works",
+      "companySlug": "example-works",
+      "companyLogo": "https://example.invalid/logo.png",
+      "employmentType": "Full Time",
+      "minSalary": 60000,
+      "maxSalary": 80000,
+      "currency": "EUR",
+      "salaryPeriod": "year",
+      "seniority": ["Mid-level"],
+      "locationRestrictions": ["Germany", "Austria"],
+      "timezoneRestrictions": [1],
+      "categories": ["Platform-Engineer"],
+      "parentCategories": ["Software-Engineering"],
+      "description": "<h2>About the role</h2><p>We build examples.</p><ul><li>Write examples</li><li>Review examples</li></ul>",
+      "pubDate": 1796400000,
+      "expiryDate": 1801600000,
+      "applicationLink": "https://himalayas.app/companies/example-works/jobs/example-platform-engineer-1000001?utm_source=api",
+      "guid": "https://himalayas.app/companies/example-works/jobs/example-platform-engineer-1000001"
+    },
+    {
+      "title": "Example Support Contractor",
+      "excerpt": "Answer example questions.",
+      "companyName": "Beispiel Labs",
+      "companySlug": "beispiel-labs",
+      "employmentType": "Contractor",
+      "minSalary": null,
+      "maxSalary": null,
+      "currency": null,
+      "salaryPeriod": null,
+      "seniority": [],
+      "locationRestrictions": [],
+      "timezoneRestrictions": [],
+      "categories": ["Customer-Support"],
+      "parentCategories": [],
+      "description": "<p>Answer questions.<br>Be kind.</p>",
+      "pubDate": 1796300000,
+      "expiryDate": 1801500000,
+      "applicationLink": "https://himalayas.app/companies/beispiel-labs/jobs/example-support-contractor-1000002?utm_source=api",
+      "guid": "https://himalayas.app/companies/beispiel-labs/jobs/example-support-contractor-1000002"
+    },
+    {
+      "title": "Example Analyst",
+      "companyName": "Muster Data",
+      "companySlug": "muster-data",
+      "employmentType": "Full Time",
+      "minSalary": 50000,
+      "maxSalary": 50000,
+      "currency": "USD",
+      "salaryPeriod": "year",
+      "locationRestrictions": ["Switzerland", "Germany"],
+      "categories": [],
+      "parentCategories": ["Data"],
+      "description": "<p>Analyse examples.</p>",
+      "pubDate": 1796200000,
+      "applicationLink": "https://himalayas.app/companies/muster-data/jobs/example-analyst-1000003?utm_source=api",
+      "guid": "https://himalayas.app/companies/muster-data/jobs/example-analyst-1000003"
+    },
+    {
+      "companyName": "Untitled Co",
+      "companySlug": "untitled-co",
+      "applicationLink": "https://himalayas.app/companies/untitled-co/jobs/x-1000004?utm_source=api",
+      "guid": "https://himalayas.app/companies/untitled-co/jobs/x-1000004"
+    }
+    ,
+    {
+      "title": "Example Expired Role",
+      "companyName": "Alt Corp",
+      "companySlug": "alt-corp",
+      "employmentType": "Full Time",
+      "locationRestrictions": [],
+      "description": "<p>Old.</p>",
+      "pubDate": 1700000000,
+      "expiryDate": 1700100000,
+      "applicationLink": "https://himalayas.app/companies/alt-corp/jobs/example-expired-role-1000005?utm_source=api",
+      "guid": "https://himalayas.app/companies/alt-corp/jobs/example-expired-role-1000005"
+    }
+  ]
+}

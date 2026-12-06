@@ -16,6 +16,11 @@
       "types": "./dist/ba/index.d.ts",
       "default": "./dist/ba/index.js"
     },
+    "./himalayas": {
+      "job-radar-source": "./src/himalayas/index.ts",
+      "types": "./dist/himalayas/index.d.ts",
+      "default": "./dist/himalayas/index.js"
+    },
     "./greenhouse": {
       "job-radar-source": "./src/greenhouse/index.ts",
       "types": "./dist/greenhouse/index.d.ts",
