@@ -16,6 +16,11 @@
       "types": "./dist/ba/index.d.ts",
       "default": "./dist/ba/index.js"
     },
+    "./himalayas": {
+      "job-radar-source": "./src/himalayas/index.ts",
+      "types": "./dist/himalayas/index.d.ts",
+      "default": "./dist/himalayas/index.js"
+    },
     "./greenhouse": {
       "job-radar-source": "./src/greenhouse/index.ts",
       "types": "./dist/greenhouse/index.d.ts",
@@ -35,6 +40,11 @@
       "job-radar-source": "./src/lever/index.ts",
       "types": "./dist/lever/index.d.ts",
       "default": "./dist/lever/index.js"
+    },
+    "./jobicy": {
+      "job-radar-source": "./src/jobicy/index.ts",
+      "types": "./dist/jobicy/index.d.ts",
+      "default": "./dist/jobicy/index.js"
     },
     "./ashby": {
       "job-radar-source": "./src/ashby/index.ts",
