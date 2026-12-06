@@ -75,9 +75,10 @@ function compensation(record: Record<string, unknown>): string | undefined {
   const range = record["salaryRange"];
   if (isRecord(range) && typeof range["min"] === "number" && typeof range["max"] === "number") {
     const currency = optionalString(range, "currency");
-    const unit = /^per-(\w+)/.exec(optionalString(range, "interval") ?? "")?.[1];
+    const interval = optionalString(range, "interval");
+    const unit = interval === undefined ? undefined : (/^per-(\w+)/.exec(interval)?.[1] ?? interval);
     const amount = range["min"] === range["max"] ? `${range["min"]}` : `${range["min"]}–${range["max"]}`;
-    return [currency, amount, unit ? `per ${unit}` : undefined].filter(Boolean).join(" ");
+    return [currency, amount, unit && (interval?.startsWith("per-") ? `per ${unit}` : `(${unit})`)].filter(Boolean).join(" ");
   }
   return optionalString(record, "salaryDescriptionPlain");
 }
@@ -109,16 +110,18 @@ function toJob(record: Record<string, unknown>, context: ParseContext): JobSumma
   });
 }
 
-const ENTITIES: Readonly<Record<string, string>> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+const ENTITIES: Readonly<Record<string, string>> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", ndash: "–", mdash: "—", rsquo: "’", lsquo: "‘", rdquo: "”", ldquo: "“" };
 
 /** The text of a snippet of list HTML: one line per list item, tags and common entities removed. */
 function htmlToText(html: string): string {
   return html
     .replace(/<\/(li|p|div|h[1-6]|ul|ol)>|<br\s*\/?>/gi, "\n")
     .replace(/<[^>]*>/g, "")
-    .replace(/&(#\d+|[a-z]+);/gi, (match, name: string) => {
-      if (name.startsWith("#")) return String.fromCodePoint(Number(name.slice(1)));
-      return ENTITIES[name.toLowerCase()] ?? match;
+    .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, name: string) => {
+      if (!name.startsWith("#")) return ENTITIES[name.toLowerCase()] ?? match;
+      const point = /^#x/i.test(name) ? parseInt(name.slice(2), 16) : Number(name.slice(1));
+      const surrogate = point >= 0xd800 && point <= 0xdfff;
+      return point > 0 && point <= 0x10ffff && !surrogate ? String.fromCodePoint(point) : match;
     })
     .split("\n")
     .map((line) => line.trim())

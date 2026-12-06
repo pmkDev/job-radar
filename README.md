@@ -1,6 +1,6 @@
 # job-radar
 
-Job boards such as Ashby load a posting's text with JavaScript, so a plain request to the posting URL returns metadata but not the job description. job-radar takes a posting URL and returns the full posting in one normalized format by loading it from the platform's public API, without scraping or browser automation. Each platform is a small plugin, and you can use it from the command line, as a TypeScript library, or through a local MCP server for assistants such as Claude Desktop.
+Job boards such as Ashby and Lever load a posting's text with JavaScript, so a plain request to the posting URL returns metadata but not the job description. job-radar takes a posting URL and returns the full posting in one normalized format by loading it from the platform's public API, without scraping or browser automation. Each platform is a small plugin, and you can use it from the command line, as a TypeScript library, or through a local MCP server for assistants such as Claude Desktop.
 
 ## Installation
 

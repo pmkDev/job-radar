@@ -46,10 +46,10 @@ Pool: Lever (vendor), Spotify, Palantir, Veeva, Pigment, Netflix, Plaid, Mistral
 | `outreach` | 18 | below 50 |
 | `neon` | 8 | below 50 |
 | `weride`, `binance` | 4 | below 50 |
-| `lever` | 0 (US), 6 (EU) | vendor's own board lists no jobs on the US host and fewer than 6 on the EU host: not used |
+| `lever` | 0 (US), 6 (EU) | vendor's own board: the US host lists no jobs, the EU host lists 6 (below 50, not a board a user would start from): not used |
 | `netflix`, `plaid`, `mistral`, `kraken`, `coinbase`, `attentive` | - | no board answered under that slug on either host |
 
-Only two boards of the pool are in range, so Lever has two entries (the list allows two to three). All entries answered on the US host; no real company board on the EU host was found, so the EU fallback is verified against Lever's demo board only (see the PR).
+Only two boards of the pool are in range, so Lever has two entries (the list allows two to three). Both entries answer on the US host. Among the pool, only the vendor's own slug `lever` answers on the EU host (6 listed jobs); no company board of the pool lives there, so the EU fallback is tested only against invented fixtures and a live check of that one slug.
 
 Boards of other systems are added together with their plugin, applying the same rule. A test fails if a board system with a plugin has fewer than two or more than three entries, and the schema test rejects unknown systems, invalid slugs, extra fields and duplicates.
 

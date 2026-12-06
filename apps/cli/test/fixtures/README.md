@@ -6,3 +6,7 @@ text are invented. The CLI tests serve it through a fake transport and check the
 exit codes. They do not test the Ashby parsing, which `packages/sources` covers. The file is a copy
 kept here on purpose, so that the app test needs nothing from another workspace. It contains no
 personal data.
+
+`lever-board.json` is a copy of the invented Lever board fixture of `packages/sources` (three postings, the
+structure of the real Postings API response), kept here for the same reason. The snapshot test with
+Lever serves it through a fake transport. It contains no personal data.

@@ -79,6 +79,13 @@ describe("Lever plugin: parse", () => {
     expect(dropped).toBe(2);
   });
 
+  it("keeps the interval of a pay that is not per period", () => {
+    const [first] = board();
+    const salaryRange = { min: 5, max: 5, currency: "USD", interval: "one-time-bonus" };
+    const [job] = leverPlugin.parse([{ ...first, salaryRange }], { company }).jobs;
+    expect(job?.compensation).toBe("USD 5 (one-time-bonus)");
+  });
+
   it("accepts an empty board", () => {
     expect(leverPlugin.parse([], { company })).toEqual({ jobs: [], dropped: 0 });
   });
@@ -107,6 +114,14 @@ describe("Lever plugin: parseDescription", () => {
     const [, job] = leverPlugin.parse(board(), { company }).jobs;
     if (!job) throw new Error("fixture has no second job");
     expect(leverPlugin.parseDescription?.(board(), job)).toBe("Example text without lists.");
+  });
+
+  it("decodes numeric references and keeps ones that are no character", () => {
+    const [first] = board();
+    const [job] = leverPlugin.parse(board(), { company }).jobs;
+    if (!first || !job) throw new Error("fixture has no job");
+    const changed = [{ ...first, lists: [{ text: "Notes", content: "<li>it&#x27;s &#39;fine&#39; &#99999999; &#xD800;</li>" }], additionalPlain: "" }];
+    expect(leverPlugin.parseDescription?.(changed, job)).toBe("Example text about the role.\n\nNotes\nit's 'fine' &#99999999; &#xD800;");
   });
 
   it("returns undefined when the job is no longer on the board", () => {
