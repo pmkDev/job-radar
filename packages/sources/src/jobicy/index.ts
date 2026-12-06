@@ -40,10 +40,10 @@ function entries(body: unknown): unknown[] {
 
 /** The salary as the source words it, for example `50000–70000 EUR yearly`. */
 function compensation(record: Record<string, unknown>): string | undefined {
-  // A 0 stands for "not given" in feeds like this one.
+  // A 0 stands for "not given" in feeds like this one; text that is no positive number is no salary.
   const amount = (field: string): string | undefined => {
     const value = text(record, field);
-    return value && Number(value) !== 0 ? value : undefined;
+    return value && Number(value) > 0 ? value : undefined;
   };
   const min = amount("salaryMin");
   const max = amount("salaryMax");
@@ -95,6 +95,7 @@ export const jobicyPlugin: SourcePlugin = {
   requests: () => GEOS.map((geo) => ({ url: `${API}?count=100&geo=${geo}`, label: geo })),
 
   // An entry the plugin cannot read is left out and counted, so that one odd record does not hide the page.
+  // The geo lists overlap, so an unreadable entry in several of them is counted once per list.
   parse(body) {
     const jobs: JobSummary[] = [];
     let dropped = 0;
