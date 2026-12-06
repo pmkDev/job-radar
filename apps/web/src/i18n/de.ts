@@ -1,0 +1,167 @@
+import type { RegionDefinition, RolePreset } from "@job-radar/core";
+import { deSetup } from "./de-setup.js";
+import type { Messages } from "./en.js";
+import { formatsFor } from "./formats.js";
+
+const formats = formatsFor("de");
+const { counted } = formats;
+
+const jobs = (count: number) => counted(count, { one: "Job", other: "Jobs" });
+
+const markActions = {
+  interesting: "Als interessant markieren",
+  applied: "Als beworben markieren",
+  hidden: "Ausblenden",
+};
+
+/** The generic regions by id; a user's own region keeps its label. */
+const REGION_LABELS: Readonly<Record<string, string>> = {
+  dach: "DACH (Deutschland, Österreich, Schweiz)",
+  "dach-or-remote": "DACH oder remote (Europa oder weltweit)",
+  europe: "Europa",
+  germany: "Deutschland",
+  us: "USA",
+  "remote-worldwide": "Remote weltweit",
+};
+
+/** The role presets by id; a user's own keep their label. */
+const ROLE_LABELS: Readonly<Record<string, string>> = {
+  backend: "Backend",
+  frontend: "Frontend",
+  fullstack: "Full-Stack und allgemeine Softwareentwicklung",
+  data: "Daten",
+  "ml-ai": "Machine Learning und KI",
+  "platform-devops": "Plattform und DevOps",
+  "engineering-management": "Engineering Management",
+  product: "Produkt",
+  design: "Design",
+};
+
+/** The German UI texts. Its type is `Messages`, so a text missing here fails the type check. */
+export const de: Messages = {
+  locale: "de",
+  appTitle: "job-radar",
+  refresh: "Aktualisieren",
+  loading: "Jobs werden geladen …",
+  loadFailed: (message: string) => `Die Jobs konnten nicht geladen werden: ${message}`,
+  jobCount: jobs,
+  jobCountOf: (shown: number, total: number) => `${formats.number(shown)} von ${jobs(total)}`,
+  noJobs: "Noch keine Jobs.",
+  noJobsMatch: "Kein Job passt zu diesen Filtern.",
+  regionLabel: (region: RegionDefinition) => REGION_LABELS[region.id] ?? region.label,
+  roleLabel: (preset: RolePreset) => ROLE_LABELS[preset.id] ?? preset.label,
+  filters: {
+    label: "Filter",
+    region: "Region",
+    anyRegion: "Überall",
+    roles: "Rolle",
+    text: "Titel oder Team enthält",
+    workModel: "Arbeitsmodell",
+    anyWorkModel: "Beliebig",
+    department: "Abteilung",
+    anyDepartment: "Alle Abteilungen",
+    employmentType: "Beschäftigungsart",
+    anyEmploymentType: "Alle Arten",
+    age: "Veröffentlicht",
+    anyAge: "Beliebig",
+    ageHint: "Jobs ohne Veröffentlichungsdatum bleiben bei jeder Einstellung in der Liste.",
+    lastDays: (days: number) => `Letzte ${formats.number(days)} Tage`,
+    salaryGiven: "Nur mit Gehaltsangabe",
+    source: "Quelle",
+    anySource: "Alle Quellen",
+    reset: "Filter zurücksetzen",
+  },
+  marks: {
+    views: "Stellen",
+    viewNames: {
+      open: "Offen",
+      interesting: "Interessant",
+      applied: "Beworben",
+      hidden: "Ausgeblendet",
+      all: "Alle",
+    },
+    actions: markActions,
+    actionOn: (kind: "interesting" | "applied" | "hidden", posting: { title: string; company: string }) =>
+      `${markActions[kind]}: ${posting.title} bei ${posting.company}`,
+    appliedOn: "Beworben am",
+    gone: "Nicht mehr ausgeschrieben",
+    emptyList: "In dieser Liste ist noch nichts.",
+    loadFailed: (message: string) => `Deine Markierungen konnten nicht gelesen werden und bleiben unverändert: ${message}`,
+    saveFailed: (message: string) => `Deine Markierungen konnten nicht gespeichert werden: ${message}`,
+  },
+  companies: {
+    open: "Firmen",
+    title: "Deine Firmen",
+    count: (count: number) => counted(count, { one: "Firma", other: "Firmen" }),
+    empty: "Noch keine Firmen auf deiner Liste.",
+    remove: (name: string) => `${name} entfernen`,
+    find: "Firma suchen",
+    findHint: "Ein Name, ein Slug oder die Adresse eines Jobboards",
+    findButton: "Suchen",
+    searching: "Suche läuft …",
+    noBoards: (query: string) => `Für „${query}“ wurde kein Board mit offenen Stellen gefunden.`,
+    openJobs: (count: number) => counted(count, { one: "offene Stelle", other: "offene Stellen" }),
+    add: (name: string) => `${name} hinzufügen`,
+    added: "Auf deiner Liste",
+    someFailed: (count: number) => `${counted(count, { one: "Board", other: "Boards" })} konnten nicht geprüft werden, daher fehlt hier eventuell ein Board.`,
+    findFailed: (message: string) => `Die Suche ist fehlgeschlagen: ${message}`,
+    notSaved: (message: string) => `Die Firmenliste konnte nicht gespeichert werden: ${message}`,
+    unreadable: (message: string) => `Deine Firmenliste konnte nicht gelesen werden und bleibt unverändert; die Starterliste wird angezeigt: ${message}`,
+    export: "Exportieren",
+    import: "Importieren",
+    importHint: "Fügt die Firmen einer Datei im Format der companies.json der CLI hinzu; Exporte enthalten nie API-Schlüssel.",
+    imported: (added: number, skipped: number) =>
+      `${counted(added, { one: "Firma", other: "Firmen" })} hinzugefügt, ${formats.number(skipped)} schon auf der Liste.`,
+    importNotSaved: (added: number) =>
+      `${counted(added, { one: "Firma", other: "Firmen" })} nur für diesen Besuch hinzugefügt: Deine gespeicherte Firmenliste konnte nicht gelesen werden und bleibt unverändert.`,
+    fileUnreadable: "Die Datei konnte nicht gelesen werden.",
+    importFailed: (message: string) => `Die Datei konnte nicht importiert werden: ${message}`,
+  },
+  setup: deSetup,
+  sourcesLabel: "Quellen",
+  footer: {
+    title: "Quellen und Nutzungsbedingungen",
+    note: "Jobs verlinken unverändert auf die ursprüngliche Stellenanzeige. Es gelten die Nutzungsbedingungen der jeweiligen Quelle; du bist selbst dafür verantwortlich, sie einzuhalten.",
+    terms: "Nutzungsbedingungen",
+    termsCheck: {
+      "not-checked": "Nutzungsbedingungen noch nicht geprüft",
+      "not-in-detail": "Nutzungsbedingungen nicht im Detail geprüft",
+    },
+  },
+  columns: {
+    company: "Firma",
+    title: "Titel",
+    locations: "Orte",
+    workModel: "Arbeitsmodell",
+    compensation: "Gehalt",
+    posted: "Veröffentlicht",
+    source: "Quelle",
+    link: "Link",
+    mark: "Markierung",
+  },
+  openPosting: "Stelle öffnen",
+  openSource: (label: string) => `${label} besuchen`,
+  noDate: "kein Datum",
+  day: formats.day,
+  workModels: {
+    remote: "Remote",
+    hybrid: "Hybrid",
+    "on-site": "Vor Ort",
+    unknown: "Nicht angegeben",
+  },
+  sourceStates: {
+    ok: "ok",
+    partial: "teilweise fehlgeschlagen",
+    error: "fehlgeschlagen",
+    skipped: "übersprungen",
+    off: "aus",
+    unavailable: "im Browser nicht verfügbar",
+  },
+  pageOrigins: {
+    loaded: (count: number) => `${formats.number(count)} geladen`,
+    unchanged: (count: number) => `${formats.number(count)} unverändert`,
+    cache: (count: number) => `${formats.number(count)} aus dem Zwischenspeicher`,
+    old: (count: number) => `${formats.number(count)} alter Stand`,
+  },
+  cacheAge: (ms: number) => `älteste zwischengespeicherte Daten: ${formats.ago(ms)}`,
+};

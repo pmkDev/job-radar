@@ -1,11 +1,13 @@
 import {
   runSources,
+  searchTermsFor,
   type CacheOptions,
   type JobSummary,
   type PageOrigin,
   type RegionDefinition,
   type RunConfig,
   type RunResult,
+  type SearchSelection,
   type SourceError,
   type SourcePlugin,
   type SourceSettings,
@@ -88,6 +90,13 @@ export interface LoadRadarOptions {
   region?: RegionDefinition;
   /** Settings by source id (page limit, maximum age). */
   settings?: Readonly<Record<string, SourceSettings>>;
+  /**
+   * Credential values by source id, then by credential id. They go into request headers only; nothing here is
+   * written to the cache, a status or an error.
+   */
+  credentials?: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  /** What aggregators search for; without it they search for nothing, as before. The core decides per source (the Bundesagentur searches only with the chosen roles). */
+  searchSelection?: SearchSelection;
   /** The clock for the maximum age, in milliseconds; defaults to the cache's clock, then `Date.now`. */
   now?: () => number;
 }
@@ -98,19 +107,42 @@ function isOfficial(plugin: SourcePlugin): boolean {
   return plugin.official;
 }
 
-function runsInBrowser(plugin: SourcePlugin): boolean {
+/** Whether a browser can call the source (it allows CORS). */
+export function runsInBrowser(plugin: SourcePlugin): boolean {
   return plugin.cors !== false;
 }
 
-/** The run configuration for `companies` and `settings`: each board system gets its own companies, each source its settings. */
-function radarConfig(companies: readonly CompanyEntry[], settings: Readonly<Record<string, SourceSettings>> = {}): RunConfig {
+interface SourceEntry {
+  companies?: { slug: string; name?: string }[];
+  settings?: SourceSettings;
+  searchTerms?: string[];
+  credentials?: Record<string, string>;
+}
+
+/**
+ * The run configuration: each board system gets its own companies, each source its settings, the
+ * search terms the core assigns it and its credentials.
+ */
+function radarConfig(
+  companies: readonly CompanyEntry[],
+  settings: Readonly<Record<string, SourceSettings>> = {},
+  running: readonly SourcePlugin[] = [],
+  credentials: Readonly<Record<string, Readonly<Record<string, string>>>> = {},
+  selection?: SearchSelection,
+): RunConfig {
   // A map, so that an id such as "__proto__" stays a plain key.
-  const config = new Map<string, { companies?: { slug: string; name?: string }[]; settings?: SourceSettings }>();
+  const config = new Map<string, SourceEntry>();
   const entryOf = (id: string) => config.get(id) ?? config.set(id, {}).get(id) ?? {};
   for (const { system, slug, name } of companies) {
     (entryOf(system).companies ??= []).push({ slug, ...(name === undefined ? {} : { name }) });
   }
   for (const [source, entry] of Object.entries(settings)) entryOf(source).settings = entry;
+  for (const plugin of running) {
+    const terms = selection ? searchTermsFor(plugin, [], selection) : [];
+    if (terms.length > 0) entryOf(plugin.id).searchTerms = [...terms];
+    const own = credentials[plugin.id];
+    if (own && Object.keys(own).length > 0) entryOf(plugin.id).credentials = { ...own };
+  }
   return Object.fromEntries(config);
 }
 
@@ -173,9 +205,9 @@ export function radarView(plugins: readonly SourcePlugin[], result: RunResult, r
 
 /** Runs the enabled sources a browser can call for `companies` and returns what the radar shows. */
 export async function loadRadar(options: LoadRadarOptions): Promise<RadarView> {
-  const { plugins, companies, transport, cache, enabled = isOfficial, region, settings, now } = options;
+  const { plugins, companies, transport, cache, enabled = isOfficial, region, settings, now, credentials, searchSelection } = options;
   const running = plugins.filter((plugin) => enabled(plugin) && runsInBrowser(plugin));
-  const result = await runSources(running, radarConfig(companies, settings), transport, {
+  const result = await runSources(running, radarConfig(companies, settings, running, credentials, searchSelection), transport, {
     ...(cache ? { cache } : {}),
     ...(region ? { region } : {}),
     ...(now ? { now } : {}),

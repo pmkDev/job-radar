@@ -1,26 +1,12 @@
 import type { RegionDefinition, RolePreset } from "@job-radar/core";
+import { formatsFor } from "./formats.js";
+import { enSetup } from "./en-setup.js";
 
-const numbers = new Intl.NumberFormat("en");
-const relativeTime = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
-const plural = new Intl.PluralRules("en");
+const formats = formatsFor("en");
+const { counted } = formats;
 
-const HOUR_MS = 3_600_000;
-const MINUTE_MS = 60_000;
-const DAY_MS = 24 * HOUR_MS;
-
-/** `count` with the singular or plural noun. */
-function counted(count: number, one: string, other: string): string {
-  return `${numbers.format(count)} ${plural.select(count) === "one" ? one : other}`;
-}
-
-/** How long ago, in the largest unit that fits after rounding: minutes, hours or days. */
-function ago(ms: number): string {
-  const minutes = Math.round(ms / MINUTE_MS);
-  if (minutes < 60) return relativeTime.format(-minutes, "minute");
-  const hours = Math.round(ms / HOUR_MS);
-  if (hours < 24) return relativeTime.format(-hours, "hour");
-  return relativeTime.format(-Math.round(ms / DAY_MS), "day");
-}
+/** `count` with the English noun forms. */
+const jobs = (count: number) => counted(count, { one: "job", other: "jobs" });
 
 const markActions = {
   interesting: "Mark interesting",
@@ -33,13 +19,15 @@ const markActions = {
  * type `Messages`, so the type checker reports every text it misses.
  */
 export const en = {
+  /** The BCP 47 tag of the language, for `Intl` and the `lang` attribute. */
+  locale: "en",
   appTitle: "job-radar",
   refresh: "Refresh",
   loading: "Loading jobs …",
   loadFailed: (message: string) => `Could not load jobs: ${message}`,
-  jobCount: (count: number) => counted(count, "job", "jobs"),
+  jobCount: jobs,
   /** "3 of 10 jobs" while filters hide some. */
-  jobCountOf: (shown: number, total: number) => `${numbers.format(shown)} of ${counted(total, "job", "jobs")}`,
+  jobCountOf: (shown: number, total: number) => `${formats.number(shown)} of ${jobs(total)}`,
   noJobs: "No jobs yet.",
   noJobsMatch: "No job matches these filters.",
   /** The generic regions and role presets are translated here; a user's own keep their label. */
@@ -59,7 +47,8 @@ export const en = {
     anyEmploymentType: "All types",
     age: "Posted",
     anyAge: "Any time",
-    lastDays: (days: number) => `Last ${numbers.format(days)} days`,
+    ageHint: "Jobs without a posting date stay in the list with every setting.",
+    lastDays: (days: number) => `Last ${formats.number(days)} days`,
     salaryGiven: "Only with salary",
     source: "Source",
     anySource: "All sources",
@@ -88,7 +77,7 @@ export const en = {
   companies: {
     open: "Companies",
     title: "Your companies",
-    count: (count: number) => counted(count, "company", "companies"),
+    count: (count: number) => counted(count, { one: "company", other: "companies" }),
     empty: "No companies on your list yet.",
     remove: (name: string) => `Remove ${name}`,
     find: "Find a company",
@@ -96,10 +85,10 @@ export const en = {
     findButton: "Find",
     searching: "Searching …",
     noBoards: (query: string) => `No board with open jobs found for "${query}".`,
-    openJobs: (count: number) => counted(count, "open job", "open jobs"),
+    openJobs: (count: number) => counted(count, { one: "open job", other: "open jobs" }),
     add: (name: string) => `Add ${name}`,
     added: "On your list",
-    someFailed: (count: number) => `${counted(count, "board", "boards")} could not be checked, so a board may be missing here.`,
+    someFailed: (count: number) => `${counted(count, { one: "board", other: "boards" })} could not be checked, so a board may be missing here.`,
     findFailed: (message: string) => `The search failed: ${message}`,
     notSaved: (message: string) => `The company list could not be saved: ${message}`,
     unreadable: (message: string) => `Your company list could not be read and stays untouched; the starter list is shown: ${message}`,
@@ -107,11 +96,12 @@ export const en = {
     import: "Import",
     importHint: "Adds the companies of a file in the format of the CLI's companies.json; exports never contain API keys.",
     imported: (added: number, skipped: number) =>
-      `${counted(added, "company", "companies")} added, ${numbers.format(skipped)} already on the list.`,
-    importNotSaved: (added: number) => `${counted(added, "company", "companies")} added for this visit only: your stored company list could not be read and stays untouched.`,
+      `${counted(added, { one: "company", other: "companies" })} added, ${formats.number(skipped)} already on the list.`,
+    importNotSaved: (added: number) => `${counted(added, { one: "company", other: "companies" })} added for this visit only: your stored company list could not be read and stays untouched.`,
     fileUnreadable: "The file could not be read.",
     importFailed: (message: string) => `The file could not be imported: ${message}`,
   },
+  setup: enSetup,
   sourcesLabel: "Sources",
   footer: {
     title: "Sources and terms",
@@ -139,6 +129,8 @@ export const en = {
   openSource: (label: string) => `Visit ${label}`,
   /** Shown in the date column of a job without a posting date. */
   noDate: "no date",
+  /** A posting day (`YYYY-MM-DD`) in the date column. */
+  day: formats.day,
   workModels: {
     remote: "Remote",
     hybrid: "Hybrid",
@@ -154,12 +146,12 @@ export const en = {
     unavailable: "not available in the browser",
   },
   pageOrigins: {
-    loaded: (count: number) => `${numbers.format(count)} loaded`,
-    unchanged: (count: number) => `${numbers.format(count)} unchanged`,
-    cache: (count: number) => `${numbers.format(count)} from cache`,
-    old: (count: number) => `${numbers.format(count)} old state`,
+    loaded: (count: number) => `${formats.number(count)} loaded`,
+    unchanged: (count: number) => `${formats.number(count)} unchanged`,
+    cache: (count: number) => `${formats.number(count)} from cache`,
+    old: (count: number) => `${formats.number(count)} old state`,
   },
-  cacheAge: (ms: number) => `oldest cached data from ${ago(ms)}`,
+  cacheAge: (ms: number) => `oldest cached data from ${formats.ago(ms)}`,
 };
 
 export type Messages = typeof en;
