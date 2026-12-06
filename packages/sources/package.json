@@ -11,6 +11,11 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./lever": {
+      "job-radar-source": "./src/lever/index.ts",
+      "types": "./dist/lever/index.d.ts",
+      "default": "./dist/lever/index.js"
+    },
     "./ashby": {
       "job-radar-source": "./src/ashby/index.ts",
       "types": "./dist/ashby/index.d.ts",
