@@ -49,7 +49,7 @@ function cacheSetting(env: SnapshotIo["env"]): CacheSetting {
 }
 
 /** `JOB_RADAR_SOURCES`: comma-separated plugin ids. Without it, every official source runs. */
-function selectedPlugins(env: SnapshotIo["env"], available: readonly SourcePlugin[]): readonly SourcePlugin[] {
+export function selectedPlugins(env: SnapshotIo["env"], available: readonly SourcePlugin[]): readonly SourcePlugin[] {
   const listed = env["JOB_RADAR_SOURCES"]?.split(",").map((id) => id.trim()).filter(Boolean) ?? [];
   if (listed.length === 0) return available.filter((plugin) => plugin.official);
   const known = available.map(({ id }) => id);
@@ -144,7 +144,7 @@ async function writeSnapshot(directory: string, content: string): Promise<string
   return file;
 }
 
-function formatAge(ms: number | undefined): string {
+export function formatAge(ms: number | undefined): string {
   if (ms === undefined) return "-";
   const minutes = Math.floor(ms / 60_000);
   if (minutes < 60) return `${minutes} min`;
@@ -200,6 +200,16 @@ export function formatStatusTable(sources: readonly SourceStatus[]): string {
   return rows.map((row) => row.map((cell, column) => cell.padEnd(widths[column] ?? 0)).join("  ").trimEnd()).join("\n");
 }
 
+/** "Hint: no key for A, B; run `job-radar setup` to add it.": one line for the sources skipped because a required key is not set, or undefined. */
+function missingKeyHint(sources: readonly SourceStatus[], plugins: readonly SourcePlugin[], env: SnapshotIo["env"]): string | undefined {
+  const missing = plugins.filter(
+    (plugin) =>
+      sources.some(({ source, state }) => source === plugin.id && state === "skipped") &&
+      plugin.credentials.some(({ required, envVar }) => required && !env[envVar]?.trim()),
+  );
+  return missing.length === 0 ? undefined : `Hint: no key for ${missing.map(({ label }) => label).join(", ")}; run \`job-radar setup\` to add it.`;
+}
+
 /** Runs every selected source for the starter and local companies and writes `snapshot.json` into the data directory. */
 export async function runSnapshot(io: SnapshotIo): Promise<number> {
   const setting = cacheSetting(io.env);
@@ -220,7 +230,8 @@ export async function runSnapshot(io: SnapshotIo): Promise<number> {
     ...(selection.region ? { region: selection.region } : {}),
     ...(cache ? { cache } : {}),
   });
-  const table = formatStatusTable(result.sources);
+  const hint = missingKeyHint(result.sources, plugins, io.env);
+  const table = [formatStatusTable(result.sources), ...(hint ? [hint] : [])].join("\n");
 
   // A run that loaded nothing must not replace the last good snapshot with an empty one.
   if (!result.sources.some(({ state }) => state === "ok" || state === "partial")) {
