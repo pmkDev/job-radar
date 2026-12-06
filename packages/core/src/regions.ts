@@ -101,7 +101,7 @@ const REMOTE_MARKER = /^(?:(?:fully |100 ?% )?(?:remote(?:[- ]first| work)?|home
  * Whether the job's locations place it in the region. The title is not looked at, and a location
  * that only says "Remote" counts as no place.
  */
-export function inRegion(job: JobSummary, region: RegionDefinition): boolean {
+export function inRegion(job: Pick<JobSummary, "locations" | "remote">, region: RegionDefinition): boolean {
   const named = job.locations.filter((location) => !REMOTE_MARKER.test(foldText(location).trim()));
   const places = named.join(" | ");
   if (mentionsAny(places, region.places)) return true;

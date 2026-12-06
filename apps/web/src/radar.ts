@@ -1,5 +1,4 @@
 import {
-  findRegion,
   runSources,
   type CacheOptions,
   type JobSummary,
@@ -42,10 +41,19 @@ export interface JobRow {
   id: string;
   company: string;
   title: string;
+  department?: string;
+  team?: string;
+  employmentType?: string;
   locations: string[];
   workModel: WorkModel;
+  /** Whether the job can be done remotely; a hybrid job usually cannot. */
+  remote: boolean;
   /** `YYYY-MM-DD`. */
   postedOn?: string;
+  /** Salary as the source words it. */
+  compensation?: string;
+  /** The id of the source the job came from. */
+  sourceId: string;
   /** The label of the source the job came from. */
   source: string;
   /** The original posting URL, unchanged; left out unless it is an http or https URL. */
@@ -67,7 +75,7 @@ export interface LoadRadarOptions {
   cache?: CacheOptions;
   /** Which sources run; defaults to the official ones. */
   enabled?: (plugin: SourcePlugin) => boolean;
-  /** Jobs outside the region are left out; the sources that can filter by place are asked for it. */
+  /** Jobs outside the region are left out; the sources that can filter by place are asked for it. The app leaves it out and filters in the table. */
   region?: RegionDefinition;
   /** Settings by source id (page limit, maximum age). */
   settings?: Readonly<Record<string, SourceSettings>>;
@@ -108,9 +116,15 @@ function jobRow(job: JobSummary, labels: ReadonlyMap<string, string>): JobRow {
     id: job.id,
     company: job.company,
     title: job.title,
+    ...(job.department === undefined ? {} : { department: job.department }),
+    ...(job.team === undefined ? {} : { team: job.team }),
+    ...(job.employmentType === undefined ? {} : { employmentType: job.employmentType }),
     locations: job.locations,
     workModel: job.workModel,
+    remote: job.remote,
     ...(job.postedOn === undefined ? {} : { postedOn: job.postedOn }),
+    ...(job.compensation === undefined ? {} : { compensation: job.compensation }),
+    sourceId: job.source,
     source: labels.get(job.source) ?? job.source,
     ...(isWebUrl(job.url) ? { url: job.url } : {}),
   };
@@ -154,13 +168,4 @@ export async function loadRadar(options: LoadRadarOptions): Promise<RadarView> {
     ...(now ? { now } : {}),
   });
   return radarView(plugins, result);
-}
-
-/** The region the radar loads with until the app has a region setting: DACH plus remote jobs open to Europe or worldwide. */
-const DEFAULT_REGION_ID = "dach-or-remote";
-
-/** The radar's load function for the app: `loadRadar` with `options` and the default region. */
-export function radarLoader(options: LoadRadarOptions): () => Promise<RadarView> {
-  const region = options.region ?? findRegion(DEFAULT_REGION_ID);
-  return () => loadRadar({ ...options, ...(region ? { region } : {}) });
 }

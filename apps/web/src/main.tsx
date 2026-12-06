@@ -4,7 +4,7 @@ import { render } from "preact";
 import { App } from "./components/App.js";
 import { en } from "./i18n/en.js";
 import { indexedDbCacheStore } from "./indexeddb-cache-store.js";
-import { radarLoader } from "./radar.js";
+import { loadRadar } from "./radar.js";
 import "./styles.css";
 
 // The browser revalidates through its own HTTP cache (`cache: "no-cache"`), never with `If-*` headers,
@@ -12,7 +12,16 @@ import "./styles.css";
 const transport = fetchTransport({ revalidation: "browser-cache" });
 const cache = { store: indexedDbCacheStore() };
 
-const load = radarLoader({ plugins: defaultPlugins, companies: starterCompanies, transport, cache });
+const load = () => loadRadar({ plugins: defaultPlugins, companies: starterCompanies, transport, cache });
+
+/** The browser's storage; undefined where it is blocked, so that the radar still works. */
+function browserStorage() {
+  try {
+    return window.localStorage;
+  } catch {
+    return undefined;
+  }
+}
 
 const root = document.getElementById("app");
-if (root) render(<App load={load} messages={en} />, root);
+if (root) render(<App load={load} messages={en} storage={browserStorage()} />, root);
