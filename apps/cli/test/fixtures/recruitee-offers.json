@@ -1,0 +1,144 @@
+{
+  "offers": [
+    {
+      "id": 1000001,
+      "slug": "senior-example-engineer",
+      "guid": "ex1",
+      "status": "published",
+      "title": "Senior Example Engineer",
+      "company_name": "ExampleCo Inc",
+      "department": "Engineering",
+      "employment_type_code": "fulltime_permanent",
+      "experience_code": "mid_level",
+      "category_code": "software",
+      "country_code": "DE",
+      "country": "Germany",
+      "city": "Example City",
+      "state_name": "Example Region",
+      "location": "Example City, Example Region, Germany",
+      "locations": [
+        {
+          "id": 1,
+          "name": "Example City",
+          "city": "Example City",
+          "state": "Example Region",
+          "country": "Germany",
+          "country_code": "DE"
+        }
+      ],
+      "remote": false,
+      "hybrid": true,
+      "on_site": true,
+      "created_at": "2026-10-01 08:00:00 UTC",
+      "published_at": "2026-10-02 09:30:00 UTC",
+      "updated_at": "2026-10-20 11:15:00 UTC",
+      "careers_url": "https://exampleco.recruitee.com/o/senior-example-engineer",
+      "careers_apply_url": "https://exampleco.recruitee.com/o/senior-example-engineer/c/new",
+      "salary": {
+        "min": "60000",
+        "max": "73000",
+        "period": "year",
+        "currency": "EUR"
+      },
+      "description": "<p>Example text about the role.</p>",
+      "requirements": "<ul><li>Example requirement one.</li><li>Example &amp; requirement two.</li></ul>",
+      "translations": {
+        "en": {
+          "title": "Senior Example Engineer"
+        }
+      }
+    },
+    {
+      "id": 1000002,
+      "slug": "example-support-specialist",
+      "guid": "ex2",
+      "status": "published",
+      "title": "Example Support Specialist",
+      "company_name": "ExampleCo Inc",
+      "department": "Operations",
+      "employment_type_code": "parttime_permanent",
+      "experience_code": "mid_level",
+      "category_code": "software",
+      "country_code": null,
+      "country": null,
+      "city": null,
+      "state_name": null,
+      "location": "Homeoffice",
+      "locations": [],
+      "remote": true,
+      "hybrid": true,
+      "on_site": false,
+      "created_at": "2026-10-01 08:00:00 UTC",
+      "published_at": "2026-08-03 12:00:00 UTC",
+      "updated_at": "2026-09-01 10:00:00 UTC",
+      "careers_url": "https://exampleco.recruitee.com/o/example-support-specialist",
+      "careers_apply_url": "https://exampleco.recruitee.com/o/example-support-specialist/c/new",
+      "salary": {
+        "min": null,
+        "max": null,
+        "period": null,
+        "currency": null
+      },
+      "description": "<p>Example text about the role.</p>",
+      "requirements": "<ul><li>Example requirement one.</li><li>Example &amp; requirement two.</li></ul>",
+      "translations": {
+        "en": {
+          "title": "Example Support Specialist"
+        }
+      }
+    },
+    {
+      "id": 1000003,
+      "slug": "example-site-technician",
+      "guid": "ex3",
+      "status": "published",
+      "title": "Example Site Technician",
+      "company_name": "ExampleCo Inc",
+      "department": null,
+      "employment_type_code": "fulltime_permanent",
+      "experience_code": "mid_level",
+      "category_code": "software",
+      "country_code": "DE",
+      "country": "Germany",
+      "city": "Example City",
+      "state_name": "Example Region",
+      "location": "Example City, Example Region, Germany",
+      "locations": [
+        {
+          "id": 2,
+          "name": "Example Town",
+          "city": "Example Town",
+          "country": "Austria",
+          "country_code": "AT"
+        },
+        {
+          "id": 3,
+          "name": "Example Village",
+          "city": null,
+          "country": null
+        }
+      ],
+      "remote": false,
+      "hybrid": false,
+      "on_site": true,
+      "created_at": "2026-10-01 08:00:00 UTC",
+      "published_at": null,
+      "updated_at": null,
+      "careers_url": "https://exampleco.recruitee.com/o/example-site-technician",
+      "careers_apply_url": "https://exampleco.recruitee.com/o/example-site-technician/c/new",
+      "salary": {
+        "min": null,
+        "max": null,
+        "period": null,
+        "currency": null
+      },
+      "description": "<p>Only a description.</p>",
+      "requirements": null,
+      "translations": {
+        "en": {
+          "title": "Example Site Technician"
+        }
+      }
+    }
+  ]
+}
