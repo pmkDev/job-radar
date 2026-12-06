@@ -4,7 +4,7 @@ import type { SourcePlugin } from "./plugin.js";
 import type { JobPosting } from "./posting.js";
 import { guardedStore, pruneExpired, type CacheOptions } from "./cache.js";
 import { describeJob, descriptionCacheFor } from "./descriptions.js";
-import { callPlugin, DEFAULT_MAX_PAGES, loadPages, pageCacheFor, requestsOf } from "./runner.js";
+import { callPlugin, DEFAULT_MAX_PAGES, keepDescriptions, loadPages, pageCacheFor, requestsOf } from "./runner.js";
 import type { Transport } from "./transport.js";
 
 export interface ResolveOptions {
@@ -44,7 +44,10 @@ export async function resolveWith(input: string, options: ResolveOptions): Promi
     let fromWindow = false;
     const load = { maxPages: DEFAULT_MAX_PAGES, cache: cache && mode && { ...cache, mode } };
     for (const first of callPlugin(plugin, () => requestsOf(plugin, { companies: [ref.company] }))) {
-      for await (const { body, jobs, origin } of loadPages(plugin, first, options.transport, load)) {
+      for await (const page of loadPages(plugin, first, options.transport, load)) {
+        const { body, jobs, origin } = page;
+        // The board was asked for by name, so the texts of its other jobs are likely to be asked for next.
+        if (cache && origin === "loaded") await keepDescriptions(plugin, [page], new Set(jobs.map((job) => job.id)), cache);
         const job = jobs.find((candidate) => candidate.id === id);
         if (job) {
           const descriptionText = await describeJob(plugin, job, options.transport, { cache: descriptions, pages: cache, listingBody: body });
