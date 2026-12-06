@@ -54,6 +54,7 @@ const fakeFeed: SourcePlugin = {
   credentials: [],
   requests: ({ searchTerms = [] }) => searchTerms.map((term) => ({ url: `https://feed.test/search?q=${encodeURIComponent(term)}`, label: term })),
   parse: () => ({ jobs: toJobs("feed", FEED_JOBS) }),
+  settings: { maxAgeDays: { max: 60 } },
 };
 
 function setup() {
@@ -223,6 +224,7 @@ describe("job-radar snapshot filters and de-duplication", () => {
       ["search terms that are no strings", {}, { searchTerms: [1] }, /^INVALID_CONFIG: .*presets\.json: searchTerms must be a list of non-empty strings/],
       ["settings of an unknown source", {}, { sources: { nosuchsource: {} } }, /^INVALID_CONFIG: .*presets\.json: unknown source "nosuchsource" in sources; known sources: ashby, feed\n$/],
       ["a broken source setting", {}, { sources: { feed: { maxPages: 0 } } }, /^INVALID_CONFIG: .*presets\.json: Invalid source settings: "feed": maxPages must be a whole number of at least 1, got 0\n$/],
+      ["a setting above the source's bound", {}, { sources: { feed: { maxAgeDays: 61 } } }, /^INVALID_CONFIG: .*presets\.json: sources\.feed: maxAgeDays must be at most 60, got 61\n$/],
     ])("rejects %s and writes nothing", async (_label, env, presets, message) => {
       const w = setup();
       if (presets !== undefined) w.writeLocal("presets.json", presets);

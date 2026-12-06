@@ -48,8 +48,8 @@ describe("SmartRecruiters plugin: requests", () => {
     expect(smartrecruitersPlugin.requests({ companies: [company], region: region(id) }).map(({ url }) => url)).toEqual(urls);
   });
 
-  it("asks for the whole board for a region of the user's own", () => {
-    const own: RegionDefinition = { id: "constructor", label: "Own", places: ["Austin"] };
+  it.each(["constructor", "dach"])("asks for the whole board for a region of the user's own, also under the id %s", (id) => {
+    const own: RegionDefinition = { id, label: "Own", places: ["Austin"] };
     expect(smartrecruitersPlugin.requests({ companies: [company], region: own }).map(({ url }) => url)).toEqual([SMARTRECRUITERS_LIST_API()]);
   });
 

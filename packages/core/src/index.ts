@@ -26,7 +26,7 @@ export type {
   SourceTerms,
 } from "./plugin.js";
 export { WORK_MODELS, type JobPosting, type JobSummary, type WorkModel } from "./posting.js";
-export { findRegion, inRegion, parseRegionDefinitions, REGIONS, type RegionDefinition } from "./regions.js";
+export { findRegion, genericRegionId, inRegion, parseRegionDefinitions, REGIONS, type RegionDefinition } from "./regions.js";
 export { matchesRole, matchingRoles, parseRolePresets, ROLE_PRESETS, searchTermsOf, type RolePreset } from "./roles.js";
 export { resolveWith, type ResolveOptions } from "./resolve.js";
 export {

@@ -1,5 +1,6 @@
 import {
   JobRadarError,
+  genericRegionId,
   htmlToText,
   jobId,
   jobSummary,
@@ -104,7 +105,8 @@ export const jobicyPlugin: SourcePlugin = {
   credentials: [],
 
   requests({ region }) {
-    const geos = region && GEOS.get(region.id);
+    const id = genericRegionId(region);
+    const geos = id === undefined ? undefined : GEOS.get(id);
     if (!geos) return [{ url: `${API}?count=100`, label: "all" }];
     return geos.map((geo) => ({ url: `${API}?count=100&geo=${geo}`, label: geo }));
   },

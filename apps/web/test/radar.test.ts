@@ -82,8 +82,9 @@ describe("loadRadar", () => {
 
   it("hands the per-source settings to the run", async () => {
     const { transport } = fakeTransport(bodies);
-    // Every day after the job's publication on 2026-11-30, an age of 0 days leaves it out; undated jobs stay.
-    const view = await loadRadar({ plugins: [board], companies, transport, settings: { fakeboard: { maxAgeDays: 0 } } });
+    // A day after the job's publication on 2026-11-30, an age of 0 days leaves it out; undated jobs stay.
+    const now = () => Date.parse("2026-12-01T08:00:00Z");
+    const view = await loadRadar({ plugins: [board], companies, transport, settings: { fakeboard: { maxAgeDays: 0 } }, now });
 
     expect(view.rows.map(({ id }) => id)).toEqual(["fakeboard:a2", "fakeboard:g1"]);
   });

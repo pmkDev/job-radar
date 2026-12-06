@@ -70,6 +70,8 @@ export interface LoadRadarOptions {
   region?: RegionDefinition;
   /** Settings by source id (page limit, maximum age). */
   settings?: Readonly<Record<string, SourceSettings>>;
+  /** The clock for the maximum age, in milliseconds; defaults to the cache's clock, then `Date.now`. */
+  now?: () => number;
 }
 
 const NO_PAGES: Readonly<Record<PageOrigin, number>> = { cache: 0, unchanged: 0, loaded: 0, old: 0 };
@@ -143,11 +145,12 @@ export function radarView(plugins: readonly SourcePlugin[], result: RunResult): 
 
 /** Runs the enabled sources a browser can call for `companies` and returns what the radar shows. */
 export async function loadRadar(options: LoadRadarOptions): Promise<RadarView> {
-  const { plugins, companies, transport, cache, enabled = isOfficial, region, settings } = options;
+  const { plugins, companies, transport, cache, enabled = isOfficial, region, settings, now } = options;
   const running = plugins.filter((plugin) => enabled(plugin) && runsInBrowser(plugin));
   const result = await runSources(running, radarConfig(companies, settings), transport, {
     ...(cache ? { cache } : {}),
     ...(region ? { region } : {}),
+    ...(now ? { now } : {}),
   });
   return radarView(plugins, result);
 }

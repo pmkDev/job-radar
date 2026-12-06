@@ -1,5 +1,6 @@
 import {
   JobRadarError,
+  genericRegionId,
   jobId,
   jobSummary,
   type JobSummary,
@@ -158,7 +159,8 @@ export const smartrecruitersPlugin: SourcePlugin = {
   credentials: [],
 
   requests({ companies = [], region }) {
-    const countries = region && COUNTRIES.get(region.id);
+    const id = genericRegionId(region);
+    const countries = id === undefined ? undefined : COUNTRIES.get(id);
     return companies.flatMap((company) =>
       countries
         ? countries.map((country) => ({ url: listUrl(company.slug, country, 0), label: `${company.slug} ${country}`, context: { company } }))

@@ -41,7 +41,7 @@ describe("Jobicy plugin: requests", () => {
   });
 
   it("asks without a geo value for a region of the user's own", () => {
-    for (const id of ["texas", "constructor"]) {
+    for (const id of ["texas", "constructor", "dach"]) {
       const own: RegionDefinition = { id, label: id, places: ["Austin"] };
       expect(jobicyPlugin.requests({ region: own }).map(({ url }) => new URL(url).searchParams.has("geo"))).toEqual([false]);
     }

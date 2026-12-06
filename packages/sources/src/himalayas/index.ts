@@ -1,5 +1,6 @@
 import {
   JobRadarError,
+  genericRegionId,
   jobId,
   jobSummary,
   type JobSummary,
@@ -167,7 +168,10 @@ export const himalayasPlugin: SourcePlugin = {
   requests(config) {
     const apiKey = key(config);
     const terms = [...new Set((config.searchTerms ?? []).map((term) => term.trim()).filter(Boolean))];
-    const countries = (config.region && COUNTRIES.get(config.region.id)) ?? [undefined];
+    const id = genericRegionId(config.region);
+    const regionCountries = (id === undefined ? undefined : COUNTRIES.get(id)) ?? [undefined];
+    // Without a key every request counts against a small limit, so a region of several countries is searched by its first one only.
+    const countries = apiKey ? regionCountries : regionCountries.slice(0, 1);
     return terms.flatMap((term) =>
       countries.map((country) => ({
         url: searchUrl(term, country, 1),

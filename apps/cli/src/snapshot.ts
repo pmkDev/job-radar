@@ -205,7 +205,7 @@ export async function runSnapshot(io: SnapshotIo): Promise<number> {
   const setting = cacheSetting(io.env);
   const available = io.plugins ?? defaultPlugins;
   const plugins = selectedPlugins(io.env, available);
-  const selection = await readSelection(io.env, io.directory, available.map(({ id }) => id));
+  const selection = await readSelection(io.env, io.directory, available);
   const companies = [...starterCompanies, ...(await localCompanies(io))];
   const cache: CacheOptions | undefined =
     setting === "off" ? undefined : { store: io.cache, mode: setting satisfies CacheMode, now: io.now };

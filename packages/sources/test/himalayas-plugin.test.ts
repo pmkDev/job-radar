@@ -35,8 +35,19 @@ describe("Himalayas plugin: requests", () => {
     ]);
   });
 
-  it("searches per country of the region", () => {
-    expect(himalayasPlugin.requests({ ...config, region: region("dach") })).toEqual(
+  it("searches by the first country of the region only without a key, which limits the requests", () => {
+    expect(himalayasPlugin.requests({ ...config, region: region("dach") })).toEqual([
+      { url: `${API}?q=Example%20Developer&country=Germany&sort=recent&page=1`, label: "Example Developer Germany" },
+    ]);
+  });
+
+  it("asks without a country filter for a region of the user's own under a generic id", () => {
+    const own: RegionDefinition = { id: "dach", label: "Own", places: ["Gdansk"] };
+    expect(himalayasPlugin.requests({ ...config, region: own }).map(({ url }) => new URL(url).searchParams.get("country"))).toEqual([null]);
+  });
+
+  it("searches per country of the region with a key", () => {
+    expect(himalayasPlugin.requests({ ...keyed, region: region("dach") }).map(({ url, label }) => ({ url, label }))).toEqual(
       ["Germany", "Austria", "Switzerland"].map((country) => ({
         url: `${API}?q=Example%20Developer&country=${country}&sort=recent&page=1`,
         label: `Example Developer ${country}`,

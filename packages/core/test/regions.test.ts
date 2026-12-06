@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findRegion, inRegion, jobSummary, parseRegionDefinitions, REGIONS, type JobFields, type RegionDefinition } from "@job-radar/core";
+import { findRegion, genericRegionId, inRegion, jobSummary, parseRegionDefinitions, REGIONS, type JobFields, type RegionDefinition } from "@job-radar/core";
 
 function job(fields: Partial<JobFields> = {}) {
   return jobSummary({ source: "example", nativeId: "1", company: "Acme Robotics", title: "Engineer", url: "https://example.test/1", ...fields });
@@ -154,5 +154,14 @@ describe("custom regions", () => {
     ["a repeated id", [{ id: "x", label: "X", places: ["Oslo"] }, { id: "x", label: "Y", places: ["Rome"] }]],
   ])("rejects %s", (_label, input) => {
     expect(() => parseRegionDefinitions(input)).toThrowError(expect.objectContaining({ code: "INVALID_CONFIG" }));
+  });
+});
+
+describe("genericRegionId", () => {
+  it("names a generic region and no region of the user's own, also one under a generic id", () => {
+    const dach = findRegion("dach");
+    expect(genericRegionId(dach)).toBe("dach");
+    expect(genericRegionId({ id: "dach", label: "Own", places: ["Gdansk"] })).toBeUndefined();
+    expect(genericRegionId(undefined)).toBeUndefined();
   });
 });

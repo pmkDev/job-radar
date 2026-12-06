@@ -60,8 +60,9 @@ export interface SourceConfig {
   settings?: SourceSettings;
   /**
    * The region of the run, set by the runner from its `region` option (a value given here is
-   * replaced). A plugin translates it into its own request parameters where the source can filter by
-   * place; the runner's region filter applies either way.
+   * replaced). A plugin translates a generic region (see `genericRegionId`) into its own request
+   * parameters where the source can filter by place, and asks without such a filter otherwise; the
+   * runner's region filter applies either way.
    */
   region?: RegionDefinition;
   /** Credential values by credential id. Used in request headers only. */
