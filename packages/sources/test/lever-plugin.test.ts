@@ -105,8 +105,8 @@ describe("Lever plugin: parseDescription", () => {
     const [job] = leverPlugin.parse(board(), { company }).jobs;
     if (!job) throw new Error("fixture has no job");
     expect(leverPlugin.parseDescription?.(board(), job)).toBe(
-      "Example text about the role.\n\nRequirements\nExample requirement one.\nExample & requirement two.\n\n" +
-        "Benefits\nExample benefit.\n\nExample closing words.",
+      "Example text about the role.\n\nRequirements\n• Example requirement one.\n• Example & requirement two.\n\n" +
+        "Benefits\n• Example benefit.\n\nExample closing words.",
     );
   });
 
@@ -121,7 +121,7 @@ describe("Lever plugin: parseDescription", () => {
     const [job] = leverPlugin.parse(board(), { company }).jobs;
     if (!first || !job) throw new Error("fixture has no job");
     const changed = [{ ...first, lists: [{ text: "Notes", content: "<li>it&#x27;s &#39;fine&#39; &#99999999; &#xD800;</li>" }], additionalPlain: "" }];
-    expect(leverPlugin.parseDescription?.(changed, job)).toBe("Example text about the role.\n\nNotes\nit's 'fine' &#99999999; &#xD800;");
+    expect(leverPlugin.parseDescription?.(changed, job)).toBe("Example text about the role.\n\nNotes\n• it's 'fine' &#99999999; &#xD800;");
   });
 
   it("returns undefined when the job is no longer on the board", () => {
