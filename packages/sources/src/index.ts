@@ -5,6 +5,7 @@ import {
   type CacheOptions,
   type JobPosting,
   type JobSummary,
+  type RegionDefinition,
   type SourceConfig,
   type Transport,
 } from "@job-radar/core";
@@ -21,6 +22,8 @@ export interface ResolvePostingOptions {
   cache?: CacheOptions;
   /** What the user configured, by source id; a source's credentials reach its full-text request. */
   config?: Readonly<Record<string, SourceConfig>>;
+  /** The region of the run a job came from, for `loadDescription`; a listing that is reloaded to find a text is asked for like the run asked. */
+  region?: RegionDefinition;
 }
 
 /** Resolves a posting URL with the default plugins and returns the full posting. */
@@ -42,5 +45,6 @@ export function loadDescription(job: JobSummary, options: ResolvePostingOptions 
     transport: options.transport ?? fetchTransport(),
     ...(options.cache ? { cache: options.cache } : {}),
     ...(options.config ? { config: options.config } : {}),
+    ...(options.region ? { region: options.region } : {}),
   });
 }
