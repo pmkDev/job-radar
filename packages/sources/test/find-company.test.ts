@@ -48,8 +48,8 @@ describe("findCompany with the default plugins", () => {
     await findCompany("Example Company GmbH", { plugins: defaultPlugins, transport });
     const hosts = transport.requests.map(({ url }) => new URL(url).hostname);
     expect(hosts.filter((host) => /arbeitnow|arbeitsagentur|jobicy|himalayas/.test(host))).toEqual([]);
-    // Two spellings on seven board systems, plus the second host Lever and Personio try after a 404.
-    expect(transport.requests.length).toBeLessThanOrEqual(7 * 2 + 2 * 2);
+    // Two lower-case spellings on seven board systems, the run-together spelling as typed on the five case-sensitive ones, plus the second host Lever and Personio try after a 404.
+    expect(transport.requests.length).toBeLessThanOrEqual(7 * 2 + 5 + 2 * 3);
   });
 
   it.each([

@@ -16,11 +16,12 @@ export interface FindIo {
 export async function runFind(query: string, io: FindIo): Promise<number> {
   const { boards, failures } = await findCompany(query, { plugins: io.plugins, transport: io.transport });
   for (const { system, slug, code, message } of failures) io.stderr(`note: ${system} "${slug}" could not be checked (${code}): ${message}\n`);
+  const incomplete = failures.length > 0 ? "\nResult may be incomplete: some boards could not be checked (see notes above).\n" : "";
   if (boards.length === 0) {
-    io.stdout(`No board with open jobs found for "${query}".\n`);
+    io.stdout(`No board with open jobs found for "${query}".\n${incomplete}`);
     return 1;
   }
   const rows = [["System", "Slug", "Name", "Jobs"], ...boards.map(({ system, slug, name, jobs }) => [system, slug, name, String(jobs)])];
-  io.stdout(`${table(rows)}\n\nAdd a board to your company list with its system and slug.\n`);
+  io.stdout(`${table(rows)}\n\nAdd a board to your company list with its system and slug.\n${incomplete}`);
   return 0;
 }

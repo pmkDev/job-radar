@@ -10,10 +10,9 @@ const SLUG_LIKE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 /** Most spellings tried per board system, so that one query never sends more requests than this per system. */
 const MAX_SPELLINGS = 3;
 
-function plainText(text: string): string {
-  return text
-    .normalize("NFC")
-    .toLowerCase()
+function plainText(text: string, keepCase = false): string {
+  const folded = text.normalize("NFC");
+  return (keepCase ? folded : folded.toLowerCase())
     .replace(/ä/g, "ae")
     .replace(/ö/g, "oe")
     .replace(/ü/g, "ue")
@@ -28,7 +27,7 @@ function plainText(text: string): string {
 /**
  * The slugs a query may stand for, most likely first. A slug-like query is taken as it is (and in
  * lower case); a company name is reduced to its words without legal forms, joined by hyphens and
- * run together.
+ * run together, the latter also as typed when it has capitals.
  */
 export function slugSpellings(query: string): { lower: string[]; typed: string | undefined } {
   const text = query.trim();
@@ -36,9 +35,13 @@ export function slugSpellings(query: string): { lower: string[]; typed: string |
     const lower = text.toLowerCase();
     return { lower: [lower], typed: text === lower ? undefined : text };
   }
-  const words = plainText(text).split(/[^a-z0-9]+/).filter(Boolean);
+  const words = plainText(text, true).split(/[^A-Za-z0-9]+/).filter(Boolean);
   const kept = [...words];
-  while (kept.length > 1 && LEGAL_FORMS.has(kept[kept.length - 1] ?? "")) kept.pop();
-  const spellings = [kept.join("-"), kept.join("")].filter(Boolean);
-  return { lower: [...new Set(spellings)].slice(0, MAX_SPELLINGS), typed: undefined };
+  while (kept.length > 1 && LEGAL_FORMS.has((kept[kept.length - 1] ?? "").toLowerCase())) kept.pop();
+  const lowerKept = kept.map((word) => word.toLowerCase());
+  const spellings = [lowerKept.join("-"), lowerKept.join("")].filter(Boolean);
+  const lower = [...new Set(spellings)].slice(0, MAX_SPELLINGS);
+  // Words typed with capitals, run together ("Bosch Group" -> "BoschGroup"), for systems where case matters.
+  const joined = kept.join("");
+  return { lower, typed: !joined || lower.includes(joined) ? undefined : joined };
 }

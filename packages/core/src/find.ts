@@ -41,10 +41,26 @@ export interface FindOptions {
 const SCHEMELESS_ADDRESS = /^[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?(\/\S*)?$/i;
 
 /** The web address a query is, with or without `https://`; undefined for a name or a slug. */
-function urlOf(query: string): URL | undefined {
+function urlOf(query: string): { url: URL; typedScheme: boolean } | undefined {
   const url = URL.parse(query);
-  if (url) return /^https?:$/.test(url.protocol) ? url : undefined;
-  return SCHEMELESS_ADDRESS.test(query) ? (URL.parse(`https://${query}`) ?? undefined) : undefined;
+  if (url) return /^https?:$/.test(url.protocol) ? { url, typedScheme: true } : undefined;
+  const schemeless = SCHEMELESS_ADDRESS.test(query) ? URL.parse(`https://${query}`) : null;
+  return schemeless ? { url: schemeless, typedScheme: false } : undefined;
+}
+
+/** The company name that most of a board's jobs state; the first one named wins a tie. */
+function boardName(companies: readonly string[], fallback: string): string {
+  const counts = new Map<string, number>();
+  for (const company of companies) if (company) counts.set(company, (counts.get(company) ?? 0) + 1);
+  let best = fallback;
+  let bestCount = 0;
+  for (const [company, count] of counts) {
+    if (count > bestCount) {
+      best = company;
+      bestCount = count;
+    }
+  }
+  return best;
 }
 
 /** The board a URL points to, as a system and a slug; undefined when no plugin recognizes it. */
@@ -85,7 +101,7 @@ async function probe(plugin: SourcePlugin, slug: string, transport: Transport): 
   }
   const count = callPlugin(plugin, () => plugin.board?.countJobs?.(body) ?? jobs.length);
   if (count < 1) return undefined;
-  return { system: plugin.id, label: plugin.label, slug, name: jobs[0]?.company ?? slug, jobs: count };
+  return { system: plugin.id, label: plugin.label, slug, name: boardName(jobs.map((job) => job.company), slug), jobs: count };
 }
 
 /**
@@ -94,13 +110,15 @@ async function probe(plugin: SourcePlugin, slug: string, transport: Transport): 
  */
 export async function findCompany(query: string, options: FindOptions): Promise<FindResult> {
   const boards = options.plugins.filter((plugin) => plugin.kind === "board" && plugin.board);
-  const url = urlOf(query.trim());
+  const address = urlOf(query.trim());
+  const target = address && boardOfUrl(address.url, boards);
   let probes: { plugin: SourcePlugin; slug: string }[];
-  if (url) {
-    const target = boardOfUrl(url, boards);
-    if (!target) throw new JobRadarError("UNSUPPORTED_URL", `No board system recognizes this URL: ${query.trim()}`);
+  if (target) {
     probes = [target];
+  } else if (address && (address.typedScheme || /[/:]/.test(query.trim()))) {
+    throw new JobRadarError("UNSUPPORTED_URL", `No board system recognizes this URL: ${query.trim()}`);
   } else {
+    // A name with a dot ("acme.io") that is no board address is tried as a slug.
     probes = nameProbes(query, boards);
     if (probes.length === 0 && boards.length > 0) {
       throw new JobRadarError("INVALID_OPTION", "Name a company, a slug or a board URL to look for");
