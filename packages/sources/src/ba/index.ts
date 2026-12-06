@@ -157,6 +157,7 @@ export const baPlugin: SourcePlugin = {
   site: SITE,
   format: "json",
   official: false,
+  cors: false,
   terms: {
     url: DOCUMENTATION,
     attribution: { text: "Jobsuche der Bundesagentur für Arbeit", url: SITE },
