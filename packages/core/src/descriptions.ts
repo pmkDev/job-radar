@@ -11,7 +11,7 @@ import {
 import { JobRadarError } from "./errors.js";
 import type { SourceConfig, SourcePlugin } from "./plugin.js";
 import type { JobSummary } from "./posting.js";
-import { callPlugin, DEFAULT_MAX_PAGES, loadBody, loadPages, pageCacheFor, requestsOf, type PageCache } from "./runner.js";
+import { callPlugin, DEFAULT_MAX_PAGES, keepDescriptions, loadBody, loadPages, pageCacheFor, requestsOf, type PageCache } from "./runner.js";
 import type { Transport } from "./transport.js";
 
 export interface DescriptionOptions {
@@ -79,8 +79,11 @@ async function textFromListing(
   if (!job.board) throw new JobRadarError("PLUGIN_ERROR", `Plugin ${plugin.id} left out the board of ${job.id}`);
   const load = { maxPages: DEFAULT_MAX_PAGES, cache: pages, ignore: revalidate ? ("window" as const) : ("entries" as const) };
   for (const first of callPlugin(plugin, () => requestsOf(plugin, { companies: [{ slug: job.board ?? "" }] }))) {
-    for await (const { body, jobs, origin, error } of loadPages(plugin, first, transport, load)) {
+    for await (const page of loadPages(plugin, first, transport, load)) {
+      const { body, jobs, origin, error } = page;
       if (origin === "old" && error) throw error;
+      // The board was asked for by name, so the texts of its other jobs are likely to be asked for next.
+      if (pages && origin === "loaded") await keepDescriptions(plugin, [page], new Set(jobs), pages);
       if (!jobs.some((candidate) => candidate.id === job.id)) continue;
       return body === undefined ? undefined : textIn(plugin, job, body);
     }
