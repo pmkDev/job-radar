@@ -11,6 +11,11 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./greenhouse": {
+      "job-radar-source": "./src/greenhouse/index.ts",
+      "types": "./dist/greenhouse/index.d.ts",
+      "default": "./dist/greenhouse/index.js"
+    },
     "./ashby": {
       "job-radar-source": "./src/ashby/index.ts",
       "types": "./dist/ashby/index.d.ts",

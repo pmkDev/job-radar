@@ -66,7 +66,8 @@ function workspace(): Workspace {
       const exitCode = await runCli(args, {
         transport: boards.transport,
         cache,
-        env,
+        // These tests serve Ashby boards only; other sources have their own tests.
+        env: { JOB_RADAR_SOURCES: "ashby", ...env },
         directory,
         now: () => at,
         stdout: (text) => (stdout += text),
@@ -270,7 +271,7 @@ describe("job-radar snapshot", () => {
     });
 
     it.each([
-      ["an unknown source", { JOB_RADAR_SOURCES: "ashby,nosuchsource" }, 'unknown source "nosuchsource"; known sources: ashby'],
+      ["an unknown source", { JOB_RADAR_SOURCES: "ashby,nosuchsource" }, 'unknown source "nosuchsource"; known sources: ashby, greenhouse'],
       ["an unknown cache mode", { JOB_RADAR_CACHE_MODE: "sometimes" }, 'JOB_RADAR_CACHE_MODE must be one of stale, force, cached, off, not "sometimes"'],
     ])("rejects %s", async (_label, env, message) => {
       const w = workspace();
