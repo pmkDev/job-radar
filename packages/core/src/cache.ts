@@ -9,6 +9,11 @@ import { WORK_MODELS, type JobSummary } from "./posting.js";
 export interface CacheStore {
   get(key: string): Promise<string | undefined>;
   set(key: string, value: string): Promise<void>;
+  /**
+   * Removes every entry whose value `isExpired` answers true for. Optional: a store without it
+   * never loses entries. Keys may be unknown to a store that hashes them, so the decision is made on values.
+   */
+  prune?(isExpired: (value: string) => boolean): Promise<void>;
 }
 
 /**
@@ -27,6 +32,13 @@ export interface CacheOptions {
   now?: () => number;
   /** How long a job's full text counts as fresh, in milliseconds; defaults to `DESCRIPTION_TTL_MS`. */
   descriptionTtlMs?: number;
+  /**
+   * How long an entry, a listing page or a full text, is kept after the source last sent or
+   * confirmed it, in milliseconds; defaults to `DEFAULT_RETENTION_MS`. `runSources` and `resolveWith`
+   * remove older entries before they start, except in mode `cached`, which only reads. An entry
+   * past its window but within the retention is revalidated, not downloaded again.
+   */
+  retentionMs?: number;
 }
 
 const HOUR_MS = 3_600_000;
@@ -40,6 +52,9 @@ export const DEFAULT_FRESHNESS_MS: Readonly<Record<SourcePlugin["kind"], number>
 /** How long a job's full text counts as fresh, unless the job's change stamp changes first: 30 days. */
 export const DESCRIPTION_TTL_MS = 30 * 24 * HOUR_MS;
 
+/** How long a listing entry is kept by default: 30 days. */
+export const DEFAULT_RETENTION_MS = 30 * 24 * HOUR_MS;
+
 /** A store in memory, for tests and as a fallback where no persistent storage exists. */
 export function memoryCacheStore(): CacheStore {
   const values = new Map<string, string>();
@@ -47,6 +62,9 @@ export function memoryCacheStore(): CacheStore {
     get: async (key) => values.get(key),
     set: async (key, value) => {
       values.set(key, value);
+    },
+    prune: async (isExpired) => {
+      for (const [key, value] of values) if (isExpired(value)) values.delete(key);
     },
   };
 }
@@ -72,6 +90,17 @@ export function guardedStore(store: CacheStore): CacheStore {
         broken = true;
       }
     },
+    // Housekeeping only: a store that cannot prune can still be read and written.
+    ...(store.prune && {
+      async prune(isExpired: (value: string) => boolean) {
+        if (broken) return;
+        try {
+          await store.prune?.(isExpired);
+        } catch {
+          // Entries stay until the next run.
+        }
+      },
+    }),
   };
 }
 
@@ -225,4 +254,32 @@ export function parseDescriptionEntry(text: string | undefined): DescriptionEntr
   if (typeof fetchedAt !== "number" || !Number.isFinite(fetchedAt) || !isOptional(changeStamp, "string")) return undefined;
   if (typeof description !== "string") return undefined;
   return { fetchedAt, ...(typeof changeStamp === "string" ? { changeStamp } : {}), text: description };
+}
+
+/**
+ * Whether `value` is an entry of this format version that was last sent or confirmed `retentionMs`
+ * ago or earlier, or text that is not JSON at all. Entries of another format version are left to the
+ * program that wrote them, which may share the directory.
+ */
+function isExpiredValue(value: string, now: number, retentionMs: number): boolean {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    return true;
+  }
+  if (!isRecord(parsed) || parsed["version"] !== ENTRY_VERSION) return false;
+  const { fetchedAt } = parsed;
+  return typeof fetchedAt !== "number" || !Number.isFinite(fetchedAt) || now - fetchedAt >= retentionMs;
+}
+
+/**
+ * Removes the entries of `options.store` that are older than `retentionMs`, listing entries and full
+ * texts alike, and text that is not JSON. Housekeeping: a store that fails here keeps working.
+ * `options.store` should already be guarded.
+ */
+export async function pruneExpired(options: CacheOptions): Promise<void> {
+  const now = (options.now ?? Date.now)();
+  const retentionMs = options.retentionMs ?? DEFAULT_RETENTION_MS;
+  await options.store.prune?.((value) => isExpiredValue(value, now, retentionMs));
 }

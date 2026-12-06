@@ -57,16 +57,30 @@ function textIn(plugin: SourcePlugin, job: JobSummary, body: unknown): string {
   return text;
 }
 
-/** Loads the listing of the job's board from the source until a page contains the job, and returns the text in it. */
-async function textFromListing(plugin: SourcePlugin, job: JobSummary, transport: Transport, pages: PageCache | undefined) {
+/**
+ * Loads the listing of the job's board until a page contains the job, and returns the text in it.
+ * With `revalidate`, the listing is only asked for with the stored validators, and the result is
+ * undefined when the source confirmed the page that has the job: its text is then in the description cache.
+ */
+function textFromListing(plugin: SourcePlugin, job: JobSummary, transport: Transport, pages: PageCache | undefined, revalidate: false): Promise<string>;
+function textFromListing(plugin: SourcePlugin, job: JobSummary, transport: Transport, pages: PageCache | undefined, revalidate: boolean): Promise<string | undefined>;
+async function textFromListing(
+  plugin: SourcePlugin,
+  job: JobSummary,
+  transport: Transport,
+  pages: PageCache | undefined,
+  revalidate: boolean,
+): Promise<string | undefined> {
   if (plugin.kind !== "board") {
     throw new JobRadarError("NOT_CACHED", `${plugin.label} has the full text of ${job.id} only in the listing it came from`);
   }
   if (!job.board) throw new JobRadarError("PLUGIN_ERROR", `Plugin ${plugin.id} left out the board of ${job.id}`);
-  const load = { maxPages: DEFAULT_MAX_PAGES, cache: pages, needBody: true };
+  const load = { maxPages: DEFAULT_MAX_PAGES, cache: pages, ignore: revalidate ? ("window" as const) : ("entries" as const) };
   for (const first of callPlugin(plugin, () => requestsOf(plugin, { companies: [{ slug: job.board ?? "" }] }))) {
-    for await (const { body, jobs } of loadPages(plugin, first, transport, load)) {
-      if (jobs.some((candidate) => candidate.id === job.id)) return textIn(plugin, job, body);
+    for await (const { body, jobs, origin, error } of loadPages(plugin, first, transport, load)) {
+      if (origin === "old" && error) throw error;
+      if (!jobs.some((candidate) => candidate.id === job.id)) continue;
+      return body === undefined ? undefined : textIn(plugin, job, body);
     }
   }
   throw postingNotFound(plugin, job);
@@ -106,7 +120,16 @@ export async function describeJob(
   } else if (inListing) {
     text = textIn(plugin, job, listingBody);
   } else {
-    text = await textFromListing(plugin, job, transport, pages);
+    // A text that is only expired, or forced, can be confirmed by asking whether the listing changed.
+    const known = entry !== undefined && entry.changeStamp === job.changeStamp;
+    const listed = await textFromListing(plugin, job, transport, pages, known);
+    if (listed !== undefined) {
+      text = listed;
+    } else {
+      // The source confirmed the listing, which restarted the clock of the cached text.
+      const kept = parseDescriptionEntry(await cache?.store.get(key));
+      text = kept && kept.changeStamp === job.changeStamp ? kept.text : await textFromListing(plugin, job, transport, pages, false);
+    }
   }
   if (cache) {
     const fresh = { fetchedAt: cache.now(), ...(job.changeStamp === undefined ? {} : { changeStamp: job.changeStamp }), text };

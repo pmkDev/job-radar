@@ -1,5 +1,6 @@
 export {
   DEFAULT_FRESHNESS_MS,
+  DEFAULT_RETENTION_MS,
   DESCRIPTION_TTL_MS,
   memoryCacheStore,
   type CacheMode,

@@ -7,7 +7,8 @@ export type JobRadarErrorCode =
   | "UNEXPECTED_RESPONSE"
   | "NOT_CACHED"
   | "PLUGIN_ERROR"
-  | "UNKNOWN_SOURCE";
+  | "UNKNOWN_SOURCE"
+  | "INVALID_OPTION";
 
 /** The only error type that crosses module boundaries; callers branch on `code`. */
 export class JobRadarError extends Error {

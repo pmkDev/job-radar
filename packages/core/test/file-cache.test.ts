@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -54,6 +54,34 @@ describe("file cache store", () => {
     expect(requests).toHaveLength(1);
     expect(second.jobs.map((job) => job.title)).toEqual(["a1"]);
     expect(await readdir(cacheDirectory)).toEqual([expect.stringMatching(/^[0-9a-f]{64}\.json$/)]);
+  });
+
+  it("removes expired entries and leaves files that are not its own alone", async () => {
+    const { transport } = servingBoard();
+    const beta: SourcePlugin = { ...plugin, requests: () => [{ url: "https://example.test/beta", label: "beta" }] };
+    const day = 24 * 3_600_000;
+    await writeFile(join(directory, "notes.txt"), "mine");
+    await writeFile(join(directory, `${"0".repeat(64)}.json.bak`), "mine too");
+
+    await runSources([plugin], {}, transport, { cache: { store: fileCacheStore(directory), now: () => 0 } });
+    const [alphaFile] = (await readdir(directory)).filter((name) => /^[0-9a-f]{64}\.json$/.test(name));
+    await runSources([beta], {}, transport, { cache: { store: fileCacheStore(directory), now: () => 31 * day } });
+    const names = await readdir(directory);
+
+    expect(names).not.toContain(alphaFile);
+    expect(names.filter((name) => /^[0-9a-f]{64}\.json$/.test(name))).toHaveLength(1);
+    expect(names).toEqual(expect.arrayContaining(["notes.txt", `${"0".repeat(64)}.json.bak`]));
+  });
+
+  it("keeps caching when a file in the directory cannot be read while pruning", async () => {
+    const { transport, requests } = servingBoard();
+    await mkdir(join(directory, `${"a".repeat(64)}.json`));
+    const cache = () => ({ store: fileCacheStore(directory), now: () => 0 });
+
+    await runSources([plugin], {}, transport, { cache: cache() });
+    await runSources([plugin], {}, transport, { cache: cache() });
+
+    expect(requests).toHaveLength(1);
   });
 
   it("does not fail a run when the cache directory cannot be created", async () => {
