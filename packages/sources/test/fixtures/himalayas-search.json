@@ -22,7 +22,7 @@
       "parentCategories": ["Software-Engineering"],
       "description": "<h2>About the role</h2><p>We build examples.</p><ul><li>Write examples</li><li>Review examples</li></ul>",
       "pubDate": 1796400000,
-      "expiryDate": 1801600000,
+      "expiryDate": 4102444800,
       "applicationLink": "https://himalayas.app/companies/example-works/jobs/example-platform-engineer-1000001?utm_source=api",
       "guid": "https://himalayas.app/companies/example-works/jobs/example-platform-engineer-1000001"
     },
@@ -43,7 +43,7 @@
       "parentCategories": [],
       "description": "<p>Answer questions.<br>Be kind.</p>",
       "pubDate": 1796300000,
-      "expiryDate": 1801500000,
+      "expiryDate": 4102444800,
       "applicationLink": "https://himalayas.app/companies/beispiel-labs/jobs/example-support-contractor-1000002?utm_source=api",
       "guid": "https://himalayas.app/companies/beispiel-labs/jobs/example-support-contractor-1000002"
     },
@@ -69,8 +69,7 @@
       "companySlug": "untitled-co",
       "applicationLink": "https://himalayas.app/companies/untitled-co/jobs/x-1000004?utm_source=api",
       "guid": "https://himalayas.app/companies/untitled-co/jobs/x-1000004"
-    }
-    ,
+    },
     {
       "title": "Example Expired Role",
       "companyName": "Alt Corp",
