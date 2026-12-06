@@ -21,3 +21,13 @@ with tags, job types and a description with headings, a list and a line break; a
 flag; a job with "Homeoffice" in the location; a job in London (not kept); and an entry without a
 title, which the plugin counts as dropped. The contact text in `meta.terms` is a placeholder. The
 fixture contains no personal data.
+
+`ba-search.json` is an invented page of the Bundesagentur für Arbeit's Jobsuche API
+(`/pc/v6/jobs?was=…&angebotsart=1&veroeffentlichtseit=30&size=100&page=1`) and `ba-detail.json` an
+invented answer of its detail request (`/pc/v4/jobdetails/<base64 reference number>`). Companies,
+reference numbers, places, dates and texts are invented; the structure (`ergebnisliste`,
+`maxErgebnisse`, field names, nesting and value types) is the one the real API returns. The search
+page covers: a job in two German places with home office, a salary band and a changed date; a part-time,
+fixed-term job in Austria with an external URL; a job in Switzerland with home office excluded; a job in
+France (not kept); a job without places (kept); and an entry without reference number, which the plugin
+counts as dropped. The fixtures contain no personal data and no API key.

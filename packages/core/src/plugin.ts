@@ -36,6 +36,8 @@ export interface ParsedPage {
 export interface SourceConfig {
   companies?: readonly CompanyRef[];
   searchTerms?: readonly string[];
+  /** Only jobs published within this many days, for sources that can filter by age; each source has its own default. */
+  maxAgeDays?: number;
   /** Credential values by credential id. Used in request headers only. */
   credentials?: Readonly<Record<string, string>>;
 }
