@@ -37,6 +37,16 @@ export interface FindOptions {
   transport: Transport;
 }
 
+/** A host name with at least one dot, optionally followed by a port and a path: an address typed without its scheme. */
+const SCHEMELESS_ADDRESS = /^[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?(\/\S*)?$/i;
+
+/** The web address a query is, with or without `https://`; undefined for a name or a slug. */
+function urlOf(query: string): URL | undefined {
+  const url = URL.parse(query);
+  if (url) return /^https?:$/.test(url.protocol) ? url : undefined;
+  return SCHEMELESS_ADDRESS.test(query) ? (URL.parse(`https://${query}`) ?? undefined) : undefined;
+}
+
 /** The board a URL points to, as a system and a slug; undefined when no plugin recognizes it. */
 function boardOfUrl(url: URL, plugins: readonly SourcePlugin[]): { plugin: SourcePlugin; slug: string } | undefined {
   for (const plugin of plugins) {
@@ -69,7 +79,10 @@ async function probe(plugin: SourcePlugin, slug: string, transport: Transport): 
     if (error instanceof JobRadarError && error.code === "BOARD_NOT_FOUND") return undefined;
     throw error;
   }
-  const { jobs } = callPlugin(plugin, () => plugin.parse(body, request.context ?? {}));
+  const { jobs, dropped = 0 } = callPlugin(plugin, () => plugin.parse(body, request.context ?? {}));
+  if (jobs.length === 0 && dropped > 0) {
+    throw new JobRadarError("UNEXPECTED_RESPONSE", `${plugin.label} lists ${dropped} jobs for "${slug}" that could not be read`);
+  }
   const count = callPlugin(plugin, () => plugin.board?.countJobs?.(body) ?? jobs.length);
   if (count < 1) return undefined;
   return { system: plugin.id, label: plugin.label, slug, name: jobs[0]?.company ?? slug, jobs: count };
@@ -81,9 +94,9 @@ async function probe(plugin: SourcePlugin, slug: string, transport: Transport): 
  */
 export async function findCompany(query: string, options: FindOptions): Promise<FindResult> {
   const boards = options.plugins.filter((plugin) => plugin.kind === "board" && plugin.board);
-  const url = URL.parse(query.trim());
+  const url = urlOf(query.trim());
   let probes: { plugin: SourcePlugin; slug: string }[];
-  if (url && /^https?:$/.test(url.protocol)) {
+  if (url) {
     const target = boardOfUrl(url, boards);
     if (!target) throw new JobRadarError("UNSUPPORTED_URL", `No board system recognizes this URL: ${query.trim()}`);
     probes = [target];
@@ -107,6 +120,7 @@ export async function findCompany(query: string, options: FindOptions): Promise<
       }
     }),
   );
+  failures.sort((a, b) => a.system.localeCompare(b.system) || a.slug.localeCompare(b.slug));
   found.sort((a, b) => b.jobs - a.jobs || a.system.localeCompare(b.system) || a.slug.localeCompare(b.slug));
   return { boards: found, failures };
 }

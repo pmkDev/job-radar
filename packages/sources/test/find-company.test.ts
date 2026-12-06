@@ -74,4 +74,10 @@ describe("findCompany with the default plugins", () => {
   it.each(["https://www.recruitee.com/", "https://example.org/careers", "https://jobs.lever.co/"])("rejects the URL %s", async (url) => {
     await expect(findCompany(url, { plugins: defaultPlugins, transport: transportServing({}) })).rejects.toMatchObject({ code: "UNSUPPORTED_URL" });
   });
+
+  it("declares for every board system that supports finding where to find the slug", () => {
+    const boards = defaultPlugins.filter(({ board }) => board);
+    expect(boards.map(({ id }) => id).sort()).toEqual(["ashby", "greenhouse", "lever", "personio", "recruitee", "smartrecruiters"]);
+    for (const { board } of boards) expect(board?.slugHint).not.toBe("");
+  });
 });

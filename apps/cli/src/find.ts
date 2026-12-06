@@ -1,5 +1,5 @@
 import { findCompany, type SourcePlugin, type Transport } from "@job-radar/core";
-import { table } from "./status.js";
+import { table } from "./table.js";
 
 export interface FindIo {
   stdout: (text: string) => void;

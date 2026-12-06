@@ -1,5 +1,6 @@
 import {
   JobRadarError,
+  firstPathSegment,
   jobId,
   jobSummary,
   type JobSummary,
@@ -24,15 +25,6 @@ function postingFromUrl(url: URL): PostingRef | undefined {
   const [slug, nativeId] = segments;
   if (!slug || !nativeId) return undefined;
   return { company: { slug }, nativeId };
-}
-
-/** The first path segment, decoded; undefined when it is missing or malformed. */
-function firstSegment(url: URL): string | undefined {
-  try {
-    return url.pathname.split("/").filter(Boolean).map(decodeURIComponent)[0];
-  } catch {
-    return undefined; // malformed percent-encoding: not a board URL we understand
-  }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -163,7 +155,7 @@ export const ashbyPlugin: SourcePlugin = {
 
   board: {
     fromUrl(url) {
-      const slug = url.hostname === POSTING_HOST ? firstSegment(url) : undefined;
+      const slug = url.hostname === POSTING_HOST ? firstPathSegment(url) : undefined;
       return slug ? { slug } : undefined;
     },
     caseInsensitive: false,

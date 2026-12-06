@@ -68,6 +68,7 @@ describe("job-radar find", () => {
 
   it("is a usage error without a query and for a URL no board system recognizes", async () => {
     expect((await find([])).exitCode).toBe(2);
+    expect((await find(["&&&"])).exitCode).toBe(2);
     const unsupported = await find(["https://example.org/careers"]);
     expect(unsupported.exitCode).toBe(1);
     expect(unsupported.stderr).toContain("UNSUPPORTED_URL");

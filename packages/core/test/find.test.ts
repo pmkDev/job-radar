@@ -183,10 +183,51 @@ describe("findCompany", () => {
   });
 
   it("does not probe a slug the system says it cannot run", async () => {
-    const { transport, requests } = fakeTransport({ "https://api.alpha.test/example.com": titles(1) });
-    const alpha = boardPlugin("alpha", { skip: ({ companies = [] }) => (companies.some(({ slug }) => slug.includes(".")) ? "not a slug" : undefined) });
-    const result = await findCompany("example.com", { plugins: [alpha], transport });
+    const { transport, requests } = fakeTransport({ "https://api.alpha.test/blocked": titles(1) });
+    const alpha = boardPlugin("alpha", { skip: ({ companies = [] }) => (companies.some(({ slug }) => slug === "blocked") ? "not a slug" : undefined) });
+    const result = await findCompany("blocked", { plugins: [alpha], transport });
     expect(result).toEqual({ boards: [], failures: [] });
     expect(requests).toEqual([]);
+  });
+
+  it("keeps a word of the name that looks like a legal form unless it ends the name", async () => {
+    const { transport, requests } = fakeTransport({});
+    await findCompany("SE Ranking", { plugins: [boardPlugin("alpha")], transport });
+    expect(requests.map(({ url }) => url).sort()).toEqual(["https://api.alpha.test/se-ranking", "https://api.alpha.test/seranking"]);
+  });
+
+  it("spells umlauts and other accented letters the way slugs do, whatever their Unicode form", async () => {
+    const { transport, requests } = fakeTransport({});
+    await findCompany("Mu\u0308ller Bau", { plugins: [boardPlugin("alpha")], transport });
+    await findCompany("Bjørn Straße", { plugins: [boardPlugin("alpha")], transport });
+    expect(requests.map(({ url }) => url.slice("https://api.alpha.test/".length))).toEqual([
+      "mueller-bau", "muellerbau", "bjorn-strasse", "bjornstrasse",
+    ]);
+  });
+
+  it("takes a board address without a scheme as a URL", async () => {
+    const { transport, requests } = fakeTransport({ "https://api.alpha.test/exampleco": titles(2) });
+    const result = await findCompany("alpha.test/exampleco", { plugins: [boardPlugin("alpha"), boardPlugin("beta")], transport });
+    expect(result.boards.map(({ slug, jobs }) => `${slug} ${jobs}`)).toEqual(["exampleco 2"]);
+    expect(requests).toHaveLength(1);
+    await expect(findCompany("example.org/careers", { plugins: [boardPlugin("alpha")], transport })).rejects.toMatchObject({ code: "UNSUPPORTED_URL" });
+    await expect(findCompany("example.com", { plugins: [boardPlugin("alpha")], transport })).rejects.toMatchObject({ code: "UNSUPPORTED_URL" });
+  });
+
+  it("reports a board whose entries cannot all be read, not a miss", async () => {
+    const { transport } = fakeTransport({ "https://api.alpha.test/exampleco": titles(1) });
+    const alpha = boardPlugin("alpha", { parse: () => ({ jobs: [], dropped: 4 }) });
+    const result = await findCompany("exampleco", { plugins: [alpha], transport });
+    expect(result.boards).toEqual([]);
+    expect(result.failures).toEqual([expect.objectContaining({ system: "alpha", slug: "exampleco", code: "UNEXPECTED_RESPONSE" })]);
+  });
+
+  it("lists failed probes in the order of the systems, whatever answers first", async () => {
+    const transport: Transport = async (request) => {
+      await new Promise((resolve) => setTimeout(resolve, request.url.includes("alpha") ? 5 : 0));
+      throw new Error("down");
+    };
+    const result = await findCompany("exampleco", { plugins: [boardPlugin("alpha"), boardPlugin("beta")], transport });
+    expect(result.failures.map(({ system }) => system)).toEqual(["alpha", "beta"]);
   });
 });

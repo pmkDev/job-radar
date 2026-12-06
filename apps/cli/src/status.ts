@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { SourcePlugin } from "@job-radar/core";
 import { envFilePath } from "@job-radar/core/node";
 import { formatAge, selectedPlugins } from "./snapshot.js";
+import { table } from "./table.js";
 
 export interface StatusIo {
   stdout: (text: string) => void;
@@ -60,11 +61,6 @@ function keysOf(plugin: SourcePlugin, env: StatusIo["env"]): string {
   return plugin.credentials
     .map(({ envVar, required }) => `${envVar}: ${env[envVar]?.trim() ? "set" : `not set (${required ? "required" : "optional"})`}`)
     .join(", ");
-}
-
-export function table(rows: readonly (readonly string[])[]): string {
-  const widths = rows[0]?.map((_cell, column) => Math.max(...rows.map((row) => row[column]?.length ?? 0))) ?? [];
-  return rows.map((row) => row.map((cell, column) => cell.padEnd(widths[column] ?? 0)).join("  ").trimEnd()).join("\n");
 }
 
 /** Prints the sources, whether each is active, which keys are set (never their values) and the age of the data. Sends no request. */

@@ -56,9 +56,9 @@ function parseCliArguments(args: readonly string[]): { positionals: string[]; ca
   }
 }
 
-/** The exit code for a failure: 2 for a configuration the user has to fix, 1 otherwise. */
+/** The exit code for a failure: 2 for a configuration or an option the user has to fix, 1 otherwise. */
 function failureCode(error: JobRadarError): number {
-  return error.code === "INVALID_CONFIG" ? 2 : 1;
+  return error.code === "INVALID_CONFIG" || error.code === "INVALID_OPTION" ? 2 : 1;
 }
 
 /** Runs the CLI and returns the exit code: 0 success, 1 fetch failed, 2 wrong usage or invalid configuration. */

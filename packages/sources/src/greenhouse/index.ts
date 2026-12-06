@@ -1,5 +1,6 @@
 import {
   JobRadarError,
+  firstPathSegment,
   jobId,
   jobSummary,
   type JobSummary,
@@ -46,19 +47,10 @@ function postingFromUrl(url: URL): PostingRef | undefined {
   return { company: { slug }, nativeId };
 }
 
-/** The first path segment, decoded; undefined when it is missing or malformed. */
-function firstSegment(url: URL): string | undefined {
-  try {
-    return url.pathname.split("/").filter(Boolean).map(decodeURIComponent)[0];
-  } catch {
-    return undefined; // malformed percent-encoding: not a board URL we understand
-  }
-}
-
 /** `<host>/<slug>[/...]`, or the embed form `<host>/embed/job_board?for=<slug>`. */
 function boardFromUrl(url: URL): CompanyRef | undefined {
   if (!POSTING_HOSTS.has(url.hostname)) return undefined;
-  const first = firstSegment(url);
+  const first = firstPathSegment(url);
   const slug = first === "embed" ? url.searchParams.get("for") : first;
   return slug ? { slug } : undefined;
 }

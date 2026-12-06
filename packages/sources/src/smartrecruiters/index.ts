@@ -1,5 +1,6 @@
 import {
   JobRadarError,
+  firstPathSegment,
   genericRegionId,
   htmlToText,
   jobId,
@@ -68,15 +69,6 @@ function postingFromUrl(url: URL): PostingRef | undefined {
   const nativeId = last?.split("-")[0];
   if (!slug || !nativeId || rest.length > 0 || !/^\d+$/.test(nativeId)) return undefined;
   return { company: { slug }, nativeId };
-}
-
-/** The first path segment, decoded; undefined when it is missing or malformed. */
-function firstSegment(url: URL): string | undefined {
-  try {
-    return url.pathname.split("/").filter(Boolean).map(decodeURIComponent)[0];
-  } catch {
-    return undefined; // malformed percent-encoding: not a board URL we understand
-  }
 }
 
 /** "Berlin, Germany" from the parts of a location; the source's `fullLocation` repeats empty parts. */
@@ -209,7 +201,7 @@ export const smartrecruitersPlugin: SourcePlugin = {
 
   board: {
     fromUrl(url) {
-      const slug = BOARD_HOSTS.has(url.hostname) ? firstSegment(url) : undefined;
+      const slug = BOARD_HOSTS.has(url.hostname) ? firstPathSegment(url) : undefined;
       return slug ? { slug } : undefined;
     },
     caseInsensitive: false,
