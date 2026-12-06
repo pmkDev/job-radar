@@ -9,4 +9,6 @@ export const starterCompanies: readonly CompanyEntry[] = [
   { system: "ashby", slug: "Ashby", name: "Ashby" },
   { system: "ashby", slug: "ramp", name: "Ramp" },
   { system: "ashby", slug: "notion", name: "Notion" },
+  { system: "lever", slug: "pigment", name: "Pigment" },
+  { system: "lever", slug: "spotify", name: "Spotify" },
 ];
