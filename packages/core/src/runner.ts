@@ -1,6 +1,8 @@
 import {
   cacheKey,
   DEFAULT_FRESHNESS_MS,
+  descriptionKey,
+  serializeDescription,
   guardedStore,
   parseEntry,
   serializeEntry,
@@ -143,16 +145,22 @@ function isSuccess(status: number): boolean {
   return status >= 200 && status < 300;
 }
 
-/**
- * Sends a request, trying its fallback URLs while the answer is 404, `preferredUrl` first. With
- * validators, a 304 answer counts as success.
- */
+/** How `send` treats a request: validators for a conditional request, the URL to try first, and the error for a 404. */
+interface SendOptions {
+  /** With validators, a 304 answer counts as success. */
+  validators?: Validators | undefined;
+  /** Tried first when it is the request's URL or one of its fallbacks. */
+  preferredUrl?: string | undefined;
+  /** The error for a 404 after every URL; defaults to `BOARD_NOT_FOUND` for boards and `NETWORK` otherwise. */
+  notFound?: () => JobRadarError;
+}
+
+/** Sends a request, trying its fallback URLs while the answer is 404. */
 async function send(
   plugin: SourcePlugin,
   request: SourceRequest,
   transport: Transport,
-  validators?: Validators,
-  preferredUrl?: string,
+  { validators, preferredUrl, notFound }: SendOptions = {},
 ): Promise<{ response: TransportResponse; url: string }> {
   const listed = [request.url, ...(request.fallbacks ?? [])];
   const urls = preferredUrl && listed.includes(preferredUrl) ? [preferredUrl, ...listed.filter((url) => url !== preferredUrl)] : listed;
@@ -175,6 +183,7 @@ async function send(
     status = response.status;
     if (status !== 404) break;
   }
+  if (status === 404 && notFound) throw notFound();
   if (status === 404 && plugin.kind === "board") {
     throw new JobRadarError("BOARD_NOT_FOUND", `No ${plugin.label} job board for "${request.label ?? request.url}"`);
   }
@@ -191,10 +200,36 @@ function decode(plugin: SourcePlugin, request: SourceRequest, text: string): unk
   }
 }
 
-/** Sends a request without cache and decodes the body by the plugin's format. */
-export async function loadBody(plugin: SourcePlugin, request: SourceRequest, transport: Transport): Promise<unknown> {
-  const { response } = await send(plugin, request, transport);
+/** Sends a request without cache and decodes the body by the plugin's format; `notFound` is the error for a 404. */
+export async function loadBody(
+  plugin: SourcePlugin,
+  request: SourceRequest,
+  transport: Transport,
+  notFound: () => JobRadarError,
+): Promise<unknown> {
+  const { response } = await send(plugin, request, transport, { notFound });
   return decode(plugin, request, response.text);
+}
+
+/**
+ * Keeps the full texts of a listing's jobs in the description cache, for a plugin whose listing holds
+ * them. Best effort: a job whose text the plugin cannot read is left out here and reports its error
+ * when its text is asked for.
+ */
+async function keepDescriptions(plugin: SourcePlugin, body: unknown, jobs: readonly JobSummary[], cache: PageCache, now: number) {
+  if (plugin.descriptionRequest || !plugin.parseDescription) return;
+  // One write after another, so that a large board does not open a file per job at once.
+  for (const job of jobs) {
+    let text: string | undefined;
+    try {
+      text = plugin.parseDescription(body, job);
+    } catch {
+      continue;
+    }
+    if (typeof text !== "string") continue;
+    const entry = { fetchedAt: now, ...(job.changeStamp === undefined ? {} : { changeStamp: job.changeStamp }), text };
+    await cache.store.set(descriptionKey(job), serializeDescription(entry));
+  }
 }
 
 /** A page served from a cache entry. The follow-up request gets the current request's headers back. */
@@ -229,7 +264,7 @@ async function loadPage(
       ...(entry.etag ? { etag: entry.etag } : {}),
       ...(entry.lastModified ? { lastModified: entry.lastModified } : {}),
     };
-    const { response, url } = await send(plugin, request, transport, validators, entry?.url);
+    const { response, url } = await send(plugin, request, transport, { validators, preferredUrl: entry?.url });
     if (response.status === 304 && entry) {
       const confirmed = { ...entry, fetchedAt: now };
       await cache?.store.set(key, serializeEntry(confirmed));
@@ -256,6 +291,7 @@ async function loadPage(
         bytes: response.bytes,
       };
       await cache.store.set(key, serializeEntry(fresh));
+      await keepDescriptions(plugin, body, jobs, cache, now);
     }
     return { body, jobs, dropped, page, next, origin: "loaded", fetchedAt: now, bytes: response.bytes };
   } catch (error) {

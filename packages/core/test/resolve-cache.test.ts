@@ -51,7 +51,7 @@ function server(listed: string[] = ["7"]) {
 }
 
 describe("resolveWith and a cache", () => {
-  it("finds the posting in the cached listing and only loads its full text", async () => {
+  it("answers a second time from the cached listing and the cached full text, without a request", async () => {
     const { transport, requests } = server();
     const cache = { store: memoryCacheStore(), now: () => 0 };
 
@@ -59,7 +59,7 @@ describe("resolveWith and a cache", () => {
     const posting = await resolveWith("https://example.test/alpha/7", { plugins: [plugin], transport, cache });
 
     expect(posting).toMatchObject({ id: "example:7", descriptionText: "Full text of job 7." });
-    expect(requests.map((request) => request.url)).toEqual([LISTING_URL, `${LISTING_URL}/7`, `${LISTING_URL}/7`]);
+    expect(requests.map((request) => request.url)).toEqual([LISTING_URL, `${LISTING_URL}/7`]);
   });
 
   it("asks the source again before it reports a posting missing from the cached listing", async () => {
@@ -73,6 +73,22 @@ describe("resolveWith and a cache", () => {
 
     expect(posting).toMatchObject({ id: "example:8", descriptionText: "Full text of job 8." });
     expect(requests.map((request) => request.url)).toEqual([LISTING_URL, `${LISTING_URL}/7`, LISTING_URL, `${LISTING_URL}/8`]);
+  });
+});
+
+describe("resolveWith when the full text is gone", () => {
+  it("reports a 404 for the description as POSTING_NOT_FOUND, not as a missing board", async () => {
+    const listingOnly: Transport = async (request) => {
+      if (request.url !== LISTING_URL) return { status: 404, text: "Not Found", headers: {}, bytes: 9 };
+      const text = JSON.stringify({ ids: ["7"] });
+      return { status: 200, text, headers: {}, bytes: text.length };
+    };
+
+    const error = await resolveWith("https://example.test/alpha/7", { plugins: [plugin], transport: listingOnly }).catch(
+      (e: unknown) => e,
+    );
+
+    expect(error).toMatchObject({ code: "POSTING_NOT_FOUND" });
   });
 });
 

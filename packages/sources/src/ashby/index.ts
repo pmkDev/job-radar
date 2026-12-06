@@ -50,6 +50,21 @@ function boardJobs(body: unknown): Record<string, unknown>[] {
   return boardEntries(body).filter(isRecord);
 }
 
+/** The board's job records by job id, built once per response body. */
+const recordIndex = new WeakMap<object, Map<string, Record<string, unknown>>>();
+
+function recordsById(body: unknown): Map<string, Record<string, unknown>> {
+  const known = isRecord(body) ? recordIndex.get(body) : undefined;
+  if (known) return known;
+  const index = new Map<string, Record<string, unknown>>();
+  for (const record of boardJobs(body)) {
+    const nativeId = record["id"];
+    if (typeof nativeId === "string" && !index.has(jobId(SOURCE, nativeId))) index.set(jobId(SOURCE, nativeId), record);
+  }
+  if (isRecord(body)) recordIndex.set(body, index);
+  return index;
+}
+
 function secondaryLocations(record: Record<string, unknown>): (string | undefined)[] {
   const secondary = record["secondaryLocations"];
   if (!Array.isArray(secondary)) return [];
@@ -127,9 +142,7 @@ export const ashbyPlugin: SourcePlugin = {
   },
 
   parseDescription(body, job) {
-    const record = boardJobs(body).find(
-      (candidate) => typeof candidate["id"] === "string" && jobId(SOURCE, candidate["id"]) === job.id,
-    );
+    const record = recordsById(body).get(job.id);
     if (!record) return undefined;
     const text = record["descriptionPlain"];
     if (typeof text !== "string") throw unexpected(`job ${job.id} has no "descriptionPlain" text`);

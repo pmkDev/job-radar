@@ -25,6 +25,8 @@ export interface CacheOptions {
   freshnessMs?: Readonly<Record<string, number>>;
   /** The current time in milliseconds; defaults to `Date.now`. */
   now?: () => number;
+  /** How long a job's full text counts as fresh, in milliseconds; defaults to `DESCRIPTION_TTL_MS`. */
+  descriptionTtlMs?: number;
 }
 
 const HOUR_MS = 3_600_000;
@@ -34,6 +36,9 @@ export const DEFAULT_FRESHNESS_MS: Readonly<Record<SourcePlugin["kind"], number>
   board: 6 * HOUR_MS,
   aggregator: 2 * HOUR_MS,
 };
+
+/** How long a job's full text counts as fresh, unless the job's change stamp changes first: 30 days. */
+export const DESCRIPTION_TTL_MS = 30 * 24 * HOUR_MS;
 
 /** A store in memory, for tests and as a fallback where no persistent storage exists. */
 export function memoryCacheStore(): CacheStore {
@@ -186,4 +191,38 @@ export function parseEntry(text: string): CacheEntry | undefined {
     ...(next === undefined ? {} : { next }),
     bytes,
   };
+}
+
+/** A job's full text as the description cache keeps it. */
+export interface DescriptionEntry {
+  /** When the text was loaded, in milliseconds. */
+  fetchedAt: number;
+  /** The job's change stamp when the text was loaded. */
+  changeStamp?: string;
+  text: string;
+}
+
+/** The description cache key of a job: its id, never anything from its request. */
+export function descriptionKey(job: JobSummary): string {
+  return JSON.stringify([ENTRY_VERSION, "description", job.id]);
+}
+
+export function serializeDescription(entry: DescriptionEntry): string {
+  return JSON.stringify({ version: ENTRY_VERSION, ...entry });
+}
+
+/** The full text stored as `text`, or undefined when it is missing, unreadable or from another format version. */
+export function parseDescriptionEntry(text: string | undefined): DescriptionEntry | undefined {
+  if (text === undefined) return undefined;
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  if (!isRecord(value) || value["version"] !== ENTRY_VERSION) return undefined;
+  const { fetchedAt, changeStamp, text: description } = value;
+  if (typeof fetchedAt !== "number" || !Number.isFinite(fetchedAt) || !isOptional(changeStamp, "string")) return undefined;
+  if (typeof description !== "string") return undefined;
+  return { fetchedAt, ...(typeof changeStamp === "string" ? { changeStamp } : {}), text: description };
 }
