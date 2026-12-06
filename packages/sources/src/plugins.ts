@@ -1,5 +1,6 @@
 import type { SourcePlugin } from "@job-radar/core";
+import { arbeitnowPlugin } from "./arbeitnow/index.js";
 import { ashbyPlugin } from "./ashby/index.js";
 
 /** Every plugin, in the order the resolver asks them. */
-export const defaultPlugins: readonly SourcePlugin[] = [ashbyPlugin];
+export const defaultPlugins: readonly SourcePlugin[] = [ashbyPlugin, arbeitnowPlugin];
