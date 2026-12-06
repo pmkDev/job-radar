@@ -22,7 +22,10 @@ export interface ResolvePostingOptions {
   cache?: CacheOptions;
   /** What the user configured, by source id; a source's credentials reach its full-text request. */
   config?: Readonly<Record<string, SourceConfig>>;
-  /** The region of the run a job came from, for `loadDescription`; a listing that is reloaded to find a text is asked for like the run asked. */
+}
+
+export interface LoadDescriptionOptions extends ResolvePostingOptions {
+  /** The region of the run the job came from; a listing that is reloaded to find the text is asked for like the run asked. */
   region?: RegionDefinition;
 }
 
@@ -39,7 +42,7 @@ export function resolvePosting(url: string, options: ResolvePostingOptions = {})
  * Loads the full text of a job that a run returned, with the default plugins. Texts stay in the cache
  * for 30 days unless the job's change stamp changes; Ashby's come from its board listing.
  */
-export function loadDescription(job: JobSummary, options: ResolvePostingOptions = {}): Promise<string> {
+export function loadDescription(job: JobSummary, options: LoadDescriptionOptions = {}): Promise<string> {
   return loadDescriptionWith(job, {
     plugins: defaultPlugins,
     transport: options.transport ?? fetchTransport(),
