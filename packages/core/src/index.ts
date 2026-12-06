@@ -1,10 +1,13 @@
 export {
   DEFAULT_FRESHNESS_MS,
+  DEFAULT_RETENTION_MS,
+  DESCRIPTION_TTL_MS,
   memoryCacheStore,
   type CacheMode,
   type CacheOptions,
   type CacheStore,
 } from "./cache.js";
+export { loadDescriptionWith, type DescriptionOptions } from "./descriptions.js";
 export { JobRadarError, type JobRadarErrorCode } from "./errors.js";
 export { jobId, jobSummary, type JobFields } from "./job.js";
 export type {

@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -188,7 +188,7 @@ describe("job-radar snapshot", () => {
     const before = w.snapshot();
     for (const slug of starterSlugs) w.boards.missing.add(slug);
 
-    const { exitCode, stdout } = await w.run(["snapshot"], { env: { JOB_RADAR_CACHE: "off" }, at: START + HOUR });
+    const { exitCode, stdout } = await w.run(["snapshot"], { env: { JOB_RADAR_CACHE_MODE: "off" }, at: START + HOUR });
 
     expect(exitCode).toBe(1);
     expect(stdout).toContain("Ashby");
@@ -226,39 +226,39 @@ describe("job-radar snapshot", () => {
   });
 
   describe("environment options", () => {
-    it("JOB_RADAR_CACHE=force asks the sources again within the freshness window", async () => {
+    it("JOB_RADAR_CACHE_MODE=force asks the sources again within the freshness window", async () => {
       const w = workspace();
       await w.run(["snapshot"]);
       w.boards.requested.length = 0;
 
-      const { stdout } = await w.run(["snapshot"], { env: { JOB_RADAR_CACHE: "force" }, at: START + HOUR });
+      const { stdout } = await w.run(["snapshot"], { env: { JOB_RADAR_CACHE_MODE: "force" }, at: START + HOUR });
 
       expect(w.boards.requested).toHaveLength(starterSlugs.length);
       expect(stdout.split("\n")[1]?.split(/\s{2,}/).slice(0, 4)).toEqual(["Ashby", String(starterSlugs.length), "unchanged", "0 min"]);
     });
 
-    it("JOB_RADAR_CACHE=cached sends no request and fails for what is not cached", async () => {
+    it("JOB_RADAR_CACHE_MODE=cached sends no request and fails for what is not cached", async () => {
       const w = workspace();
-      const cold = await w.run(["snapshot"], { env: { JOB_RADAR_CACHE: "cached" } });
+      const cold = await w.run(["snapshot"], { env: { JOB_RADAR_CACHE_MODE: "cached" } });
       expect(cold.exitCode).toBe(1);
       expect(w.boards.requested).toEqual([]);
 
       await w.run(["snapshot"]);
       w.boards.requested.length = 0;
-      const warm = await w.run(["snapshot"], { env: { JOB_RADAR_CACHE: "cached" }, at: START + 100 * HOUR });
+      const warm = await w.run(["snapshot"], { env: { JOB_RADAR_CACHE_MODE: "cached" }, at: START + 100 * HOUR });
       expect(warm.exitCode).toBe(0);
       expect(w.boards.requested).toEqual([]);
       expect(w.snapshot().jobs).toHaveLength(starterSlugs.length);
     });
 
-    it("JOB_RADAR_CACHE=off neither reads nor writes the cache", async () => {
+    it("JOB_RADAR_CACHE_MODE=off neither reads nor writes the cache", async () => {
       const w = workspace();
-      await w.run(["snapshot"], { env: { JOB_RADAR_CACHE: "off" } });
-      const again = await w.run(["snapshot"], { env: { JOB_RADAR_CACHE: "off" }, at: START + 1000 });
+      await w.run(["snapshot"], { env: { JOB_RADAR_CACHE_MODE: "off" } });
+      const again = await w.run(["snapshot"], { env: { JOB_RADAR_CACHE_MODE: "off" }, at: START + 1000 });
 
       expect(w.boards.requested).toHaveLength(2 * starterSlugs.length);
       expect(again.stdout.split("\n")[1]).toContain("loaded");
-      const cached = await w.run(["snapshot"], { env: { JOB_RADAR_CACHE: "cached" } });
+      const cached = await w.run(["snapshot"], { env: { JOB_RADAR_CACHE_MODE: "cached" } });
       expect(cached.exitCode).toBe(1);
     });
 
@@ -271,7 +271,7 @@ describe("job-radar snapshot", () => {
 
     it.each([
       ["an unknown source", { JOB_RADAR_SOURCES: "ashby,nosuchsource" }, 'unknown source "nosuchsource"; known sources: ashby'],
-      ["an unknown cache mode", { JOB_RADAR_CACHE: "sometimes" }, 'JOB_RADAR_CACHE must be one of stale, force, cached, off, not "sometimes"'],
+      ["an unknown cache mode", { JOB_RADAR_CACHE_MODE: "sometimes" }, 'JOB_RADAR_CACHE_MODE must be one of stale, force, cached, off, not "sometimes"'],
     ])("rejects %s", async (_label, env, message) => {
       const w = workspace();
       const { exitCode, stderr } = await w.run(["snapshot"], { env });
@@ -285,6 +285,26 @@ describe("job-radar snapshot", () => {
     const w = workspace();
     const { exitCode, stderr } = await w.run(["snapshot", "extra"]);
     expect(exitCode).toBe(2);
-    expect(stderr).toMatch(/^usage: job-radar snapshot/);
+    expect(stderr).toContain("job-radar [--cache-dir <directory>] snapshot");
+  });
+
+  it("keeps its cache in the cache directory of the CLI, not in the data directory", async () => {
+    const w = workspace();
+    const cacheDirectory = join(mkdtempSync(join(tmpdir(), "job-radar-cache-")), "cache");
+    let stdout = "";
+
+    const exitCode = await runCli(["snapshot"], {
+      transport: w.boards.transport,
+      env: { JOB_RADAR_CACHE_DIR: cacheDirectory },
+      directory: w.directory,
+      now: () => START,
+      stdout: (text) => (stdout += text),
+      stderr: () => undefined,
+    });
+
+    expect(exitCode).toBe(0);
+    expect(readdirSync(cacheDirectory).length).toBeGreaterThan(0);
+    expect(existsSync(join(w.directory, "cache"))).toBe(false);
+    expect(stdout).toContain("loaded");
   });
 });

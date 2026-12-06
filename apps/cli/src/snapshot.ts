@@ -37,12 +37,12 @@ function isCacheSetting(value: string): value is CacheSetting {
   return (CACHE_SETTINGS as readonly string[]).includes(value);
 }
 
-/** `JOB_RADAR_CACHE`: one of the cache modes, or `off` for no cache at all. Defaults to `stale`. */
+/** `JOB_RADAR_CACHE_MODE`: one of the cache modes, or `off` for no cache at all. Defaults to `stale`. */
 function cacheSetting(env: SnapshotIo["env"]): CacheSetting {
-  const value = env["JOB_RADAR_CACHE"]?.trim();
+  const value = env["JOB_RADAR_CACHE_MODE"]?.trim();
   if (!value) return "stale";
   if (!isCacheSetting(value)) {
-    throw invalid(`JOB_RADAR_CACHE must be one of ${CACHE_SETTINGS.join(", ")}, not ${JSON.stringify(value)}`);
+    throw invalid(`JOB_RADAR_CACHE_MODE must be one of ${CACHE_SETTINGS.join(", ")}, not ${JSON.stringify(value)}`);
   }
   return value;
 }

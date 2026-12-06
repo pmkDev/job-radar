@@ -1,0 +1,153 @@
+import {
+  DESCRIPTION_TTL_MS,
+  descriptionKey,
+  guardedStore,
+  parseDescriptionEntry,
+  serializeDescription,
+  type CacheMode,
+  type CacheOptions,
+  type CacheStore,
+} from "./cache.js";
+import { JobRadarError } from "./errors.js";
+import type { SourcePlugin } from "./plugin.js";
+import type { JobSummary } from "./posting.js";
+import { callPlugin, DEFAULT_MAX_PAGES, loadBody, loadPages, pageCacheFor, requestsOf, type PageCache } from "./runner.js";
+import type { Transport } from "./transport.js";
+
+export interface DescriptionOptions {
+  plugins: readonly SourcePlugin[];
+  transport: Transport;
+  /**
+   * Full texts go through this cache: within `descriptionTtlMs` (30 days by default) and while the
+   * job's change stamp stays the same, a text is not loaded again. Listing pages loaded to find a
+   * text go through it too. Storage errors turn the cache off, never fail a call.
+   */
+  cache?: CacheOptions;
+}
+
+/** The description cache as one call uses it. */
+export interface DescriptionCache {
+  store: CacheStore;
+  mode: CacheMode;
+  ttlMs: number;
+  now: () => number;
+}
+
+/** How a call uses the description cache, or undefined without a cache. `options.store` should already be guarded. */
+export function descriptionCacheFor(options: CacheOptions | undefined): DescriptionCache | undefined {
+  if (!options) return undefined;
+  return {
+    store: options.store,
+    mode: options.mode ?? "stale",
+    ttlMs: options.descriptionTtlMs ?? DESCRIPTION_TTL_MS,
+    now: options.now ?? Date.now,
+  };
+}
+
+function postingNotFound(plugin: SourcePlugin, job: JobSummary): JobRadarError {
+  return new JobRadarError("POSTING_NOT_FOUND", `${plugin.label} has no posting ${job.id} (any more)`);
+}
+
+/** The job's full text from `body`, which is a description response or a listing that contains the job. */
+function textIn(plugin: SourcePlugin, job: JobSummary, body: unknown): string {
+  const text = callPlugin(plugin, () => plugin.parseDescription?.(body, job));
+  if (text === undefined) {
+    throw new JobRadarError("UNEXPECTED_RESPONSE", `${plugin.label} returned no full text for ${job.id}`);
+  }
+  return text;
+}
+
+/**
+ * Loads the listing of the job's board until a page contains the job, and returns the text in it.
+ * With `revalidate`, the listing is only asked for with the stored validators, and the result is
+ * undefined when the source confirmed the page that has the job: its text is then in the description cache.
+ */
+function textFromListing(plugin: SourcePlugin, job: JobSummary, transport: Transport, pages: PageCache | undefined, revalidate: false): Promise<string>;
+function textFromListing(plugin: SourcePlugin, job: JobSummary, transport: Transport, pages: PageCache | undefined, revalidate: boolean): Promise<string | undefined>;
+async function textFromListing(
+  plugin: SourcePlugin,
+  job: JobSummary,
+  transport: Transport,
+  pages: PageCache | undefined,
+  revalidate: boolean,
+): Promise<string | undefined> {
+  if (plugin.kind !== "board") {
+    throw new JobRadarError("NOT_CACHED", `${plugin.label} has the full text of ${job.id} only in the listing it came from`);
+  }
+  if (!job.board) throw new JobRadarError("PLUGIN_ERROR", `Plugin ${plugin.id} left out the board of ${job.id}`);
+  const load = { maxPages: DEFAULT_MAX_PAGES, cache: pages, ignore: revalidate ? ("window" as const) : ("entries" as const) };
+  for (const first of callPlugin(plugin, () => requestsOf(plugin, { companies: [{ slug: job.board ?? "" }] }))) {
+    for await (const { body, jobs, origin, error } of loadPages(plugin, first, transport, load)) {
+      if (origin === "old" && error) throw error;
+      if (!jobs.some((candidate) => candidate.id === job.id)) continue;
+      return body === undefined ? undefined : textIn(plugin, job, body);
+    }
+  }
+  throw postingNotFound(plugin, job);
+}
+
+export interface DescribeOptions {
+  cache?: DescriptionCache | undefined;
+  /** The listing cache, for a plugin whose listing holds the full text. */
+  pages?: PageCache | undefined;
+  /** The decoded listing response the job came from, when the plugin's listing holds the full text. */
+  listingBody?: unknown;
+}
+
+/**
+ * The job's full text: from the description cache while it is fresh and the job's change stamp is
+ * the same, otherwise from the plugin's description request, or from the listing that holds it.
+ */
+export async function describeJob(
+  plugin: SourcePlugin,
+  job: JobSummary,
+  transport: Transport,
+  { cache, pages, listingBody }: DescribeOptions = {},
+): Promise<string> {
+  const key = descriptionKey(job);
+  // A listing just loaded from the source is newer than any cached text from it.
+  const inListing = listingBody !== undefined && !plugin.descriptionRequest;
+  const entry = cache && !inListing ? parseDescriptionEntry(await cache.store.get(key)) : undefined;
+  if (cache && entry && entry.changeStamp === job.changeStamp) {
+    if (cache.mode === "cached" || (cache.mode === "stale" && cache.now() - entry.fetchedAt < cache.ttlMs)) return entry.text;
+  }
+  if (cache?.mode === "cached" && !inListing) throw new JobRadarError("NOT_CACHED", `${plugin.label}: no cached full text for ${job.id}`);
+
+  const request = callPlugin(plugin, () => plugin.descriptionRequest?.(job));
+  let text: string;
+  if (request) {
+    text = textIn(plugin, job, await loadBody(plugin, request, transport, () => postingNotFound(plugin, job)));
+  } else if (inListing) {
+    text = textIn(plugin, job, listingBody);
+  } else {
+    // A text that is only expired, or forced, can be confirmed by asking whether the listing changed.
+    const known = entry !== undefined && entry.changeStamp === job.changeStamp;
+    const listed = await textFromListing(plugin, job, transport, pages, known);
+    if (listed !== undefined) {
+      text = listed;
+    } else {
+      // The source confirmed the listing, which restarted the clock of the cached text.
+      const kept = parseDescriptionEntry(await cache?.store.get(key));
+      text = kept && kept.changeStamp === job.changeStamp ? kept.text : await textFromListing(plugin, job, transport, pages, false);
+    }
+  }
+  if (cache) {
+    const fresh = { fetchedAt: cache.now(), ...(job.changeStamp === undefined ? {} : { changeStamp: job.changeStamp }), text };
+    await cache.store.set(key, serializeDescription(fresh));
+  }
+  return text;
+}
+
+/**
+ * Loads the full text of a job that a run returned, through the plugin of its source. Throws
+ * `UNKNOWN_SOURCE` when no plugin in `options.plugins` has the job's source as its id.
+ */
+export async function loadDescriptionWith(job: JobSummary, options: DescriptionOptions): Promise<string> {
+  const plugin = options.plugins.find((candidate) => candidate.id === job.source);
+  if (!plugin) throw new JobRadarError("UNKNOWN_SOURCE", `No plugin for source "${job.source}" of ${job.id}`);
+  const cache = options.cache && { ...options.cache, store: guardedStore(options.cache.store) };
+  return describeJob(plugin, job, options.transport, {
+    cache: descriptionCacheFor(cache),
+    pages: pageCacheFor(plugin, cache),
+  });
+}

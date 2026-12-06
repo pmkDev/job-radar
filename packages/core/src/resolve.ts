@@ -1,36 +1,21 @@
 import { JobRadarError } from "./errors.js";
 import { jobId } from "./job.js";
 import type { SourcePlugin } from "./plugin.js";
-import type { JobPosting, JobSummary } from "./posting.js";
-import { guardedStore, type CacheOptions } from "./cache.js";
-import { callPlugin, DEFAULT_MAX_PAGES, loadBody, loadPages, pageCacheFor, requestsOf } from "./runner.js";
+import type { JobPosting } from "./posting.js";
+import { guardedStore, pruneExpired, type CacheOptions } from "./cache.js";
+import { describeJob, descriptionCacheFor } from "./descriptions.js";
+import { callPlugin, DEFAULT_MAX_PAGES, loadPages, pageCacheFor, requestsOf } from "./runner.js";
 import type { Transport } from "./transport.js";
 
 export interface ResolveOptions {
   plugins: readonly SourcePlugin[];
   transport: Transport;
   /**
-   * Listing pages go through this cache. A plugin whose full text is in the listing loads its pages
-   * from the source, because the cache keeps no response bodies, and stores them for later runs; in
-   * mode `cached` such a plugin cannot resolve a posting and fails with `NOT_CACHED`.
+   * Listing pages and full texts go through this cache. A plugin whose full text is in the listing
+   * keeps the texts of every job in a listing it loads, so that a posting on a fresh listing needs
+   * no request at all.
    */
   cache?: CacheOptions;
-}
-
-/** The job's full text, from its own request or from the listing body it was found in. */
-async function descriptionOf(
-  plugin: SourcePlugin,
-  job: JobSummary,
-  listingBody: unknown,
-  transport: Transport,
-): Promise<string> {
-  const request = callPlugin(plugin, () => plugin.descriptionRequest?.(job));
-  const body = request ? await loadBody(plugin, request, transport) : listingBody;
-  const text = callPlugin(plugin, () => plugin.parseDescription?.(body, job));
-  if (text === undefined) {
-    throw new JobRadarError("UNEXPECTED_RESPONSE", `${plugin.label} returned no full text for ${job.id}`);
-  }
-  return text;
 }
 
 /**
@@ -49,17 +34,22 @@ export async function resolveWith(input: string, options: ResolveOptions): Promi
 
   const { plugin, ref } = match;
   const id = jobId(plugin.id, ref.nativeId);
-  const cache = pageCacheFor(plugin, options.cache && { ...options.cache, store: guardedStore(options.cache.store) });
-  const needBody = plugin.descriptionRequest === undefined;
+  const guarded = options.cache && { ...options.cache, store: guardedStore(options.cache.store) };
+  if (guarded && guarded.mode !== "cached") await pruneExpired(guarded);
+  const cache = pageCacheFor(plugin, guarded);
+  const descriptions = descriptionCacheFor(guarded);
   // A posting can be newer than a listing still within its freshness window: before reporting it
   // missing, the listing is revalidated once.
   for (const mode of cache?.mode === "stale" ? (["stale", "force"] as const) : [cache?.mode]) {
     let fromWindow = false;
-    const load = { maxPages: DEFAULT_MAX_PAGES, cache: cache && mode && { ...cache, mode }, needBody };
+    const load = { maxPages: DEFAULT_MAX_PAGES, cache: cache && mode && { ...cache, mode } };
     for (const first of callPlugin(plugin, () => requestsOf(plugin, { companies: [ref.company] }))) {
       for await (const { body, jobs, origin } of loadPages(plugin, first, options.transport, load)) {
         const job = jobs.find((candidate) => candidate.id === id);
-        if (job) return { ...job, descriptionText: await descriptionOf(plugin, job, body, options.transport) };
+        if (job) {
+          const descriptionText = await describeJob(plugin, job, options.transport, { cache: descriptions, pages: cache, listingBody: body });
+          return { ...job, descriptionText };
+        }
         fromWindow ||= origin === "cache";
       }
     }
