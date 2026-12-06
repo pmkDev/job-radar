@@ -60,6 +60,15 @@ real API. The list page covers a hybrid job with department, function and employ
 whose `fullLocation` has an empty part, and an on-site job without function and employment type. The
 posting response holds the HTML `jobAd.sections`, one of them empty. The fixtures contain no personal data.
 
+`personio-feed.xml` is an invented response of Personio's public XML feed
+(`<slug>.jobs.personio.de/xml`), root `<workzag-jobs>` with `<position>` elements. Company, slug,
+ids, titles, offices, dates, salaries and texts are invented; element names, nesting and the CDATA
+HTML values of `jobDescriptions` are the real structure. It covers: a job with two additional
+offices (one repeating the main office), a salary band, a subcompany and a two-part description with
+a list and a line break; a part-time job whose title says remote; a job without description and
+without `applyUrl`; and an entry without `id`, which the plugin counts as dropped. The fixture
+contains no personal data.
+
 `jobicy-feed.json` is an invented response of Jobicy's remote-jobs API
 (`jobicy.com/api/v2/remote-jobs?count=100&geo=germany`). Companies, ids, slugs, titles, dates, salaries
 and texts are invented; the structure (`friendlyNotice`, `jobs`, field names and value types, numeric

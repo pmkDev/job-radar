@@ -42,6 +42,7 @@ export {
 } from "./runner.js";
 export { parseSourceSettings } from "./settings.js";
 export { SECTION_KINDS, splitSections, type PostingSection, type SectionKind } from "./sections.js";
+export { parseXml, xmlChild, xmlChildren, xmlText, type XmlElement } from "./xml.js";
 export {
   DEFAULT_MAX_BYTES,
   DEFAULT_TIMEOUT_MS,
