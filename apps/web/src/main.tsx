@@ -26,8 +26,11 @@ function saveFile(name: string, text: string): void {
   const link = document.createElement("a");
   link.href = url;
   link.download = name;
+  document.body.append(link);
   link.click();
-  URL.revokeObjectURL(url);
+  link.remove();
+  // The download starts after the click returns; the address stays valid for a while.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 /** The browser's storage; undefined where it is blocked, so that the radar still works. */

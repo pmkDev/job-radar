@@ -26,7 +26,7 @@ function storageWith(extra: Record<string, string> = {}): KeyValueStore & { valu
   return memoryStorage({ [VIEW_STORAGE_KEY]: JSON.stringify({ filters: { region: "" } }), ...extra });
 }
 
-function mount(options: { storage?: KeyValueStore; find?: (query: string) => Promise<FindResult>; saveFile?: (name: string, text: string) => void } = {}) {
+function mount(options: { storage?: KeyValueStore; find?: ((query: string) => Promise<FindResult>) | null; saveFile?: (name: string, text: string) => void } = {}) {
   const load = vi.fn<(region: unknown, companies: readonly CompanyEntry[]) => Promise<RadarView>>(async () => radarView(plugins, { jobs: [], sources: [] }));
   container = document.createElement("div");
   document.body.append(container);
@@ -38,7 +38,7 @@ function mount(options: { storage?: KeyValueStore; find?: (query: string) => Pro
       markStore={memoryMarkStore()}
       starterCompanies={starter}
       systems={new Map(plugins.map(({ id, label }) => [id, label]))}
-      find={options.find ?? (async () => acmeFound)}
+      {...(options.find === null ? {} : { find: options.find ?? (async () => acmeFound) })}
       {...(options.saveFile ? { saveFile: options.saveFile } : {})}
     />,
     container,
@@ -157,6 +157,58 @@ describe("company panel", () => {
     choose("not json");
     await vi.waitFor(() => expect(root.textContent).toContain("The file could not be imported: The file is not valid JSON"));
     expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not reload or rewrite storage for an add or import that changes nothing, and clears an old notice", async () => {
+    const storage = storageWith();
+    const { root, load } = mount({ storage });
+    await press(root, "Companies");
+    await type(root, "acme");
+    await press(root, "Find");
+    await press(root, "Add Acme Widgets (Greenhouse)");
+    await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+    const input = root.querySelector<HTMLInputElement>('input[type="file"]');
+    const choose = (content: string) => {
+      Object.defineProperty(input, "files", { value: [new File([content], "companies.json")], configurable: true });
+      input?.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+
+    choose(JSON.stringify([{ system: "lever", slug: "globex" }]));
+    await vi.waitFor(() => expect(root.textContent).toContain("0 companies added, 1 already on the list."));
+    expect(load).toHaveBeenCalledTimes(2);
+
+    await press(root, "Remove Globex (Lever)");
+    await vi.waitFor(() => expect(root.textContent).not.toContain("0 companies added"));
+  });
+
+  it("says an import was not saved when the stored list cannot be read", async () => {
+    const storage = storageWith({ [COMPANIES_STORAGE_KEY]: "not json" });
+    const { root } = mount({ storage });
+    await press(root, "Companies");
+    const input = root.querySelector<HTMLInputElement>('input[type="file"]');
+    Object.defineProperty(input, "files", { value: [new File([JSON.stringify([{ system: "greenhouse", slug: "acme-widgets" }])], "c.json")], configurable: true });
+    input?.dispatchEvent(new Event("change", { bubbles: true }));
+
+    await vi.waitFor(() => expect(root.textContent).toContain("added for this visit only"));
+    expect(storage.values.get(COMPANIES_STORAGE_KEY)).toBe("not json");
+  });
+
+  it("says when a chosen file cannot be read", async () => {
+    const { root } = mount();
+    await press(root, "Companies");
+    const input = root.querySelector<HTMLInputElement>('input[type="file"]');
+    const broken = { text: () => Promise.reject(new Error("denied")) };
+    Object.defineProperty(input, "files", { value: [broken], configurable: true });
+    input?.dispatchEvent(new Event("change", { bubbles: true }));
+
+    await vi.waitFor(() => expect(root.textContent).toContain("The file could not be read."));
+  });
+
+  it("offers no search without a find function", async () => {
+    const { root } = mount({ find: null });
+    await press(root, "Companies");
+
+    expect(root.querySelector('input[type="search"]')).toBeNull();
   });
 
   it("leaves a stored list it cannot read untouched and does not save over it", async () => {

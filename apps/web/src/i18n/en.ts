@@ -108,6 +108,8 @@ export const en = {
     importHint: "Adds the companies of a file in the format of the CLI's companies.json; exports never contain API keys.",
     imported: (added: number, skipped: number) =>
       `${counted(added, "company", "companies")} added, ${numbers.format(skipped)} already on the list.`,
+    importNotSaved: (added: number) => `${counted(added, "company", "companies")} added for this visit only: your stored company list could not be read and stays untouched.`,
+    fileUnreadable: "The file could not be read.",
     importFailed: (message: string) => `The file could not be imported: ${message}`,
   },
   sourcesLabel: "Sources",

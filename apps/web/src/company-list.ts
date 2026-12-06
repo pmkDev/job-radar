@@ -3,7 +3,7 @@ import { parseCompanyList, type CompanyEntry } from "@job-radar/sources";
 
 /** What an import changed: the new list, how many companies it added and how many were already on the list. */
 export interface ImportResult {
-  list: CompanyEntry[];
+  list: readonly CompanyEntry[];
   added: number;
   skipped: number;
 }
@@ -14,18 +14,19 @@ export function hasCompany(list: readonly CompanyEntry[], system: string, slug: 
 }
 
 /**
- * `list` with `entry` added at the end; the same list when the company is already on it. Throws `INVALID_CONFIG`
+ * `list` with `entry` added at the end; the very same list when the company is already on it. Throws `INVALID_CONFIG`
  * for a system without a plugin or a slug the board system cannot use.
  */
-export function addCompany(list: readonly CompanyEntry[], entry: CompanyEntry): CompanyEntry[] {
+export function addCompany(list: readonly CompanyEntry[], entry: CompanyEntry): readonly CompanyEntry[] {
   const [valid] = parseCompanyList([pick(entry)]);
-  if (!valid || hasCompany(list, valid.system, valid.slug)) return [...list];
+  if (!valid || hasCompany(list, valid.system, valid.slug)) return list;
   return [...list, valid];
 }
 
-/** `list` without the company; the same list when it is not on it. */
-export function removeCompany(list: readonly CompanyEntry[], system: string, slug: string): CompanyEntry[] {
-  return list.filter((entry) => entry.system !== system || entry.slug !== slug);
+/** `list` without the company; the very same list when it is not on it. */
+export function removeCompany(list: readonly CompanyEntry[], system: string, slug: string): readonly CompanyEntry[] {
+  const kept = list.filter((entry) => entry.system !== system || entry.slug !== slug);
+  return kept.length === list.length ? list : kept;
 }
 
 /** The company list entry for a board that a company search found; its name is kept when it says more than the slug. */
@@ -59,7 +60,7 @@ export function importCompanies(current: readonly CompanyEntry[], text: string):
     throw new JobRadarError("INVALID_CONFIG", "The file is not valid JSON");
   }
   const entries = parseCompanyList(parsed);
-  let list = [...current];
+  let list: readonly CompanyEntry[] = current;
   let added = 0;
   for (const entry of entries) {
     const next = addCompany(list, entry);

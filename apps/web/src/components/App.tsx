@@ -76,6 +76,7 @@ export function App({ load, messages, storage, markStore, starterCompanies = [],
     if (stored.problem !== undefined) return;
     try {
       saveCompanies(storage, next);
+      setCompanyNotice(undefined);
     } catch (error) {
       setCompanyNotice({ kind: "problem", text: messages.companies.notSaved(messageOf(error)) });
     }
@@ -91,7 +92,11 @@ export function App({ load, messages, storage, markStore, starterCompanies = [],
     try {
       const { list, added, skipped } = importCompanies(latestCompanies.current, text);
       changeCompanies(() => list);
-      setCompanyNotice({ kind: "info", text: messages.companies.imported(added, skipped) });
+      setCompanyNotice(
+        stored.problem === undefined
+          ? { kind: "info", text: messages.companies.imported(added, skipped) }
+          : { kind: "problem", text: messages.companies.importNotSaved(added) },
+      );
     } catch (error) {
       setCompanyNotice({ kind: "problem", text: messages.companies.importFailed(messageOf(error)) });
     }
@@ -193,11 +198,12 @@ export function App({ load, messages, storage, markStore, starterCompanies = [],
           systems={systems}
           messages={messages}
           notice={companyNotice}
-          find={find ?? (() => Promise.resolve({ boards: [], failures: [] }))}
+          find={find}
           onAdd={addFoundCompany}
           onRemove={({ system, slug }) => changeCompanies((current) => removeCompany(current, system, slug))}
           onExport={() => saveFile?.("companies.json", exportCompanies(latestCompanies.current))}
           onImport={importFile}
+          onImportUnreadable={() => setCompanyNotice({ kind: "problem", text: messages.companies.importFailed(messages.companies.fileUnreadable) })}
         />
       )}
       {(unreadable ?? saveProblem) !== undefined && (

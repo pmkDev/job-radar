@@ -12,11 +12,13 @@ interface CompanyPanelProps {
   /** A message about the last import, export or save; undefined when there is none. */
   notice?: { kind: "info" | "problem"; text: string } | undefined;
   /** Looks for boards by company name, slug or board URL; rejects for a query that cannot be searched. */
-  find: (query: string) => Promise<FindResult>;
+  find?: ((query: string) => Promise<FindResult>) | undefined;
   onAdd: (company: CompanyEntry) => void;
   onRemove: (company: CompanyEntry) => void;
   onExport: () => void;
   onImport: (text: string) => void;
+  /** Called when a chosen file cannot be read. */
+  onImportUnreadable: () => void;
 }
 
 type Search = { name: "idle" } | { name: "searching" } | { name: "done"; query: string; result: FindResult } | { name: "failed"; message: string };
@@ -26,14 +28,14 @@ function displayName({ name, slug }: CompanyEntry): string {
 }
 
 /** The company list with a form to find companies and add them, and the buttons to import and export the list. */
-export function CompanyPanel({ companies, systems, messages, notice, find, onAdd, onRemove, onExport, onImport }: CompanyPanelProps) {
+export function CompanyPanel({ companies, systems, messages, notice, find, onAdd, onRemove, onExport, onImport, onImportUnreadable }: CompanyPanelProps) {
   const text = messages.companies;
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState<Search>({ name: "idle" });
   const runSearch = (event: Event) => {
     event.preventDefault();
     const typed = query.trim();
-    if (typed === "") return;
+    if (typed === "" || !find) return;
     setSearch({ name: "searching" });
     find(typed).then(
       (result) => setSearch({ name: "done", query: typed, result }),
@@ -44,7 +46,7 @@ export function CompanyPanel({ companies, systems, messages, notice, find, onAdd
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
     input.value = "";
-    if (file) void file.text().then(onImport);
+    if (file) file.text().then(onImport, onImportUnreadable);
   };
   const bySystem = [...new Set(companies.map(({ system }) => system))]
     .sort((a, b) => (systems.get(a) ?? a).localeCompare(systems.get(b) ?? b))
@@ -85,15 +87,17 @@ export function CompanyPanel({ companies, systems, messages, notice, find, onAdd
         </label>
         <small>{text.importHint}</small>
       </div>
-      <form class="company-find" onSubmit={runSearch}>
-        <label>
-          {text.find}
-          <input type="search" value={query} placeholder={text.findHint} onInput={(event) => setQuery((event.currentTarget as HTMLInputElement).value)} />
-        </label>
-        <button type="submit" disabled={search.name === "searching" || query.trim() === ""}>
-          {text.findButton}
-        </button>
-      </form>
+      {find && (
+        <form class="company-find" onSubmit={runSearch}>
+          <label>
+            {text.find}
+            <input type="search" value={query} placeholder={text.findHint} onInput={(event) => setQuery((event.currentTarget as HTMLInputElement).value)} />
+          </label>
+          <button type="submit" disabled={search.name === "searching" || query.trim() === ""}>
+            {text.findButton}
+          </button>
+        </form>
+      )}
       {search.name === "searching" && <p role="status">{text.searching}</p>}
       {search.name === "failed" && <p class="problem" role="alert">{text.findFailed(search.message)}</p>}
       {search.name === "done" && (
