@@ -1,0 +1,188 @@
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import {
+  JobRadarError,
+  runSources,
+  type CacheMode,
+  type CacheOptions,
+  type CacheStore,
+  type RunConfig,
+  type SourcePlugin,
+  type SourceStatus,
+  type Transport,
+} from "@job-radar/core";
+import { defaultPlugins, parseCompanyList, starterCompanies, type CompanyEntry } from "@job-radar/sources";
+
+/** Where the CLI keeps its local data (cache, company list, snapshot), relative to the working directory. Ignored by git. */
+export const DEFAULT_DATA_DIRECTORY = ".job-radar";
+
+export interface SnapshotIo {
+  stdout: (text: string) => void;
+  env: Readonly<Record<string, string | undefined>>;
+  directory: string;
+  transport: Transport;
+  /** The cache, used unless the environment turns it off. */
+  cache: CacheStore;
+  now: () => number;
+}
+
+const CACHE_SETTINGS = ["stale", "force", "cached", "off"] as const;
+type CacheSetting = (typeof CACHE_SETTINGS)[number];
+
+function invalid(message: string): JobRadarError {
+  return new JobRadarError("INVALID_CONFIG", message);
+}
+
+function isCacheSetting(value: string): value is CacheSetting {
+  return (CACHE_SETTINGS as readonly string[]).includes(value);
+}
+
+/** `JOB_RADAR_CACHE`: one of the cache modes, or `off` for no cache at all. Defaults to `stale`. */
+function cacheSetting(env: SnapshotIo["env"]): CacheSetting {
+  const value = env["JOB_RADAR_CACHE"]?.trim();
+  if (!value) return "stale";
+  if (!isCacheSetting(value)) {
+    throw invalid(`JOB_RADAR_CACHE must be one of ${CACHE_SETTINGS.join(", ")}, not ${JSON.stringify(value)}`);
+  }
+  return value;
+}
+
+/** `JOB_RADAR_SOURCES`: comma-separated plugin ids. Without it, every official source runs. */
+function selectedPlugins(env: SnapshotIo["env"]): readonly SourcePlugin[] {
+  const listed = env["JOB_RADAR_SOURCES"]?.split(",").map((id) => id.trim()).filter(Boolean) ?? [];
+  if (listed.length === 0) return defaultPlugins.filter((plugin) => plugin.official);
+  const known = defaultPlugins.map(({ id }) => id);
+  for (const id of listed) {
+    if (!known.includes(id)) throw invalid(`unknown source ${JSON.stringify(id)}; known sources: ${known.join(", ")}`);
+  }
+  return defaultPlugins.filter(({ id }) => listed.includes(id));
+}
+
+function isMissingFile(error: unknown): boolean {
+  return error instanceof Error && "code" in error && error.code === "ENOENT";
+}
+
+/**
+ * The user's own companies: the file at `JOB_RADAR_COMPANIES`, or `companies.json` in the data
+ * directory. The default file may be absent; a file the user named must exist.
+ */
+async function localCompanies(io: SnapshotIo): Promise<CompanyEntry[]> {
+  const named = io.env["JOB_RADAR_COMPANIES"]?.trim();
+  const path = named || join(io.directory, "companies.json");
+  let text: string;
+  try {
+    text = await readFile(path, "utf8");
+  } catch (error) {
+    if (!isMissingFile(error)) throw invalid(`Could not read the company list ${path}: ${String(error)}`);
+    if (named) throw invalid(`The company list ${path} does not exist`);
+    return [];
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw invalid(`The company list ${path} is not valid JSON`);
+  }
+  try {
+    return parseCompanyList(parsed);
+  } catch (error) {
+    if (error instanceof JobRadarError) throw invalid(`${path}: ${error.message}`);
+    throw error;
+  }
+}
+
+/** The starter list plus the local list, each company once, grouped as the runner wants them. */
+function runConfig(companies: readonly CompanyEntry[]): Record<string, { companies: { slug: string; name?: string }[] }> {
+  const config: Record<string, { companies: { slug: string; name?: string }[] }> = {};
+  const seen = new Set<string>();
+  for (const { system, slug, name } of companies) {
+    const key = `${system}\u0000${slug}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    (config[system] ??= { companies: [] }).companies.push({ slug, ...(name === undefined ? {} : { name }) });
+  }
+  return config;
+}
+
+/** Writes through a temporary file, so that a failed write never leaves a half snapshot behind. */
+async function writeSnapshot(directory: string, content: string): Promise<string> {
+  const file = join(directory, "snapshot.json");
+  const temporary = `${file}.${process.pid}.tmp`;
+  try {
+    await mkdir(directory, { recursive: true });
+    await writeFile(temporary, content);
+    await rename(temporary, file);
+  } catch (error) {
+    await rm(temporary, { force: true });
+    throw invalid(`Could not write the snapshot to ${file}: ${String(error)}`);
+  }
+  return file;
+}
+
+function formatAge(ms: number | undefined): string {
+  if (ms === undefined) return "-";
+  const minutes = Math.floor(ms / 60_000);
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  return hours < 48 ? `${hours} h` : `${Math.floor(hours / 24)} d`;
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/** Where the pages came from: the origins that occurred, in the order loaded, unchanged, cache, old. */
+function formatOrigin({ pages }: SourceStatus): string {
+  const used = (["loaded", "unchanged", "cache", "old"] as const).filter((origin) => pages[origin] > 0);
+  return used.length > 0 ? used.join("+") : "-";
+}
+
+function formatNote({ note, errors }: SourceStatus): string {
+  const [first, ...rest] = errors;
+  const failure = first ? `${first.target}: ${first.message}${rest.length > 0 ? ` (+${rest.length} more)` : ""}` : undefined;
+  return [note, failure].filter(Boolean).join("; ");
+}
+
+/** One line per source: source, jobs, origin, age, bytes and a note on what was skipped or failed. */
+export function formatStatusTable(sources: readonly SourceStatus[]): string {
+  const rows = [
+    ["Source", "Jobs", "Origin", "Age", "Bytes", "Note"],
+    ...sources.map((status) => [
+      status.label,
+      String(status.jobs),
+      formatOrigin(status),
+      formatAge(status.cacheAgeMs),
+      formatBytes(status.bytes),
+      formatNote(status),
+    ]),
+  ];
+  const widths = rows[0]?.map((_cell, column) => Math.max(...rows.map((row) => row[column]?.length ?? 0))) ?? [];
+  return rows.map((row) => row.map((cell, column) => cell.padEnd(widths[column] ?? 0)).join("  ").trimEnd()).join("\n");
+}
+
+/** Runs every selected source for the starter and local companies and writes `snapshot.json` into the data directory. */
+export async function runSnapshot(io: SnapshotIo): Promise<number> {
+  const setting = cacheSetting(io.env);
+  const plugins = selectedPlugins(io.env);
+  const companies = [...starterCompanies, ...(await localCompanies(io))];
+  const cache: CacheOptions | undefined =
+    setting === "off" ? undefined : { store: io.cache, mode: setting satisfies CacheMode, now: io.now };
+
+  const config = runConfig(companies);
+  const selected = new Set(plugins.map(({ id }) => id));
+  const requested = Object.entries(config).reduce((sum, [system, { companies: list }]) => (selected.has(system) ? sum + list.length : sum), 0);
+
+  const result = await runSources(plugins, config, io.transport, cache ? { cache } : {});
+  const table = formatStatusTable(result.sources);
+
+  // A run that loaded nothing must not replace the last good snapshot with an empty one.
+  if (!result.sources.some(({ state }) => state === "ok" || state === "partial")) {
+    io.stdout(`${table}\n\nNo source loaded; the snapshot was not changed.\n`);
+    return 1;
+  }
+  const file = await writeSnapshot(io.directory, JSON.stringify({ fetchedAt: new Date(io.now()).toISOString(), ...result }));
+  io.stdout(`${table}\n\n${result.jobs.length} jobs from ${requested} companies -> ${file}\n`);
+  return result.sources.some(({ state }) => state === "error") ? 1 : 0;
+}

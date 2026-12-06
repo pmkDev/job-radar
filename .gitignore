@@ -4,6 +4,8 @@ coverage/
 *.log
 .env
 .env.*
+# The example environment file (empty values) is committed.
+!.env.example
 # Personal profile: never committed. profile.example.json shows its shape.
 profile.local.json
 .scratch/
@@ -11,3 +13,6 @@ profile.local.json
 .job-radar/
 # Real posting texts for local checks: never committed. Each workspace's test/fixtures holds invented ones.
 test/local/
+# Company lists next to the repository root: local data, never committed. The default local company list and the snapshot are under .job-radar/ (ignored above).
+/companies.json
+/companies.local.json

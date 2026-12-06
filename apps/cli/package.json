@@ -2,7 +2,7 @@
   "name": "@job-radar/cli",
   "version": "0.0.0",
   "private": true,
-  "description": "job-radar command line: prints a posting as JSON.",
+  "description": "job-radar command line: prints a posting as JSON and takes a snapshot of the configured sources.",
   "license": "MIT",
   "type": "module",
   "files": [

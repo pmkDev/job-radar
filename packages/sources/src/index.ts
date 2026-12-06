@@ -3,13 +3,13 @@ import {
   resolveWith,
   type CacheOptions,
   type JobPosting,
-  type SourcePlugin,
   type Transport,
 } from "@job-radar/core";
-import { ashbyPlugin } from "./ashby/index.js";
+import { defaultPlugins } from "./plugins.js";
 
-/** Every plugin, in the order the resolver asks them. */
-export const defaultPlugins: readonly SourcePlugin[] = [ashbyPlugin];
+export { boardSystems, parseCompanyList, type CompanyEntry } from "./companies.js";
+export { defaultPlugins } from "./plugins.js";
+export { starterCompanies } from "./starter-companies.js";
 
 export interface ResolvePostingOptions {
   /** Defaults to a `fetch` transport with the default timeout and size limit. */

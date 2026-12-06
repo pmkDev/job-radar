@@ -1,0 +1,12 @@
+import type { CompanyEntry } from "./companies.js";
+
+/**
+ * The neutral starter list: companies a new user's first snapshot runs against. Contributions come
+ * by pull request; `parseCompanyList` checks them. The rule for choosing entries is in
+ * `docs/starter-companies.md`; names here are company boards, never taken from anyone's own list.
+ */
+export const starterCompanies: readonly CompanyEntry[] = [
+  { system: "ashby", slug: "Ashby", name: "Ashby" },
+  { system: "ashby", slug: "ramp", name: "Ramp" },
+  { system: "ashby", slug: "notion", name: "Notion" },
+];

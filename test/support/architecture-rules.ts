@@ -50,7 +50,7 @@ function readJson(path: string): Record<string, unknown> {
 }
 
 /** Root `workspaces` entries: literal folders or `folder/*` globs, as npm accepts them. */
-function workspaceFolders(root: string): string[] {
+export function workspaceFolders(root: string): string[] {
   const listed = readJson(join(root, "package.json"))["workspaces"];
   const entries = Array.isArray(listed) ? listed.filter((entry): entry is string => typeof entry === "string") : [];
   return entries.flatMap((entry) => {

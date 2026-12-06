@@ -2,7 +2,14 @@ import { describe, expect, it } from "vitest";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { findPrivacyIssues, scanForPrivacyIssues } from "./support/privacy-guard.js";
+import {
+  findJobDataIssues,
+  findLocalDataPathIssues,
+  findPrivacyIssues,
+  findSecretIssues,
+  sampleDataPaths,
+  scanForPrivacyIssues,
+} from "./support/privacy-guard.js";
 
 const FILE = "examples/n8n/workflow.json";
 
@@ -61,6 +68,102 @@ describe("privacy guard", () => {
     writeFileSync(join(root, "examples", "n8n", "planted.json"), '{"to": "jane.doe@personal-mail.net"}');
     expect(scanForPrivacyIssues(root, ["examples"])).toEqual([
       "examples/n8n/planted.json: email address jane.doe@personal-mail.net",
+    ]);
+  });
+});
+
+describe("privacy guard: secrets", () => {
+  const FILE = "packages/sources/src/example.ts";
+  const value = "a1B2c3D4".repeat(4);
+
+  it.each([
+    ["a bearer value", `const header = "Bearer ${value}";`, "bearer value"],
+    ["an API key header", `headers: { "x-api-key": "${value}" }`, "API key value"],
+    ["an API key assignment in docs", `Set api_key = ${value} before running.`, "API key value"],
+    ["a token assignment", `const token = '${value}';`, "API key value"],
+    ["a GitHub token", `use ghp_${"a1B2c3".repeat(6)} to clone`, "token with a known prefix"],
+    ["a lower-case bearer value", `Authorization: bearer ${value}`, "bearer value"],
+    ["a key that only ends in an invented word", `api_key: ${"ab12".repeat(4)}_example`, "API key value"],
+    ["a secret key prefix", `OPENAI=sk-${value}`, "token with a known prefix"],
+  ])("flags %s", (_label, content, issue) => {
+    expect(findSecretIssues(FILE, content)).toEqual([`${FILE}: ${issue}`]);
+  });
+
+  it.each([
+    ["an environment reference", "const key = process.env.JOB_RADAR_BA_API_KEY;"],
+    ["a CI secret reference", "GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}"],
+    ["an empty value in an example environment file", "JOB_RADAR_BA_API_KEY="],
+    ["a placeholder in angle brackets", "Authorization: Bearer <your token>"],
+    ["an invented value", 'const credentials = { "api-key": "invented-secret-value" };'],
+    ["a short value", "const token = 'abc';"],
+    ["a word that only contains token", "const tokens = tokenize(file.text);"],
+  ])("allows %s", (_label, content) => {
+    expect(findSecretIssues(FILE, content)).toEqual([]);
+  });
+});
+
+describe("privacy guard: job data and local data files", () => {
+  it("flags a file that looks like a snapshot", () => {
+    const snapshot = JSON.stringify({ fetchedAt: "2026-01-01T00:00:00.000Z", sources: [], jobs: [] });
+    expect(findJobDataIssues("data/out.json", snapshot)).toEqual(["data/out.json: job snapshot"]);
+  });
+
+  it("allows a recorded board response, which has jobs but no source statuses", () => {
+    expect(findJobDataIssues("packages/sources/test/fixtures/board.json", JSON.stringify({ jobs: [] }))).toEqual([]);
+  });
+
+  it("ignores files that are not JSON", () => {
+    expect(findJobDataIssues("README.md", "jobs and sources")).toEqual([]);
+  });
+
+  it.each([
+    [".job-radar/companies.json", "local data"],
+    [".job-radar/snapshot.json", "local data"],
+    [".job-radar/cache/abc.json", "local data"],
+    ["companies.json", "company list"],
+    ["config/companies.local.json", "company list"],
+    [".env", "environment file"],
+    [".env.local", "environment file"],
+    ["apps/cli/.env", "environment file"],
+    ["profile.local.json", "local profile"],
+  ])("flags the tracked file %s", (path, kind) => {
+    expect(findLocalDataPathIssues([path])).toEqual([`${path}: ${kind} must not be tracked`]);
+  });
+
+  it.each([".env.example", "profile.example.json", "packages/sources/src/starter-companies.ts", "docs/starter-companies.md"])(
+    "allows the tracked file %s",
+    (path) => {
+      expect(findLocalDataPathIssues([path])).toEqual([]);
+    },
+  );
+});
+
+describe("privacy guard: sample data locations", () => {
+  it("covers the fixtures of every workspace, also when the root lists workspace globs", () => {
+    const root = mkdtempSync(join(tmpdir(), "privacy-guard-"));
+    writeFileSync(join(root, "package.json"), JSON.stringify({ workspaces: ["packages/*", "apps/web"] }));
+    for (const workspace of ["packages/alpha", "packages/beta", "apps/web"]) {
+      mkdirSync(join(root, workspace, "test", "fixtures"), { recursive: true });
+    }
+    expect(sampleDataPaths(root)).toEqual(
+      expect.arrayContaining([
+        "packages/alpha/test/fixtures",
+        "packages/beta/test/fixtures",
+        "apps/web/test/fixtures",
+        "examples",
+        "test/fixtures",
+        "profile.example.json",
+      ]),
+    );
+  });
+
+  it("finds a planted email in the fixtures of a workspace that a glob lists", () => {
+    const root = mkdtempSync(join(tmpdir(), "privacy-guard-"));
+    writeFileSync(join(root, "package.json"), JSON.stringify({ workspaces: ["packages/*"] }));
+    mkdirSync(join(root, "packages", "alpha", "test", "fixtures"), { recursive: true });
+    writeFileSync(join(root, "packages", "alpha", "test", "fixtures", "planted.json"), '{"to": "jane.doe@personal-mail.net"}');
+    expect(scanForPrivacyIssues(root, sampleDataPaths(root))).toEqual([
+      "packages/alpha/test/fixtures/planted.json: email address jane.doe@personal-mail.net",
     ]);
   });
 });
