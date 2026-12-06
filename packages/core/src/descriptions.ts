@@ -10,6 +10,7 @@ import {
 } from "./cache.js";
 import { JobRadarError } from "./errors.js";
 import type { SourceConfig, SourcePlugin } from "./plugin.js";
+import type { RegionDefinition } from "./regions.js";
 import type { JobSummary } from "./posting.js";
 import { callPlugin, DEFAULT_MAX_PAGES, keepDescriptions, listingConfig, loadBody, loadPages, pageCacheFor, requestsOf, type PageCache } from "./runner.js";
 import type { Transport } from "./transport.js";
@@ -19,6 +20,11 @@ export interface DescriptionOptions {
   transport: Transport;
   /** What the user configured, by plugin id, as for `runSources`; a source's credentials reach its description request. */
   config?: Readonly<Record<string, SourceConfig>>;
+  /**
+   * The region of the run the job came from. A source that narrows its requests by region is
+   * reloaded with it, as the run asked, so the job is in the listing. Without it, no region applies.
+   */
+  region?: RegionDefinition;
   /**
    * Full texts go through this cache: within `descriptionTtlMs` (30 days by default) and while the
    * job's change stamp stays the same, a text is not loaded again. Listing pages loaded to find a
@@ -64,14 +70,15 @@ function textIn(plugin: SourcePlugin, job: JobSummary, body: unknown): string {
  * With `revalidate`, the listing is only asked for with the stored validators, and the result is
  * undefined when the source confirmed the page that has the job: its text is then in the description cache.
  */
-function textFromListing(plugin: SourcePlugin, job: JobSummary, transport: Transport, pages: PageCache | undefined, sourceConfig: SourceConfig, revalidate: false): Promise<string>;
-function textFromListing(plugin: SourcePlugin, job: JobSummary, transport: Transport, pages: PageCache | undefined, sourceConfig: SourceConfig, revalidate: boolean): Promise<string | undefined>;
+function textFromListing(plugin: SourcePlugin, job: JobSummary, transport: Transport, pages: PageCache | undefined, sourceConfig: SourceConfig, region: RegionDefinition | undefined, revalidate: false): Promise<string>;
+function textFromListing(plugin: SourcePlugin, job: JobSummary, transport: Transport, pages: PageCache | undefined, sourceConfig: SourceConfig, region: RegionDefinition | undefined, revalidate: boolean): Promise<string | undefined>;
 async function textFromListing(
   plugin: SourcePlugin,
   job: JobSummary,
   transport: Transport,
   pages: PageCache | undefined,
   sourceConfig: SourceConfig,
+  region: RegionDefinition | undefined,
   revalidate: boolean,
 ): Promise<string | undefined> {
   let config: SourceConfig;
@@ -81,7 +88,10 @@ async function textFromListing(
   } else {
     // An aggregator's text exists only in its listing. A run that took the listing from the cache
     // wrote no entry for this job, so the listing is loaded once more, here, when its text is opened.
-    config = listingConfig(plugin, sourceConfig);
+    // Configured and asked for like a run does, so a source that needs a key does not send a keyless request.
+    config = listingConfig(plugin, sourceConfig, region);
+    const reason = callPlugin(plugin, () => plugin.skip?.(config));
+    if (reason) throw new JobRadarError("INVALID_CONFIG", reason);
   }
   // The listing is walked as far as a run would walk it, not further.
   const maxPages = config.settings?.maxPages ?? DEFAULT_MAX_PAGES;
@@ -106,6 +116,8 @@ export interface DescribeOptions {
   pages?: PageCache | undefined;
   /** The source's configuration, for a description request that needs a credential. */
   config?: SourceConfig | undefined;
+  /** The region of the run, for a plugin whose listing request depends on it. */
+  region?: RegionDefinition | undefined;
   /** The decoded listing response the job came from, when the plugin's listing holds the full text. */
   listingBody?: unknown;
 }
@@ -118,7 +130,7 @@ export async function describeJob(
   plugin: SourcePlugin,
   job: JobSummary,
   transport: Transport,
-  { cache, pages, listingBody, config = {} }: DescribeOptions = {},
+  { cache, pages, listingBody, region, config = {} }: DescribeOptions = {},
 ): Promise<string> {
   const key = descriptionKey(job);
   // A listing just loaded from the source is newer than any cached text from it.
@@ -138,13 +150,13 @@ export async function describeJob(
   } else {
     // A text that is only expired, or forced, can be confirmed by asking whether the listing changed.
     const known = entry !== undefined && entry.changeStamp === job.changeStamp;
-    const listed = await textFromListing(plugin, job, transport, pages, config, known);
+    const listed = await textFromListing(plugin, job, transport, pages, config, region, known);
     if (listed !== undefined) {
       text = listed;
     } else {
       // The source confirmed the listing, which restarted the clock of the cached text.
       const kept = parseDescriptionEntry(await cache?.store.get(key));
-      text = kept && kept.changeStamp === job.changeStamp ? kept.text : await textFromListing(plugin, job, transport, pages, config, false);
+      text = kept && kept.changeStamp === job.changeStamp ? kept.text : await textFromListing(plugin, job, transport, pages, config, region, false);
     }
   }
   if (cache) {
@@ -166,5 +178,6 @@ export async function loadDescriptionWith(job: JobSummary, options: DescriptionO
     cache: descriptionCacheFor(cache),
     pages: pageCacheFor(plugin, cache),
     config: options.config?.[plugin.id],
+    region: options.region,
   });
 }

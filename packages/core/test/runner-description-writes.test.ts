@@ -3,6 +3,7 @@ import {
   jobSummary,
   loadDescriptionWith,
   memoryCacheStore,
+  REGIONS,
   runSources,
   type CacheStore,
   type SourcePlugin,
@@ -175,5 +176,73 @@ describe("opening the text of a job whose entry a cached listing never wrote", (
     const error = await loadDescriptionWith(missing, { plugins: [plugin("Keep 7")], transport, cache }).catch((e: unknown) => e);
 
     expect(error).toMatchObject({ code: "POSTING_NOT_FOUND" });
+  });
+});
+
+describe("reloading a listing when a text is opened", () => {
+  const bothTitles = (index: number) => (index === 0 ? "Keep 0" : index === 7 ? "Keep 7" : `Skip ${index}`);
+  // An invented source that narrows its request by region, like a feed with a geo parameter.
+  const geoPlugin = (keepOnly: string) =>
+    feedPlugin({
+      keep: (job) => job.title === keepOnly,
+      parse: (body) => ({
+        jobs: (body as { jobs: { id: string; title: string }[] }).jobs.map(({ id, title }) =>
+          jobSummary({ source: "feed", nativeId: id, company: "Acme", title, url: `https://example.test/feed/${id}`, locations: [region.places[0]!] }),
+        ),
+      }),
+      requests: ({ region }) => [{ url: `https://example.test/feed?geo=${region?.id ?? "all"}`, label: "feed" }],
+    });
+  const region = REGIONS[0]!;
+
+  async function runsInRegion() {
+    const requests: string[] = [];
+    const transport = async (request: { url: string }) => {
+      requests.push(request.url);
+      return feed(bothTitles);
+    };
+    const cache = { store: memoryCacheStore(), now: () => 0 };
+    await runSources([geoPlugin("Keep 0")], {}, transport, { cache, roles: false, region });
+    const runB = await runSources([geoPlugin("Keep 7")], {}, transport, { cache, roles: false, region });
+    return { requests, transport, cache, job: runB.jobs[0]! };
+  }
+
+  it("sends the request the run sent when it is given the run's region", async () => {
+    const { requests, transport, cache, job } = await runsInRegion();
+
+    const text = await loadDescriptionWith(job, { plugins: [geoPlugin("Keep 7")], transport, cache, region });
+
+    expect(text).toBe("Text 7");
+    expect(requests).toEqual([`https://example.test/feed?geo=${region.id}`, `https://example.test/feed?geo=${region.id}`]);
+  });
+
+  it("asks without a region when none is given", async () => {
+    const { requests, transport, cache, job } = await runsInRegion();
+
+    await loadDescriptionWith(job, { plugins: [geoPlugin("Keep 7")], transport, cache });
+
+    expect(requests.at(-1)).toBe("https://example.test/feed?geo=all");
+  });
+
+  it("makes no request and gives the skip reason for a source that needs a key it was not given", async () => {
+    const needsKey = (keepOnly: string) =>
+      feedPlugin({ keep: (job) => job.title === keepOnly, skip: (config) => (config.credentials?.["key"] ? undefined : "no key") });
+    const requests: string[] = [];
+    const transport = async (request: { url: string }) => {
+      requests.push(request.url);
+      return feed(bothTitles);
+    };
+    const cache = { store: memoryCacheStore(), now: () => 0 };
+    const config = { feed: { credentials: { key: "invented-key" } } };
+    await runSources([needsKey("Keep 7")], config, transport, { cache, roles: false });
+    const job = (await runSources([needsKey("Keep 7")], config, transport, { cache, roles: false })).jobs[0]!;
+    const before = requests.length;
+    const cold = { store: memoryCacheStore(), now: () => 0 };
+
+    const error = await loadDescriptionWith(job, { plugins: [needsKey("Keep 7")], transport, cache: cold }).catch((e: unknown) => e);
+    const withKey = await loadDescriptionWith(job, { plugins: [needsKey("Keep 7")], transport, cache: cold, config });
+
+    expect(error).toMatchObject({ code: "INVALID_CONFIG", message: "no key" });
+    expect(requests.length).toBe(before + 1);
+    expect(withKey).toBe("Text 7");
   });
 });
