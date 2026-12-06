@@ -282,7 +282,7 @@ describe("job-radar snapshot", () => {
 
     it("runs Arbeitnow with the other official sources when no source is selected", async () => {
       const w = workspace();
-      const { exitCode } = await w.run(["snapshot"], { env: { JOB_RADAR_SOURCES: "" } });
+      const { exitCode } = await w.run(["snapshot"], { env: { JOB_RADAR_SOURCES: "", JOB_RADAR_ROLE_FILTER: "off" } });
       expect(exitCode).toBe(0);
       const snapshot = w.snapshot();
       expect(snapshot.sources.map((status) => status["source"])).toEqual(["ashby", "arbeitnow", "lever"]);
@@ -293,6 +293,14 @@ describe("job-radar snapshot", () => {
         "arbeitnow:example-analyst-remote-100002",
         "arbeitnow:example-support-homeoffice-100003",
       ]);
+    });
+
+    it("filters Arbeitnow by the role presets unless the role filter is off", async () => {
+      const w = workspace();
+      const { exitCode, stdout } = await w.run(["snapshot"], { env: { JOB_RADAR_SOURCES: "arbeitnow" } });
+      expect(exitCode).toBe(0);
+      expect(w.snapshot().sources[0]).toMatchObject({ source: "arbeitnow", state: "ok", jobs: 0, filtered: { role: 3 } });
+      expect(stdout).toContain("3 off role");
     });
 
     it.each([
