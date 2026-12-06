@@ -1,6 +1,7 @@
 import { WORK_MODELS, type WorkModel } from "@job-radar/core";
 import { DEFAULT_FILTERS, type JobFilters } from "./job-filters.js";
 import { DEFAULT_SORT, type SortKey, type SortState } from "./job-sort.js";
+import { MARK_VIEWS, type MarkView } from "./mark-views.js";
 
 /** What the browser's `localStorage` offers, so tests and other hosts can supply their own. */
 export interface KeyValueStore {
@@ -8,13 +9,14 @@ export interface KeyValueStore {
   setItem(key: string, value: string): void;
 }
 
-/** The filters and sort order the user chose. */
+/** The filters, the sort order and the list of postings (open, interesting, …) the user chose. */
 export interface ViewSettings {
   filters: JobFilters;
   sort: SortState;
+  markView: MarkView;
 }
 
-export const DEFAULT_VIEW: ViewSettings = { filters: DEFAULT_FILTERS, sort: DEFAULT_SORT };
+export const DEFAULT_VIEW: ViewSettings = { filters: DEFAULT_FILTERS, sort: DEFAULT_SORT, markView: "open" };
 
 export const VIEW_STORAGE_KEY = "job-radar.web.view";
 
@@ -64,7 +66,7 @@ export function loadViewSettings(storage: KeyValueStore | undefined): ViewSettin
     return DEFAULT_VIEW;
   }
   if (!isRecord(parsed)) return DEFAULT_VIEW;
-  return { filters: filtersFrom(parsed["filters"]), sort: sortFrom(parsed["sort"]) };
+  return { filters: filtersFrom(parsed["filters"]), sort: sortFrom(parsed["sort"]), markView: MARK_VIEWS.find((view) => view === parsed["markView"]) ?? "open" };
 }
 
 /** Saves the view settings; a missing or failing storage only means they are not kept. */

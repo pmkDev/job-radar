@@ -1,6 +1,6 @@
-import { findRegion, memoryCacheStore, type RegionDefinition, type Transport, type TransportRequest } from "@job-radar/core";
+import { findRegion, memoryCacheStore, type RegionDefinition, type SourceStatus, type Transport, type TransportRequest } from "@job-radar/core";
 import { describe, expect, it } from "vitest";
-import { loadRadar } from "../src/radar.js";
+import { loadRadar, radarView } from "../src/radar.js";
 import { boardBody, fakeBoard } from "./support/fake-plugins.js";
 
 const HOUR_MS = 3_600_000;
@@ -100,6 +100,14 @@ describe("loadRadar", () => {
     expect(view.rows.map(({ id }) => id)).toEqual(["fakeboard:a1", "fakeboard:g1"]);
   });
 
+  it("reports the region the jobs were loaded for", async () => {
+    const { transport } = fakeTransport(bodies);
+    const dach = findRegion("dach") as RegionDefinition;
+
+    expect((await loadRadar({ plugins: [board], companies, transport, region: dach })).region).toBe(dach);
+    expect((await loadRadar({ plugins: [board], companies, transport })).region).toBeUndefined();
+  });
+
   it("hands the per-source settings to the run", async () => {
     const { transport } = fakeTransport(bodies);
     // A day after the job's publication on 2026-11-30, an age of 0 days leaves it out; undated jobs stay.
@@ -197,5 +205,41 @@ describe("loadRadar", () => {
     expect(second.sent).toEqual([]);
     expect(view.rows).toHaveLength(3);
     expect(view.sources[0]).toMatchObject({ state: "ok", pages: { cache: 2, unchanged: 0, loaded: 0, old: 0 }, cacheAgeMs: HOUR_MS });
+  });
+});
+
+describe("radarView completeness", () => {
+  const status = (fields: Partial<SourceStatus>): SourceStatus => ({
+    source: "fakeboard",
+    label: "Fake Board",
+    kind: "board",
+    state: "ok",
+    jobs: 3,
+    requests: 1,
+    pages: { cache: 0, unchanged: 0, loaded: 1, old: 0 },
+    bytes: 0,
+    dropped: 0,
+    errors: [],
+    ...fields,
+  });
+  const completeOf = (fields: Partial<SourceStatus>) => radarView([board], { jobs: [], sources: [status(fields)] }).sources[0]?.complete;
+
+  it("calls a source complete when it answered fully and left nothing out but jobs outside the region", () => {
+    expect(completeOf({})).toBe(true);
+    expect(completeOf({ filtered: { region: 40 } })).toBe(true);
+  });
+
+  it.each([
+    ["it failed in part", { state: "partial" }],
+    ["it stopped at the page limit", { note: "Stopped after 10 pages" }],
+    ["jobs were too old", { filtered: { age: 2 } }],
+    ["jobs did not match the roles", { filtered: { role: 2 } }],
+    ["jobs were removed as duplicates", { filtered: { duplicates: 1 } }],
+  ] satisfies [string, Partial<SourceStatus>][])("does not call a source complete when %s", (_reason, fields) => {
+    expect(completeOf(fields)).toBe(false);
+  });
+
+  it("does not call a source complete that did not run", () => {
+    expect(radarView([board], { jobs: [], sources: [] }).sources[0]?.complete).toBe(false);
   });
 });

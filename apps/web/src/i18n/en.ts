@@ -22,6 +22,12 @@ function ago(ms: number): string {
   return relativeTime.format(-Math.round(ms / DAY_MS), "day");
 }
 
+const markActions = {
+  interesting: "Mark interesting",
+  applied: "Mark applied",
+  hidden: "Mark hidden",
+};
+
 /**
  * The English UI texts, the source of truth for every language: another language is a dictionary of
  * type `Messages`, so the type checker reports every text it misses.
@@ -59,6 +65,26 @@ export const en = {
     anySource: "All sources",
     reset: "Reset filters",
   },
+  marks: {
+    /** The label of the group of list buttons. */
+    views: "Postings",
+    viewNames: {
+      open: "Open",
+      interesting: "Interesting",
+      applied: "Applied",
+      hidden: "Hidden",
+      all: "All",
+    },
+    actions: markActions,
+    /** The accessible name of a mark button: it names the posting, because every row has the same three buttons. */
+    actionOn: (kind: "interesting" | "applied" | "hidden", posting: { title: string; company: string }) =>
+      `${markActions[kind]}: ${posting.title} at ${posting.company}`,
+    appliedOn: "Applied on",
+    gone: "No longer advertised",
+    emptyList: "Nothing in this list yet.",
+    loadFailed: (message: string) => `Your marks could not be read and stay untouched: ${message}`,
+    saveFailed: (message: string) => `Your marks could not be saved: ${message}`,
+  },
   sourcesLabel: "Sources",
   columns: {
     company: "Company",
@@ -69,6 +95,7 @@ export const en = {
     posted: "Posted",
     source: "Source",
     link: "Link",
+    mark: "Mark",
   },
   openPosting: "Open posting",
   /** Shown in the date column of a job without a posting date. */

@@ -22,11 +22,12 @@ const chosen: ViewSettings = {
     source: "fakeboard",
   },
   sort: { key: "compensation", direction: "desc" },
+  markView: "applied",
 };
 
 describe("view settings", () => {
-  it("start as DACH or remote, newest first", () => {
-    expect(DEFAULT_VIEW).toEqual({ filters: DEFAULT_FILTERS, sort: DEFAULT_SORT });
+  it("start as DACH or remote, newest first, with the open postings", () => {
+    expect(DEFAULT_VIEW).toEqual({ filters: DEFAULT_FILTERS, sort: DEFAULT_SORT, markView: "open" });
     expect(loadViewSettings(memoryStorage())).toEqual(DEFAULT_VIEW);
     expect(loadViewSettings(undefined)).toEqual(DEFAULT_VIEW);
   });
@@ -77,7 +78,14 @@ describe("view settings", () => {
         source: "fakeboard",
       },
       sort: DEFAULT_SORT,
+      markView: "open",
     });
+  });
+
+  it("keep the chosen list of postings and fall back to the open ones for an unknown list", () => {
+    const load = (markView: unknown) => loadViewSettings(memoryStorage({ [VIEW_STORAGE_KEY]: JSON.stringify({ markView }) })).markView;
+
+    expect([load("hidden"), load("all"), load("starred"), load(3)]).toEqual(["hidden", "all", "open", "open"]);
   });
 
   it("keep a sort key and drop a direction that is not valid", () => {

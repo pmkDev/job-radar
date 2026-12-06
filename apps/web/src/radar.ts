@@ -26,6 +26,11 @@ export interface SourceLine {
   source: string;
   label: string;
   state: SourceLineState;
+  /**
+   * Whether the jobs are everything the source advertises, apart from jobs outside the radar's region:
+   * it answered fully and the runner left nothing out (page limit, age, role filter, duplicates).
+   */
+  complete: boolean;
   jobs: number;
   /** Pages by origin; all zero for a source that did not run. */
   pages: Record<PageOrigin, number>;
@@ -64,6 +69,8 @@ export interface JobRow {
 export interface RadarView {
   rows: JobRow[];
   sources: SourceLine[];
+  /** The region the sources were asked for; jobs outside it are not in `rows`. Undefined for jobs anywhere. */
+  region?: RegionDefinition;
 }
 
 export interface LoadRadarOptions {
@@ -106,7 +113,7 @@ function radarConfig(companies: readonly CompanyEntry[], settings: Readonly<Reco
 }
 
 /** Whether `url` is safe to open as a link: http or https, never `javascript:` or `data:`. */
-function isWebUrl(url: string): boolean {
+export function isWebUrl(url: string): boolean {
   const protocol = URL.parse(url)?.protocol;
   return protocol === "http:" || protocol === "https:";
 }
@@ -134,20 +141,22 @@ function jobRow(job: JobSummary, labels: ReadonlyMap<string, string>): JobRow {
  * The radar's view of a runner result: a row per job and a line per plugin, in plugin order. A plugin
  * the result has no status for did not run: it is `unavailable` without CORS and `off` otherwise.
  */
-export function radarView(plugins: readonly SourcePlugin[], result: RunResult): RadarView {
+export function radarView(plugins: readonly SourcePlugin[], result: RunResult, region?: RegionDefinition): RadarView {
   const labels = new Map(plugins.map(({ id, label }) => [id, label]));
   const statuses = new Map(result.sources.map((status) => [status.source, status]));
   const sources = plugins.map((plugin): SourceLine => {
     const status = statuses.get(plugin.id);
     if (!status) {
       const state = runsInBrowser(plugin) ? "off" : "unavailable";
-      return { source: plugin.id, label: plugin.label, state, jobs: 0, pages: { ...NO_PAGES }, errors: [] };
+      return { source: plugin.id, label: plugin.label, state, complete: false, jobs: 0, pages: { ...NO_PAGES }, errors: [] };
     }
-    const { source, label, state, jobs, pages, cacheAgeMs, errors, note } = status;
+    const { source, label, state, jobs, pages, cacheAgeMs, errors, note, filtered } = status;
+    const leftOut = note !== undefined || Boolean(filtered?.age || filtered?.role || filtered?.duplicates);
     return {
       source,
       label,
       state,
+      complete: state === "ok" && !leftOut,
       jobs,
       pages,
       ...(cacheAgeMs === undefined ? {} : { cacheAgeMs }),
@@ -155,7 +164,7 @@ export function radarView(plugins: readonly SourcePlugin[], result: RunResult): 
       ...(note === undefined ? {} : { note }),
     };
   });
-  return { rows: result.jobs.map((job) => jobRow(job, labels)), sources };
+  return { rows: result.jobs.map((job) => jobRow(job, labels)), sources, ...(region ? { region } : {}) };
 }
 
 /** Runs the enabled sources a browser can call for `companies` and returns what the radar shows. */
@@ -167,5 +176,5 @@ export async function loadRadar(options: LoadRadarOptions): Promise<RadarView> {
     ...(region ? { region } : {}),
     ...(now ? { now } : {}),
   });
-  return radarView(plugins, result);
+  return radarView(plugins, result, region);
 }
