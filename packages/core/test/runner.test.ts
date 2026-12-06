@@ -173,6 +173,54 @@ describe("runSources", () => {
     ]);
   });
 
+  it("runs the other companies when the plugin refuses one of them, and names the refused company", async () => {
+    const plugin = examplePlugin({
+      requests: ({ companies = [] }) =>
+        companies.map((company) => {
+          if (company.slug.includes("_")) throw new JobRadarError("INVALID_CONFIG", `Example: invalid slug ${JSON.stringify(company.slug)}`);
+          return { url: `https://example.test/${company.slug}?page=1`, label: company.slug, context: { company } };
+        }),
+    });
+    const { transport } = fakeTransport({
+      "https://example.test/good-one?page=1": ok({ titles: ["A"], more: false }),
+      "https://example.test/good-two?page=1": ok({ titles: ["B"], more: false }),
+    });
+    const run = await runSources(
+      [plugin],
+      { example: { companies: [{ slug: "good-one" }, { slug: "bad_one" }, { slug: "good-two" }] } },
+      transport,
+    );
+    const status = run.sources[0]!;
+    expect(status.state).toBe("partial");
+    expect(status.jobs).toBe(2);
+    expect(status.errors).toEqual([{ target: "bad_one", code: "INVALID_CONFIG", message: 'Example: invalid slug "bad_one"' }]);
+  });
+
+  it("reports every refused company when all are refused, and does not retry other plugin errors", async () => {
+    let calls = 0;
+    const refusing = examplePlugin({
+      requests: ({ companies = [] }) => {
+        calls++;
+        throw new JobRadarError("INVALID_CONFIG", `Example: invalid slug ${JSON.stringify(companies[0]?.slug)}`);
+      },
+    });
+    const config = { example: { companies: [{ slug: "a_1" }, { slug: "b_2" }] } };
+    const all = (await runSources([refusing], config, fakeTransport({}).transport)).sources[0]!;
+    expect(all.state).toBe("error");
+    expect(all.errors.map((error) => error.target)).toEqual(["a_1", "b_2"]);
+
+    calls = 0;
+    const buggy = examplePlugin({
+      requests: () => {
+        calls++;
+        throw new TypeError("boom");
+      },
+    });
+    const bug = (await runSources([buggy], config, fakeTransport({}).transport)).sources[0]!;
+    expect(calls).toBe(1);
+    expect(bug.errors[0]).toMatchObject({ code: "PLUGIN_ERROR" });
+  });
+
   it("keeps the jobs that loaded and reports the source as partial when some requests fail", async () => {
     const { transport } = fakeTransport({
       "https://example.test/alpha?page=1": ok({ titles: ["a1"], more: false }),

@@ -9,6 +9,15 @@ export interface CompanyEntry extends CompanyRef {
 
 /** Letters, digits, dots, underscores and hyphens, starting with a letter or digit. */
 const SLUG = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+/**
+ * Slugs a board system cannot use, by system id. A slug the shared pattern accepts can still be
+ * unusable on one board: Recruitee puts it into a host name, which takes no dots or underscores.
+ */
+/** A Recruitee slug is a host name label: letters, digits and inner hyphens, at most 63 characters. */
+const RECRUITEE_SLUG = /^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/;
+const BOARD_SLUG_RULES: Readonly<Record<string, { label: string; pattern: RegExp; allowed: string }>> = {
+  recruitee: { label: "Recruitee", pattern: RECRUITEE_SLUG, allowed: 'letters, digits and inner "-", at most 63 characters, no "." or "_"' },
+};
 const FIELDS = new Set(["system", "slug", "name"]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -30,6 +39,11 @@ function parseEntry(value: unknown, path: string, systems: ReadonlySet<string>):
   }
   if (typeof slug !== "string") throw invalid(`${path}: slug must be text`);
   if (!SLUG.test(slug)) throw invalid(`${path}: invalid slug ${JSON.stringify(slug)}`);
+  const rule = BOARD_SLUG_RULES[system];
+  if (rule && !rule.pattern.test(slug)) {
+    const who = typeof name === "string" && name !== "" ? `${name} (${JSON.stringify(slug)})` : JSON.stringify(slug);
+    throw invalid(`${path}: invalid slug for ${who} on ${rule.label}: ${rule.allowed}`);
+  }
   if (name !== undefined && typeof name !== "string") throw invalid(`${path}: name must be text`);
   return { system, slug, ...(name === undefined ? {} : { name }) };
 }
