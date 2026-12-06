@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks"
 import { addCompany, exportCompanies, importCompanies, removeCompany } from "../company-list.js";
 import { loadCompanies, saveCompanies } from "../company-store.js";
 import type { Messages } from "../i18n/en.js";
+import type { LanguageSwitch } from "../i18n/language.js";
 import { effectiveFilters, filterJobs, filterOptions, type JobFilters } from "../job-filters.js";
 import { sortJobs, toggleSort, type SortKey } from "../job-sort.js";
 import { postingsInView, refinePostings, type MarkView, type Posting } from "../mark-views.js";
@@ -31,6 +32,8 @@ interface AppProps {
   /** Loads what the radar shows, for the selected region (none for jobs anywhere), the user's companies and, with `plugins`, the user's run settings; called on start, on every refresh and when any of them change. */
   load: (region: RegionDefinition | undefined, companies: readonly CompanyEntry[], run?: RunSettings) => Promise<RadarView>;
   messages: Messages;
+  /** The switch shown in the settings; without it the settings have no language control. */
+  language?: LanguageSwitch | undefined;
   /** Where the filters and the sort order are kept between visits; without it they start from the defaults every time. */
   storage?: KeyValueStore | undefined;
   /** Where the marks are kept between visits. */
@@ -58,7 +61,7 @@ function messageOf(error: unknown): string {
 }
 
 /** The radar: a refresh button, the status of every source, the lists of postings, the filters and the job table. */
-export function App({ load, messages, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, plugins, testKey = untested, now = Date.now }: AppProps) {
+export function App({ load, messages, language, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, plugins, testKey = untested, now = Date.now }: AppProps) {
   const [phase, setPhase] = useState<Phase>({ name: "loading" });
   const [settings, setSettings] = useState<ViewSettings>(() => loadViewSettings(storage));
   // Changes made before the next render build on each other instead of on the same old settings.
@@ -191,7 +194,7 @@ export function App({ load, messages, storage, markStore, starterCompanies = [],
   const options = useMemo(() => filterOptions(everything.map(({ row }) => row)), [everything]);
   const filters = effectiveFilters(settings.filters, options);
   const listed = known ? postingsInView(known.view, known.marks, settings.markView) : [];
-  const shown = refinePostings(listed, (rows) => sortJobs(filterJobs(rows, filters, { now: now() }), settings.sort));
+  const shown = refinePostings(listed, (rows) => sortJobs(filterJobs(rows, filters, { now: now() }), settings.sort, messages.locale));
   const changeFilters = (next: JobFilters) => changeSettings((current) => ({ ...current, filters: next }));
   return (
     <main class="radar">
@@ -229,7 +232,7 @@ export function App({ load, messages, storage, markStore, starterCompanies = [],
           onImportUnreadable={() => setCompanyNotice({ kind: "problem", text: messages.companies.importFailed(messages.companies.fileUnreadable) })}
         />
       )}
-      {plugins && <SetupPanels setup={setup} plugins={plugins} messages={messages} testKey={testKey} onImportCompanies={importCompaniesForSetup} />}
+      {plugins && <SetupPanels setup={setup} plugins={plugins} messages={messages} testKey={testKey} onImportCompanies={importCompaniesForSetup} language={language} />}
       {(unreadable ?? saveProblem) !== undefined && (
         <p class="problem" role="alert">
           {unreadable ?? saveProblem}

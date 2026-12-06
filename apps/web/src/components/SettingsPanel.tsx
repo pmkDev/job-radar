@@ -1,6 +1,7 @@
 import { DEFAULT_FRESHNESS_MS, type SourcePlugin, type SourceSettings } from "@job-radar/core";
 import { useState } from "preact/hooks";
 import type { Messages } from "../i18n/en.js";
+import { LANGUAGE_NAMES, LANGUAGES, parseLanguageChoice, type LanguageSwitch } from "../i18n/language.js";
 import { isEnabled, MAX_FRESHNESS_HOURS, type RadarSettings } from "../radar-settings.js";
 import { runsInBrowser } from "../radar.js";
 import "./setup.css";
@@ -22,6 +23,8 @@ interface SettingsPanelProps {
   /** Called when a chosen file cannot be read. */
   onImportUnreadable: () => void;
   onClose: () => void;
+  /** The language switch; without it the language is not changeable here. */
+  language?: LanguageSwitch | undefined;
 }
 
 interface NumberFieldProps {
@@ -52,7 +55,7 @@ function NumberField({ label, value, placeholder, min, max, onCommit, onInvalid 
 }
 
 /** The sources (on or off, freshness window, maximum age, page limit), the API keys, and the settings file. */
-export function SettingsPanel({ plugins, messages, settings, keysSet, notice, onChange, onSaveKey, onRemoveKey, onReopenSetup, onExport, onImport, onImportUnreadable, onClose }: SettingsPanelProps) {
+export function SettingsPanel({ plugins, messages, settings, keysSet, notice, onChange, onSaveKey, onRemoveKey, onReopenSetup, onExport, onImport, onImportUnreadable, onClose, language }: SettingsPanelProps) {
   const text = messages.setup.settings;
   const [rangeProblem, setRangeProblem] = useState<string | undefined>();
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -97,6 +100,25 @@ export function SettingsPanel({ plugins, messages, settings, keysSet, notice, on
         <p class="problem" role="alert">
           {rangeProblem}
         </p>
+      )}
+      {language && (
+        <label class="language">
+          {text.language}
+          <select
+            value={language.choice}
+            onChange={(event) => {
+              const choice = parseLanguageChoice(event.currentTarget.value);
+              if (choice) language.onChange(choice);
+            }}
+          >
+            <option value="auto">{text.languageAuto}</option>
+            {LANGUAGES.map((id) => (
+              <option value={id} key={id} lang={id}>
+                {LANGUAGE_NAMES[id]}
+              </option>
+            ))}
+          </select>
+        </label>
       )}
       <h3>{text.sources}</h3>
       <table>

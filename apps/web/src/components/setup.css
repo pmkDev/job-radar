@@ -35,3 +35,10 @@
 .setup .muted {
   color: var(--muted);
 }
+
+.settings .language {
+  display: grid;
+  gap: 4px;
+  max-inline-size: 16em;
+  margin-block-end: 12px;
+}

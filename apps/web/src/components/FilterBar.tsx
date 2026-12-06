@@ -88,7 +88,7 @@ export function FilterBar({ filters, options, messages, onChange, onReset }: Fil
         </label>
         <label>
           {text.age}
-          <select value={String(filters.maxAgeDays)} onChange={(event) => change({ maxAgeDays: Number(event.currentTarget.value) })}>
+          <select aria-describedby="age-hint" value={String(filters.maxAgeDays)} onChange={(event) => change({ maxAgeDays: Number(event.currentTarget.value) })}>
             <option value="0">{text.anyAge}</option>
             {AGE_WINDOWS.map((days) => (
               <option value={String(days)} key={days}>
@@ -96,6 +96,9 @@ export function FilterBar({ filters, options, messages, onChange, onReset }: Fil
               </option>
             ))}
           </select>
+          <small id="age-hint" class="hint">
+            {text.ageHint}
+          </small>
         </label>
         <label>
           {text.source}

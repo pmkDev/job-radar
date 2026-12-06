@@ -1,0 +1,88 @@
+import type { KeyOutcome } from "@job-radar/core";
+import type { enSetup } from "./en-setup.js";
+import { formatsFor } from "./formats.js";
+
+const formats = formatsFor("de");
+
+/** German texts of the setup assistant and the settings; the type makes the type checker report every missing text. */
+export const deSetup: typeof enSetup = {
+  settingsOpen: "Einstellungen",
+  assistant: {
+    title: "Einrichtung",
+    intro:
+      "Wähle, woher die Stellen kommen, und trage die API-Schlüssel ein, die manche Quellen brauchen. Schlüssel bleiben in diesem Browser: Sie werden nie exportiert, zwischengespeichert oder an etwas anderes als ihre Quelle gesendet.",
+    sourcesTitle: "Quellen",
+    sourcesHint: "Offizielle Quellen sind an. Inoffizielle sind aus, weil sie eine Schnittstelle nutzen, die sich ändern oder wegfallen kann.",
+    unofficial: "inoffiziell",
+    notInBrowser: "Braucht die Desktop-App: Browser können diese Quelle nicht abfragen.",
+    chooseOne: "Wähle mindestens eine Quelle.",
+    next: "Weiter",
+    cancel: "Schließen ohne Speichern",
+    keyOptional: "optional",
+    howToGet: "So bekommst du ihn",
+    alreadySet: "Ein Schlüssel ist gespeichert. Lass das Feld leer, um ihn zu behalten.",
+    test: "Testen und speichern",
+    skip: "Überspringen",
+    skipKeep: "Gespeicherten Schlüssel behalten",
+    testing: "Der Schlüssel wird getestet …",
+    testFailed: (message: string) => `Der Test ist fehlgeschlagen: ${message}`,
+    testFailedUnknown: "Die Testanfrage konnte nicht gesendet werden.",
+    retry: "Noch einmal versuchen",
+    keepAnyway: "Trotzdem speichern",
+    companiesTitle: "Deine Firmen",
+    companiesHint: "Optional: Importiere eine Firmenliste im Format der companies.json der CLI. Deine Liste bleibt in diesem Browser.",
+    companiesImport: "Liste importieren",
+    companiesSkip: "Überspringen",
+    companiesFailed: (message: string) => `Die Datei konnte nicht importiert werden: ${message}`,
+    summaryTitle: "Zusammenfassung",
+    sourcesLine: (labels: readonly string[]) => `Quellen: ${labels.length > 0 ? labels.join(", ") : "keine"}`,
+    keyResult: (outcome: KeyOutcome) => {
+      const { label, result, tested } = outcome;
+      if (result === "kept") return `${label}: übersprungen, der gespeicherte Schlüssel bleibt`;
+      if (result === "skipped") return `${label}: übersprungen`;
+      if (tested === "works") return `${label}: gespeichert, die Testanfrage hat funktioniert`;
+      if (tested === "failed") return `${label}: gespeichert, durch einen Test nicht bestätigt`;
+      return `${label}: gespeichert, konnte hier nicht getestet werden`;
+    },
+    companiesResult: (imported: { added: number; skipped: number } | undefined) =>
+      imported
+        ? `Firmen: ${formats.number(imported.added)} hinzugefügt, ${formats.number(imported.skipped)} schon auf der Liste.`
+        : "Firmen: keine Liste importiert.",
+    notSaved: (message: string) => `Deine Auswahl konnte nicht gespeichert werden: ${message}`,
+    done: "Fertig",
+  },
+  settings: {
+    title: "Einstellungen",
+    sources: "Quellen",
+    enabled: "An",
+    source: "Quelle",
+    freshness: "Aktualitätsfenster (Stunden)",
+    maxAge: "Höchstalter (Tage)",
+    maxPages: "Seitenlimit",
+    defaultValue: (value: number) => `Standard ${formats.number(value)}`,
+    outOfRange: (name: string, min: number, max: number | undefined) =>
+      `${name} muss eine ganze Zahl ${max === undefined ? `von mindestens ${formats.number(min)}` : `von ${formats.number(min)} bis ${formats.number(max)}`} sein.`,
+    keys: "API-Schlüssel",
+    keysHint: "Schlüssel bleiben in diesem Browser. Sie sind nie Teil eines Exports oder des Zwischenspeichers.",
+    keySet: "gespeichert",
+    keyNotSet: "nicht gespeichert",
+    keyInput: (label: string, source: string) => `${label} (${source})`,
+    keySave: "Schlüssel speichern",
+    keyRemove: "Schlüssel entfernen",
+    noKeys: "Keine Quelle braucht einen Schlüssel.",
+    reopenSetup: "Einrichtung erneut starten",
+    files: "Einstellungsdatei",
+    filesHint: "Die Datei folgt der presets.json der CLI: Seitenlimits und Höchstalter je Quelle. Sie enthält nie API-Schlüssel.",
+    export: "Einstellungen exportieren",
+    import: "Einstellungen importieren",
+    imported: (sources: number, ignored: readonly string[]) =>
+      `Einstellungen von ${formats.counted(sources, { one: "Quelle", other: "Quellen" })} importiert.${ignored.length > 0 ? ` Ignoriert, die Web-App hat dafür kein Gegenstück: ${ignored.join(", ")}.` : ""}`,
+    importFailed: (message: string) => `Die Datei konnte nicht importiert werden: ${message}`,
+    fileUnreadable: "Die Datei konnte nicht gelesen werden.",
+    notSaved: (message: string) => `Deine Einstellungen konnten nicht gespeichert werden: ${message}`,
+    keysNotSaved: (message: string) => `Deine Schlüssel konnten nicht gespeichert werden und gehen beim Neuladen der Seite verloren: ${message}`,
+    close: "Einstellungen schließen",
+    language: "Sprache",
+    languageAuto: "Wie der Browser",
+  },
+};

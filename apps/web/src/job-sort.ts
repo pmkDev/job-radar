@@ -73,18 +73,27 @@ function valueOf(row: JobRow, key: SortKey): SortValue {
   }
 }
 
-const collator = new Intl.Collator("en", { sensitivity: "base", numeric: true });
+const collators = new Map<string, Intl.Collator>();
 
-function compareValues(a: string | number, b: string | number): number {
-  return typeof a === "number" && typeof b === "number" ? a - b : collator.compare(String(a), String(b));
+/** The collator of a language, so that "Ärzte" sorts as German readers expect. */
+function collatorFor(locale: string): Intl.Collator {
+  let collator = collators.get(locale);
+  if (!collator) {
+    collator = new Intl.Collator(locale, { sensitivity: "base", numeric: true });
+    collators.set(locale, collator);
+  }
+  return collator;
 }
 
 /**
  * The rows ordered by the column and direction. Rows without a value for the column come last in both
- * directions, and rows with equal values keep their order.
+ * directions, and rows with equal values keep their order. Text sorts by the rules of `locale`.
  */
-export function sortJobs(rows: readonly JobRow[], sort: SortState): JobRow[] {
+export function sortJobs(rows: readonly JobRow[], sort: SortState, locale = "en"): JobRow[] {
   const sign = sort.direction === "asc" ? 1 : -1;
+  const collator = collatorFor(locale);
+  const compareValues = (a: string | number, b: string | number): number =>
+    typeof a === "number" && typeof b === "number" ? a - b : collator.compare(String(a), String(b));
   return rows
     .map((row) => ({ row, value: valueOf(row, sort.key) }))
     .sort((a, b) => {

@@ -1,5 +1,6 @@
 import type { SourcePlugin } from "@job-radar/core";
 import type { Messages } from "../i18n/en.js";
+import type { LanguageSwitch } from "../i18n/language.js";
 import type { KeyTester } from "../key-tester.js";
 import { SettingsPanel } from "./SettingsPanel.js";
 import { SetupAssistant } from "./SetupAssistant.js";
@@ -12,10 +13,11 @@ interface SetupPanelsProps {
   testKey: KeyTester;
   /** Adds the companies of a file to the user's list; throws for a file that cannot be imported. */
   onImportCompanies: (text: string) => { added: number; skipped: number };
+  language?: LanguageSwitch | undefined;
 }
 
 /** The setup assistant or the settings, whichever is open. */
-export function SetupPanels({ setup, plugins, messages, testKey, onImportCompanies }: SetupPanelsProps) {
+export function SetupPanels({ setup, plugins, messages, testKey, onImportCompanies, language }: SetupPanelsProps) {
   if (setup.view === "assistant") {
     return (
       <SetupAssistant
@@ -47,6 +49,7 @@ export function SetupPanels({ setup, plugins, messages, testKey, onImportCompani
         onImport={setup.importFile}
         onImportUnreadable={setup.importUnreadable}
         onClose={setup.close}
+        language={language}
       />
     );
   }
