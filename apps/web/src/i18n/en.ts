@@ -1,3 +1,5 @@
+import type { RegionDefinition, RolePreset } from "@job-radar/core";
+
 const numbers = new Intl.NumberFormat("en");
 const relativeTime = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
 const plural = new Intl.PluralRules("en");
@@ -30,13 +32,40 @@ export const en = {
   loading: "Loading jobs …",
   loadFailed: (message: string) => `Could not load jobs: ${message}`,
   jobCount: (count: number) => counted(count, "job", "jobs"),
+  /** "3 of 10 jobs" while filters hide some. */
+  jobCountOf: (shown: number, total: number) => `${numbers.format(shown)} of ${counted(total, "job", "jobs")}`,
   noJobs: "No jobs yet.",
+  noJobsMatch: "No job matches these filters.",
+  /** The generic regions and role presets are translated here; a user's own keep their label. */
+  regionLabel: (region: RegionDefinition) => region.label,
+  roleLabel: (preset: RolePreset) => preset.label,
+  filters: {
+    label: "Filters",
+    region: "Region",
+    anyRegion: "Anywhere",
+    roles: "Role",
+    text: "Title or team contains",
+    workModel: "Work model",
+    anyWorkModel: "Any",
+    department: "Department",
+    anyDepartment: "All departments",
+    employmentType: "Employment type",
+    anyEmploymentType: "All types",
+    age: "Posted",
+    anyAge: "Any time",
+    lastDays: (days: number) => `Last ${numbers.format(days)} days`,
+    salaryGiven: "Only with salary",
+    source: "Source",
+    anySource: "All sources",
+    reset: "Reset filters",
+  },
   sourcesLabel: "Sources",
   columns: {
     company: "Company",
     title: "Title",
     locations: "Locations",
     workModel: "Work model",
+    compensation: "Salary",
     posted: "Posted",
     source: "Source",
     link: "Link",

@@ -40,7 +40,7 @@ export {
   type SourceState,
   type SourceStatus,
 } from "./runner.js";
-export { parseSourceSettings } from "./settings.js";
+export { earliestDate, parseSourceSettings } from "./settings.js";
 export { SECTION_KINDS, splitSections, type PostingSection, type SectionKind } from "./sections.js";
 export { parseXml, xmlChild, xmlChildren, xmlText, type XmlElement } from "./xml.js";
 export {

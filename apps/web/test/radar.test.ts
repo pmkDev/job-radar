@@ -1,6 +1,6 @@
 import { findRegion, memoryCacheStore, type RegionDefinition, type Transport, type TransportRequest } from "@job-radar/core";
 import { describe, expect, it } from "vitest";
-import { loadRadar, radarLoader } from "../src/radar.js";
+import { loadRadar } from "../src/radar.js";
 import { boardBody, fakeBoard } from "./support/fake-plugins.js";
 
 const HOUR_MS = 3_600_000;
@@ -25,7 +25,17 @@ const companies = [
 ];
 const bodies = {
   "https://fakeboard.invalid/acme": boardBody([
-    { id: "a1", title: "Backend Engineer", locations: ["Berlin", "Remote"], workplace: "Hybrid", published: "2026-11-30T09:00:00Z" },
+    {
+      id: "a1",
+      title: "Backend Engineer",
+      locations: ["Berlin", "Remote"],
+      workplace: "Hybrid",
+      published: "2026-11-30T09:00:00Z",
+      department: "Platform",
+      team: "Billing",
+      employmentType: "Full-time",
+      compensation: "EUR 70,000 - 90,000",
+    },
     { id: "a2", title: "Product Designer", workplace: "Remote" },
   ]),
   "https://fakeboard.invalid/globex": boardBody([{ id: "g1", title: "Data Analyst", locations: ["Vienna"], workplace: "OnSite" }]),
@@ -42,9 +52,15 @@ describe("loadRadar", () => {
         id: "fakeboard:a1",
         company: "Acme Widgets",
         title: "Backend Engineer",
+        department: "Platform",
+        team: "Billing",
+        employmentType: "Full-time",
         locations: ["Berlin", "Remote"],
         workModel: "hybrid",
+        remote: false,
         postedOn: "2026-11-30",
+        compensation: "EUR 70,000 - 90,000",
+        sourceId: "fakeboard",
         source: "Fake Board",
         url: "https://fakeboard.invalid/acme/a1",
       },
@@ -54,6 +70,8 @@ describe("loadRadar", () => {
         title: "Product Designer",
         locations: [],
         workModel: "remote",
+        remote: true,
+        sourceId: "fakeboard",
         source: "Fake Board",
         url: "https://fakeboard.invalid/acme/a2",
       },
@@ -63,6 +81,8 @@ describe("loadRadar", () => {
         title: "Data Analyst",
         locations: ["Vienna"],
         workModel: "on-site",
+        remote: false,
+        sourceId: "fakeboard",
         source: "Fake Board",
         url: "https://fakeboard.invalid/globex/g1",
       },
@@ -177,31 +197,5 @@ describe("loadRadar", () => {
     expect(second.sent).toEqual([]);
     expect(view.rows).toHaveLength(3);
     expect(view.sources[0]).toMatchObject({ state: "ok", pages: { cache: 2, unchanged: 0, loaded: 0, old: 0 }, cacheAgeMs: HOUR_MS });
-  });
-});
-
-describe("radarLoader", () => {
-  it("loads with the default region DACH or remote until the app has a region setting", async () => {
-    const { transport, sent } = fakeTransport({
-      ...bodies,
-      "https://fakeboard.invalid/acme": boardBody([
-        { id: "a1", title: "Backend Engineer", locations: ["Berlin"] },
-        { id: "a2", title: "Product Designer", workplace: "Remote" },
-        { id: "a3", title: "Data Analyst", locations: ["Austin, TX"] },
-      ]),
-    });
-    const regions: (string | undefined)[] = [];
-    const watched = fakeBoard("fakeboard", "Fake Board", {
-      requests: (config) => {
-        regions.push(config.region?.id);
-        return board.requests(config);
-      },
-    });
-
-    const view = await radarLoader({ plugins: [watched], companies, transport })();
-
-    expect(regions).toEqual(["dach-or-remote"]);
-    expect(sent).toHaveLength(2);
-    expect(view.rows.map(({ id }) => id)).toEqual(["fakeboard:a1", "fakeboard:a2", "fakeboard:g1"]);
   });
 });

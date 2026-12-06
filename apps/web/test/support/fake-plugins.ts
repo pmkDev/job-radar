@@ -7,6 +7,10 @@ export interface FakeJob {
   locations?: string[];
   workplace?: string;
   published?: string;
+  department?: string;
+  team?: string;
+  employmentType?: string;
+  compensation?: string;
 }
 
 /** The body the fake board answers with for one company. */
@@ -49,6 +53,10 @@ export function fakeBoard(id: string, label: string, extra: Partial<SourcePlugin
             locations: job.locations,
             workModel: job.workplace,
             postedAt: job.published,
+            department: job.department,
+            team: job.team,
+            employmentType: job.employmentType,
+            compensation: job.compensation,
           }),
         ),
       };

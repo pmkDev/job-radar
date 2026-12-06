@@ -1,0 +1,110 @@
+import { describe, expect, it } from "vitest";
+import { DEFAULT_FILTERS } from "../src/job-filters.js";
+import { DEFAULT_SORT } from "../src/job-sort.js";
+import { DEFAULT_VIEW, loadViewSettings, saveViewSettings, VIEW_STORAGE_KEY, type KeyValueStore, type ViewSettings } from "../src/view-settings.js";
+
+/** A storage that keeps its values in a map, like the browser's. */
+function memoryStorage(initial: Record<string, string> = {}): KeyValueStore & { values: Map<string, string> } {
+  const values = new Map(Object.entries(initial));
+  return { values, getItem: (key) => values.get(key) ?? null, setItem: (key, value) => void values.set(key, value) };
+}
+
+const chosen: ViewSettings = {
+  filters: {
+    region: "europe",
+    workModel: "remote",
+    roles: ["backend", "data"],
+    text: "platform",
+    department: "Platform",
+    employmentType: "Full-time",
+    maxAgeDays: 30,
+    salaryGiven: true,
+    source: "fakeboard",
+  },
+  sort: { key: "compensation", direction: "desc" },
+};
+
+describe("view settings", () => {
+  it("start as DACH or remote, newest first", () => {
+    expect(DEFAULT_VIEW).toEqual({ filters: DEFAULT_FILTERS, sort: DEFAULT_SORT });
+    expect(loadViewSettings(memoryStorage())).toEqual(DEFAULT_VIEW);
+    expect(loadViewSettings(undefined)).toEqual(DEFAULT_VIEW);
+  });
+
+  it("come back after a reload", () => {
+    const storage = memoryStorage();
+    saveViewSettings(storage, chosen);
+
+    expect(loadViewSettings(storage)).toEqual(chosen);
+  });
+
+  it("are stored under one key as JSON", () => {
+    const storage = memoryStorage();
+    saveViewSettings(storage, chosen);
+
+    expect([...storage.values.keys()]).toEqual([VIEW_STORAGE_KEY]);
+    expect(JSON.parse(storage.values.get(VIEW_STORAGE_KEY) ?? "")).toEqual(chosen);
+  });
+
+  it.each(["", "not json", "null", "[]", "42", '"text"'])("fall back to the defaults for the stored text %j", (text) => {
+    expect(loadViewSettings(memoryStorage({ [VIEW_STORAGE_KEY]: text }))).toEqual(DEFAULT_VIEW);
+  });
+
+  it("fall back to the default for each field that is not valid and keep the valid ones", () => {
+    const stored = {
+      filters: {
+        region: 7,
+        workModel: "sideways",
+        roles: ["backend", 3, null, "data"],
+        text: "platform",
+        department: ["Platform"],
+        employmentType: "Full-time",
+        maxAgeDays: -3,
+        salaryGiven: "yes",
+        source: "fakeboard",
+        extra: "ignored",
+      },
+      sort: { key: "salary", direction: "desc" },
+    };
+    const loaded = loadViewSettings(memoryStorage({ [VIEW_STORAGE_KEY]: JSON.stringify(stored) }));
+
+    expect(loaded).toEqual({
+      filters: {
+        ...DEFAULT_FILTERS,
+        roles: ["backend", "data"],
+        text: "platform",
+        employmentType: "Full-time",
+        source: "fakeboard",
+      },
+      sort: DEFAULT_SORT,
+    });
+  });
+
+  it("keep a sort key and drop a direction that is not valid", () => {
+    const stored = { sort: { key: "title", direction: "up" } };
+    expect(loadViewSettings(memoryStorage({ [VIEW_STORAGE_KEY]: JSON.stringify(stored) })).sort).toEqual({ key: "title", direction: "asc" });
+  });
+
+  it("accept an empty region, which means jobs anywhere", () => {
+    const stored = { filters: { region: "" } };
+    expect(loadViewSettings(memoryStorage({ [VIEW_STORAGE_KEY]: JSON.stringify(stored) })).filters.region).toBe("");
+  });
+
+  it("do not fail when the storage does", () => {
+    const broken: KeyValueStore = {
+      getItem: () => {
+        throw new Error("storage is blocked");
+      },
+      setItem: () => {
+        throw new Error("quota exceeded");
+      },
+    };
+
+    expect(loadViewSettings(broken)).toEqual(DEFAULT_VIEW);
+    expect(() => saveViewSettings(broken, chosen)).not.toThrow();
+  });
+
+  it("are not saved without a storage", () => {
+    expect(() => saveViewSettings(undefined, chosen)).not.toThrow();
+  });
+});
