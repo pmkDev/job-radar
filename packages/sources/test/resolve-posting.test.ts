@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fetchTransport, JobRadarError, memoryCacheStore, runSources } from "@job-radar/core";
-import { defaultPlugins, resolvePosting } from "@job-radar/sources";
+import { defaultPlugins, loadDescription, resolvePosting } from "@job-radar/sources";
 import {
   ASHBY_BOARD_API,
   ashbyBoard,
@@ -172,16 +172,64 @@ describe("resolvePosting through the fetch transport's limits", () => {
 });
 
 describe("resolvePosting with a cache", () => {
-  it("loads the Ashby board for its full text every time and keeps it in the cache for the radar", async () => {
+  it("answers from the cache without a request while the Ashby board is fresh, and keeps it for the radar", async () => {
     const serving = fakeTransport({ [ASHBY_BOARD_API]: JSON.stringify(ashbyBoard()) });
     const cache = { store: memoryCacheStore(), now: () => 0 };
 
     await resolvePosting(postingUrl, { transport: serving, cache });
     const posting = await resolvePosting(postingUrl, { transport: serving, cache });
+    const other = await resolvePosting(plainPostingUrl, { transport: serving, cache });
     const radar = await runSources(defaultPlugins, { ashby: { companies: [{ slug: "ExampleCo" }] } }, serving, { cache });
 
     expect(posting.descriptionText).toContain("Example text about the role.");
-    expect(serving.requests).toHaveLength(2);
+    expect(other.title).toBe("Example Support Specialist");
+    expect(serving.requests).toHaveLength(1);
     expect(radar.sources[0]).toMatchObject({ state: "ok", jobs: 2, requests: 0, pages: { cache: 1 } });
+  });
+
+  it("takes the full text from the cache after the board answers 304", async () => {
+    let calls = 0;
+    const board = JSON.stringify(ashbyBoard());
+    const revalidating = async () => {
+      calls++;
+      return calls === 1
+        ? { status: 200, text: board, headers: { etag: '"v1"' }, bytes: board.length }
+        : { status: 304, text: "", headers: {}, bytes: 0 };
+    };
+    let time = 0;
+    const cache = { store: memoryCacheStore(), now: () => time };
+
+    await resolvePosting(postingUrl, { transport: revalidating, cache });
+    time = 7 * 3_600_000;
+    const posting = await resolvePosting(postingUrl, { transport: revalidating, cache });
+
+    expect(posting.descriptionText).toContain("Example text about the role.");
+    expect(calls).toBe(2);
+  });
+});
+
+describe("loadDescription for a job from an Ashby board", () => {
+  it("takes the full text from the board the radar loaded, without another request", async () => {
+    const serving = fakeTransport({ [ASHBY_BOARD_API]: JSON.stringify(ashbyBoard()) });
+    const cache = { store: memoryCacheStore(), now: () => 0 };
+
+    const radar = await runSources(defaultPlugins, { ashby: { companies: [{ slug: "ExampleCo" }] } }, serving, { cache });
+    const texts = await Promise.all(radar.jobs.map((job) => loadDescription(job, { transport: serving, cache })));
+
+    expect(texts[0]).toContain("Example text about the role.");
+    expect(texts[1]).toBe("Example text without headings. Example text that continues the paragraph.");
+    expect(serving.requests).toHaveLength(1);
+  });
+
+  it("loads the job's board when its full text is not cached", async () => {
+    const serving = fakeTransport({ [ASHBY_BOARD_API]: JSON.stringify(ashbyBoard()) });
+    const radar = await runSources(defaultPlugins, { ashby: { companies: [{ slug: "ExampleCo" }] } }, serving);
+    const [job] = radar.jobs;
+    if (!job) throw new Error("fixture board lists no job");
+
+    const text = await loadDescription(job, { transport: serving });
+
+    expect(text).toContain("Example text about the role.");
+    expect(serving.requests.map((request) => request.url)).toEqual([ASHBY_BOARD_API, ASHBY_BOARD_API]);
   });
 });

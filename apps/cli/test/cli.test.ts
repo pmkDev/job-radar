@@ -9,11 +9,15 @@ const boardText = readFileSync(new URL("./fixtures/ashby-board.json", import.met
 const BOARD_API = "https://api.ashbyhq.com/posting-api/job-board/ExampleCo?includeCompensation=true";
 const postingUrl = "https://jobs.ashbyhq.com/ExampleCo/11111111-1111-4111-8111-111111111111";
 
-/** Serves the fixture board for ExampleCo and answers every other request with 404. */
-const transport: Transport = async ({ url }: TransportRequest) =>
-  url === BOARD_API
+const requested: string[] = [];
+
+/** Serves the fixture board for ExampleCo, answers every other request with 404 and records the URLs. */
+const transport: Transport = async ({ url }: TransportRequest) => {
+  requested.push(url);
+  return url === BOARD_API
     ? { status: 200, text: boardText, headers: { "content-type": "application/json" }, bytes: Buffer.byteLength(boardText) }
     : { status: 404, text: "Not Found", headers: {}, bytes: 9 };
+};
 
 async function run(args: string[], cache: CacheStore = memoryCacheStore()) {
   let stdout = "";
@@ -68,7 +72,7 @@ describe("job-radar CLI", () => {
 });
 
 describe("job-radar CLI cache", () => {
-  it("keeps the board it loaded in the cache", async () => {
+  it("keeps the board it loaded and its full texts in the cache", async () => {
     const written: string[] = [];
     const recording: CacheStore = {
       get: async () => undefined,
@@ -80,8 +84,20 @@ describe("job-radar CLI cache", () => {
     const { exitCode } = await run([postingUrl], recording);
 
     expect(exitCode).toBe(0);
-    expect(written).toHaveLength(1);
-    expect(written[0]).toContain('"id":"ashby:11111111-1111-4111-8111-111111111111"');
+    expect(written.some((value) => value.includes('"id":"ashby:11111111-1111-4111-8111-111111111111"'))).toBe(true);
+    expect(written.some((value) => value.includes("Example text about the role."))).toBe(true);
+  });
+
+  it("prints the same posting a second time without loading the board again while the cache is fresh", async () => {
+    const cache = memoryCacheStore();
+    requested.length = 0;
+
+    const first = await run([postingUrl], cache);
+    const second = await run([postingUrl], cache);
+
+    expect(second.exitCode).toBe(0);
+    expect(second.stdout).toBe(first.stdout);
+    expect(requested).toEqual([BOARD_API]);
   });
 
   it("keeps its default cache directory out of git", () => {
