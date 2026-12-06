@@ -20,3 +20,7 @@ Lever serves it through a fake transport. It contains no personal data.
 fixture in `packages/sources`: six entries (one outside DACH, one without a reference number) in the
 response structure the plugin's fixture follows (see `packages/sources`). Companies, reference numbers, places and dates are invented. It contains no
 personal data and no API key.
+
+`smartrecruiters-list.json` is a copy of the invented SmartRecruiters list fixture of `packages/sources` (three
+postings, the structure of the real Posting API response). The snapshot test serves it through a fake transport.
+It contains no personal data.

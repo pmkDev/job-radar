@@ -84,8 +84,25 @@ Pool: Greenhouse (vendor), Airbnb, Stripe, Figma, Discord, Cloudflare, Datadog, 
 | `databricks` | 846 | above 200 |
 | `hubspot`, `grammarly` | - | no board answered under that slug (404) |
 
+## SmartRecruiters (checked on 2026-12-06)
+
+Pool: SmartRecruiters (vendor), BoschGroup, Sixt, Continental, Ubisoft2, CERN, Equinox, Visa, Square, McDonalds, Skechers, LinkedIn, Ikea, Adidas, Siemens, Allianz, Deloitte, Bosch, H-M, Zalando, Delivery-Hero, Celonis, Personio. SmartRecruiters boards can hold thousands of jobs, so the plugin asks per country (`de`, `at`, `ch`, 100 per page), and the listed jobs below are what that request returns: the sum of `totalFound` over the three countries (`/v1/companies/<id>/postings?limit=1&country=<cc>`, HTTP 200).
+
+| Id | Listed jobs (de + at + ch) | Result |
+|---|---|---|
+| `Continental` | 199 (127 + 71 + 1) | in range, largest: in |
+| `CERN` | 64 (0 + 0 + 64) | in range, second largest: in |
+| `Sixt` | 444 | above 200 |
+| `BoschGroup` | 857 | above 200 |
+| `Ubisoft2` | 2 | below 50 |
+| `SmartRecruiters` | 0 (the vendor's own board lists 2 jobs, both in Poland) | vendor's own board, but it lists no jobs on the plugin's request (rule 1 needs jobs on the plugin's endpoint): not used |
+| `Equinox` | 0 (783 worldwide) | no jobs in `de`, `at`, `ch` |
+| `Visa`, `Square`, `McDonalds`, `Skechers`, `LinkedIn`, `Ikea`, `Adidas`, `Siemens`, `Allianz`, `Deloitte`, `Bosch`, `H-M`, `Zalando`, `Delivery-Hero`, `Celonis`, `Personio` | 0 | HTTP 200 with `totalFound: 0` (no board under that id) |
+
+Only two boards of the pool are in range, so SmartRecruiters has two entries (the list allows two to three). `Continental` is close to the upper limit (199 at the time of the check). The API answered the same for `cern` and `CERN` and for `Continental` and `continental`; the entries use the spelling of the board's own `company.identifier`.
+
 Boards of other systems are added together with their plugin, applying the same rule. A test fails if a board system with a plugin has fewer than two or more than three entries, and the schema test rejects unknown systems, invalid slugs, extra fields and duplicates.
 
 ## Terms
 
-The entries are boards that their companies publish through Ashby's, Greenhouse's or Lever's public job-board APIs. The list holds slugs only; no job data is stored in the repository.
+The entries are boards that their companies publish through Ashby's, Greenhouse's, Lever's or SmartRecruiters' public job-board APIs. The list holds slugs only; no job data is stored in the repository.
