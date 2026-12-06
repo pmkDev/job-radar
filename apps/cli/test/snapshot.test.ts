@@ -280,12 +280,12 @@ describe("job-radar snapshot", () => {
       expect(w.snapshot().sources.map((status) => status["source"])).toEqual(["ashby"]);
     });
 
-    it("runs Arbeitnow with the other official sources when no source is selected", async () => {
+    it("runs Greenhouse and Arbeitnow with the other official sources when no source is selected", async () => {
       const w = workspace();
       const { exitCode } = await w.run(["snapshot"], { env: { JOB_RADAR_SOURCES: "" } });
       expect(exitCode).toBe(0);
       const snapshot = w.snapshot();
-      expect(snapshot.sources.map((status) => status["source"])).toEqual(["ashby", "arbeitnow", "lever"]);
+      expect(snapshot.sources.map((status) => status["source"])).toEqual(["ashby", "arbeitnow", "lever", "greenhouse"]);
       expect(snapshot.sources[2]).toMatchObject({ source: "lever", state: "ok", jobs: 3 });
       expect(snapshot.sources[1]).toMatchObject({ source: "arbeitnow", state: "ok", jobs: 3 });
       expect(snapshot.jobs.filter(({ id }) => id.startsWith("arbeitnow:")).map(({ id }) => id)).toEqual([
@@ -296,7 +296,7 @@ describe("job-radar snapshot", () => {
     });
 
     it.each([
-      ["an unknown source", { JOB_RADAR_SOURCES: "ashby,nosuchsource" }, 'unknown source "nosuchsource"; known sources: ashby, arbeitnow, lever'],
+      ["an unknown source", { JOB_RADAR_SOURCES: "ashby,nosuchsource" }, 'unknown source "nosuchsource"; known sources: ashby, arbeitnow, lever, greenhouse'],
       ["an unknown cache mode", { JOB_RADAR_CACHE_MODE: "sometimes" }, 'JOB_RADAR_CACHE_MODE must be one of stale, force, cached, off, not "sometimes"'],
     ])("rejects %s", async (_label, env, message) => {
       const w = workspace();
