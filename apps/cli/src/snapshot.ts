@@ -82,6 +82,18 @@ function searchTerms(env: SnapshotIo["env"]): string[] {
   return env["JOB_RADAR_SEARCH_TERMS"]?.split(",").map((term) => term.trim()).filter(Boolean) ?? [];
 }
 
+/** Sources that search only with what the user chose (a rule of this CLI, not of the plugin), and the one broad term they use without a choice. */
+const BROAD_SEARCH_TERMS: ReadonlyMap<string, string> = new Map([["ba", "Software"]]);
+
+/** The terms a source searches with: the override, else (for a choice-only source) the chosen or broad terms, else the selection's. */
+function termsFor(plugin: SourcePlugin, override: readonly string[], { searchTerms, chosenSearchTerms }: Selection): readonly string[] {
+  if (override.length > 0) return override;
+  if (plugin.kind !== "aggregator") return [];
+  const broad = BROAD_SEARCH_TERMS.get(plugin.id);
+  if (broad === undefined) return searchTerms;
+  return chosenSearchTerms ?? [broad];
+}
+
 /** The credential values the plugin declares, read from their environment variables. Used in request headers only. */
 function credentialsOf(plugin: SourcePlugin, env: SnapshotIo["env"]): Record<string, string> {
   const values: Record<string, string> = {};
@@ -96,13 +108,13 @@ function credentialsOf(plugin: SourcePlugin, env: SnapshotIo["env"]): Record<str
  * The starter list plus the local list, each company once, grouped as the runner wants them, with
  * each plugin's terms, settings and credentials. Aggregators ask for the selection's terms (from the
  * role presets and the local presets file) unless `JOB_RADAR_SEARCH_TERMS` names others, which every
- * source gets.
+ * source gets. The Bundesagentur asks only for what the user chose, or one broad term without a choice.
  */
 function runConfig(
   companies: readonly CompanyEntry[],
   plugins: readonly SourcePlugin[],
   env: SnapshotIo["env"],
-  { searchTerms: defaultTerms, sourceSettings }: Selection,
+  selection: Selection,
 ): Record<string, SourceConfig> {
   const config: Record<string, SourceConfig & { companies?: { slug: string; name?: string }[] }> = {};
   const seen = new Set<string>();
@@ -117,8 +129,8 @@ function runConfig(
   const result: Record<string, SourceConfig> = { ...config };
   for (const plugin of plugins) {
     const credentials = credentialsOf(plugin, env);
-    const terms = override.length > 0 ? override : plugin.kind === "aggregator" ? defaultTerms : [];
-    const settings = sourceSettings[plugin.id];
+    const terms = termsFor(plugin, override, selection);
+    const settings = selection.sourceSettings[plugin.id];
     result[plugin.id] = {
       ...result[plugin.id],
       ...(terms.length > 0 ? { searchTerms: [...terms] } : {}),
@@ -183,6 +195,13 @@ function formatNote(status: SourceStatus): string {
   return [status.note, failure, formatFiltered(status)].filter(Boolean).join("; ");
 }
 
+/** Names the terms of a choice-only source in its note, so the user sees what it searched for. */
+function withSearchTerms(status: SourceStatus, config: Record<string, SourceConfig>): SourceStatus {
+  const terms = BROAD_SEARCH_TERMS.has(status.source) ? config[status.source]?.searchTerms : undefined;
+  if (!terms || terms.length === 0 || status.state === "skipped") return status;
+  return { ...status, note: [`search: ${terms.join(", ")}`, status.note].filter(Boolean).join("; ") };
+}
+
 /** One line per source: source, jobs, origin, age, bytes and a note on what was skipped or failed. */
 export function formatStatusTable(sources: readonly SourceStatus[]): string {
   const rows = [
@@ -220,7 +239,7 @@ export async function runSnapshot(io: SnapshotIo): Promise<number> {
     ...(selection.region ? { region: selection.region } : {}),
     ...(cache ? { cache } : {}),
   });
-  const table = formatStatusTable(result.sources);
+  const table = formatStatusTable(result.sources.map((status) => withSearchTerms(status, config)));
 
   // A run that loaded nothing must not replace the last good snapshot with an empty one.
   if (!result.sources.some(({ state }) => state === "ok" || state === "partial")) {
