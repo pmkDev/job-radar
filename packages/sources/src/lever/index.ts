@@ -1,5 +1,6 @@
 import {
   JobRadarError,
+  htmlToText,
   jobId,
   jobSummary,
   type JobSummary,
@@ -108,25 +109,6 @@ function toJob(record: Record<string, unknown>, context: ParseContext): JobSumma
     compensation: compensation(record),
     board: slug,
   });
-}
-
-const ENTITIES: Readonly<Record<string, string>> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", ndash: "–", mdash: "—", rsquo: "’", lsquo: "‘", rdquo: "”", ldquo: "“" };
-
-/** The text of a snippet of list HTML: one line per list item, tags and common entities removed. */
-function htmlToText(html: string): string {
-  return html
-    .replace(/<\/(li|p|div|h[1-6]|ul|ol)>|<br\s*\/?>/gi, "\n")
-    .replace(/<[^>]*>/g, "")
-    .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, name: string) => {
-      if (!name.startsWith("#")) return ENTITIES[name.toLowerCase()] ?? match;
-      const point = /^#x/i.test(name) ? parseInt(name.slice(2), 16) : Number(name.slice(1));
-      const surrogate = point >= 0xd800 && point <= 0xdfff;
-      return point > 0 && point <= 0x10ffff && !surrogate ? String.fromCodePoint(point) : match;
-    })
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .join("\n");
 }
 
 function listSections(record: Record<string, unknown>): string[] {

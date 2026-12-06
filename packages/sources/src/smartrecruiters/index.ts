@@ -1,6 +1,7 @@
 import {
   JobRadarError,
   genericRegionId,
+  htmlToText,
   jobId,
   jobSummary,
   type JobSummary,
@@ -110,34 +111,6 @@ function toJob(record: Record<string, unknown>, context: ParseContext): JobSumma
     postedAt: optionalString(record, "releasedDate"),
     board: slug,
   });
-}
-
-const ENTITIES: ReadonlyMap<string, string> = new Map(Object.entries({ amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " }));
-
-function decodeEntities(text: string): string {
-  return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, name: string) => {
-    if (name.startsWith("#")) {
-      const code = name[1]?.toLowerCase() === "x" ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10);
-      const surrogate = code >= 0xd800 && code <= 0xdfff;
-      return Number.isInteger(code) && code > 0 && code <= 0x10ffff && !surrogate ? String.fromCodePoint(code) : match;
-    }
-    return ENTITIES.get(name.toLowerCase()) ?? match;
-  });
-}
-
-/** A section's HTML as plain text: list items as "- " lines, blocks separated by a blank line. */
-function htmlToText(html: string): string {
-  const text = html
-    .replace(/<\s*(script|style)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, "")
-    .replace(/<\s*\/\s*(h[1-6]|p|div|ul|ol)\s*>/gi, "\n\n")
-    .replace(/<\s*li[^>]*>/gi, "\n- ")
-    .replace(/<\s*br\s*\/?>/gi, "\n")
-    .replace(/<[^>]*>/g, "");
-  return decodeEntities(text)
-    .replace(/[ \t]+/g, " ")
-    .replace(/ ?\n ?/g, "\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
 }
 
 /**
