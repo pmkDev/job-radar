@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  JobRadarError,
   jobSummary,
   runSources,
   type SourcePlugin,
@@ -264,5 +265,43 @@ describe("runSources", () => {
     expect(requests).toEqual([
       { url: "https://example.test/feed", method: "POST", headers: { accept: "application/xml" }, body: "q=1" },
     ]);
+  });
+});
+
+describe("runSources when a plugin's own code throws", () => {
+  const boom = () => {
+    throw new TypeError("cannot read properties of undefined");
+  };
+  const routes = { "https://example.test/alpha?page=1": ok({ titles: ["a1"], more: true }), "https://example.test/alpha?page=2": ok({ titles: ["a2"], more: false }) };
+
+  it.each([
+    ["parse", { parse: boom }],
+    ["next", { next: boom }],
+    ["requests", { requests: boom }],
+    ["skip", { skip: boom }],
+    ["keep", { keep: boom }],
+    ["parse returning nothing", { parse: (() => undefined) as unknown as SourcePlugin["parse"] }],
+    ["requests returning nothing", { requests: (() => undefined) as unknown as SourcePlugin["requests"] }],
+  ] as const)("reports a plain error from %s as PLUGIN_ERROR with the plugin id", async (_name, overrides) => {
+    const { transport } = fakeTransport(routes);
+
+    const result = await runSources([examplePlugin(overrides)], { example: { companies: [{ slug: "alpha" }] } }, transport);
+
+    expect(result.sources[0]?.errors[0]).toMatchObject({
+      code: "PLUGIN_ERROR",
+      message: expect.stringContaining("example"),
+    });
+    expect(result.sources[0]?.state).toBe("error");
+  });
+
+  it("keeps a deliberate UNEXPECTED_RESPONSE from the plugin as it is", async () => {
+    const { transport } = fakeTransport(routes);
+    const odd = () => {
+      throw new JobRadarError("UNEXPECTED_RESPONSE", "missing field titles");
+    };
+
+    const result = await runSources([examplePlugin({ parse: odd })], { example: { companies: [{ slug: "alpha" }] } }, transport);
+
+    expect(result.sources[0]?.errors).toEqual([{ target: "alpha", code: "UNEXPECTED_RESPONSE", message: "missing field titles" }]);
   });
 });

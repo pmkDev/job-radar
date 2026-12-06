@@ -68,7 +68,7 @@ export interface PostingRef {
  * One job source. A plugin is pure: it builds requests and parses responses, and the runner sends
  * the requests. A response body reaches the plugin as parsed JSON for format `json` and as text for
  * format `xml`. Parse functions throw a `JobRadarError` with code `UNEXPECTED_RESPONSE` for a
- * response they cannot read.
+ * response they cannot read. Any other error a plugin throws is reported as `PLUGIN_ERROR`.
  */
 export interface SourcePlugin {
   id: string;

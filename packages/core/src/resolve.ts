@@ -3,7 +3,7 @@ import { jobId } from "./job.js";
 import type { SourcePlugin } from "./plugin.js";
 import type { JobPosting, JobSummary } from "./posting.js";
 import { guardedStore, type CacheOptions } from "./cache.js";
-import { DEFAULT_MAX_PAGES, loadBody, loadPages, pageCacheFor } from "./runner.js";
+import { callPlugin, DEFAULT_MAX_PAGES, loadBody, loadPages, pageCacheFor, requestsOf } from "./runner.js";
 import type { Transport } from "./transport.js";
 
 export interface ResolveOptions {
@@ -24,9 +24,9 @@ async function descriptionOf(
   listingBody: unknown,
   transport: Transport,
 ): Promise<string> {
-  const request = plugin.descriptionRequest?.(job);
+  const request = callPlugin(plugin, () => plugin.descriptionRequest?.(job));
   const body = request ? await loadBody(plugin, request, transport) : listingBody;
-  const text = plugin.parseDescription?.(body, job);
+  const text = callPlugin(plugin, () => plugin.parseDescription?.(body, job));
   if (text === undefined) {
     throw new JobRadarError("UNEXPECTED_RESPONSE", `${plugin.label} returned no full text for ${job.id}`);
   }
@@ -41,7 +41,7 @@ export async function resolveWith(input: string, options: ResolveOptions): Promi
   const url = URL.parse(input);
   const match = url
     ? options.plugins.flatMap((plugin) => {
-        const ref = plugin.postingFromUrl?.(url);
+        const ref = callPlugin(plugin, () => plugin.postingFromUrl?.(url));
         return ref ? [{ plugin, ref }] : [];
       })[0]
     : undefined;
@@ -56,7 +56,7 @@ export async function resolveWith(input: string, options: ResolveOptions): Promi
   for (const mode of cache?.mode === "stale" ? (["stale", "force"] as const) : [cache?.mode]) {
     let fromWindow = false;
     const load = { maxPages: DEFAULT_MAX_PAGES, cache: cache && mode && { ...cache, mode }, needBody };
-    for (const first of plugin.requests({ companies: [ref.company] })) {
+    for (const first of callPlugin(plugin, () => requestsOf(plugin, { companies: [ref.company] }))) {
       for await (const { body, jobs, origin } of loadPages(plugin, first, options.transport, load)) {
         const job = jobs.find((candidate) => candidate.id === id);
         if (job) return { ...job, descriptionText: await descriptionOf(plugin, job, body, options.transport) };
