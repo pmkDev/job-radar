@@ -1,4 +1,4 @@
-import { fetchTransport } from "@job-radar/core";
+import { fetchTransport, type RegionDefinition } from "@job-radar/core";
 import { defaultPlugins, starterCompanies } from "@job-radar/sources";
 import { render } from "preact";
 import { App } from "./components/App.js";
@@ -12,7 +12,8 @@ import "./styles.css";
 const transport = fetchTransport({ revalidation: "browser-cache" });
 const cache = { store: indexedDbCacheStore() };
 
-const load = () => loadRadar({ plugins: defaultPlugins, companies: starterCompanies, transport, cache });
+const load = (region?: RegionDefinition) =>
+  loadRadar({ plugins: defaultPlugins, companies: starterCompanies, transport, cache, ...(region ? { region } : {}) });
 
 /** The browser's storage; undefined where it is blocked, so that the radar still works. */
 function browserStorage() {

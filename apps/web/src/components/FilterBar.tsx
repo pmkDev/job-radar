@@ -1,9 +1,6 @@
 import { REGIONS, ROLE_PRESETS, WORK_MODELS } from "@job-radar/core";
 import type { Messages } from "../i18n/en.js";
-import type { FilterOptions, JobFilters } from "../job-filters.js";
-
-/** The posting-age windows the age filter offers, in days. */
-const AGE_WINDOWS: readonly number[] = [7, 30, 90];
+import { AGE_WINDOWS, type FilterOptions, type JobFilters } from "../job-filters.js";
 
 interface FilterBarProps {
   filters: JobFilters;

@@ -23,10 +23,11 @@ export function toggleSort(current: SortState, key: SortKey): SortState {
 
 /**
  * The first number in a salary text as the source words it: "EUR 70,000 - 90,000" is 70000,
- * "60k" is 60000, "€60.000" is 60000, "1.2M" is 1200000. Undefined when the text holds no number.
+ * "60k" is 60000, "€60.000" is 60000, "1.2M" is 1200000. A range such as "55-65k" shares its suffix, so it is
+ * 55000. Undefined when the text holds no number.
  */
 export function parseSalary(text: string): number | undefined {
-  const found = /(\d[\d.,]*)(?:\s*([km])(?![a-z]))?/i.exec(text);
+  const found = /(\d[\d.,]*)(?:\s*([km])(?![a-z]))?(?:\s*[-–—]\s*\d[\d.,]*\s*([km])(?![a-z]))?/i.exec(text);
   if (!found) return undefined;
   const digits = (found[1] ?? "").replace(/[.,]+$/, "");
   let normalized: string;
@@ -40,7 +41,7 @@ export function parseSalary(text: string): number | undefined {
   }
   const value = Number.parseFloat(normalized);
   if (Number.isNaN(value)) return undefined;
-  const suffix = found[2]?.toLowerCase();
+  const suffix = (found[2] ?? found[3])?.toLowerCase();
   return suffix === "k" ? value * 1_000 : suffix === "m" ? value * 1_000_000 : value;
 }
 

@@ -136,6 +136,17 @@ describe("effectiveFilters", () => {
     expect(effectiveFilters(stored, options)).toEqual({ ...DEFAULT_FILTERS, department: "", employmentType: "", source: "" });
   });
 
+  it("clears a region that is not known and an age that is no window", () => {
+    const stored = { ...DEFAULT_FILTERS, region: "atlantis", maxAgeDays: 15 };
+    expect(effectiveFilters(stored, options)).toEqual({ ...DEFAULT_FILTERS, region: "", maxAgeDays: 0 });
+  });
+
+  it("keeps a region of the user's and an age window", () => {
+    const stored = { ...DEFAULT_FILTERS, region: "vienna-only", maxAgeDays: 30 };
+    const mine = [{ id: "vienna-only", label: "Vienna", places: ["vienna"] }];
+    expect(effectiveFilters(stored, options, mine)).toEqual(stored);
+  });
+
   it("keeps the values the jobs do offer", () => {
     const stored = { ...DEFAULT_FILTERS, department: "Design", employmentType: "Part-time", source: "otherboard", text: "x" };
     expect(effectiveFilters(stored, options)).toEqual(stored);

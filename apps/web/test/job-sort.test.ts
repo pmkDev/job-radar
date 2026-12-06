@@ -84,6 +84,9 @@ describe("parseSalary", () => {
     ["70.000,50 €", 70000.5],
     ["55000", 55000],
     ["from 52,5", 52.5],
+    ["55-65k", 55000],
+    ["55 – 65k EUR", 55000],
+    ["50k-65k", 50000],
   ])("reads %j as %d", (text, value) => {
     expect(parseSalary(text)).toBe(value);
   });

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { jobSummary, type RunResult, type SourceStatus } from "@job-radar/core";
+import { jobSummary, type RegionDefinition, type RunResult, type SourceStatus } from "@job-radar/core";
 import { render } from "preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/components/App.js";
@@ -108,7 +108,7 @@ const NOW = Date.UTC(2026, 11, 6, 12);
 
 let container: HTMLElement | undefined;
 
-function mount(load: () => Promise<RadarView>, storage: KeyValueStore = anywhere()): HTMLElement {
+function mount(load: (region: RegionDefinition | undefined) => Promise<RadarView>, storage: KeyValueStore = anywhere()): HTMLElement {
   container = document.createElement("div");
   document.body.append(container);
   render(<App load={load} messages={en} storage={storage} now={() => NOW} />, container);
@@ -238,6 +238,21 @@ describe("App filters and sorting", () => {
 
     await vi.waitFor(() => expect(titles(root)).toEqual(["Data Analyst", "Backend Engineer", "Product Designer", "Frontend Developer"]));
     expect(root.querySelector("[role=status]")?.textContent).toBe("4 jobs");
+  });
+
+  it("asks for the selected region, and again when it changes", async () => {
+    const load = vi.fn<(region: RegionDefinition | undefined) => Promise<RadarView>>(async () => radarView(plugins, filterResult));
+    const root = mount(load, memoryStorage());
+    await vi.waitFor(() => expect(root.querySelectorAll("tbody tr")).toHaveLength(3));
+    expect(load.mock.calls.map(([region]) => region?.id)).toEqual(["dach-or-remote"]);
+
+    choose(root, "Region", "us");
+    await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+    expect(load.mock.calls[1]?.[0]?.id).toBe("us");
+
+    choose(root, "Region", "");
+    await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(3));
+    expect(load.mock.calls[2]?.[0]).toBeUndefined();
   });
 
   it("narrows the list by a role chip and by text", async () => {

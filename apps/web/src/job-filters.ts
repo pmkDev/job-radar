@@ -1,4 +1,4 @@
-import { inRegion, matchesRole, REGIONS, ROLE_PRESETS, type RegionDefinition, type RolePreset, type WorkModel } from "@job-radar/core";
+import { earliestDate, inRegion, matchesRole, REGIONS, ROLE_PRESETS, type RegionDefinition, type RolePreset, type WorkModel } from "@job-radar/core";
 import type { JobRow } from "./radar.js";
 
 /** What the user narrows the job list to. An empty value, 0 or false leaves that aspect open. */
@@ -43,16 +43,12 @@ export interface FilterContext {
   roles?: readonly RolePreset[];
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+/** The posting-age windows the age filter offers, in days. */
+export const AGE_WINDOWS: readonly number[] = [7, 30, 90];
 
 /** Lower case without accents, so that "Zürich" is found by "zurich". */
 function fold(text: string): string {
   return text.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "");
-}
-
-/** The earliest `YYYY-MM-DD` date that is within `days` of `now` (UTC). */
-function earliestDate(now: number, days: number): string {
-  return new Date(now - days * DAY_MS).toISOString().slice(0, 10);
 }
 
 /** The rows that pass every filter, in their order. */
@@ -100,10 +96,15 @@ export function filterOptions(rows: readonly JobRow[]): FilterOptions {
   };
 }
 
-/** The filters with every choice the jobs do not offer cleared, so that stored filters never hide all jobs invisibly. */
-export function effectiveFilters(filters: JobFilters, options: FilterOptions): JobFilters {
+/**
+ * The filters with every choice the controls do not offer cleared (a department the jobs do not have, a
+ * region that is not known, an age that is no window), so that stored filters never hide jobs invisibly.
+ */
+export function effectiveFilters(filters: JobFilters, options: FilterOptions, regions: readonly RegionDefinition[] = REGIONS): JobFilters {
   return {
     ...filters,
+    region: regions.some(({ id }) => id === filters.region) ? filters.region : "",
+    maxAgeDays: AGE_WINDOWS.includes(filters.maxAgeDays) ? filters.maxAgeDays : 0,
     department: options.departments.includes(filters.department) ? filters.department : "",
     employmentType: options.employmentTypes.includes(filters.employmentType) ? filters.employmentType : "",
     source: options.sources.some(({ id }) => id === filters.source) ? filters.source : "",
