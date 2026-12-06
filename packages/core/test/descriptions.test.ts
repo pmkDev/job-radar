@@ -6,6 +6,7 @@ import {
   memoryCacheStore,
   runSources,
   type CacheOptions,
+  type CacheStore,
   type JobSummary,
   type SourcePlugin,
   type TransportRequest,
@@ -72,6 +73,66 @@ const detailPlugin: SourcePlugin = {
 function detailServer() {
   return fakeServer(() => ok({ text: "Text" }));
 }
+
+/** A detail source that needs a key in a header of its description request. */
+const keyedPlugin: SourcePlugin = {
+  ...detailPlugin,
+  id: "detail",
+  credentials: [
+    { id: "detail-key", label: "Detail key", envVar: "DETAIL_KEY", required: true, howToGetUrl: "https://example.test/key", hint: "x" },
+  ],
+  descriptionRequest: (summary, config) => ({
+    url: `https://example.test/detail/${summary.id.split(":")[1] ?? ""}`,
+    headers: { "X-Test-Key": config.credentials?.["detail-key"] ?? "" },
+  }),
+};
+
+describe("loadDescriptionWith credentials", () => {
+  const PLACEHOLDER = "placeholder-key";
+
+  it("hands the configured credentials to the description request and sends them as a header", async () => {
+    const server = detailServer();
+
+    await loadDescriptionWith(job("7"), {
+      plugins: [keyedPlugin],
+      transport: server.transport,
+      config: { "detail": { credentials: { "detail-key": PLACEHOLDER } } },
+    });
+
+    expect(server.requests[0]?.headers).toMatchObject({ "X-Test-Key": PLACEHOLDER });
+  });
+
+  it("gives the request an empty configuration when none was passed", async () => {
+    const server = detailServer();
+
+    await loadDescriptionWith(job("7"), { plugins: [keyedPlugin], transport: server.transport });
+
+    expect(server.requests[0]?.headers).toMatchObject({ "X-Test-Key": "" });
+  });
+
+  it("never stores the credential in the cache", async () => {
+    const server = detailServer();
+    const store = memoryCacheStore();
+    const writes: string[] = [];
+    const recording: CacheStore = {
+      get: (key) => store.get(key),
+      set: (key, value) => {
+        writes.push(key, value);
+        return store.set(key, value);
+      },
+    };
+
+    await loadDescriptionWith(job("7"), {
+      plugins: [keyedPlugin],
+      transport: server.transport,
+      config: { "detail": { credentials: { "detail-key": PLACEHOLDER } } },
+      cache: { store: recording, now: () => 0 },
+    });
+
+    expect(writes.length).toBeGreaterThan(0);
+    expect(writes.join("\n")).not.toContain(PLACEHOLDER);
+  });
+});
 
 describe("loadDescriptionWith a description request", () => {
   it("reuses the cached text within 30 days and reloads it after them", async () => {

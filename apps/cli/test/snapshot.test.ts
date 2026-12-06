@@ -15,6 +15,9 @@ const board: { jobs: Record<string, unknown>[] } = JSON.parse(
 );
 const arbeitnowPage = readFileSync(new URL("./fixtures/arbeitnow-page.json", import.meta.url), "utf8");
 const jobicyFeed = readFileSync(new URL("./fixtures/jobicy-feed.json", import.meta.url), "utf8");
+const baSearch = readFileSync(new URL("./fixtures/ba-search.json", import.meta.url), "utf8");
+/** Obviously not a real key. */
+const BA_KEY = "placeholder-key";
 const starterSlugs = starterCompanies.filter(({ system }) => system === "ashby").map(({ slug }) => slug);
 
 /** The fixture board with ids and URLs made unique per company, so that boards do not collapse into one. */
@@ -30,6 +33,8 @@ function boardOf(slug: string): string {
 interface FakeBoards {
   transport: Transport;
   requested: string[];
+  /** The Bundesagentur requests: URL and the key header. */
+  baRequests: { url: string; key: string | undefined }[];
   /** Slugs that answer 404, as a board that does not exist does. */
   missing: Set<string>;
 }
@@ -37,8 +42,13 @@ interface FakeBoards {
 /** Serves one board per company slug with an ETag and answers 304 to a matching conditional request. */
 function fakeBoards(): FakeBoards {
   const requested: string[] = [];
+  const baRequests: FakeBoards["baRequests"] = [];
   const missing = new Set<string>();
   const transport: Transport = async (request: TransportRequest) => {
+    if (new URL(request.url).host === "rest.arbeitsagentur.de") {
+      baRequests.push({ url: request.url, key: request.headers?.["X-API-Key"] });
+      return { status: 200, text: baSearch, headers: {}, bytes: BOARD_BYTES };
+    }
     if (new URL(request.url).host === "www.arbeitnow.com") {
       requested.push("arbeitnow");
       return { status: 200, text: arbeitnowPage, headers: {}, bytes: BOARD_BYTES };
@@ -57,7 +67,7 @@ function fakeBoards(): FakeBoards {
     if (request.validators?.etag === `"${slug}"`) return { status: 304, text: "", headers: {}, bytes: 100 };
     return { status: 200, text: boardOf(slug), headers: { etag: `"${slug}"` }, bytes: BOARD_BYTES };
   };
-  return { transport, requested, missing };
+  return { transport, requested, baRequests, missing };
 }
 
 interface Workspace {
@@ -285,15 +295,15 @@ describe("job-radar snapshot", () => {
       expect(w.snapshot().sources.map((status) => status["source"])).toEqual(["ashby"]);
     });
 
-    it("runs Arbeitnow with the other official sources when no source is selected", async () => {
+    it("runs Greenhouse and Arbeitnow with the other official sources when no source is selected", async () => {
       const w = workspace();
       const { exitCode } = await w.run(["snapshot"], { env: { JOB_RADAR_SOURCES: "" } });
       expect(exitCode).toBe(0);
       const snapshot = w.snapshot();
-      expect(snapshot.sources.map((status) => status["source"])).toEqual(["ashby", "arbeitnow", "lever", "jobicy"]);
+      expect(snapshot.sources.map((status) => status["source"])).toEqual(["ashby", "arbeitnow", "lever", "greenhouse", "jobicy"]);
       expect(snapshot.sources[2]).toMatchObject({ source: "lever", state: "ok", jobs: 3 });
       expect(snapshot.sources[1]).toMatchObject({ source: "arbeitnow", state: "ok", jobs: 3 });
-      expect(snapshot.sources[3]).toMatchObject({ source: "jobicy", state: "ok", jobs: 4 });
+      expect(snapshot.sources[4]).toMatchObject({ source: "jobicy", state: "ok", jobs: 4 });
       expect(snapshot.jobs.filter(({ id }) => id.startsWith("arbeitnow:")).map(({ id }) => id)).toEqual([
         "arbeitnow:example-engineer-berlin-100001",
         "arbeitnow:example-analyst-remote-100002",
@@ -302,7 +312,7 @@ describe("job-radar snapshot", () => {
     });
 
     it.each([
-      ["an unknown source", { JOB_RADAR_SOURCES: "ashby,nosuchsource" }, 'unknown source "nosuchsource"; known sources: ashby, arbeitnow, lever, jobicy'],
+      ["an unknown source", { JOB_RADAR_SOURCES: "ashby,nosuchsource" }, 'unknown source "nosuchsource"; known sources: ashby, arbeitnow, lever, greenhouse, ba, jobicy'],
       ["an unknown cache mode", { JOB_RADAR_CACHE_MODE: "sometimes" }, 'JOB_RADAR_CACHE_MODE must be one of stale, force, cached, off, not "sometimes"'],
     ])("rejects %s", async (_label, env, message) => {
       const w = workspace();
@@ -310,6 +320,57 @@ describe("job-radar snapshot", () => {
       expect(exitCode).toBe(2);
       expect(stderr).toBe(`INVALID_CONFIG: ${message}\n`);
       expect(w.boards.requested).toEqual([]);
+    });
+  });
+
+  describe("search terms and keys", () => {
+    const baEnv = { JOB_RADAR_SOURCES: "ba", JOB_RADAR_BA_API_KEY: BA_KEY, JOB_RADAR_SEARCH_TERMS: " Example Developer, Platform ,," };
+
+    it("runs the Bundesagentur with the terms of JOB_RADAR_SEARCH_TERMS and the key of its credential variable", async () => {
+      const w = workspace();
+      const { exitCode, stdout } = await w.run(["snapshot"], { env: baEnv });
+
+      expect(exitCode).toBe(0);
+      // The fixture says 230 results, so each term is read for 3 pages, the page limit of the plugin.
+      const searches = w.boards.baRequests.map(({ url }) => new URL(url).searchParams);
+      expect(searches.filter((search) => search.get("page") === "1").map((search) => search.get("was"))).toEqual(["Example Developer", "Platform"]);
+      expect(searches).toHaveLength(6);
+      expect(w.boards.baRequests.every(({ key }) => key === BA_KEY)).toBe(true);
+      expect(w.snapshot().sources[0]).toMatchObject({ source: "ba", state: "ok", jobs: 4, dropped: 6 });
+      expect(stdout).toContain("Bundesagentur");
+    });
+
+    it("never writes the key into the snapshot, the output or a request URL", async () => {
+      const w = workspace();
+      const { stdout, stderr } = await w.run(["snapshot"], { env: baEnv });
+
+      expect(stdout + stderr).not.toContain(BA_KEY);
+      expect(readFileSync(join(w.directory, "snapshot.json"), "utf8")).not.toContain(BA_KEY);
+      expect(w.boards.baRequests.every(({ url }) => !url.includes(BA_KEY))).toBe(true);
+    });
+
+    it("skips the Bundesagentur with 'no key' and sends no request while the key is missing", async () => {
+      const w = workspace();
+      const { stdout } = await w.run(["snapshot"], { env: { ...baEnv, JOB_RADAR_BA_API_KEY: "" } });
+
+      expect(stdout).toMatch(/Bundesagentur für Arbeit\s+0\s+-\s+-\s+0 B\s+no key/);
+      expect(w.boards.baRequests).toEqual([]);
+    });
+
+    it("has nothing to search without search terms", async () => {
+      const w = workspace();
+      const { stdout } = await w.run(["snapshot"], { env: { ...baEnv, JOB_RADAR_SEARCH_TERMS: "" } });
+
+      expect(stdout).toContain("No companies or search terms configured");
+      expect(w.boards.baRequests).toEqual([]);
+    });
+
+    it("leaves the unofficial Bundesagentur off unless it is selected", async () => {
+      const w = workspace();
+      await w.run(["snapshot"], { env: { ...baEnv, JOB_RADAR_SOURCES: "" } });
+
+      expect(w.boards.baRequests).toEqual([]);
+      expect(w.snapshot().sources.map((status) => status["source"])).not.toContain("ba");
     });
   });
 

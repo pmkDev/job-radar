@@ -7,6 +7,7 @@ import {
   type CacheOptions,
   type CacheStore,
   type RunConfig,
+  type SourceConfig,
   type SourcePlugin,
   type SourceStatus,
   type Transport,
@@ -91,8 +92,26 @@ async function localCompanies(io: SnapshotIo): Promise<CompanyEntry[]> {
   }
 }
 
-/** The starter list plus the local list, each company once, grouped as the runner wants them. */
-function runConfig(companies: readonly CompanyEntry[]): Record<string, { companies: { slug: string; name?: string }[] }> {
+/**
+ * `JOB_RADAR_SEARCH_TERMS`: comma-separated search terms for the sources that search (a stopgap until
+ * role presets exist). Blank entries are left out.
+ */
+function searchTerms(env: SnapshotIo["env"]): string[] {
+  return env["JOB_RADAR_SEARCH_TERMS"]?.split(",").map((term) => term.trim()).filter(Boolean) ?? [];
+}
+
+/** The credential values the plugin declares, read from their environment variables. Used in request headers only. */
+function credentialsOf(plugin: SourcePlugin, env: SnapshotIo["env"]): Record<string, string> {
+  const values: Record<string, string> = {};
+  for (const { id, envVar } of plugin.credentials) {
+    const value = env[envVar]?.trim();
+    if (value) values[id] = value;
+  }
+  return values;
+}
+
+/** The starter list plus the local list, each company once, grouped as the runner wants them, with each plugin's terms and credentials. */
+function runConfig(companies: readonly CompanyEntry[], plugins: readonly SourcePlugin[], env: SnapshotIo["env"]): Record<string, SourceConfig> {
   const config: Record<string, { companies: { slug: string; name?: string }[] }> = {};
   const seen = new Set<string>();
   for (const { system, slug, name } of companies) {
@@ -101,7 +120,17 @@ function runConfig(companies: readonly CompanyEntry[]): Record<string, { compani
     seen.add(key);
     (config[system] ??= { companies: [] }).companies.push({ slug, ...(name === undefined ? {} : { name }) });
   }
-  return config;
+  const terms = searchTerms(env);
+  const result: Record<string, SourceConfig> = { ...config };
+  for (const plugin of plugins) {
+    const credentials = credentialsOf(plugin, env);
+    result[plugin.id] = {
+      ...result[plugin.id],
+      ...(terms.length > 0 ? { searchTerms: terms } : {}),
+      ...(Object.keys(credentials).length > 0 ? { credentials } : {}),
+    };
+  }
+  return result;
 }
 
 /** Writes through a temporary file, so that a failed write never leaves a half snapshot behind. */
@@ -170,9 +199,9 @@ export async function runSnapshot(io: SnapshotIo): Promise<number> {
   const cache: CacheOptions | undefined =
     setting === "off" ? undefined : { store: io.cache, mode: setting satisfies CacheMode, now: io.now };
 
-  const config = runConfig(companies);
+  const config = runConfig(companies, plugins, io.env);
   const selected = new Set(plugins.map(({ id }) => id));
-  const requested = Object.entries(config).reduce((sum, [system, { companies: list }]) => (selected.has(system) ? sum + list.length : sum), 0);
+  const requested = Object.entries(config).reduce((sum, [system, { companies: list = [] }]) => (selected.has(system) ? sum + list.length : sum), 0);
 
   const result = await runSources(plugins, config, io.transport, cache ? { cache } : {});
   const table = formatStatusTable(result.sources);

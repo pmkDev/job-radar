@@ -36,6 +36,8 @@ export interface ParsedPage {
 export interface SourceConfig {
   companies?: readonly CompanyRef[];
   searchTerms?: readonly string[];
+  /** Only jobs published within this many days, for sources that can filter by age; each source has its own default. */
+  maxAgeDays?: number;
   /** Credential values by credential id. Used in request headers only. */
   credentials?: Readonly<Record<string, string>>;
 }
@@ -78,6 +80,11 @@ export interface SourcePlugin {
   site: string;
   format: "json" | "xml";
   official: boolean;
+  /**
+   * Whether the source lets browsers call it from other sites (CORS). Defaults to true. A source
+   * without it runs in Node and through the artifact's desktop transport, not in a browser.
+   */
+  cors?: boolean;
   terms: SourceTerms;
   credentials: readonly CredentialSpec[];
 
@@ -92,8 +99,12 @@ export interface SourcePlugin {
   /** Why the source cannot run with this configuration, for example a missing key. */
   skip?(config: SourceConfig): string | undefined;
 
-  /** The request for a job's full text. Without it, the full text is in the listing response. */
-  descriptionRequest?(job: JobSummary): SourceRequest;
+  /**
+   * The request for a job's full text. Without it, the full text is in the listing response. `config`
+   * is the source's configuration (empty when the caller passed none); a credential in it goes into a
+   * request header only.
+   */
+  descriptionRequest?(job: JobSummary, config: SourceConfig): SourceRequest;
   /**
    * A job's full text from the response of `descriptionRequest`, or from the listing response that
    * contains the job when there is no `descriptionRequest`. Undefined when the job is not in it.

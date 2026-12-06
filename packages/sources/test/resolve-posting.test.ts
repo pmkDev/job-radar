@@ -56,7 +56,7 @@ describe("resolvePosting with an Ashby URL", () => {
 
 describe("resolvePosting with an unsupported input", () => {
   it.each([
-    ["another job board", "https://boards.greenhouse.io/acme/jobs/123"],
+    ["a board of a system without plugin", "https://apply.workable.com/acme/j/ABC123/"],
     ["an Ashby URL without a posting ID", "https://jobs.ashbyhq.com/ExampleCo"],
     ["something that is not a URL", "not a url"],
     ["an Ashby URL with a malformed escape", "https://jobs.ashbyhq.com/%E0%A4%A/x"],

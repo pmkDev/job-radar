@@ -1,0 +1,70 @@
+{
+  "ergebnisliste": [
+    {
+      "stellenangebotsTitel": "Beispiel-Entwickler (m/w/d)",
+      "firma": "Beispiel Software GmbH",
+      "referenznummer": "10001-1000000001-S",
+      "hauptberuf": "Softwareentwickler/in",
+      "stellenlokationen": [
+        { "adresse": { "plz": "10000", "ort": "Beispielstadt", "region": "Berlin", "land": "DEUTSCHLAND" } },
+        { "adresse": { "plz": "20000", "ort": "Musterhafen", "region": "Hamburg", "land": "DEUTSCHLAND" } }
+      ],
+      "datumErsteVeroeffentlichung": "2026-12-01",
+      "aenderungsdatum": "2026-12-04T09:15:00",
+      "arbeitszeitVollzeit": true,
+      "vertragsdauer": "UNBEFRISTET",
+      "homeofficemoeglich": true,
+      "homeofficetyp": "NACH_VEREINBARUNG",
+      "verguetungsangabe": "JAHRESGEHALT",
+      "gehaltsspanneVon": 65000,
+      "gehaltsspanneBis": 70000,
+      "artDerVerguetung": "JAHRESGEHALT"
+    },
+    {
+      "stellenangebotsTitel": "Beispiel-Analyst",
+      "firma": "Muster Dienste AG",
+      "referenznummer": "10001-1000000002-S",
+      "hauptberuf": "Datenanalyst/in",
+      "stellenlokationen": [{ "adresse": { "plz": "1000", "ort": "Beispielwien", "region": "Wien", "land": "OESTERREICH" } }],
+      "datumErsteVeroeffentlichung": "2026-12-02",
+      "aenderungsdatum": "2026-12-02T13:00:00",
+      "arbeitszeitVollzeit": false,
+      "vertragsdauer": "BEFRISTET",
+      "verguetungsangabe": "KEINE_ANGABEN",
+      "externeURL": "https://jobs.example.test/analyst-2"
+    },
+    {
+      "stellenangebotsTitel": "Beispiel-Betreuung",
+      "firma": "Platzhalter Verbund eG",
+      "referenznummer": "10001-1000000003-S",
+      "stellenlokationen": [{ "adresse": { "plz": "3000", "ort": "Beispielbrunn", "land": "SCHWEIZ" } }],
+      "datumErsteVeroeffentlichung": "2026-11-30",
+      "aenderungsdatum": "2026-12-03T08:30:00",
+      "homeofficemoeglich": false
+    },
+    {
+      "stellenangebotsTitel": "Beispiel-Planer",
+      "firma": "Exemple SARL",
+      "referenznummer": "10001-1000000004-S",
+      "stellenlokationen": [{ "adresse": { "plz": "75000", "ort": "Exempleville", "land": "FRANKREICH" } }],
+      "datumErsteVeroeffentlichung": "2026-12-03",
+      "aenderungsdatum": "2026-12-03T10:00:00"
+    },
+    {
+      "stellenangebotsTitel": "Beispiel-Berater",
+      "firma": "Muster Beratung KG",
+      "referenznummer": "10001-1000000005-S",
+      "datumErsteVeroeffentlichung": "2026-12-04",
+      "aenderungsdatum": "2026-12-04T16:45:00"
+    },
+    {
+      "stellenangebotsTitel": "Eintrag ohne Referenznummer",
+      "firma": "Muster Beratung KG"
+    }
+  ],
+  "maxErgebnisse": 230,
+  "page": 1,
+  "size": 100,
+  "woOutput": { "suchmodus": "KEINE_ORTSSUCHE" },
+  "facetten": {}
+}
