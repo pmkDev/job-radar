@@ -72,7 +72,6 @@ Environment options:
 | `JOB_RADAR_ROLES` | comma-separated preset ids, e.g. `backend,data` | use only these role presets for the filter and the search terms (default: all) |
 | `JOB_RADAR_PRESETS` | path | local presets file instead of `.job-radar/presets.json` |
 | `JOB_RADAR_SEARCH_TERMS` | comma-separated terms, e.g. `Example Developer, Platform` | search terms for the sources that search (the Bundesagentur; every selected source gets them, the others ignore them); a term cannot contain a comma; replaces the search terms of the role presets and of your presets file |
-| `JOB_RADAR_SEARCH_TERMS` | comma-separated terms, e.g. `Example Developer, Platform` | search terms for the sources that search (the Bundesagentur; every selected source gets them, the others ignore them); a term cannot contain a comma; a stopgap until role presets exist |
 | `JOB_RADAR_HIMALAYAS_API_KEY` | the Himalayas API key | optional key of the Himalayas source, sent as a bearer token in a request header only; never commit it |
 | `JOB_RADAR_BA_API_KEY` | the Jobsuche API key | the key of the Bundesagentur source; without it the source is skipped with "no key". It goes into request headers only; never commit it |
 
