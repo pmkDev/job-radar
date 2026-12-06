@@ -7,6 +7,7 @@ import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promise
 import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import type { CacheStore } from "./cache.js";
+import { JobRadarError } from "./errors.js";
 import { fetchTransport, type FetchTransportOptions, type Transport } from "./transport.js";
 
 /** The fetch transport for Node: revalidates with `If-*` headers, so sources can answer 304. */
@@ -92,4 +93,22 @@ export function defaultCacheDirectory({ env = process.env, platform = process.pl
   // The XDG specification says a relative XDG_CACHE_HOME is invalid and to be ignored.
   const xdg = env["XDG_CACHE_HOME"];
   return join(xdg && isAbsolute(xdg) ? xdg : join(homeDirectory(), ".cache"), "job-radar");
+}
+
+/** The environment file that holds the user's keys: `JOB_RADAR_ENV_FILE`, or `.env` in the data directory (ignored by git). */
+export function envFilePath(env: Readonly<Record<string, string | undefined>>, directory: string): string {
+  return env["JOB_RADAR_ENV_FILE"]?.trim() || join(directory, ".env");
+}
+
+/**
+ * Reads the environment file into `process.env` with Node's env-file support, so that the CLI and the
+ * MCP server see the keys `job-radar setup` saved. Variables that are already set win; a missing file is fine.
+ */
+export function loadEnvFile(path: string): void {
+  try {
+    process.loadEnvFile(path);
+  } catch (error) {
+    if (isMissingFile(error)) return;
+    throw new JobRadarError("INVALID_CONFIG", `Could not read the environment file ${path}`);
+  }
 }

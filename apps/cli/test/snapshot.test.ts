@@ -383,6 +383,24 @@ describe("job-radar snapshot", () => {
       expect(w.boards.baRequests).toEqual([]);
     });
 
+    it("prints a one-line hint naming `job-radar setup` for a source skipped for a missing key", async () => {
+      const w = workspace();
+      const { stdout } = await w.run(["snapshot"], { env: { ...baEnv, JOB_RADAR_BA_API_KEY: "" } });
+
+      const hints = stdout.split("\n").filter((line) => line.includes("job-radar setup"));
+      expect(hints).toEqual(["Hint: no key for Bundesagentur für Arbeit; run `job-radar setup` to add it."]);
+    });
+
+    it("prints no hint when the key is set, or when the source is skipped for another reason", async () => {
+      const w = workspace();
+      const withKey = await w.run(["snapshot"], { env: baEnv });
+      expect(withKey.stdout).not.toContain("job-radar setup");
+
+      writeLocalFile(join(w.directory, "presets.json"), { roles: [{ id: "silent", label: "Silent", titlePatterns: ["x"] }] });
+      const noTerms = await w.run(["snapshot"], { env: { ...baEnv, JOB_RADAR_SEARCH_TERMS: "", JOB_RADAR_ROLES: "silent" } });
+      expect(noTerms.stdout).not.toContain("job-radar setup");
+    });
+
     it("has nothing to search when neither the environment nor the active presets give search terms", async () => {
       const w = workspace();
       writeLocalFile(join(w.directory, "presets.json"), { roles: [{ id: "silent", label: "Silent", titlePatterns: ["x"] }] });

@@ -3,9 +3,12 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { JobRadarError, type CacheStore, type SourcePlugin, type Transport } from "@job-radar/core";
-import { defaultCacheDirectory, fileCacheStore, nodeTransport } from "@job-radar/core/node";
-import { resolvePosting } from "@job-radar/sources";
+import { defaultCacheDirectory, envFilePath, fileCacheStore, loadEnvFile, nodeTransport } from "@job-radar/core/node";
+import { defaultPlugins, resolvePosting } from "@job-radar/sources";
+import { runSetup, type SetupTerminal } from "./setup.js";
 import { DEFAULT_DATA_DIRECTORY, runSnapshot } from "./snapshot.js";
+import { runStatus } from "./status.js";
+import { nodeTerminal } from "./terminal.js";
 
 export interface CliIo {
   stdout: (text: string) => void;
@@ -20,14 +23,20 @@ export interface CliIo {
   env?: Readonly<Record<string, string | undefined>>;
   /** Replaces the local data directory `.job-radar` (company list and snapshot) in the working directory. */
   directory?: string;
+  /** Replaces the terminal `setup` talks to. */
+  terminal?: SetupTerminal;
   /** Replaces the clock, in milliseconds. */
   now?: () => number;
 }
 
 const USAGE = `usage: job-radar [--cache-dir <directory>] <posting-url>
        job-radar [--cache-dir <directory>] snapshot
+       job-radar setup
+       job-radar status
   The cache directory defaults to job-radar in the user's cache directory (XDG_CACHE_HOME on Linux);
   JOB_RADAR_CACHE_DIR overrides it, and --cache-dir overrides both.
+  setup asks which sources to use and for their keys, and writes the keys to .job-radar/.env (JOB_RADAR_ENV_FILE
+  names another file), which every job-radar command reads. status shows sources, keys (set or not) and data age.
 `;
 
 /** The positional arguments and the cache directory flag, or undefined when the arguments are wrong. */
@@ -59,12 +68,25 @@ export async function runCli(args: readonly string[], io: CliIo): Promise<number
   }
   try {
     const env = io.env ?? process.env;
-    const cache = io.cache ?? fileCacheStore(parsed.cacheDir ? resolve(parsed.cacheDir) : defaultCacheDirectory({ env }));
+    const cacheDirectory = parsed.cacheDir ? resolve(parsed.cacheDir) : defaultCacheDirectory({ env });
+    const cache = io.cache ?? fileCacheStore(cacheDirectory);
+    const directory = io.directory ?? DEFAULT_DATA_DIRECTORY;
+    if (first === "setup") {
+      const terminal = io.terminal ?? nodeTerminal();
+      try {
+        return await runSetup({ terminal, plugins: io.plugins ?? defaultPlugins, env, directory, transport: io.transport ?? nodeTransport() });
+      } finally {
+        terminal.close?.();
+      }
+    }
+    if (first === "status") {
+      return await runStatus({ stdout: io.stdout, env, directory, plugins: io.plugins ?? defaultPlugins, cacheDirectory, now: io.now ?? Date.now });
+    }
     if (first === "snapshot") {
       return await runSnapshot({
         stdout: io.stdout,
         env,
-        directory: io.directory ?? DEFAULT_DATA_DIRECTORY,
+        directory,
         ...(io.plugins ? { plugins: io.plugins } : {}),
         transport: io.transport ?? nodeTransport(),
         cache,
@@ -85,6 +107,14 @@ export async function runCli(args: readonly string[], io: CliIo): Promise<number
 
 const entry = process.argv[1];
 if (entry && import.meta.url === pathToFileURL(realpathSync(entry)).href) {
+  // Keys saved by `setup` reach every command as environment variables; variables that are already set win.
+  try {
+    loadEnvFile(envFilePath(process.env, DEFAULT_DATA_DIRECTORY));
+  } catch (error) {
+    if (!(error instanceof JobRadarError)) throw error;
+    process.stderr.write(`${error.code}: ${error.message}\n`);
+    process.exit(failureCode(error));
+  }
   process.exitCode = await runCli(process.argv.slice(2), {
     stdout: (text) => process.stdout.write(text),
     stderr: (text) => process.stderr.write(text),
