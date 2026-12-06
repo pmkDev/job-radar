@@ -21,3 +21,12 @@ with tags, job types and a description with headings, a list and a line break; a
 flag; a job with "Homeoffice" in the location; a job in London (not kept); and an entry without a
 title, which the plugin counts as dropped. The contact text in `meta.terms` is a placeholder. The
 fixture contains no personal data.
+
+`jobicy-feed.json` is an invented response of Jobicy's remote-jobs API
+(`jobicy.com/api/v2/remote-jobs?count=100&geo=germany`). Companies, ids, slugs, titles, dates, salaries
+and texts are invented; the structure (`friendlyNotice`, `jobs`, field names and value types, numeric
+`id`, `salaryMin` as a string or a number, `jobDescription` as HTML) is the one the real API returns. It
+covers: a job with industries, a salary band and a description with headings, a list and a line break;
+a job with two job types and only a minimum salary; a job without salary and with an unreadable date;
+a job without optional lists; and an entry without a URL, which the plugin counts as dropped. The
+fixture contains no personal data.

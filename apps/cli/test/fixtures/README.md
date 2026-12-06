@@ -11,3 +11,6 @@ personal data.
 `packages/sources`: five entries (one outside DACH and not remote, one without a title) in the real
 response structure. Companies, slugs, ids, titles, locations and texts are invented. It contains no
 personal data.
+
+`jobicy-feed.json` is a copy of the invented Jobicy feed in `packages/sources/test/fixtures/`; see the
+README there for what it covers.

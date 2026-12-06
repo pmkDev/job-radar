@@ -9,6 +9,7 @@ export {
 } from "./cache.js";
 export { loadDescriptionWith, type DescriptionOptions } from "./descriptions.js";
 export { JobRadarError, type JobRadarErrorCode } from "./errors.js";
+export { htmlToText } from "./html-text.js";
 export { jobId, jobSummary, type JobFields } from "./job.js";
 export type {
   CompanyRef,
