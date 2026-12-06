@@ -1,12 +1,12 @@
 import {
   JobRadarError,
+  htmlToText,
   jobId,
   jobSummary,
   type JobSummary,
   type SourcePlugin,
   type SourceRequest,
 } from "@job-radar/core";
-import { htmlToText } from "./html-text.js";
 
 const SOURCE = "arbeitnow";
 const API = "https://www.arbeitnow.com/api/job-board-api";

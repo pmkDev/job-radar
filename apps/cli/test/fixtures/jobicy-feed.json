@@ -1,0 +1,70 @@
+{
+  "apiVersion": "2.0",
+  "documentationUrl": "https://example.invalid/apidocs",
+  "friendlyNotice": "Please ensure Jobicy is clearly credited with a direct link to the source, and all application buttons redirect to the original job URL provided in this feed.",
+  "jobCount": 5,
+  "hasMore": false,
+  "jobs": [
+    {
+      "id": 900001,
+      "url": "https://jobicy.com/jobs/900001-example-engineer",
+      "jobSlug": "900001-example-engineer",
+      "jobTitle": "Example Engineer",
+      "companyName": "Example Works GmbH",
+      "companyLogo": "https://example.invalid/logo-1.png",
+      "jobIndustry": ["Engineering", "Software"],
+      "jobType": ["Full-Time"],
+      "jobGeo": "Germany",
+      "jobLevel": "Senior",
+      "jobExcerpt": "We build examples.",
+      "jobDescription": "<p>We build <strong>examples</strong> &amp; more.</p><h3>Your tasks</h3><ul><li>Write examples</li><li>Review examples</li></ul><p>Line one<br/>Line two</p>",
+      "pubDate": "2026-12-05T11:43:29+00:00",
+      "salaryMin": "50000",
+      "salaryMax": "70000",
+      "salaryCurrency": "EUR",
+      "salaryPeriod": "yearly"
+    },
+    {
+      "id": 900002,
+      "url": "https://jobicy.com/jobs/900002-example-analyst",
+      "jobSlug": "900002-example-analyst",
+      "jobTitle": "Example Analyst",
+      "companyName": "Sample Services AG",
+      "jobIndustry": [],
+      "jobType": ["Contract", "Part-Time"],
+      "jobGeo": "Europe, UK",
+      "jobLevel": "Any",
+      "jobExcerpt": "Analyse examples.",
+      "jobDescription": "<p>Analyse examples from anywhere.</p>",
+      "pubDate": "2026-12-04T08:00:00+00:00",
+      "salaryMin": 40000,
+      "salaryCurrency": "EUR",
+      "salaryPeriod": "yearly"
+    },
+    {
+      "id": 900003,
+      "url": "https://jobicy.com/jobs/900003-example-support",
+      "jobTitle": "Example Support",
+      "companyName": "Placeholder Handel KG",
+      "jobIndustry": ["Support"],
+      "jobType": [],
+      "jobGeo": "Anywhere",
+      "jobDescription": "<p>Support examples.</p>",
+      "pubDate": "not a date"
+    },
+    {
+      "id": 900004,
+      "url": "https://jobicy.com/jobs/900004-example-designer",
+      "jobTitle": "Example Designer",
+      "companyName": "Sample Studio",
+      "jobGeo": "Austria",
+      "pubDate": "2026-12-03T10:00:00+00:00"
+    },
+    {
+      "id": 900005,
+      "jobTitle": "Example Without URL",
+      "companyName": "Broken Entry Ltd",
+      "jobGeo": "Germany"
+    }
+  ]
+}

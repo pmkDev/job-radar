@@ -59,3 +59,12 @@ and `.../postings/<id>`). Company, company id, posting ids, titles, locations, d
 real API. The list page covers a hybrid job with department, function and employment type, a remote job
 whose `fullLocation` has an empty part, and an on-site job without function and employment type. The
 posting response holds the HTML `jobAd.sections`, one of them empty. The fixtures contain no personal data.
+
+`jobicy-feed.json` is an invented response of Jobicy's remote-jobs API
+(`jobicy.com/api/v2/remote-jobs?count=100&geo=germany`). Companies, ids, slugs, titles, dates, salaries
+and texts are invented; the structure (`friendlyNotice`, `jobs`, field names and value types, numeric
+`id`, `salaryMin` as a string or a number, `jobDescription` as HTML) is the one the real API returns. It
+covers: a job with industries, a salary band and a description with headings, a list and a line break;
+a job with two job types and only a minimum salary; a job without salary and with an unreadable date;
+a job without optional lists; and an entry without a URL, which the plugin counts as dropped. The
+fixture contains no personal data.

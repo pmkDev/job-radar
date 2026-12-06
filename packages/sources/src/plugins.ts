@@ -3,8 +3,9 @@ import { arbeitnowPlugin } from "./arbeitnow/index.js";
 import { ashbyPlugin } from "./ashby/index.js";
 import { baPlugin } from "./ba/index.js";
 import { greenhousePlugin } from "./greenhouse/index.js";
+import { jobicyPlugin } from "./jobicy/index.js";
 import { leverPlugin } from "./lever/index.js";
 import { smartrecruitersPlugin } from "./smartrecruiters/index.js";
 
 /** Every plugin, in the order the resolver asks them. */
-export const defaultPlugins: readonly SourcePlugin[] = [ashbyPlugin, arbeitnowPlugin, leverPlugin, greenhousePlugin, smartrecruitersPlugin, baPlugin];
+export const defaultPlugins: readonly SourcePlugin[] = [ashbyPlugin, arbeitnowPlugin, leverPlugin, greenhousePlugin, smartrecruitersPlugin, baPlugin, jobicyPlugin];

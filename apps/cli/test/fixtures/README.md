@@ -24,3 +24,6 @@ personal data and no API key.
 `smartrecruiters-list.json` is a copy of the invented SmartRecruiters list fixture of `packages/sources` (three
 postings, the structure of the real Posting API response). The snapshot test serves it through a fake transport.
 It contains no personal data.
+
+`jobicy-feed.json` is a copy of the invented Jobicy feed in `packages/sources/test/fixtures/`; see the
+README there for what it covers.

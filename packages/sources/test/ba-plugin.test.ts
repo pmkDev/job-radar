@@ -267,7 +267,7 @@ describe("BA plugin through the runner", () => {
 
   it("loads the pages of a search and returns the kept jobs, sending the key only in a header", async () => {
     const transport = fakeTransport({ "*": JSON.stringify({ ...search(), maxErgebnisse: 5 }) });
-    const { sources, jobs } = await runSources([baPlugin], { ba: config }, transport);
+    const { sources, jobs } = await runSources([baPlugin], { ba: config }, transport, { roles: false });
     expect(sources[0]).toMatchObject({ state: "ok", jobs: 4, dropped: 1 });
     expect(jobs.map(({ id }) => id)).toEqual(["ba:10001-1000000001-S", "ba:10001-1000000002-S", "ba:10001-1000000003-S", "ba:10001-1000000005-S"]);
     expect(transport.requests).toHaveLength(1);
