@@ -83,7 +83,9 @@ async function textFromListing(
     // wrote no entry for this job, so the listing is loaded once more, here, when its text is opened.
     config = listingConfig(plugin, sourceConfig);
   }
-  const load = { maxPages: DEFAULT_MAX_PAGES, cache: pages, ignore: revalidate ? ("window" as const) : ("entries" as const) };
+  // The listing is walked as far as a run would walk it, not further.
+  const maxPages = config.settings?.maxPages ?? DEFAULT_MAX_PAGES;
+  const load = { maxPages, cache: pages, ignore: revalidate ? ("window" as const) : ("entries" as const) };
   for (const first of callPlugin(plugin, () => requestsOf(plugin, config))) {
     for await (const page of loadPages(plugin, first, transport, load)) {
       const { body, jobs, origin, error } = page;
