@@ -62,6 +62,10 @@ describe("repository privacy", () => {
     expect(() => git("check-ignore", "--no-index", "-q", path)).not.toThrow();
   });
 
+  it("lets the example environment file with empty values be committed", () => {
+    expect(() => git("check-ignore", "--no-index", "-q", ".env.example")).toThrow();
+  });
+
   it("tracks no local data, company list, environment file, snapshot or ignored file", () => {
     const tracked = trackedFiles();
     expect(findLocalDataPathIssues(tracked)).toEqual([]);

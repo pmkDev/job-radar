@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   JobRadarError,
@@ -92,7 +92,7 @@ async function localCompanies(io: SnapshotIo): Promise<CompanyEntry[]> {
 }
 
 /** The starter list plus the local list, each company once, grouped as the runner wants them. */
-function runConfig(companies: readonly CompanyEntry[]): RunConfig {
+function runConfig(companies: readonly CompanyEntry[]): Record<string, { companies: { slug: string; name?: string }[] }> {
   const config: Record<string, { companies: { slug: string; name?: string }[] }> = {};
   const seen = new Set<string>();
   for (const { system, slug, name } of companies) {
@@ -102,6 +102,21 @@ function runConfig(companies: readonly CompanyEntry[]): RunConfig {
     (config[system] ??= { companies: [] }).companies.push({ slug, ...(name === undefined ? {} : { name }) });
   }
   return config;
+}
+
+/** Writes through a temporary file, so that a failed write never leaves a half snapshot behind. */
+async function writeSnapshot(directory: string, content: string): Promise<string> {
+  const file = join(directory, "snapshot.json");
+  const temporary = `${file}.${process.pid}.tmp`;
+  try {
+    await mkdir(directory, { recursive: true });
+    await writeFile(temporary, content);
+    await rename(temporary, file);
+  } catch (error) {
+    await rm(temporary, { force: true });
+    throw invalid(`Could not write the snapshot to ${file}: ${String(error)}`);
+  }
+  return file;
 }
 
 function formatAge(ms: number | undefined): string {
@@ -155,12 +170,19 @@ export async function runSnapshot(io: SnapshotIo): Promise<number> {
   const cache: CacheOptions | undefined =
     setting === "off" ? undefined : { store: io.cache, mode: setting satisfies CacheMode, now: io.now };
 
-  const result = await runSources(plugins, runConfig(companies), io.transport, cache ? { cache } : {});
+  const config = runConfig(companies);
+  const selected = new Set(plugins.map(({ id }) => id));
+  const requested = Object.entries(config).reduce((sum, [system, { companies: list }]) => (selected.has(system) ? sum + list.length : sum), 0);
 
-  const file = join(io.directory, "snapshot.json");
-  await mkdir(io.directory, { recursive: true });
-  await writeFile(file, JSON.stringify({ fetchedAt: new Date(io.now()).toISOString(), ...result }));
+  const result = await runSources(plugins, config, io.transport, cache ? { cache } : {});
+  const table = formatStatusTable(result.sources);
 
-  io.stdout(`${formatStatusTable(result.sources)}\n\n${result.jobs.length} jobs from ${companies.length} companies -> ${file}\n`);
+  // A run that loaded nothing must not replace the last good snapshot with an empty one.
+  if (!result.sources.some(({ state }) => state === "ok" || state === "partial")) {
+    io.stdout(`${table}\n\nNo source loaded; the snapshot was not changed.\n`);
+    return 1;
+  }
+  const file = await writeSnapshot(io.directory, JSON.stringify({ fetchedAt: new Date(io.now()).toISOString(), ...result }));
+  io.stdout(`${table}\n\n${result.jobs.length} jobs from ${requested} companies -> ${file}\n`);
   return result.sources.some(({ state }) => state === "error") ? 1 : 0;
 }

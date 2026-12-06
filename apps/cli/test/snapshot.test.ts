@@ -182,16 +182,47 @@ describe("job-radar snapshot", () => {
     expect(stdout).toContain(`${unknown}: `);
   });
 
-  it("exits 1 but still writes the snapshot when a source loads nothing", async () => {
+  it("exits 1 and keeps the previous snapshot when no source loads anything", async () => {
+    const w = workspace();
+    await w.run(["snapshot"]);
+    const before = w.snapshot();
+    for (const slug of starterSlugs) w.boards.missing.add(slug);
+
+    const { exitCode, stdout } = await w.run(["snapshot"], { env: { JOB_RADAR_CACHE: "off" }, at: START + HOUR });
+
+    expect(exitCode).toBe(1);
+    expect(stdout).toContain("Ashby");
+    expect(stdout).toContain("No source loaded; the snapshot was not changed");
+    expect(w.snapshot()).toEqual(before);
+  });
+
+  it("writes no snapshot file when the first run loads nothing", async () => {
     const w = workspace();
     for (const slug of starterSlugs) w.boards.missing.add(slug);
 
-    const { exitCode, stdout } = await w.run(["snapshot"]);
+    const { exitCode } = await w.run(["snapshot"]);
 
     expect(exitCode).toBe(1);
-    expect(w.snapshot().jobs).toEqual([]);
-    expect(w.snapshot().sources[0]).toMatchObject({ state: "error" });
-    expect(stdout).toContain("Ashby");
+    expect(existsSync(join(w.directory, "snapshot.json"))).toBe(false);
+  });
+
+  it("counts each company once", async () => {
+    const w = workspace();
+    writeLocalFile(join(w.directory, "companies.json"), [{ system: "ashby", slug: starterSlugs[0] }, { system: "ashby", slug: "LocalCo" }]);
+
+    const { stdout } = await w.run(["snapshot"]);
+
+    expect(stdout).toContain(`from ${starterSlugs.length + 1} companies`);
+  });
+
+  it("reports an unwritable data directory as an error, not a crash", async () => {
+    const w = workspace();
+    mkdirSync(join(w.directory, "snapshot.json"), { recursive: true });
+
+    const { exitCode, stderr } = await w.run(["snapshot"]);
+
+    expect(exitCode).toBe(2);
+    expect(stderr).toMatch(/^INVALID_CONFIG: Could not write the snapshot/);
   });
 
   describe("environment options", () => {

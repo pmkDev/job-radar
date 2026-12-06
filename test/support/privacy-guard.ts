@@ -80,11 +80,11 @@ export function sampleDataPaths(root: string): string[] {
   ];
 }
 
-const BEARER_VALUE = /\bBearer\s+(?=[\w.~+/=-]*\d)[\w.~+/=-]{16,}/;
+const BEARER_VALUE = /\bBearer\s+(?=[\w.~+/=-]*\d)[\w.~+/=-]{16,}/i;
 const KNOWN_TOKEN_PREFIX = /\b(?:(?:ghp|gho|ghs|ghu)_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16})\b/;
 const KEY_ASSIGNMENT = /(?:api[_-]?key|apikey|token|secret|password|passwd)["']?\s*[:=]\s*["']?([\w\-./+=~]{16,})/gi;
-/** Words that mark a value as invented, so that tests and docs can show a key without having one. */
-const INVENTED_VALUE = /invented|example|placeholder|dummy|fake|process\.|your/i;
+/** Values that start with a word marking them as invented, or read from the environment, so that tests and docs can show a key without having one. */
+const INVENTED_VALUE = /^(?:invented|example|placeholder|dummy|fake|your)\b|^process\./i;
 
 /** Returns one line per API key, token or bearer value in a file; the value itself is never printed. */
 export function findSecretIssues(path: string, content: string): string[] {
