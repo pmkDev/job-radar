@@ -117,6 +117,7 @@ export const ashbyPlugin: SourcePlugin = {
   site: "https://www.ashbyhq.com",
   format: "json",
   official: true,
+  cors: true,
   terms: { url: "https://developers.ashbyhq.com/docs/public-job-posting-api" },
   credentials: [],
 

@@ -80,6 +80,11 @@ export interface SourcePlugin {
   site: string;
   format: "json" | "xml";
   official: boolean;
+  /**
+   * Whether the source lets browsers call it from other sites (CORS). Defaults to true. A source
+   * without it runs in Node and through the artifact's desktop transport, not in a browser.
+   */
+  cors?: boolean;
   terms: SourceTerms;
   credentials: readonly CredentialSpec[];
 
