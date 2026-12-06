@@ -14,13 +14,13 @@ const transport: Transport = async ({ url }) => {
   return { status: 404, text: "", headers: {}, bytes: 0 };
 };
 
-async function find(args: string[], io: { transport?: Transport } = {}) {
+async function find(args: string[], io: { transport?: Transport; env?: Record<string, string> } = {}) {
   let stdout = "";
   let stderr = "";
   const exitCode = await runCli(["find", ...args], {
     transport: io.transport ?? transport,
     cache: memoryCacheStore(),
-    env: {},
+    env: io.env ?? {},
     directory: "/nonexistent/.job-radar",
     stdout: (text) => (stdout += text),
     stderr: (text) => (stderr += text),
@@ -72,5 +72,20 @@ describe("job-radar find", () => {
     const unsupported = await find(["https://example.org/careers"]);
     expect(unsupported.exitCode).toBe(1);
     expect(unsupported.stderr).toContain("UNSUPPORTED_URL");
+  });
+
+  it("asks only the sources that are on: unofficial ones stay off until JOB_RADAR_SOURCES lists them", async () => {
+    const asked: string[] = [];
+    const recording: Transport = (request) => {
+      asked.push(new URL(request.url).hostname);
+      return transport(request);
+    };
+    await find(["exampleco"], { transport: recording });
+    expect(asked).not.toContain("apply.workable.com");
+    expect(asked).toContain("api.lever.co");
+
+    asked.length = 0;
+    await find(["exampleco"], { transport: recording, env: { JOB_RADAR_SOURCES: "workable" } });
+    expect(asked).toEqual(["apply.workable.com"]);
   });
 });

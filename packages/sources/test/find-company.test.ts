@@ -13,6 +13,7 @@ const ROUTES: Record<string, string> = {
   "https://api.smartrecruiters.com/v1/companies/ExampleCo/postings?limit=100&offset=0": fixture("smartrecruiters-list.json"),
   "https://exampleco.jobs.personio.de/xml": fixture("personio-feed.xml"),
   "https://exampleco.recruitee.com/api/offers/": fixture("recruitee-offers.json"),
+  "https://apply.workable.com/api/v1/widget/accounts/exampleco": fixture("workable-widget.json"),
 };
 
 function transportServing(routes: Record<string, string>): Transport & { requests: TransportRequest[] } {
@@ -38,6 +39,7 @@ describe("findCompany with the default plugins", () => {
       "personio exampleco 3",
       "recruitee exampleco 3",
       "smartrecruiters ExampleCo 3",
+      "workable exampleco 3",
     ]);
   });
 
@@ -46,8 +48,8 @@ describe("findCompany with the default plugins", () => {
     await findCompany("Example Company GmbH", { plugins: defaultPlugins, transport });
     const hosts = transport.requests.map(({ url }) => new URL(url).hostname);
     expect(hosts.filter((host) => /arbeitnow|arbeitsagentur|jobicy|himalayas/.test(host))).toEqual([]);
-    // Two spellings on six board systems, plus the second host Lever and Personio try after a 404.
-    expect(transport.requests.length).toBeLessThanOrEqual(6 * 2 + 2 * 2);
+    // Two spellings on seven board systems, plus the second host Lever and Personio try after a 404.
+    expect(transport.requests.length).toBeLessThanOrEqual(7 * 2 + 2 * 2);
   });
 
   it.each([
@@ -62,6 +64,8 @@ describe("findCompany with the default plugins", () => {
     ["https://careers.smartrecruiters.com/ExampleCo", "https://api.smartrecruiters.com/v1/companies/ExampleCo/postings?limit=100&offset=0"],
     ["https://ExampleCo.jobs.personio.de/", "https://exampleco.jobs.personio.de/xml"],
     ["https://exampleco.jobs.personio.de/job/1000001", "https://exampleco.jobs.personio.de/xml"],
+    ["https://apply.workable.com/exampleco/", "https://apply.workable.com/api/v1/widget/accounts/exampleco"],
+    ["https://apply.workable.com/exampleco/j/AAAA000001/", "https://apply.workable.com/api/v1/widget/accounts/exampleco"],
     ["https://exampleco.recruitee.com/", "https://exampleco.recruitee.com/api/offers/"],
     ["https://exampleco.recruitee.com/o/some-role", "https://exampleco.recruitee.com/api/offers/"],
   ])("resolves the board URL %s with one request", async (url, request) => {
@@ -71,13 +75,13 @@ describe("findCompany with the default plugins", () => {
     expect(new Set(transport.requests.map(({ url: sent }) => new URL(sent).hostname)).size).toBeLessThanOrEqual(2); // Lever's EU fallback
   });
 
-  it.each(["https://www.recruitee.com/", "https://example.org/careers", "https://jobs.lever.co/"])("rejects the URL %s", async (url) => {
+  it.each(["https://www.recruitee.com/", "https://apply.workable.com/j/AAAA000001", "https://example.org/careers", "https://jobs.lever.co/"])("rejects the URL %s", async (url) => {
     await expect(findCompany(url, { plugins: defaultPlugins, transport: transportServing({}) })).rejects.toMatchObject({ code: "UNSUPPORTED_URL" });
   });
 
   it("declares for every board system that supports finding where to find the slug", () => {
     const boards = defaultPlugins.filter(({ board }) => board);
-    expect(boards.map(({ id }) => id).sort()).toEqual(["ashby", "greenhouse", "lever", "personio", "recruitee", "smartrecruiters"]);
+    expect(boards.map(({ id }) => id).sort()).toEqual(["ashby", "greenhouse", "lever", "personio", "recruitee", "smartrecruiters", "workable"]);
     for (const { board } of boards) expect(board?.slugHint).not.toBe("");
   });
 });
