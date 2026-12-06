@@ -230,6 +230,12 @@ describe("BA plugin: description", () => {
   });
 });
 
+describe("BA plugin: declaration, CORS", () => {
+  it("declares that browsers cannot call it, so it runs in Node and through the artifact transport only", () => {
+    expect(baPlugin.cors).toBe(false);
+  });
+});
+
 describe("BA plugin: declaration", () => {
   it("is marked unofficial, is an aggregator, and declares its terms and its key", () => {
     expect(baPlugin).toMatchObject({
