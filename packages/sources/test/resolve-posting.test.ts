@@ -171,6 +171,9 @@ describe("resolvePosting through the fetch transport's limits", () => {
   });
 });
 
+/** The radar tests below serve only the Ashby board, so only Ashby runs. */
+const ashbyOnly = defaultPlugins.filter(({ id }) => id === "ashby");
+
 describe("resolvePosting with a cache", () => {
   it("answers from the cache without a request while the Ashby board is fresh, and keeps it for the radar", async () => {
     const serving = fakeTransport({ [ASHBY_BOARD_API]: JSON.stringify(ashbyBoard()) });
@@ -179,7 +182,7 @@ describe("resolvePosting with a cache", () => {
     await resolvePosting(postingUrl, { transport: serving, cache });
     const posting = await resolvePosting(postingUrl, { transport: serving, cache });
     const other = await resolvePosting(plainPostingUrl, { transport: serving, cache });
-    const radar = await runSources(defaultPlugins, { ashby: { companies: [{ slug: "ExampleCo" }] } }, serving, { cache });
+    const radar = await runSources(ashbyOnly, { ashby: { companies: [{ slug: "ExampleCo" }] } }, serving, { cache });
 
     expect(posting.descriptionText).toContain("Example text about the role.");
     expect(other.title).toBe("Example Support Specialist");
@@ -213,7 +216,7 @@ describe("loadDescription for a job from an Ashby board", () => {
     const serving = fakeTransport({ [ASHBY_BOARD_API]: JSON.stringify(ashbyBoard()) });
     const cache = { store: memoryCacheStore(), now: () => 0 };
 
-    const radar = await runSources(defaultPlugins, { ashby: { companies: [{ slug: "ExampleCo" }] } }, serving, { cache });
+    const radar = await runSources(ashbyOnly, { ashby: { companies: [{ slug: "ExampleCo" }] } }, serving, { cache });
     const texts = await Promise.all(radar.jobs.map((job) => loadDescription(job, { transport: serving, cache })));
 
     expect(texts[0]).toContain("Example text about the role.");
@@ -223,7 +226,7 @@ describe("loadDescription for a job from an Ashby board", () => {
 
   it("loads the job's board when its full text is not cached", async () => {
     const serving = fakeTransport({ [ASHBY_BOARD_API]: JSON.stringify(ashbyBoard()) });
-    const radar = await runSources(defaultPlugins, { ashby: { companies: [{ slug: "ExampleCo" }] } }, serving);
+    const radar = await runSources(ashbyOnly, { ashby: { companies: [{ slug: "ExampleCo" }] } }, serving);
     const [job] = radar.jobs;
     if (!job) throw new Error("fixture board lists no job");
 
