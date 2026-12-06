@@ -5,6 +5,7 @@ import {
   type CacheOptions,
   type JobPosting,
   type JobSummary,
+  type SourceConfig,
   type Transport,
 } from "@job-radar/core";
 import { defaultPlugins } from "./plugins.js";
@@ -18,6 +19,8 @@ export interface ResolvePostingOptions {
   transport?: Transport;
   /** The cache for listing pages and full texts; without it, everything is loaded from the source. */
   cache?: CacheOptions;
+  /** What the user configured, by source id; a source's credentials reach its full-text request. */
+  config?: Readonly<Record<string, SourceConfig>>;
 }
 
 /** Resolves a posting URL with the default plugins and returns the full posting. */
@@ -38,5 +41,6 @@ export function loadDescription(job: JobSummary, options: ResolvePostingOptions 
     plugins: defaultPlugins,
     transport: options.transport ?? fetchTransport(),
     ...(options.cache ? { cache: options.cache } : {}),
+    ...(options.config ? { config: options.config } : {}),
   });
 }

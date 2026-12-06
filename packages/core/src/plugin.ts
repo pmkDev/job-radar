@@ -92,8 +92,12 @@ export interface SourcePlugin {
   /** Why the source cannot run with this configuration, for example a missing key. */
   skip?(config: SourceConfig): string | undefined;
 
-  /** The request for a job's full text. Without it, the full text is in the listing response. */
-  descriptionRequest?(job: JobSummary): SourceRequest;
+  /**
+   * The request for a job's full text. Without it, the full text is in the listing response. `config`
+   * is the source's configuration (empty when the caller passed none); a credential in it goes into a
+   * request header only.
+   */
+  descriptionRequest?(job: JobSummary, config: SourceConfig): SourceRequest;
   /**
    * A job's full text from the response of `descriptionRequest`, or from the listing response that
    * contains the job when there is no `descriptionRequest`. Undefined when the job is not in it.
