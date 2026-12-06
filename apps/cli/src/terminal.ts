@@ -18,7 +18,8 @@ function readTerminalLine(question: string, hidden: boolean): Promise<string> {
       action();
     };
     const onData = (chunk: Buffer) => {
-      for (const character of chunk.toString("utf8")) {
+      // Arrow, Home, Delete and bracketed-paste sequences are not part of the answer.
+      for (const character of chunk.toString("utf8").replace(/\u001b(?:\[[0-9;]*[A-Za-z~]|O[A-Za-z])/g, "")) {
         if (character === "\r" || character === "\n") return finish(() => resolve(line));
         if (character === CTRL_C || character === CTRL_D) return finish(() => reject(new JobRadarError("INVALID_CONFIG", "Setup cancelled; nothing was written.")));
         if (character === "\u007f" || character === "\b") {
@@ -42,17 +43,21 @@ function readTerminalLine(question: string, hidden: boolean): Promise<string> {
 /** The terminal the setup uses: raw-mode input on a TTY, plain lines from a pipe. */
 export function nodeTerminal(): SetupTerminal {
   const interactive = process.stdin.isTTY === true && typeof process.stdin.setRawMode === "function";
-  const lines = interactive ? undefined : createInterface({ input: process.stdin })[Symbol.asyncIterator]();
+  const reader = interactive ? undefined : createInterface({ input: process.stdin });
+  const lines = reader?.[Symbol.asyncIterator]();
   const ask = async (question: string, hidden: boolean): Promise<string> => {
     if (!lines) return readTerminalLine(question, hidden);
     process.stdout.write(question);
     const next = await lines.next();
     process.stdout.write("\n");
-    return next.done ? "" : next.value;
+    // The input ended before the setup did: stop instead of answering every further question with nothing.
+    if (next.done) throw new JobRadarError("INVALID_CONFIG", "Setup cancelled: the input ended; nothing was written.");
+    return next.value;
   };
   return {
     print: (text) => void process.stdout.write(`${text}\n`),
     ask: (question) => ask(question, false),
     askHidden: (question) => ask(question, true),
+    close: () => reader?.close(),
   };
 }

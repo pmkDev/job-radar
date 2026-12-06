@@ -74,13 +74,17 @@ describe("job-radar status", () => {
       sources: [
         { source: "ashby", cacheAgeMs: HOUR, state: "ok" },
         { source: "lever", state: "ok" },
+        { source: "ba", state: "skipped", note: "no key" },
+        { source: "greenhouse", state: "error", cacheAgeMs: HOUR },
       ],
     };
     const { stdout } = await status({}, snapshot);
     expect(stdout).toContain("Snapshot: 5 h old");
     expect(row(stdout, "Ashby")).toMatch(/\b6 h\b/);
     expect(row(stdout, "Lever")).toMatch(/\b5 h\b/);
-    expect(row(stdout, "Greenhouse")).toMatch(/\s-\s*$/);
+    expect(row(stdout, "Greenhouse")).toMatch(/^Greenhouse\s+yes\s+-\s/);
+    expect(row(stdout, "Bundesagentur für Arbeit")).toMatch(/^Bundesagentur für Arbeit\s+no\s+-\s/);
+    expect(row(stdout, "Personio")).toMatch(/^Personio\s+yes\s+-\s/);
   });
 
   it("says so when there is no snapshot or it cannot be read", async () => {

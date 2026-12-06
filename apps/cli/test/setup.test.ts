@@ -1,8 +1,8 @@
-import { chmodSync, existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseEnv } from "node:util";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { jobSummary, type SourcePlugin, type Transport, type TransportRequest } from "@job-radar/core";
 import { runSetup, type SetupTerminal } from "../src/setup.js";
 
@@ -11,6 +11,17 @@ const GOOD_KEY = "placeholder-good-key";
 const BAD_KEY = "placeholder-bad-key";
 const OLD_KEY = "placeholder-old-key";
 const ENV_VAR = "JOB_RADAR_FIXTURE_API_KEY";
+
+const temporary: string[] = [];
+afterEach(() => {
+  for (const path of temporary.splice(0)) rmSync(path, { recursive: true, force: true });
+});
+
+function temporaryDirectory(): string {
+  const path = mkdtempSync(join(tmpdir(), "job-radar-setup-"));
+  temporary.push(path);
+  return path;
+}
 
 /** An aggregator that needs a key in the `X-Fixture-Key` header, as a test fixture. */
 const keyedPlugin: SourcePlugin = {
@@ -59,7 +70,7 @@ interface Session {
 
 /** Answers the questions in order from `answers` and records everything the setup printed. */
 async function setup(answers: string[], options: { existing?: string; env?: Record<string, string>; plugins?: SourcePlugin[]; status?: Record<string, number> } = {}): Promise<Session> {
-  const directory = mkdtempSync(join(tmpdir(), "job-radar-setup-"));
+  const directory = temporaryDirectory();
   const envFile = join(directory, ".env");
   if (options.existing !== undefined) {
     writeFileSync(envFile, options.existing);
@@ -109,6 +120,17 @@ describe("job-radar setup", () => {
     expect(session.output).toContain("https://fixture.example/get-a-key");
     expect(session.output).toContain("Free after sign-up.");
     expect(session.output).toMatch(/Fixture API key.*works/);
+  });
+
+  it("keeps the sources chosen in an earlier run and asks again when none is chosen", async () => {
+    const again = await setup(["", ""], { env: { JOB_RADAR_SOURCES: "fixture" }, plugins: [openPlugin, keyedPlugin] });
+    expect(again.output).toMatch(/1\. \[ \] Open Board/);
+    expect(again.output).toMatch(/2\. \[x\] Fixture Jobs/);
+    expect(parseEnv(again.envFile)).toEqual({ JOB_RADAR_SOURCES: "fixture" });
+
+    const none = await setup(["1", "", "1", ""]);
+    expect(none.output).toContain("Choose at least one source.");
+    expect(parseEnv(none.envFile)).toEqual({ JOB_RADAR_SOURCES: "open" });
   });
 
   it("lists the official source as chosen and the unofficial one as off and explained", async () => {
@@ -169,13 +191,13 @@ describe("job-radar setup", () => {
   });
 
   it("fails with a message that holds no key when the file cannot be written", async () => {
-    const directory = mkdtempSync(join(tmpdir(), "job-radar-setup-"));
+    const directory = temporaryDirectory();
     const blocker = join(directory, "blocker");
     writeFileSync(blocker, "a file, not a directory");
     const failure = await runSetup({
       terminal: { print: () => undefined, ask: async () => "", askHidden: async () => GOOD_KEY },
       plugins: [keyedPlugin],
-      env: { JOB_RADAR_ENV_FILE: join(blocker, ".env") },
+      env: { JOB_RADAR_ENV_FILE: join(blocker, ".env"), JOB_RADAR_SOURCES: "fixture" },
       directory,
       transport: async () => ({ status: 200, text: "{}", headers: {}, bytes: 2 }),
     }).then(

@@ -47,6 +47,8 @@ async function readSnapshotAges(directory: string): Promise<SnapshotAges | "none
   const sources = new Set<string>();
   for (const entry of value["sources"]) {
     if (!isRecord(entry) || typeof entry["source"] !== "string") continue;
+    // A source that was skipped or failed in that run has no data.
+    if (entry["state"] !== "ok" && entry["state"] !== "partial") continue;
     sources.add(entry["source"]);
     if (typeof entry["cacheAgeMs"] === "number") cacheAgeMs.set(entry["source"], entry["cacheAgeMs"]);
   }

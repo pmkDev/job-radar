@@ -10,7 +10,7 @@ try {
 } catch (error) {
   if (!(error instanceof JobRadarError)) throw error;
   process.stderr.write(`${error.code}: ${error.message}\n`);
-  process.exit(1);
+  process.exit(2);
 }
 
 // stdout carries the protocol; anything else must go to stderr.

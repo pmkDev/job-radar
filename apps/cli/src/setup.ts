@@ -1,6 +1,7 @@
 import { runSources, type SourcePlugin, type Transport } from "@job-radar/core";
 import { envFilePath } from "@job-radar/core/node";
 import { saveEnvValues } from "./env-file.js";
+import { selectedPlugins } from "./snapshot.js";
 import { setupValues, startSetup, stepSetup, type KeyOutcome, type KeyStep, type SetupState } from "./setup-flow.js";
 
 /** The terminal as the setup uses it; tests replace it with scripted answers. */
@@ -10,6 +11,8 @@ export interface SetupTerminal {
   ask: (question: string) => Promise<string>;
   /** One line the user types, not shown on screen. Used for keys. */
   askHidden: (question: string) => Promise<string>;
+  /** Releases the input, so that the process can end. */
+  close?: () => void;
 }
 
 export interface SetupIo {
@@ -71,16 +74,27 @@ function outcomeLine({ label, sourceId, result, tested }: KeyOutcome): string {
   return `  ${label} (${sourceId}): ${text}`;
 }
 
+/** The sources `JOB_RADAR_SOURCES` already selects, so that running setup again keeps the choice; undefined when it is not set or invalid. */
+function earlierChoice(io: SetupIo): ReadonlySet<string> | undefined {
+  if (!io.env["JOB_RADAR_SOURCES"]?.trim()) return undefined;
+  try {
+    return new Set(selectedPlugins(io.env, io.plugins).map(({ id }) => id));
+  } catch {
+    return undefined;
+  }
+}
+
 /** Runs the guided setup and returns the exit code. Writes the keys to the environment file; prints no key. */
 export async function runSetup(io: SetupIo): Promise<number> {
   const { terminal } = io;
   const present = new Set(io.plugins.flatMap(({ credentials }) => credentials.map(({ envVar }) => envVar)).filter((name) => io.env[name]?.trim()));
-  let state = startSetup(io.plugins, present);
+  let state = startSetup(io.plugins, present, earlierChoice(io));
   terminal.print("job-radar setup. Keys are stored in a local environment file that only you can read.\n");
 
   while (state.step !== "summary") {
     if (state.step === "sources") {
       chosenSources(state, io);
+      if (state.message) io.terminal.print(state.message);
       const answer = (await terminal.ask("Number to switch a source on or off, Enter to continue: ")).trim();
       const source = state.sources[Number(answer) - 1];
       state = stepSetup(state, answer === "" ? { type: "confirm-sources" } : source ? { type: "toggle", id: source.id } : { type: "toggle", id: "" });

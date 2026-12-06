@@ -1,8 +1,8 @@
-import { mkdtempSync, readFileSync, statSync, writeFileSync, chmodSync, readdirSync } from "node:fs";
+import { mkdtempSync, readFileSync, statSync, writeFileSync, chmodSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseEnv } from "node:util";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { saveEnvValues } from "../src/env-file.js";
 
 /** Obviously not real values. */
@@ -10,8 +10,15 @@ const FIRST = "placeholder-first";
 const SECOND = "placeholder-second";
 const posix = process.platform !== "win32";
 
+const created: string[] = [];
+afterEach(() => {
+  for (const path of created.splice(0)) rmSync(path, { recursive: true, force: true });
+});
+
 function directory(): string {
-  return mkdtempSync(join(tmpdir(), "job-radar-env-"));
+  const path = mkdtempSync(join(tmpdir(), "job-radar-env-"));
+  created.push(path);
+  return path;
 }
 
 function mode(path: string): number {

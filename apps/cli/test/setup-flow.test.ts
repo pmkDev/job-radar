@@ -73,6 +73,19 @@ describe("setup flow", () => {
     expectStep(state, "summary");
   });
 
+  it("stays on the source step with a message when every source is switched off", () => {
+    const off = play(startSetup([open, keyed], new Set()), { type: "toggle", id: "open" }, { type: "toggle", id: "keyed" }, { type: "confirm-sources" });
+    expect(expectStep(off, "sources").message).toBe("Choose at least one source.");
+    const again = expectStep(play(off, { type: "toggle", id: "open" }), "sources");
+    expect(again.message).toBeUndefined();
+    expectStep(play(again, { type: "confirm-sources" }), "summary");
+  });
+
+  it("starts with an earlier choice when one is given", () => {
+    const state = expectStep(startSetup(plugins, new Set(), new Set(["open", "unofficial"])), "sources");
+    expect(state.sources.map(({ id, selected }) => [id, selected])).toEqual([["open", true], ["keyed", false], ["unofficial", true]]);
+  });
+
   it("tests an entered key and moves on when it works", () => {
     const entered = expectStep(
       play(startSetup([keyed], new Set()), { type: "confirm-sources" }, { type: "key", value: ` ${KEY} ` }),

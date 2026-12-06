@@ -72,7 +72,12 @@ export async function runCli(args: readonly string[], io: CliIo): Promise<number
     const cache = io.cache ?? fileCacheStore(cacheDirectory);
     const directory = io.directory ?? DEFAULT_DATA_DIRECTORY;
     if (first === "setup") {
-      return await runSetup({ terminal: io.terminal ?? nodeTerminal(), plugins: io.plugins ?? defaultPlugins, env, directory, transport: io.transport ?? nodeTransport() });
+      const terminal = io.terminal ?? nodeTerminal();
+      try {
+        return await runSetup({ terminal, plugins: io.plugins ?? defaultPlugins, env, directory, transport: io.transport ?? nodeTransport() });
+      } finally {
+        terminal.close?.();
+      }
     }
     if (first === "status") {
       return await runStatus({ stdout: io.stdout, env, directory, plugins: io.plugins ?? defaultPlugins, cacheDirectory, now: io.now ?? Date.now });

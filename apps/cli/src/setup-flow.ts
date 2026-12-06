@@ -53,7 +53,7 @@ interface Progress {
 }
 
 export type SetupState =
-  | { step: "sources"; sources: readonly SetupSource[]; present: ReadonlySet<string>; plugins: readonly SourcePlugin[] }
+  | { step: "sources"; sources: readonly SetupSource[]; present: ReadonlySet<string>; plugins: readonly SourcePlugin[]; message?: string }
   | KeyStepState
   | { step: "summary"; outcomes: readonly KeyOutcome[]; selected: readonly string[]; entered: Readonly<Record<string, string>> };
 
@@ -67,13 +67,16 @@ export type SetupEvent =
   | { type: "keep" }
   | { type: "skip" };
 
-/** The first state: official sources chosen, unofficial ones off. `present` names the variables that already have a value. */
-export function startSetup(plugins: readonly SourcePlugin[], present: ReadonlySet<string>): SetupState {
+/**
+ * The first state. The sources in `chosen` (an earlier choice) are on; without it the official ones
+ * are on and the unofficial ones off. `present` names the variables that already have a value.
+ */
+export function startSetup(plugins: readonly SourcePlugin[], present: ReadonlySet<string>, chosen?: ReadonlySet<string>): SetupState {
   return {
     step: "sources",
     plugins,
     present,
-    sources: plugins.map(({ id, label, official }) => ({ id, label, official, selected: official })),
+    sources: plugins.map(({ id, label, official }) => ({ id, label, official, selected: chosen ? chosen.has(id) : official })),
   };
 }
 
@@ -131,10 +134,12 @@ export function stepSetup(state: SetupState, event: SetupEvent): SetupState {
   if (state.step === "key") return stepKey(state, event);
   if (state.step !== "sources") return state;
   if (event.type === "toggle") {
-    return { ...state, sources: state.sources.map((source) => (source.id === event.id ? { ...source, selected: !source.selected } : source)) };
+    const { message: _cleared, ...rest } = state;
+    return { ...rest, sources: state.sources.map((source) => (source.id === event.id ? { ...source, selected: !source.selected } : source)) };
   }
   if (event.type !== "confirm-sources") return state;
   const selected = state.sources.filter(({ selected: on }) => on).map(({ id }) => id);
+  if (selected.length === 0) return { ...state, message: "Choose at least one source." };
   return next(keySteps(state.plugins, selected, state.present), { selected, outcomes: [], entered: {} });
 }
 
