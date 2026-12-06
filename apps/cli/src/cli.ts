@@ -45,6 +45,14 @@ const USAGE = `usage: job-radar [--cache-dir <directory>] <posting-url>
 /** The positional arguments and the cache directory flag, or undefined when the arguments are wrong. */
 function parseCliArguments(args: readonly string[]): { positionals: string[]; cacheDir: string | undefined } | undefined {
   try {
+    // Everything after `find` is the query, so a name that starts with `-` is no option.
+    const { tokens } = parseArgs({ args: [...args], options: { "cache-dir": { type: "string" } }, allowPositionals: true, strict: false, tokens: true });
+    const findToken = tokens.find((token) => token.kind === "positional");
+    if (findToken?.value === "find") {
+      const before = parseArgs({ args: args.slice(0, findToken.index), options: { "cache-dir": { type: "string" } }, allowPositionals: false });
+      const rest = args.slice(findToken.index + 1);
+      return { positionals: ["find", ...(rest[0] === "--" ? rest.slice(1) : rest)], cacheDir: before.values["cache-dir"] };
+    }
     const { values, positionals } = parseArgs({
       args: [...args],
       options: { "cache-dir": { type: "string" } },

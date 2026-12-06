@@ -88,4 +88,20 @@ describe("job-radar find", () => {
     await find(["exampleco"], { transport: recording, env: { JOB_RADAR_SOURCES: "workable" } });
     expect(asked).toEqual(["apply.workable.com"]);
   });
+
+  it("says the result may be incomplete when a probe failed", async () => {
+    const flaky: Transport = (request) =>
+      request.url.includes("ashbyhq") ? Promise.reject(new Error("connection reset")) : transport(request);
+    expect((await find(["exampleco"], { transport: flaky })).stdout).toContain("may be incomplete");
+    expect((await find(["nonexistent"], { transport: flaky })).stdout).toContain("may be incomplete");
+    expect((await find(["exampleco"])).stdout).not.toContain("incomplete");
+  });
+
+  it("reads a query that starts with a dash as a name, not an option", async () => {
+    const { exitCode, stdout } = await find(["-nonexistent"]);
+    expect(exitCode).toBe(1);
+    expect(stdout).toContain('"-nonexistent"');
+    const afterTerminator = await find(["--", "-x"]);
+    expect(afterTerminator.stdout).toContain('"-x"');
+  });
 });

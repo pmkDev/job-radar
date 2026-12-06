@@ -211,7 +211,38 @@ describe("findCompany", () => {
     expect(result.boards.map(({ slug, jobs }) => `${slug} ${jobs}`)).toEqual(["exampleco 2"]);
     expect(requests).toHaveLength(1);
     await expect(findCompany("example.org/careers", { plugins: [boardPlugin("alpha")], transport })).rejects.toMatchObject({ code: "UNSUPPORTED_URL" });
-    await expect(findCompany("example.com", { plugins: [boardPlugin("alpha")], transport })).rejects.toMatchObject({ code: "UNSUPPORTED_URL" });
+  });
+
+  it("tries a dotted name that is no board address as a slug", async () => {
+    const { transport } = fakeTransport({ "https://api.alpha.test/acme.io": titles(2) });
+    const result = await findCompany("acme.io", { plugins: [boardPlugin("alpha")], transport });
+    expect(result.boards.map(({ slug, jobs }) => `${slug} ${jobs}`)).toEqual(["acme.io 2"]);
+  });
+
+  it("tries a multi-word name run together as typed where the system is case-sensitive", async () => {
+    const { transport, requests } = fakeTransport({ "https://api.beta.test/BoschGroup": titles(4) });
+    const beta = boardPlugin("beta");
+    const result = await findCompany("Bosch Group", {
+      plugins: [boardPlugin("alpha"), { ...beta, board: { ...beta.board!, caseInsensitive: false } }],
+      transport,
+    });
+    expect(result.boards.map(({ system, slug }) => `${system} ${slug}`)).toEqual(["beta BoschGroup"]);
+    expect(requests.map(({ url }) => url).filter((url) => url.includes("alpha"))).toEqual([
+      "https://api.alpha.test/bosch-group",
+      "https://api.alpha.test/boschgroup",
+    ]);
+  });
+
+  it("names a board after the company most of its jobs state", async () => {
+    const { transport } = fakeTransport({ "https://api.alpha.test/exampleco": titles(3) });
+    const names = ["Partner Ltd", "Example Co", "Example Co"];
+    const alpha = boardPlugin("alpha", {
+      parse: () => ({
+        jobs: names.map((company, index) => jobSummary({ source: "alpha", nativeId: String(index), company, title: "Engineer", url: `https://alpha.test/exampleco/${index}` })),
+      }),
+    });
+    const result = await findCompany("exampleco", { plugins: [alpha], transport });
+    expect(result.boards[0]?.name).toBe("Example Co");
   });
 
   it("reports a board whose entries cannot all be read, not a miss", async () => {
