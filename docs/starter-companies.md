@@ -6,7 +6,7 @@
 
 For every board system that has a plugin, the list holds two to three companies, chosen by this rule:
 
-1. **The vendor's own board**, if the vendor runs one on its own system.
+1. **The vendor's own board**, if the vendor runs one on its own system and it lists jobs on the endpoint the plugin uses. The size does not matter: a vendor board below 50 jobs is still in (Greenhouse, 18 jobs), a vendor board that lists no jobs on that endpoint is not (Lever, 0 jobs on the US host).
 2. **The largest boards of a fixed candidate pool that answer live**, filled up to three. The pool is a set of widely known companies with a public board on that system, assembled by whoever adds the entries and recorded below together with every result, so that anyone can repeat the selection. Only boards with 50 to 200 listed jobs qualify, so that the first run stays small and no board with thousands of jobs dominates; among those, the largest come first.
 3. The answer is checked live (HTTP 200 and a job list) on the day the entry is added.
 
@@ -46,7 +46,7 @@ Pool: Lever (vendor), Spotify, Palantir, Veeva, Pigment, Netflix, Plaid, Mistral
 | `outreach` | 18 | below 50 |
 | `neon` | 8 | below 50 |
 | `weride`, `binance` | 4 | below 50 |
-| `lever` | 0 (US), 6 (EU) | vendor's own board: the US host lists no jobs, the EU host lists 6 (below 50, not a board a user would start from): not used |
+| `lever` | 0 (US), 6 (EU) | vendor's own board, but it lists no jobs on the US host, which the plugin asks first (rule 1 needs jobs on the plugin's endpoint); the EU host lists 6, not a board a user would start from: not used |
 | `netflix`, `plaid`, `mistral`, `kraken`, `coinbase`, `attentive` | - | no board answered under that slug on either host |
 
 Only two boards of the pool are in range, so Lever has two entries (the list allows two to three). Both entries answer on the US host. Among the pool, only the vendor's own slug `lever` answers on the EU host (6 listed jobs); no company board of the pool lives there, so the EU fallback is tested only against invented fixtures and a live check of that one slug.
