@@ -56,6 +56,11 @@
       "types": "./dist/jobicy/index.d.ts",
       "default": "./dist/jobicy/index.js"
     },
+    "./workable": {
+      "job-radar-source": "./src/workable/index.ts",
+      "types": "./dist/workable/index.d.ts",
+      "default": "./dist/workable/index.js"
+    },
     "./ashby": {
       "job-radar-source": "./src/ashby/index.ts",
       "types": "./dist/ashby/index.d.ts",

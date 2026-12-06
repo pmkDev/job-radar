@@ -59,12 +59,14 @@ describe("starter list", () => {
     expect(parseCompanyList(starterCompanies)).toEqual(starterCompanies);
   });
 
-  it("has two to three companies for every board system that has a plugin, and one for Recruitee", () => {
+  it("has two to three companies for every board system with an official plugin (one for Recruitee) and at most three for an unofficial one", () => {
     const boards = defaultPlugins.filter((plugin) => plugin.kind === "board");
     expect(boards.length).toBeGreaterThan(0);
-    for (const { id } of boards) {
+    for (const { id, official } of boards) {
+      // An unofficial plugin is off by default and the list serves the sources that run by default.
+      const minimum = !official ? 0 : id === ONE_ENTRY_SYSTEM ? 1 : 2;
       const count = starterCompanies.filter(({ system }) => system === id).length;
-      expect(count, `starter companies for ${id}`).toBeGreaterThanOrEqual(id === ONE_ENTRY_SYSTEM ? 1 : 2);
+      expect(count, `starter companies for ${id}`).toBeGreaterThanOrEqual(minimum);
       expect(count, `starter companies for ${id}`).toBeLessThanOrEqual(3);
     }
   });

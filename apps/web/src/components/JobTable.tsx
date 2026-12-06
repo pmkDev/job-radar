@@ -39,7 +39,7 @@ export function JobTable({ rows, sort, messages, onSort }: JobTableProps) {
               <td>{row.locations.join(", ")}</td>
               <td>{messages.workModels[row.workModel]}</td>
               <td>{row.compensation}</td>
-              <td class="date">{row.postedOn}</td>
+              <td class="date">{row.postedOn ?? <span class="no-date">{messages.noDate}</span>}</td>
               <td>{row.source}</td>
               <td>
                 {row.url !== undefined && (
