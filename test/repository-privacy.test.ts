@@ -1,27 +1,24 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { scanForPrivacyIssues } from "./support/privacy-guard.js";
+import {
+  findJobDataIssues,
+  findLocalDataPathIssues,
+  findSecretIssues,
+  sampleDataPaths,
+  scanForPrivacyIssues,
+} from "./support/privacy-guard.js";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
-/** The workspace folders listed in the root package.json, so that a new workspace is covered too. */
-function workspaces(): string[] {
-  const manifest: unknown = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
-  if (typeof manifest !== "object" || manifest === null || !("workspaces" in manifest)) return [];
-  const listed: unknown = manifest.workspaces;
-  return Array.isArray(listed) ? listed.filter((entry): entry is string => typeof entry === "string") : [];
+/** The regular files git tracks in the working tree; symbolic links and files deleted but not yet committed are left out. */
+function trackedFiles(): string[] {
+  return execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8" })
+    .split("\0")
+    .filter((path) => path !== "" && lstatSync(join(root, path), { throwIfNoEntry: false })?.isFile() === true);
 }
-
-/** Everything published as sample data: examples, every test fixture and the example profile. */
-const PUBLIC_SAMPLE_PATHS = [
-  "examples",
-  "test/fixtures",
-  ...workspaces().map((workspace) => `${workspace}/test/fixtures`),
-  "profile.example.json",
-];
 
 function git(...args: string[]): void {
   execFileSync("git", args, { cwd: root, stdio: "ignore" });
@@ -29,7 +26,7 @@ function git(...args: string[]): void {
 
 describe("repository privacy", () => {
   it("has no personal data in examples, fixtures or the example profile", () => {
-    expect(scanForPrivacyIssues(root, PUBLIC_SAMPLE_PATHS)).toEqual([]);
+    expect(scanForPrivacyIssues(root, sampleDataPaths(root))).toEqual([]);
   });
 
   it("ships an example profile", () => {
@@ -46,5 +43,39 @@ describe("repository privacy", () => {
   it("keeps the local profile out of git", () => {
     expect(() => git("check-ignore", "--no-index", "-q", "profile.local.json")).not.toThrow();
     expect(() => git("ls-files", "--error-unmatch", "profile.local.json")).toThrow();
+  });
+
+  it("scans the fixtures of every package and app", () => {
+    expect(sampleDataPaths(root)).toEqual(
+      expect.arrayContaining(["packages/core/test/fixtures", "packages/sources/test/fixtures", "apps/cli/test/fixtures"]),
+    );
+  });
+
+  it.each([
+    ".job-radar/companies.json",
+    ".job-radar/snapshot.json",
+    ".job-radar/cache/0123abcd.json",
+    ".env",
+    ".env.local",
+    "companies.local.json",
+  ])("keeps the local file %s out of git", (path) => {
+    expect(() => git("check-ignore", "--no-index", "-q", path)).not.toThrow();
+  });
+
+  it("tracks no local data, company list, environment file, snapshot or ignored file", () => {
+    const tracked = trackedFiles();
+    expect(findLocalDataPathIssues(tracked)).toEqual([]);
+    expect(execFileSync("git", ["ls-files", "-ci", "--exclude-standard"], { cwd: root, encoding: "utf8" })).toBe("");
+    const snapshots = tracked
+      .filter((path) => path.endsWith(".json") && !path.endsWith("package-lock.json"))
+      .flatMap((path) => findJobDataIssues(path, readFileSync(join(root, path), "utf8")));
+    expect(snapshots).toEqual([]);
+  });
+
+  it("has no API key or bearer value in code, fixtures or docs", () => {
+    const issues = trackedFiles()
+      .filter((path) => !path.endsWith("package-lock.json"))
+      .flatMap((path) => findSecretIssues(path, readFileSync(join(root, path), "utf8")));
+    expect(issues).toEqual([]);
   });
 });

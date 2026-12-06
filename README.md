@@ -45,6 +45,25 @@ npm run fetch -- https://jobs.ashbyhq.com/Ashby/d46e79d4-43fd-477f-aa06-25b60471
 
 On failure the CLI prints one line such as `POSTING_NOT_FOUND: …` to stderr and exits with code 1; wrong usage exits with code 2. The same function is available as a library from the `@job-radar/sources` workspace package: `resolvePosting(url, { transport })` returns the full posting or throws a `JobRadarError` (exported by `@job-radar/core`) with a `code`. `transport` is optional; the default is `fetchTransport()` from `@job-radar/core`, which takes `{ fetch, maxBytes, timeoutMs }` (defaults: the global `fetch`, 10 MB, 15 s). An optional `cache` (`{ store }`, for example `memoryCacheStore()` from `@job-radar/core` or `fileCacheStore(directory)` from `@job-radar/core/node`) keeps the loaded job board for later runs; the CLI keeps it in `.job-radar/cache` in the working directory, which git ignores. Ashby's full text comes from its board listing, so `fetch` still loads the board every time.
 
+## Snapshot
+
+`npm run snapshot` fetches every enabled source for a list of companies and writes the jobs and the status of each source to `.job-radar/snapshot.json` in the working directory (git ignores `.job-radar/`; job data is never committed or published). It prints a table with source, jobs, origin (`loaded`, `unchanged`, `cache` or `old`), the age of cached pages, transferred bytes and a note on what was skipped or failed. The exit code is 1 when a source loaded nothing, 2 for an invalid configuration. Only Ashby is implemented; unofficial sources will be off by default.
+
+Companies come from two lists that are merged:
+
+- the [neutral starter list](docs/starter-companies.md) in the repository (a few public Ashby boards; the rule for choosing them is documented there), and
+- your own list in `.job-radar/companies.json` (or the file named in `JOB_RADAR_COMPANIES`), which stays on your machine. It is a JSON list of `{ "system": "ashby", "slug": "ExampleCo" }` entries, with an optional `"name"`; a wrong system, slug or extra field is rejected with `INVALID_CONFIG`.
+
+Environment options:
+
+| Variable | Values | Effect |
+|---|---|---|
+| `JOB_RADAR_SOURCES` | comma-separated source ids, e.g. `ashby` | only these sources (default: every official source) |
+| `JOB_RADAR_CACHE` | `stale` (default), `force`, `cached`, `off` | `force` ignores the freshness window but still revalidates, `cached` uses no network, `off` neither reads nor writes the cache |
+| `JOB_RADAR_COMPANIES` | path | local company list instead of `.job-radar/companies.json` |
+
+Filtering by region is not implemented yet.
+
 See the [roadmap](ROADMAP.md) for what works today and what comes next.
 
 ## MCP server
