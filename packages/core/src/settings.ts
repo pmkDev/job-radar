@@ -78,3 +78,19 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export function earliestDate(now: number, maxAgeDays: number): string {
   return new Date(now - maxAgeDays * DAY_MS).toISOString().slice(0, 10);
 }
+
+/**
+ * Why `settings` do not fit `plugins`, or undefined when they do: a source no plugin has, or a value above the
+ * plugin's bound. Complements `parseSourceSettings`, which checks only the shape and the lower bounds.
+ */
+export function sourceSettingsProblem(plugins: readonly SourcePlugin[], settings: Readonly<Record<string, SourceSettings>>): string | undefined {
+  for (const [id, entry] of Object.entries(settings)) {
+    const plugin = plugins.find((candidate) => candidate.id === id);
+    if (!plugin) return `unknown source "${id}" in sources; known sources: ${plugins.map((known) => known.id).join(", ")}`;
+    for (const [name, value] of Object.entries(entry)) {
+      const max = plugin.settings?.[name as SettingName]?.max;
+      if (max !== undefined && value > max) return `sources.${id}: ${name} must be at most ${max}, got ${value}`;
+    }
+  }
+  return undefined;
+}

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { SourcePlugin } from "@job-radar/core";
-import { setupValues, startSetup, stepSetup, type SetupEvent, type SetupState } from "../src/setup-flow.js";
+import { setupValues, startSetup, stepSetup, type SetupEvent, type SetupState, type SourcePlugin } from "../src/index.js";
 
 /** Obviously not real values. */
 const KEY = "placeholder-key";

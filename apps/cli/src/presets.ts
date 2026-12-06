@@ -7,6 +7,7 @@ import {
   REGIONS,
   ROLE_PRESETS,
   searchTermsOf,
+  sourceSettingsProblem,
   type RegionDefinition,
   type RolePreset,
   type SourcePlugin,
@@ -68,14 +69,8 @@ async function localPresets(env: Env, directory: string, plugins: readonly Sourc
     throw invalidConfig(`${path}: searchTerms must be a list of non-empty strings`);
   }
   const sources = inFile(path, () => parseSourceSettings(record["sources"] ?? {}));
-  for (const [id, settings] of Object.entries(sources)) {
-    const plugin = plugins.find((candidate) => candidate.id === id);
-    if (!plugin) throw invalidConfig(`${path}: unknown source "${id}" in sources; known sources: ${plugins.map((known) => known.id).join(", ")}`);
-    for (const [name, value] of Object.entries(settings)) {
-      const max = plugin.settings?.[name as keyof SourceSettings]?.max;
-      if (max !== undefined && value > max) throw invalidConfig(`${path}: sources.${id}: ${name} must be at most ${max}, got ${value}`);
-    }
-  }
+  const problem = sourceSettingsProblem(plugins, sources);
+  if (problem) throw invalidConfig(`${path}: ${problem}`);
   return {
     regions: inFile(path, () => parseRegionDefinitions(record["regions"] ?? [])),
     roles: inFile(path, () => parseRolePresets(record["roles"] ?? [])),

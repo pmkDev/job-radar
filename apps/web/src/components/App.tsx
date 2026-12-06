@@ -1,4 +1,4 @@
-import { findRegion, type FindResult, type RegionDefinition } from "@job-radar/core";
+import { findRegion, type FindResult, type RegionDefinition, type SourcePlugin } from "@job-radar/core";
 import type { CompanyEntry } from "@job-radar/sources";
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { addCompany, exportCompanies, importCompanies, removeCompany } from "../company-list.js";
@@ -7,15 +7,19 @@ import type { Messages } from "../i18n/en.js";
 import { effectiveFilters, filterJobs, filterOptions, type JobFilters } from "../job-filters.js";
 import { sortJobs, toggleSort, type SortKey } from "../job-sort.js";
 import { postingsInView, refinePostings, type MarkView, type Posting } from "../mark-views.js";
+import type { KeyTester } from "../key-tester.js";
 import type { MarkStore } from "../marks-store.js";
 import { markOf, markPosting, NO_MARKS, refreshPostings, setAppliedOn, today, unmarkPosting, type MarkKind, type Marks } from "../marks.js";
 import type { RadarView } from "../radar.js";
+import type { RunSettings } from "../radar-settings.js";
 import { DEFAULT_VIEW, loadViewSettings, saveViewSettings, type KeyValueStore, type ViewSettings } from "../view-settings.js";
 import { CompanyPanel } from "./CompanyPanel.js";
 import { FilterBar } from "./FilterBar.js";
 import { JobTable } from "./JobTable.js";
 import { MarkViewBar } from "./MarkViewBar.js";
+import { SetupPanels } from "./SetupPanels.js";
 import { SourceStatusList } from "./SourceStatusList.js";
+import { useSetup } from "./use-setup.js";
 
 /** The view stays on screen while it reloads and when a reload fails. */
 type Phase =
@@ -24,8 +28,8 @@ type Phase =
   | { name: "failed"; message: string; view?: RadarView };
 
 interface AppProps {
-  /** Loads what the radar shows, for the selected region (none for jobs anywhere) and the user's companies; called on start, on every refresh and when the region or the companies change. */
-  load: (region: RegionDefinition | undefined, companies: readonly CompanyEntry[]) => Promise<RadarView>;
+  /** Loads what the radar shows, for the selected region (none for jobs anywhere), the user's companies and, with `plugins`, the user's run settings; called on start, on every refresh and when any of them change. */
+  load: (region: RegionDefinition | undefined, companies: readonly CompanyEntry[], run?: RunSettings) => Promise<RadarView>;
   messages: Messages;
   /** Where the filters and the sort order are kept between visits; without it they start from the defaults every time. */
   storage?: KeyValueStore | undefined;
@@ -39,16 +43,22 @@ interface AppProps {
   find?: (query: string) => Promise<FindResult>;
   /** Offers `text` to the user as a file called `name`. */
   saveFile?: (name: string, text: string) => void;
+  /** The sources the app knows. With them the app has the setup assistant (on the first start) and the settings. */
+  plugins?: readonly SourcePlugin[];
+  /** Sends the test request of a key in the setup; without it keys are saved untested. */
+  testKey?: KeyTester;
   /** The clock for the posting age filter and the application date; defaults to `Date.now`. */
   now?: () => number;
 }
+
+const untested: KeyTester = async () => ({ result: "unverified" });
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
 /** The radar: a refresh button, the status of every source, the lists of postings, the filters and the job table. */
-export function App({ load, messages, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, now = Date.now }: AppProps) {
+export function App({ load, messages, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, plugins, testKey = untested, now = Date.now }: AppProps) {
   const [phase, setPhase] = useState<Phase>({ name: "loading" });
   const [settings, setSettings] = useState<ViewSettings>(() => loadViewSettings(storage));
   // Changes made before the next render build on each other instead of on the same old settings.
@@ -102,6 +112,14 @@ export function App({ load, messages, storage, markStore, starterCompanies = [],
     }
   };
 
+  // The settings, the keys and the setup assistant. `setup.run` is undefined without `plugins`.
+  const setup = useSetup({ plugins, storage, messages, roles: settings.filters.roles, saveFile });
+  const importCompaniesForSetup = (text: string) => {
+    const result = importCompanies(latestCompanies.current, text);
+    changeCompanies(() => result.list);
+    return result;
+  };
+
   // The marks stay unset until they are read. Marks that cannot be read are never replaced: the list works without them.
   const [marks, setMarks] = useState<Marks | undefined>();
   const [unreadable, setUnreadable] = useState<string | undefined>();
@@ -152,14 +170,14 @@ export function App({ load, messages, storage, markStore, starterCompanies = [],
     const request = ++requests.current;
     const isCurrent = () => request === requests.current;
     setPhase(({ view }) => ({ name: "loading", ...(view ? { view } : {}) }));
-    load(region, companies).then(
+    load(region, companies, setup.run).then(
       (view) => isCurrent() && setPhase({ name: "ready", view }),
       (error: unknown) => {
         const message = error instanceof Error ? error.message : String(error);
         if (isCurrent()) setPhase(({ view }) => ({ name: "failed", message, ...(view ? { view } : {}) }));
       },
     );
-  }, [load, region, companies]);
+  }, [load, region, companies, setup.run]);
   useEffect(refresh, [refresh]);
 
   const { view } = phase;
@@ -191,6 +209,11 @@ export function App({ load, messages, storage, markStore, starterCompanies = [],
         <button type="button" aria-expanded={companiesOpen} onClick={() => setCompaniesOpen((open) => !open)}>
           {messages.companies.open}
         </button>
+        {plugins && (
+          <button type="button" aria-expanded={setup.view === "settings"} onClick={setup.toggleSettings}>
+            {messages.setup.settingsOpen}
+          </button>
+        )}
       </header>
       {companiesOpen && (
         <CompanyPanel
@@ -206,6 +229,7 @@ export function App({ load, messages, storage, markStore, starterCompanies = [],
           onImportUnreadable={() => setCompanyNotice({ kind: "problem", text: messages.companies.importFailed(messages.companies.fileUnreadable) })}
         />
       )}
+      {plugins && <SetupPanels setup={setup} plugins={plugins} messages={messages} testKey={testKey} onImportCompanies={importCompaniesForSetup} />}
       {(unreadable ?? saveProblem) !== undefined && (
         <p class="problem" role="alert">
           {unreadable ?? saveProblem}

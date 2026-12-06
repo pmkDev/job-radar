@@ -1,4 +1,4 @@
-import type { CredentialSpec, SourcePlugin } from "@job-radar/core";
+import type { CredentialSpec, SourcePlugin } from "./plugin.js";
 
 /**
  * The guided setup as a state machine, independent of the terminal: choose sources, one step per
