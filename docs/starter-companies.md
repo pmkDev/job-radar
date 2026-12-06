@@ -131,7 +131,7 @@ Pool: Recruitee (vendor), bunq, Mollie, Tier, Bolt, Miro, Wefox, Sennder, Trivag
 
 Recruitee has one entry: `bunq` is the only neutral board of the pool that answers, so the list holds one instead of two to three. The API mirrors the request's origin (CORS) and sends no cache validators.
 
-Boards of other systems are added together with their plugin, applying the same rule. A test fails if a board system with a plugin has no entry or more than three entries, and the schema test rejects unknown systems, invalid slugs, extra fields and duplicates.
+Boards of other systems are added together with their plugin, applying the same rule. A test fails if a board system with a plugin has fewer than two entries (Recruitee: fewer than one) or more than three entries, and the schema test rejects unknown systems, invalid slugs, extra fields and duplicates.
 
 ## Terms
 

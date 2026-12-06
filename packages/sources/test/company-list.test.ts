@@ -12,6 +12,9 @@ function rejection(value: unknown): string {
   throw new Error("The list was accepted");
 }
 
+// Recruitee: no second neutral board of the candidate pool answers (docs/starter-companies.md).
+const ONE_ENTRY_SYSTEM = "recruitee";
+
 describe("company list schema", () => {
   it("accepts a list of known systems with valid slugs and optional names", () => {
     const list = [
@@ -56,12 +59,12 @@ describe("starter list", () => {
     expect(parseCompanyList(starterCompanies)).toEqual(starterCompanies);
   });
 
-  it("has one to three companies for every board system that has a plugin", () => {
+  it("has two to three companies for every board system that has a plugin, and one for Recruitee", () => {
     const boards = defaultPlugins.filter((plugin) => plugin.kind === "board");
     expect(boards.length).toBeGreaterThan(0);
     for (const { id } of boards) {
       const count = starterCompanies.filter(({ system }) => system === id).length;
-      expect(count, `starter companies for ${id}`).toBeGreaterThanOrEqual(1);
+      expect(count, `starter companies for ${id}`).toBeGreaterThanOrEqual(id === ONE_ENTRY_SYSTEM ? 1 : 2);
       expect(count, `starter companies for ${id}`).toBeLessThanOrEqual(3);
     }
   });

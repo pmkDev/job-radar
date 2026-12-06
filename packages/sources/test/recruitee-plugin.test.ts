@@ -127,12 +127,20 @@ describe("Recruitee plugin: parseDescription", () => {
     expect(recruiteePlugin.parseDescription?.({ offers: [] }, job)).toBeUndefined();
   });
 
-  it("rejects an offer without description text", () => {
+  it("returns the requirements of an offer whose description is null", () => {
     const [first] = offers().offers;
     const [job] = recruiteePlugin.parse({ offers: [first] }, { company }).jobs;
-    const { description: _description, ...rest } = first ?? {};
     if (!job) throw new Error("fixture has no job");
-    expect(() => recruiteePlugin.parseDescription?.({ offers: [rest] }, job)).toThrow(
+    expect(recruiteePlugin.parseDescription?.({ offers: [{ ...first, description: null }] }, job)).toBe(
+      "• Example requirement one.\n• Example & requirement two.",
+    );
+  });
+
+  it("rejects an offer with neither description nor requirements", () => {
+    const [first] = offers().offers;
+    const [job] = recruiteePlugin.parse({ offers: [first] }, { company }).jobs;
+    if (!job) throw new Error("fixture has no job");
+    expect(() => recruiteePlugin.parseDescription?.({ offers: [{ ...first, description: null, requirements: null }] }, job)).toThrow(
       expect.objectContaining({ code: "UNEXPECTED_RESPONSE" }) as JobRadarError,
     );
   });

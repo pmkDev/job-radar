@@ -138,9 +138,10 @@ export const recruiteePlugin: SourcePlugin = {
       (entry): entry is Record<string, unknown> => isRecord(entry) && nativeIdOf(entry) !== undefined && jobId(SOURCE, nativeIdOf(entry) ?? "") === job.id,
     );
     if (!record) return undefined;
-    const description = record["description"];
-    if (typeof description !== "string") throw unexpected(`job ${job.id} has no "description" text`);
+    // The API sends null for an empty field; a job with neither text is a response we do not understand.
+    const description = optionalString(record, "description");
     const requirements = optionalString(record, "requirements");
-    return [htmlToText(description), requirements && htmlToText(requirements)].filter(Boolean).join("\n\n");
+    if (description === undefined && requirements === undefined) throw unexpected(`job ${job.id} has no text`);
+    return [description, requirements].filter((part): part is string => part !== undefined).map(htmlToText).filter(Boolean).join("\n\n");
   },
 };
