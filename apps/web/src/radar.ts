@@ -1,12 +1,15 @@
 import {
+  findRegion,
   runSources,
   type CacheOptions,
   type JobSummary,
   type PageOrigin,
+  type RegionDefinition,
   type RunConfig,
   type RunResult,
   type SourceError,
   type SourcePlugin,
+  type SourceSettings,
   type SourceState,
   type Transport,
   type WorkModel,
@@ -64,6 +67,12 @@ export interface LoadRadarOptions {
   cache?: CacheOptions;
   /** Which sources run; defaults to the official ones. */
   enabled?: (plugin: SourcePlugin) => boolean;
+  /** Jobs outside the region are left out; the sources that can filter by place are asked for it. */
+  region?: RegionDefinition;
+  /** Settings by source id (page limit, maximum age). */
+  settings?: Readonly<Record<string, SourceSettings>>;
+  /** The clock for the maximum age, in milliseconds; defaults to the cache's clock, then `Date.now`. */
+  now?: () => number;
 }
 
 const NO_PAGES: Readonly<Record<PageOrigin, number>> = { cache: 0, unchanged: 0, loaded: 0, old: 0 };
@@ -76,13 +85,16 @@ function runsInBrowser(plugin: SourcePlugin): boolean {
   return plugin.cors !== false;
 }
 
-/** The run configuration for `companies`: each board system gets its own companies. */
-function radarConfig(companies: readonly CompanyEntry[]): RunConfig {
-  const config: Record<string, { companies: { slug: string; name?: string }[] }> = {};
+/** The run configuration for `companies` and `settings`: each board system gets its own companies, each source its settings. */
+function radarConfig(companies: readonly CompanyEntry[], settings: Readonly<Record<string, SourceSettings>> = {}): RunConfig {
+  // A map, so that an id such as "__proto__" stays a plain key.
+  const config = new Map<string, { companies?: { slug: string; name?: string }[]; settings?: SourceSettings }>();
+  const entryOf = (id: string) => config.get(id) ?? config.set(id, {}).get(id) ?? {};
   for (const { system, slug, name } of companies) {
-    (config[system] ??= { companies: [] }).companies.push({ slug, ...(name === undefined ? {} : { name }) });
+    (entryOf(system).companies ??= []).push({ slug, ...(name === undefined ? {} : { name }) });
   }
-  return config;
+  for (const [source, entry] of Object.entries(settings)) entryOf(source).settings = entry;
+  return Object.fromEntries(config);
 }
 
 /** Whether `url` is safe to open as a link: http or https, never `javascript:` or `data:`. */
@@ -134,8 +146,21 @@ export function radarView(plugins: readonly SourcePlugin[], result: RunResult): 
 
 /** Runs the enabled sources a browser can call for `companies` and returns what the radar shows. */
 export async function loadRadar(options: LoadRadarOptions): Promise<RadarView> {
-  const { plugins, companies, transport, cache, enabled = isOfficial } = options;
+  const { plugins, companies, transport, cache, enabled = isOfficial, region, settings, now } = options;
   const running = plugins.filter((plugin) => enabled(plugin) && runsInBrowser(plugin));
-  const result = await runSources(running, radarConfig(companies), transport, cache ? { cache } : {});
+  const result = await runSources(running, radarConfig(companies, settings), transport, {
+    ...(cache ? { cache } : {}),
+    ...(region ? { region } : {}),
+    ...(now ? { now } : {}),
+  });
   return radarView(plugins, result);
+}
+
+/** The region the radar loads with until the app has a region setting: DACH plus remote jobs open to Europe or worldwide. */
+const DEFAULT_REGION_ID = "dach-or-remote";
+
+/** The radar's load function for the app: `loadRadar` with `options` and the default region. */
+export function radarLoader(options: LoadRadarOptions): () => Promise<RadarView> {
+  const region = options.region ?? findRegion(DEFAULT_REGION_ID);
+  return () => loadRadar({ ...options, ...(region ? { region } : {}) });
 }

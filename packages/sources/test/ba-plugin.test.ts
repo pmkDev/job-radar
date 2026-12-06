@@ -17,9 +17,12 @@ const search = (): SearchPage => JSON.parse(searchText) as SearchPage;
 
 /** Obviously not a real key. */
 const KEY = "placeholder-key";
-const config: SourceConfig = { searchTerms: ["Example Developer"], credentials: { "api-key": KEY } };
+/** As the runner hands it to the plugin, with the resolved age. */
+const config: SourceConfig = { searchTerms: ["Example Developer"], credentials: { "api-key": KEY }, settings: { maxAgeDays: 30 } };
 const context = {};
 const API = "https://rest.arbeitsagentur.de/jobboerse/jobsuche-service";
+/** A clock a few days after the fixture's publication dates, so that the default age of 30 days keeps every job. */
+const now = () => Date.parse("2026-12-06T12:00:00Z");
 
 function firstRequest(settings: SourceConfig = config): SourceRequest {
   const [request] = baPlugin.requests(settings);
@@ -49,12 +52,13 @@ describe("BA plugin: requests", () => {
   });
 
   it("asks for the configured number of days", () => {
-    const url = new URL(firstRequest({ ...config, maxAgeDays: 7 }).url);
+    const url = new URL(firstRequest({ ...config, settings: { maxAgeDays: 7 } }).url);
     expect(url.searchParams.get("veroeffentlichtseit")).toBe("7");
   });
 
-  it.each([-1, 101, 2.5, Number.NaN])("rejects %s days, which the source does not accept", (days) => {
-    expect(() => baPlugin.requests({ ...config, maxAgeDays: days })).toThrow(JobRadarError);
+  it("asks without an age limit when it gets none", () => {
+    const url = new URL(firstRequest({ ...config, settings: {} }).url);
+    expect(url.searchParams.has("veroeffentlichtseit")).toBe(false);
   });
 
   it("has nothing to ask without search terms", () => {
@@ -83,19 +87,25 @@ describe("BA plugin: next", () => {
     });
   });
 
-  it("stops at the last page, at an empty page and after 3 pages", () => {
+  it("stops at the last page and at an empty page", () => {
     const request = firstRequest();
     expect(baPlugin.next?.({ ...search(), maxErgebnisse: 100 }, request, 1)).toBeUndefined();
     expect(baPlugin.next?.({ ...search(), maxErgebnisse: 201 }, request, 2)).toMatchObject({
       url: expect.stringContaining("page=3"),
     });
-    expect(baPlugin.next?.({ ...search(), maxErgebnisse: 999 }, request, 3)).toBeUndefined();
+    expect(baPlugin.next?.({ ...search(), maxErgebnisse: 300 }, request, 3)).toBeUndefined();
     expect(baPlugin.next?.({ ...search(), ergebnisliste: [] }, request, 1)).toBeUndefined();
     expect(baPlugin.next?.({ message: "odd" }, request, 1)).toBeUndefined();
   });
 
-  it("does not guess the age of a request whose URL has none", () => {
-    const request = { ...firstRequest(), url: `${API}/pc/v6/jobs?was=x&page=1` };
+  it("keeps a search without an age limit without one", () => {
+    const request = firstRequest({ ...config, settings: {} });
+    const second = baPlugin.next?.(search(), request, 1);
+    expect(second?.url).toBe(`${API}/pc/v6/jobs?was=Example%20Developer&angebotsart=1&size=100&page=2`);
+  });
+
+  it("does not follow a request whose age is no whole number", () => {
+    const request = { ...firstRequest(), url: `${API}/pc/v6/jobs?was=x&veroeffentlichtseit=abc&page=1` };
     expect(baPlugin.next?.(search(), request, 1)).toBeUndefined();
   });
 });
@@ -267,12 +277,34 @@ describe("BA plugin through the runner", () => {
 
   it("loads the pages of a search and returns the kept jobs, sending the key only in a header", async () => {
     const transport = fakeTransport({ "*": JSON.stringify({ ...search(), maxErgebnisse: 5 }) });
-    const { sources, jobs } = await runSources([baPlugin], { ba: config }, transport, { roles: false });
+    const { sources, jobs } = await runSources([baPlugin], { ba: config }, transport, { roles: false, now });
     expect(sources[0]).toMatchObject({ state: "ok", jobs: 4, dropped: 1 });
     expect(jobs.map(({ id }) => id)).toEqual(["ba:10001-1000000001-S", "ba:10001-1000000002-S", "ba:10001-1000000003-S", "ba:10001-1000000005-S"]);
     expect(transport.requests).toHaveLength(1);
     expect(transport.requests[0]?.headers).toMatchObject({ "X-API-Key": KEY });
     expect(transport.requests[0]?.url).not.toContain(KEY);
+  });
+
+  it("searches the last 30 days and reads at most 3 pages per term by default", async () => {
+    const transport = fakeTransport({ "*": JSON.stringify({ ...search(), maxErgebnisse: 999 }) });
+    const { sources } = await runSources([baPlugin], { ba: { ...config, settings: {} } }, transport, { roles: false, now });
+    expect(transport.requests.map(({ url }) => new URL(url).searchParams.get("page"))).toEqual(["1", "2", "3"]);
+    expect(new URL(transport.requests[0]?.url ?? "").searchParams.get("veroeffentlichtseit")).toBe("30");
+    expect(sources[0]?.note).toBe("Stopped after 3 pages for Example Developer");
+  });
+
+  it("takes a configured page limit and age up to the source's bounds", async () => {
+    const transport = fakeTransport({ "*": JSON.stringify({ ...search(), maxErgebnisse: 999 }) });
+    await runSources([baPlugin], { ba: { ...config, settings: { maxPages: 5, maxAgeDays: 100 } } }, transport, { roles: false, now });
+    expect(transport.requests).toHaveLength(5);
+    expect(new URL(transport.requests[0]?.url ?? "").searchParams.get("veroeffentlichtseit")).toBe("100");
+  });
+
+  it.each([{ maxAgeDays: 101 }, { maxPages: 11 }])("reports %o as a configuration error, which the source does not accept", async (settings) => {
+    const transport = fakeTransport({ "*": searchText });
+    const { sources } = await runSources([baPlugin], { ba: { ...config, settings } }, transport);
+    expect(sources[0]).toMatchObject({ state: "error", errors: [{ code: "INVALID_CONFIG" }] });
+    expect(transport.requests).toEqual([]);
   });
 
   it("loads the full text with the key from the configuration", async () => {

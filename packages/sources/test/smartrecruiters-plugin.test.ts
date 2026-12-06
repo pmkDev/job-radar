@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { JobRadarError, runSources, type SourceRequest } from "@job-radar/core";
+import { findRegion, JobRadarError, runSources, type RegionDefinition, type SourceRequest, type Transport } from "@job-radar/core";
 import { defaultPlugins, loadDescription, resolvePosting } from "@job-radar/sources";
 import { smartrecruitersPlugin } from "@job-radar/sources/smartrecruiters";
 import { fakeTransport } from "./support/ashby.js";
@@ -12,6 +12,7 @@ import {
 } from "./support/smartrecruiters.js";
 
 const company = { slug: "ExampleCo" };
+const region = (id: string) => findRegion(id) as RegionDefinition;
 
 function thrown(run: () => unknown): unknown {
   try {
@@ -23,16 +24,37 @@ function thrown(run: () => unknown): unknown {
 }
 
 describe("SmartRecruiters plugin: requests", () => {
-  it("asks for Germany, Austria and Switzerland, 100 postings per page, with the company id as configured", () => {
+  it("asks for the whole board, 100 postings per page, without a region", () => {
     expect(smartrecruitersPlugin.requests({ companies: [company] })).toEqual([
+      { url: SMARTRECRUITERS_LIST_API(), label: "ExampleCo", context: { company } },
+    ]);
+  });
+
+  it("asks for Germany, Austria and Switzerland for the region DACH", () => {
+    expect(smartrecruitersPlugin.requests({ companies: [company], region: region("dach") })).toEqual([
       { url: SMARTRECRUITERS_LIST_API("de"), label: "ExampleCo de", context: { company } },
       { url: SMARTRECRUITERS_LIST_API("at"), label: "ExampleCo at", context: { company } },
       { url: SMARTRECRUITERS_LIST_API("ch"), label: "ExampleCo ch", context: { company } },
     ]);
   });
 
+  it.each([
+    ["germany", [SMARTRECRUITERS_LIST_API("de")]],
+    ["us", [SMARTRECRUITERS_LIST_API("us")]],
+    ["europe", [SMARTRECRUITERS_LIST_API()]],
+    ["dach-or-remote", [SMARTRECRUITERS_LIST_API()]],
+    ["remote-worldwide", [SMARTRECRUITERS_LIST_API()]],
+  ])("asks for the countries of the region %s, or the whole board where the region is wider", (id, urls) => {
+    expect(smartrecruitersPlugin.requests({ companies: [company], region: region(id) }).map(({ url }) => url)).toEqual(urls);
+  });
+
+  it.each(["constructor", "dach"])("asks for the whole board for a region of the user's own, also under the id %s", (id) => {
+    const own: RegionDefinition = { id, label: "Own", places: ["Austin"] };
+    expect(smartrecruitersPlugin.requests({ companies: [company], region: own }).map(({ url }) => url)).toEqual([SMARTRECRUITERS_LIST_API()]);
+  });
+
   it("keeps the case of the company id and escapes it", () => {
-    const [first] = smartrecruitersPlugin.requests({ companies: [{ slug: "Example Co/2" }] });
+    const [first] = smartrecruitersPlugin.requests({ companies: [{ slug: "Example Co/2" }], region: region("germany") });
     expect(first?.url).toBe("https://api.smartrecruiters.com/v1/companies/Example%20Co%2F2/postings?limit=100&offset=0&country=de");
   });
 
@@ -144,7 +166,7 @@ describe("SmartRecruiters plugin: parse", () => {
 });
 
 describe("SmartRecruiters plugin: pagination", () => {
-  const [first] = smartrecruitersPlugin.requests({ companies: [company] });
+  const [first] = smartrecruitersPlugin.requests({ companies: [company], region: region("dach") });
   if (!first) throw new Error("no request");
   const page = (offset: number, count: number, totalFound: number) => ({
     offset,
@@ -246,24 +268,47 @@ describe("SmartRecruiters plugin: posting URLs", () => {
 });
 
 describe("SmartRecruiters plugin in a run", () => {
-  it("reports the jobs of all countries and the unreadable count in the source status", async () => {
+  it("reports the jobs of the board and the unreadable count in the source status", async () => {
     const page = smartrecruitersList();
     const transport = fakeTransport({
       ...smartrecruitersRoutes,
-      [SMARTRECRUITERS_LIST_API("de")]: JSON.stringify({ ...page, totalFound: 4, content: [...page.content, "odd entry"] }),
+      [SMARTRECRUITERS_LIST_API()]: JSON.stringify({ ...page, totalFound: 4, content: [...page.content, "odd entry"] }),
     });
     const { jobs, sources } = await runSources([smartrecruitersPlugin], { smartrecruiters: { companies: [company] } }, transport);
     expect(jobs).toHaveLength(3);
     expect(sources[0]).toMatchObject({ source: "smartrecruiters", state: "ok", jobs: 3, dropped: 1 });
   });
 
-  it("follows the pages of a country until the total is reached", async () => {
+  it("asks for each country of the run's region", async () => {
+    const transport = fakeTransport(smartrecruitersRoutes);
+    await runSources([smartrecruitersPlugin], { smartrecruiters: { companies: [company] } }, transport, { region: region("dach") });
+    expect(transport.requests.map(({ url }) => new URL(url).searchParams.get("country"))).toEqual(["de", "at", "ch"]);
+  });
+
+  it("reads at most 10 pages per board by default, and the configured number", async () => {
+    const page = smartrecruitersList();
+    const endless: Transport = async (request) => {
+      const offset = Number(new URL(request.url).searchParams.get("offset"));
+      const text = JSON.stringify({ ...page, offset, totalFound: 99_999 });
+      return { status: 200, text, headers: {}, bytes: text.length };
+    };
+    const byDefault = await runSources([smartrecruitersPlugin], { smartrecruiters: { companies: [company] } }, endless);
+    expect(byDefault.sources[0]).toMatchObject({ requests: 10, note: "Stopped after 10 pages for ExampleCo" });
+    const configured = await runSources(
+      [smartrecruitersPlugin],
+      { smartrecruiters: { companies: [company], settings: { maxPages: 3 } } },
+      endless,
+    );
+    expect(configured.sources[0]).toMatchObject({ requests: 3 });
+  });
+
+  it("follows the pages of the board until the total is reached", async () => {
     const page = smartrecruitersList();
     const second = { ...page, offset: 3, totalFound: 4, content: [{ ...page.content[0], id: "700000000000004" }] };
     const transport = fakeTransport({
       ...smartrecruitersRoutes,
-      [SMARTRECRUITERS_LIST_API("de")]: JSON.stringify({ ...page, totalFound: 4 }),
-      "https://api.smartrecruiters.com/v1/companies/ExampleCo/postings?limit=100&offset=3&country=de": JSON.stringify(second),
+      [SMARTRECRUITERS_LIST_API()]: JSON.stringify({ ...page, totalFound: 4 }),
+      "https://api.smartrecruiters.com/v1/companies/ExampleCo/postings?limit=100&offset=3": JSON.stringify(second),
     });
     const { jobs } = await runSources([smartrecruitersPlugin], { smartrecruiters: { companies: [company] } }, transport);
     expect(jobs.map(({ id }) => id)).toEqual([
