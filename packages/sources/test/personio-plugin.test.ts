@@ -116,6 +116,17 @@ describe("Personio plugin: parseDescription", () => {
     expect(personioPlugin.parseDescription?.(feed, job)).toBe("");
   });
 
+  it("keeps no state between calls: texts of two feeds in turn do not mix", () => {
+    const [first, second] = jobsOf(feed);
+    const other = feed.replace("Example text about the role", "Other text");
+    const read = (body: string, job: JobSummary) => personioPlugin.parseDescription?.(body, job);
+    const before = read(feed, first!);
+    expect(read(other, first!)).toContain("Other text & the team.");
+    expect(read("<workzag-jobs></workzag-jobs>", second!)).toBeUndefined();
+    expect(read(feed, first!)).toBe(before);
+    expect(read(feed, second!)).toBe("Your tasks\nExample support work.");
+  });
+
   it("returns undefined when the job is no longer in the feed", () => {
     const job = jobsOf(feed)[0]!;
     expect(personioPlugin.parseDescription?.("<workzag-jobs></workzag-jobs>", job)).toBeUndefined();

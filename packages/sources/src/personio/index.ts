@@ -55,16 +55,6 @@ function feedPositions(body: unknown): XmlElement[] {
   return xmlChildren(root, "position");
 }
 
-/** The positions of the last feed read, so that the full texts of one board parse its XML once. */
-let lastFeed: { body: string; positions: XmlElement[] } | undefined;
-
-function positionsOf(body: unknown): XmlElement[] {
-  if (lastFeed && lastFeed.body === body) return lastFeed.positions;
-  const positions = feedPositions(body);
-  lastFeed = { body: body as string, positions };
-  return positions;
-}
-
 function compensation(position: XmlElement): string | undefined {
   const info = xmlChild(position, "salaryInformation");
   if (!info) return undefined;
@@ -154,7 +144,7 @@ export const personioPlugin: SourcePlugin = {
   },
 
   parseDescription(body, job) {
-    const position = positionsOf(body).find((entry) => {
+    const position = feedPositions(body).find((entry) => {
       const nativeId = xmlText(entry, "id");
       return nativeId !== undefined && jobId(SOURCE, nativeId) === job.id;
     });
