@@ -82,14 +82,14 @@ function searchTerms(env: SnapshotIo["env"]): string[] {
   return env["JOB_RADAR_SEARCH_TERMS"]?.split(",").map((term) => term.trim()).filter(Boolean) ?? [];
 }
 
-/** Sources that search only with what the user chose, and the one broad term they use without a choice. */
-const BROAD_SEARCH_TERMS: Readonly<Record<string, string>> = { ba: "Software" };
+/** Sources that search only with what the user chose (a rule of this CLI, not of the plugin), and the one broad term they use without a choice. */
+const BROAD_SEARCH_TERMS: ReadonlyMap<string, string> = new Map([["ba", "Software"]]);
 
 /** The terms a source searches with: the override, else (for a choice-only source) the chosen or broad terms, else the selection's. */
 function termsFor(plugin: SourcePlugin, override: readonly string[], { searchTerms, chosenSearchTerms }: Selection): readonly string[] {
   if (override.length > 0) return override;
   if (plugin.kind !== "aggregator") return [];
-  const broad = BROAD_SEARCH_TERMS[plugin.id];
+  const broad = BROAD_SEARCH_TERMS.get(plugin.id);
   if (broad === undefined) return searchTerms;
   return chosenSearchTerms ?? [broad];
 }
@@ -197,7 +197,7 @@ function formatNote(status: SourceStatus): string {
 
 /** Names the terms of a choice-only source in its note, so the user sees what it searched for. */
 function withSearchTerms(status: SourceStatus, config: Record<string, SourceConfig>): SourceStatus {
-  const terms = status.source in BROAD_SEARCH_TERMS ? config[status.source]?.searchTerms : undefined;
+  const terms = BROAD_SEARCH_TERMS.has(status.source) ? config[status.source]?.searchTerms : undefined;
   if (!terms || terms.length === 0 || status.state === "skipped") return status;
   return { ...status, note: [`search: ${terms.join(", ")}`, status.note].filter(Boolean).join("; ") };
 }

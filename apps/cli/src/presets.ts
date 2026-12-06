@@ -100,8 +100,12 @@ function selectedRegion(env: Env, regions: readonly RegionDefinition[]): RegionD
 }
 
 /** `JOB_RADAR_ROLES`: comma-separated preset ids. Without it, every preset applies. */
+function listedRoleIds(env: Env): string[] {
+  return env["JOB_RADAR_ROLES"]?.split(",").map((id) => id.trim()).filter(Boolean) ?? [];
+}
+
 function selectedRoles(env: Env, presets: readonly RolePreset[]): readonly RolePreset[] {
-  const listed = env["JOB_RADAR_ROLES"]?.split(",").map((id) => id.trim()).filter(Boolean) ?? [];
+  const listed = listedRoleIds(env);
   if (listed.length === 0) return presets;
   for (const id of listed) {
     if (!presets.some((preset) => preset.id === id)) {
@@ -112,7 +116,7 @@ function selectedRoles(env: Env, presets: readonly RolePreset[]): readonly RoleP
 }
 
 function hasRoleChoice(env: Env): boolean {
-  return (env["JOB_RADAR_ROLES"]?.split(",").some((id) => id.trim() !== "")) ?? false;
+  return listedRoleIds(env).length > 0;
 }
 
 /** `JOB_RADAR_ROLE_FILTER`: `on` (default) or `off`. */
