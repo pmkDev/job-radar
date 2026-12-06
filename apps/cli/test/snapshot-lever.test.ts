@@ -28,7 +28,7 @@ describe("job-radar snapshot with Lever", () => {
     const exitCode = await runCli(["snapshot"], {
       transport,
       cache: memoryCacheStore(),
-      env: {},
+      env: { JOB_RADAR_SOURCES: "ashby,lever" },
       directory,
       now: () => Date.parse("2026-12-05T10:00:00.000Z"),
       stdout: () => undefined,

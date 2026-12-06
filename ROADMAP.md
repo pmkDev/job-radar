@@ -5,6 +5,7 @@ Only what is implemented and covered by tests is listed under Done.
 ## Done
 
 - Repository with CI (typecheck, tests, build), secret scanning and an automated two-axis review gate for pull requests.
+- Arbeitnow plugin (aggregator): reads the newest 10 pages of the job-board API, filters to DACH or remote itself and takes the full text from the listing; its attribution (link back to Arbeitnow) is declared in the plugin; no output shows it yet.
 - Ashby plugin: loads a posting by its URL from Ashby's public job-board API, including the salary band when published.
 - Lever plugin: lists a company's board from Lever's public Postings API (US host, EU host as fallback; full texts in the listing, work model, salary range when published) and recognizes Lever posting URLs. The EU host is verified only against Lever's demo board, not against a real company board.
 - Plugin contract with pure plugins (they build requests and parse responses, no I/O), a runner that sends every request through an injected transport (pagination with a hard page limit, fallback URLs, a status per source) and a `fetch` transport with timeout and size limits. Ashby is the first plugin on it.

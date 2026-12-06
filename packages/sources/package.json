@@ -11,6 +11,11 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./arbeitnow": {
+      "job-radar-source": "./src/arbeitnow/index.ts",
+      "types": "./dist/arbeitnow/index.d.ts",
+      "default": "./dist/arbeitnow/index.js"
+    },
     "./lever": {
       "job-radar-source": "./src/lever/index.ts",
       "types": "./dist/lever/index.d.ts",
