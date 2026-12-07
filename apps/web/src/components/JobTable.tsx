@@ -28,7 +28,7 @@ const MARK_KINDS: readonly MarkKind[] = ["interesting", "applied", "hidden"];
 export function JobTable({ postings, sort, messages, onSort, marking }: JobTableProps) {
   const { columns } = messages;
   return (
-    <div class="table-scroll">
+    <div class="table-scroll" role="region" aria-label={messages.tableLabel} tabIndex={0}>
       <table class="jobs">
         <thead>
           <tr>

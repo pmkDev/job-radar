@@ -137,6 +137,7 @@ export const en = {
     mark: "Mark",
   },
   openPosting: "Open posting",
+  tableLabel: "Jobs table (scrolls sideways on narrow screens)",
   /** The title of the link of an aggregator's name in the source column. */
   openSource: (label: string) => `Visit ${label}`,
   /** Shown in the date column of a job without a posting date. */

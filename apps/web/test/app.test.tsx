@@ -177,6 +177,16 @@ describe("App", () => {
     expect(sourceLine(root, "Closed Board")).toBe("Closed Board: not available in the browser");
   });
 
+  it("puts the table in a labelled region that a keyboard user can focus and scroll sideways", async () => {
+    const root = mount(async () => radarView(plugins, runnerResult));
+
+    await vi.waitFor(() => expect(root.querySelectorAll("tbody tr")).toHaveLength(2));
+    const region = root.querySelector('[role="region"]');
+    expect(region?.getAttribute("aria-label")).toBe(en.tableLabel);
+    expect(region?.getAttribute("tabindex")).toBe("0");
+    expect(region?.querySelector("table")).not.toBeNull();
+  });
+
   it("loads again when the user refreshes", async () => {
     const load = vi
       .fn<() => Promise<RadarView>>()
