@@ -240,8 +240,8 @@ export async function runSnapshot(io: SnapshotIo): Promise<number> {
     ...(selection.region ? { region: selection.region } : {}),
     ...(cache ? { cache } : {}),
   });
-  // The sources that took part in this run; one that was skipped (for example for a missing key) used nothing.
-  const ran = new Set(result.sources.filter(({ state }) => state !== "skipped").map(({ source }) => source));
+  // Only sources that contributed jobs are credited; one that was skipped or failed holds nothing in the snapshot.
+  const ran = new Set(result.sources.filter(({ state }) => state === "ok" || state === "partial").map(({ source }) => source));
   const credits = sourceCredits(plugins.filter(({ id }) => ran.has(id)));
   const hint = missingKeyHint(result.sources, plugins, io.env);
   const table = [formatStatusTable(result.sources.map((status) => withSearchTerms(status, config))), ...(hint ? [hint] : [])].join("\n");
