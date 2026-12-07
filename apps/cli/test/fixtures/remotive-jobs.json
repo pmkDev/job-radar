@@ -1,0 +1,62 @@
+{
+  "0-legal-notice": "Invented notice for tests: link every job to its Remotive URL and name Remotive as the source.",
+  "job-count": 5,
+  "jobs": [
+    {
+      "id": 710001,
+      "url": "https://remotive.com/remote-jobs/software-dev/sample-developer-710001",
+      "title": "Sample Developer",
+      "company_name": "Beispiel Werke GmbH",
+      "company_logo": "https://example.invalid/logo-1.png",
+      "category": "Software Development",
+      "tags": ["example", "typescript"],
+      "job_type": "full_time",
+      "publication_date": "2026-12-05T10:15:00",
+      "candidate_required_location": "Germany",
+      "salary": "€50k - €70k",
+      "description": "<p>We build <strong>examples</strong> &amp; more.</p><h3>Your tasks</h3><ul><li>Write examples</li><li>Review examples</li></ul><p>Line one<br/>Line two</p>"
+    },
+    {
+      "id": 710002,
+      "url": "https://remotive.com/remote-jobs/data/sample-researcher-710002",
+      "title": "Sample Researcher",
+      "company_name": "Demo Dienste AG",
+      "category": "Data",
+      "tags": [],
+      "job_type": "contract",
+      "publication_date": "2026-12-04T08:00:00",
+      "candidate_required_location": "Europe, UK",
+      "salary": "",
+      "description": "<p>Analyse examples from anywhere.</p>"
+    },
+    {
+      "id": 710003,
+      "url": "https://remotive.com/remote-jobs/customer-support/sample-helper-710003",
+      "title": "Sample Helper",
+      "company_name": "Platzhalter Handel KG",
+      "category": "Customer Support",
+      "job_type": "part_time",
+      "publication_date": "not a date",
+      "candidate_required_location": "Worldwide",
+      "description": "<p>Answer example questions.</p>"
+    },
+    {
+      "id": 710004,
+      "url": "https://remotive.com/remote-jobs/product/sample-lead-710004",
+      "title": "Sample Lead",
+      "company_name": "Vorlage Muster SE",
+      "category": "Product",
+      "candidate_required_location": "",
+      "publication_date": "2026-12-03T17:30:00"
+    },
+    {
+      "id": 710005,
+      "title": "Sample Without URL",
+      "company_name": "Beispiel Werke GmbH",
+      "category": "Software Development",
+      "publication_date": "2026-12-02T09:00:00",
+      "candidate_required_location": "Worldwide",
+      "description": "<p>No link.</p>"
+    }
+  ]
+}

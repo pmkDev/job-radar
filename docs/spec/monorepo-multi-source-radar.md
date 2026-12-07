@@ -15,7 +15,7 @@ A working prototype of such a radar exists outside this repository as plain Java
 The repository becomes a monorepo that turns the prototype into a typed, tested, publicly usable tool, while keeping everything that works today (CLI `fetch`, the library and the MCP tools `load_posting` and `split_posting`).
 
 - One core package holds the posting model, the plugin contract, a runner with cache and revalidation, de-duplication and the HTTP limits. It has no runtime dependencies and runs in browsers and in Node.
-- One sources package holds a plugin per job source: seven company boards (Ashby, Greenhouse, Lever, Workable, SmartRecruiters, Personio, Recruitee) and four aggregators (Arbeitnow, Bundesagentur für Arbeit, Jobicy, Himalayas).
+- One sources package holds a plugin per job source: seven company boards (Ashby, Greenhouse, Lever, Workable, SmartRecruiters, Personio, Recruitee) and five aggregators (Arbeitnow, Bundesagentur für Arbeit, Jobicy, Himalayas, Remotive).
 - Three apps use them: a CLI (fetch one posting, take a local snapshot, guided setup, status), the existing MCP server, and a web app (the radar UI) that is built as static files and runs locally, as a private claude.ai artifact and on GitHub Pages.
 - Nothing about any individual's job search lives in the repository. Company lists, role presets, marks, API keys and profiles stay on the user's machine or in their browser.
 - Matching a profile against postings with an AI agent is prepared (full posting text per job, a description cache) but gets its own spec.

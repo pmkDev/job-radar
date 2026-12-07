@@ -56,6 +56,11 @@
       "types": "./dist/jobicy/index.d.ts",
       "default": "./dist/jobicy/index.js"
     },
+    "./remotive": {
+      "job-radar-source": "./src/remotive/index.ts",
+      "types": "./dist/remotive/index.d.ts",
+      "default": "./dist/remotive/index.js"
+    },
     "./workable": {
       "job-radar-source": "./src/workable/index.ts",
       "types": "./dist/workable/index.d.ts",

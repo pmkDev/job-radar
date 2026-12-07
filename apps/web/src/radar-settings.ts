@@ -1,5 +1,6 @@
-import { isChoiceOnlySource, parseSourceSettings, ROLE_PRESETS, searchTermsOf, type SourcePlugin, type SourceSettings } from "@job-radar/core";
+import { DEFAULT_FRESHNESS_MS, isChoiceOnlySource, parseSourceSettings, ROLE_PRESETS, searchTermsOf, type SourcePlugin, type SourceSettings } from "@job-radar/core";
 import { reaches, type LoadRadarOptions, type Reach } from "./radar.js";
+import { sourceFreshnessMs } from "@job-radar/sources";
 import type { KeyValueStore } from "./view-settings.js";
 
 /** What the user set up besides the filters and the company list. Holds no API key; keys have their own store. */
@@ -22,6 +23,11 @@ export const SETTINGS_STORAGE_KEY = "job-radar.web.settings";
 export const MAX_FRESHNESS_HOURS = 168;
 
 const HOUR_MS = 3_600_000;
+
+/** The freshness window of a source in milliseconds when the user set none. */
+export function defaultFreshnessMs(plugin: SourcePlugin): number {
+  return sourceFreshnessMs[plugin.id] ?? DEFAULT_FRESHNESS_MS[plugin.kind];
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -80,7 +86,7 @@ export function isEnabled(settings: RadarSettings, plugin: SourcePlugin): boolea
 export interface RunSettings {
   enabled: readonly string[];
   sourceSettings: Readonly<Record<string, SourceSettings>>;
-  /** Freshness windows in milliseconds by source id; only the ones the user changed. */
+  /** Freshness windows in milliseconds by source id: the ones the user changed, and the longer windows some sources ask for. */
   freshnessMs: Readonly<Record<string, number>>;
   /** API keys by the name of their environment variable, as the CLI names them. */
   keys: Readonly<Record<string, string>>;
@@ -103,7 +109,10 @@ export function runSettingsOf(
   return {
     enabled: enabled.map(({ id }) => id),
     sourceSettings: settings.sourceSettings,
-    freshnessMs: Object.fromEntries(Object.entries(settings.freshnessHours).map(([id, hours]) => [id, hours * HOUR_MS])),
+    freshnessMs: {
+      ...Object.fromEntries(plugins.filter((plugin) => plugin.id in sourceFreshnessMs).map((plugin) => [plugin.id, defaultFreshnessMs(plugin)])),
+      ...Object.fromEntries(Object.entries(settings.freshnessHours).map(([id, hours]) => [id, hours * HOUR_MS])),
+    },
     keys,
     roles: searchesByRole ? roles : [],
   };
