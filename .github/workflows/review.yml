@@ -2,6 +2,9 @@ name: review
 # Two-axis review (standards, spec) of every non-draft pull request, see REVIEW.md.
 # The reviewer only reads; its verdict comes back as structured output, and a tested
 # script (scripts/review/gate.ts) turns it into the check result and the PR comment.
+# A push that leaves the PR's own change as it was (typically a merge of the base branch)
+# reuses the previous head's verdict instead of a new review; a tested script
+# (scripts/review/reuse.ts) decides, and anything it cannot establish means: review.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -25,13 +28,66 @@ jobs:
       pull-requests: write
       issues: read
       id-token: write
+      actions: read # find the previous head's review run and its recorded verdict
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
 
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Did this PR change the review setup?
+        # The gate and reuse scripts and the policy run from the base branch, so a PR cannot
+        # loosen its own gate. Only a PR that introduces the gate uses its own copy; such PRs
+        # (and any change to the review setup) are merged by hand, see CLAUDE.md. Without a
+        # reuse script on the base branch there is no reuse.
+        id: wf
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if git diff --name-only "$BASE_SHA" HEAD \
+               | grep -qE '^(\.github/workflows/review\.yml|REVIEW\.md|scripts/review/)'; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+          mkdir -p "$RUNNER_TEMP/gate"
+          if git cat-file -e "$BASE_SHA:scripts/review/gate.ts" 2>/dev/null; then
+            git show "$BASE_SHA:scripts/review/gate.ts" > "$RUNNER_TEMP/gate/gate.ts"
+          else
+            cp scripts/review/gate.ts "$RUNNER_TEMP/gate/gate.ts"
+          fi
+          if git cat-file -e "$BASE_SHA:scripts/review/reuse.ts" 2>/dev/null; then
+            git show "$BASE_SHA:scripts/review/reuse.ts" > "$RUNNER_TEMP/gate/reuse.ts"
+          fi
+
+      - name: Reuse the previous result?
+        # Only on synchronize; opened, reopened, ready_for_review and a manual re-run always
+        # review. The script answers reuse=false whenever it cannot be sure, and a failed or
+        # timed-out step leaves reuse unset, which also means: review.
+        id: reuse
+        if: github.event.action == 'synchronize'
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          EVENT_ACTION: ${{ github.event.action }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ ! -f "$RUNNER_TEMP/gate/reuse.ts" ]; then
+            echo "review reuse: no, the base branch has no reuse script"
+            exit 0
+          fi
+          node "$RUNNER_TEMP/gate/reuse.ts"
+
       - name: Install the code-review skill (pinned)
+        if: steps.reuse.outputs.reuse != 'true'
         run: |
           tmp="$RUNNER_TEMP/skills"
           git init -q "$tmp"
@@ -42,6 +98,7 @@ jobs:
 
       - name: Claude review
         id: claude
+        if: steps.reuse.outputs.reuse != 'true'
         continue-on-error: true
         uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1.0.290
         with:
@@ -74,40 +131,33 @@ jobs:
             --allowedTools "Read,Glob,Grep,Skill,Agent,Task,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git rev-parse:*),Bash(git status:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh issue view:*),Bash(ls:*),Bash(cat:*),Bash(head:*),Bash(wc:*)"
             --json-schema '{"type":"object","additionalProperties":false,"required":["verdict","scope","specSource","standards","spec"],"properties":{"verdict":{"type":"string","enum":["APPROVE","REWORK"]},"scope":{"type":"string"},"specSource":{"type":"string"},"standards":{"type":"array","items":{"$ref":"#/$defs/finding"}},"spec":{"type":"array","items":{"$ref":"#/$defs/finding"}}},"$defs":{"finding":{"type":"object","additionalProperties":false,"required":["severity","title","location","detail"],"properties":{"severity":{"type":"string","enum":["hard","judgement"]},"title":{"type":"string"},"location":{"type":"string"},"detail":{"type":"string"}}}}}'
 
-      - name: Did this PR change the review setup?
-        # The gate script and policy run from the base branch, so a PR cannot loosen its own
-        # gate. Only a PR that introduces them uses its own copy; such PRs (and any change to
-        # the review setup) are merged by hand, see CLAUDE.md.
-        id: wf
-        if: always()
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          if git diff --name-only "$BASE_SHA" HEAD \
-               | grep -qE '^(\.github/workflows/review\.yml|REVIEW\.md|scripts/review/)'; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          fi
-          mkdir -p "$RUNNER_TEMP/gate"
-          if git cat-file -e "$BASE_SHA:scripts/review/gate.ts" 2>/dev/null; then
-            git show "$BASE_SHA:scripts/review/gate.ts" > "$RUNNER_TEMP/gate/gate.ts"
-          else
-            cp scripts/review/gate.ts "$RUNNER_TEMP/gate/gate.ts"
-          fi
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        if: always()
-        with:
-          node-version: 22
-
       - name: Gate
         id: gate
-        if: always()
+        if: always() && steps.reuse.outputs.reuse != 'true'
         env:
           REVIEW_OUTPUT: ${{ steps.claude.outputs.structured_output }}
           WORKFLOW_CHANGED: ${{ steps.wf.outputs.changed }}
         run: node "$RUNNER_TEMP/gate/gate.ts" "$RUNNER_TEMP/review-comment.md"
+
+      - name: Reused result
+        # The previous head's verdict decides the check; the PR comment from that review stays.
+        if: always() && steps.reuse.outputs.reuse == 'true'
+        env:
+          VERDICT: ${{ steps.reuse.outputs.verdict }}
+        run: |
+          echo "review gate: $VERDICT (reused, no new review ran)"
+          [ "$VERDICT" = "APPROVE" ]
+
+      # Record the verdict so that the next push can reuse it (scripts/review/reuse.ts reads
+      # these step names through the API). Exactly one runs, and only for a verdict the gate
+      # judged readable and consistent, or one that was reused.
+      - name: "Reusable verdict: APPROVE"
+        if: always() && (steps.gate.outputs.verdict == 'APPROVE' || steps.reuse.outputs.verdict == 'APPROVE')
+        run: echo "verdict APPROVE recorded for ${{ github.event.pull_request.head.sha }}"
+
+      - name: "Reusable verdict: REWORK"
+        if: always() && (steps.gate.outputs.verdict == 'REWORK' || steps.reuse.outputs.verdict == 'REWORK')
+        run: echo "verdict REWORK recorded for ${{ github.event.pull_request.head.sha }}"
 
       - name: Post the review comment
         # Never decides the gate: a failure here must not turn a passed review red.

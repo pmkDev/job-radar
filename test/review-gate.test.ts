@@ -102,4 +102,29 @@ describe("review gate", () => {
     expect(comment.startsWith(COMMENT_MARKER)).toBe(true);
     expect(comment).toContain("review gate: no verdict");
   });
+
+  describe("reusable verdict", () => {
+    it.each([
+      ["APPROVE", approve],
+      ["REWORK", { ...approve, verdict: "REWORK" }],
+    ])("records a clean %s, so a later merge-only push may reuse it", (verdict, review) => {
+      const result = evaluateReview(JSON.stringify(review), { workflowChanged: false });
+      expect(result.verdict).toBe(verdict);
+    });
+
+    it.each([
+      ["no verdict", ""],
+      ["an unreadable verdict", "{verdict: APPROVE"],
+      [
+        "an APPROVE with a hard finding",
+        JSON.stringify({
+          ...approve,
+          spec: [{ severity: "hard", title: "x", location: "", detail: "" }],
+        }),
+      ],
+    ])("records nothing for %s", (_label, raw) => {
+      expect(evaluateReview(raw, { workflowChanged: false }).verdict).toBeUndefined();
+      expect(evaluateReview(raw, { workflowChanged: true }).verdict).toBeUndefined();
+    });
+  });
 });
