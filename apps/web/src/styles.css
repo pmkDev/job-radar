@@ -409,3 +409,15 @@ button.mark:focus-visible {
   font-weight: 400;
   color: var(--muted);
 }
+
+/* The snapshot view: open a file the CLI wrote; in the installed app, allow live queries. */
+.snapshot-bar {
+  margin-block: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.snapshot-bar p {
+  margin-block: 4px;
+}

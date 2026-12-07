@@ -1,15 +1,19 @@
-export type JobRadarErrorCode =
-  | "UNSUPPORTED_URL"
-  | "POSTING_NOT_FOUND"
-  | "BOARD_NOT_FOUND"
-  | "NETWORK"
-  | "RESPONSE_TOO_LARGE"
-  | "UNEXPECTED_RESPONSE"
-  | "NOT_CACHED"
-  | "INVALID_CONFIG"
-  | "PLUGIN_ERROR"
-  | "UNKNOWN_SOURCE"
-  | "INVALID_OPTION";
+/** Every error code, for reading codes back from stored data such as a snapshot file. */
+export const JOB_RADAR_ERROR_CODES = [
+  "UNSUPPORTED_URL",
+  "POSTING_NOT_FOUND",
+  "BOARD_NOT_FOUND",
+  "NETWORK",
+  "RESPONSE_TOO_LARGE",
+  "UNEXPECTED_RESPONSE",
+  "NOT_CACHED",
+  "INVALID_CONFIG",
+  "PLUGIN_ERROR",
+  "UNKNOWN_SOURCE",
+  "INVALID_OPTION",
+] as const;
+
+export type JobRadarErrorCode = (typeof JOB_RADAR_ERROR_CODES)[number];
 
 /** The only error type that crosses module boundaries; callers branch on `code`. */
 export class JobRadarError extends Error {

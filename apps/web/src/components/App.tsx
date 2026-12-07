@@ -1,5 +1,6 @@
 import { findRegion, type FindResult, type RegionDefinition, type SourcePlugin } from "@job-radar/core";
 import type { CompanyEntry } from "@job-radar/sources";
+import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { addCompany, exportCompanies, importCompanies, removeCompany } from "../company-list.js";
 import { loadCompanies, saveCompanies } from "../company-store.js";
@@ -11,7 +12,7 @@ import { postingsInView, refinePostings, type MarkView, type Posting } from "../
 import type { KeyTester } from "../key-tester.js";
 import type { MarkStore } from "../marks-store.js";
 import { markOf, markPosting, NO_MARKS, refreshPostings, setAppliedOn, today, unmarkPosting, type MarkKind, type Marks } from "../marks.js";
-import type { RadarView } from "../radar.js";
+import type { RadarView, Reach } from "../radar.js";
 import type { SourceCredit } from "../source-credits.js";
 import type { RunSettings } from "../radar-settings.js";
 import { DEFAULT_VIEW, loadViewSettings, saveViewSettings, type KeyValueStore, type ViewSettings } from "../view-settings.js";
@@ -56,6 +57,10 @@ interface AppProps {
   testKey?: KeyTester;
   /** The clock for the posting age filter and the application date; defaults to `Date.now`. */
   now?: () => number;
+  /** Which sources the app's transport can call (`browser`: only those with CORS); defaults to `browser`. */
+  reach?: Reach;
+  /** Shown under the header, for example the snapshot controls. */
+  banner?: ComponentChildren;
 }
 
 const untested: KeyTester = async () => ({ result: "unverified" });
@@ -65,7 +70,7 @@ function messageOf(error: unknown): string {
 }
 
 /** The radar: a refresh button, the status of every source, the lists of postings, the filters and the job table. */
-export function App({ load, messages, language, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, plugins, testKey = untested, credits = [], now = Date.now }: AppProps) {
+export function App({ load, messages, language, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, plugins, testKey = untested, credits = [], now = Date.now, reach = "browser", banner }: AppProps) {
   const [phase, setPhase] = useState<Phase>({ name: "loading" });
   const [settings, setSettings] = useState<ViewSettings>(() => loadViewSettings(storage));
   // Changes made before the next render build on each other instead of on the same old settings.
@@ -121,7 +126,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   };
 
   // The settings, the keys and the setup assistant. `setup.run` is undefined without `plugins`.
-  const setup = useSetup({ plugins, storage, messages, roles: settings.filters.roles, saveFile });
+  const setup = useSetup({ plugins, storage, messages, roles: settings.filters.roles, saveFile, reach });
   const importCompaniesForSetup = (text: string) => {
     const result = importCompanies(latestCompanies.current, text);
     changeCompanies(() => result.list);
@@ -224,6 +229,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
           </button>
         )}
       </header>
+      {banner}
       {companiesOpen && (
         <CompanyPanel
           companies={companies}
@@ -238,7 +244,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
           onImportUnreadable={() => setCompanyNotice({ kind: "problem", text: (t) => t.companies.importFailed(t.companies.fileUnreadable) })}
         />
       )}
-      {plugins && <SetupPanels setup={setup} plugins={plugins} messages={messages} testKey={testKey} onImportCompanies={importCompaniesForSetup} language={language} />}
+      {plugins && <SetupPanels setup={setup} plugins={plugins} messages={messages} testKey={testKey} onImportCompanies={importCompaniesForSetup} language={language} reach={reach} />}
       {(unreadable ?? saveProblem) !== undefined && (
         <p class="problem" role="alert">
           {unreadable === undefined ? messages.marks.saveFailed(saveProblem ?? "") : messages.marks.loadFailed(unreadable)}

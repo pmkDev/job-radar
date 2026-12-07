@@ -1,0 +1,117 @@
+import { findCompany, type CacheStore, type RegionDefinition, type SourcePlugin } from "@job-radar/core";
+import type { CompanyEntry } from "@job-radar/sources";
+import { useEffect, useMemo, useState } from "preact/hooks";
+import type { ClaudeRuntime } from "../artifact-api.js";
+import { languageFor, loadLanguageChoice, messagesFor, saveLanguageChoice, type LanguageChoice } from "../i18n/language.js";
+import { keyTester } from "../key-tester.js";
+import { loadRadar, radarView, reaches } from "../radar.js";
+import { radarOptionsOf, type RunSettings } from "../radar-settings.js";
+import { localStorageMarkStore } from "../marks-store.js";
+import { detectRuntime, type LiveQueries, type Runtime } from "../runtime.js";
+import { snapshotView, type Snapshot } from "../snapshot.js";
+import { sourceCredits } from "../source-credits.js";
+import type { KeyValueStore } from "../view-settings.js";
+import { App } from "./App.js";
+import { SnapshotBar } from "./SnapshotBar.js";
+
+const NO_RESULT = { sources: [], jobs: [] };
+
+interface RuntimeAppProps {
+  /** `window.claude`; undefined outside an artifact. */
+  claude: ClaudeRuntime | undefined;
+  /** The browser's storage: settings, keys, the company list, and marks where the artifact's database is not available. */
+  storage: KeyValueStore | undefined;
+  plugins: readonly SourcePlugin[];
+  starterCompanies: readonly CompanyEntry[];
+  /** Where normalized results are kept between visits. */
+  cacheStore: CacheStore;
+  /** The languages the browser prefers, most preferred first. */
+  languages: readonly string[];
+  saveFile?: (name: string, text: string) => void;
+  /** The `fetch` of the local transport; defaults to the global one. */
+  fetch?: typeof fetch;
+  /** The clock for filters, marks and the snapshot's age; defaults to `Date.now`. */
+  now?: () => number;
+}
+
+/** The radar's loader, company search and key test for live queries through `live`. */
+function liveServices({ transport, reach }: LiveQueries, plugins: readonly SourcePlugin[], cacheStore: CacheStore) {
+  const load = (region: RegionDefinition | undefined, companies: readonly CompanyEntry[], run?: RunSettings) =>
+    loadRadar({
+      plugins,
+      companies,
+      transport,
+      reach,
+      cache: { store: cacheStore, ...(run ? { freshnessMs: run.freshnessMs } : {}) },
+      ...(region ? { region } : {}),
+      ...(run ? radarOptionsOf(plugins, run) : {}),
+    });
+  // A company search asks every board system the transport can call.
+  const find = (query: string) => findCompany(query, { plugins: plugins.filter((plugin) => reaches(plugin, reach)), transport });
+  return { load, find, testKey: keyTester(transport, reach) };
+}
+
+/**
+ * The app where it runs (see `detectRuntime`): live queries where the transport allows them, else the snapshot view.
+ * In the language the user chose in the settings, or else the one the browser prefers.
+ */
+export function RuntimeApp({ claude, storage, plugins, starterCompanies, cacheStore, languages, saveFile, fetch, now = Date.now }: RuntimeAppProps) {
+  const [choice, setChoice] = useState<LanguageChoice>(() => loadLanguageChoice(storage));
+  const messages = messagesFor(languageFor(choice, languages));
+  // Set during the render, not in an effect, so that the first paint already has the right `lang`; setting it twice is harmless.
+  document.documentElement.lang = messages.locale;
+  const languageSwitch = {
+    choice,
+    onChange: (next: LanguageChoice) => {
+      setChoice(next);
+      saveLanguageChoice(storage, next);
+    },
+  };
+
+  const [runtime, setRuntime] = useState<Runtime | undefined>();
+  const [detections, setDetections] = useState(0);
+  useEffect(() => {
+    let current = true;
+    detectRuntime({ claude, storage, ...(fetch ? { fetch } : {}) }).then(
+      (detected) => current && setRuntime(detected),
+      // Should detection fail all the same, the app still shows snapshots and keeps marks in the browser.
+      () => current && setRuntime({ kind: "artifact-browser", markStore: localStorageMarkStore(storage) }),
+    );
+    return () => {
+      current = false;
+    };
+  }, [detections]);
+  const live = useMemo(() => (runtime?.live ? liveServices(runtime.live, plugins, cacheStore) : undefined), [runtime]);
+  const [snapshot, setSnapshot] = useState<Snapshot | undefined>();
+  const showSnapshot = useMemo(
+    () => async () => (snapshot ? snapshotView(plugins, snapshot) : radarView(plugins, NO_RESULT, undefined, "any")),
+    [snapshot],
+  );
+  const systems = useMemo(() => new Map(plugins.map(({ id, label }) => [id, label])), [plugins]);
+  const credits = useMemo(() => sourceCredits(plugins), [plugins]);
+
+  if (!runtime) return <p class="summary">{messages.runtime.starting}</p>;
+  const shared = { messages, storage, markStore: runtime.markStore, starterCompanies, systems, credits, now, ...(saveFile ? { saveFile } : {}) };
+  if (live && runtime.live) {
+    return <App {...shared} load={live.load} language={languageSwitch} find={live.find} plugins={plugins} testKey={live.testKey} reach={runtime.live.reach} />;
+  }
+  // Without live queries there is nothing to set up: no keys, no sources to switch.
+  return (
+    <App
+      {...shared}
+      load={showSnapshot}
+      reach="any"
+      banner={
+        <SnapshotBar
+          messages={messages}
+          snapshot={snapshot}
+          onOpen={setSnapshot}
+          requestLiveAccess={runtime.requestLiveAccess}
+          onLiveAccess={() => setDetections((count) => count + 1)}
+          liveDenied={runtime.liveAccess === "denied"}
+          now={now}
+        />
+      }
+    />
+  );
+}

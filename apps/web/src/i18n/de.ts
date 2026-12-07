@@ -118,6 +118,17 @@ export const de: Messages = {
     importFailed: (message: string) => `Die Datei konnte nicht importiert werden: ${message}`,
   },
   setup: deSetup,
+  runtime: {
+    starting: "Wird gestartet …",
+    snapshotTitle: "Momentaufnahme",
+    snapshotHint: "Live-Abfragen brauchen dieses Artefakt als App in der Claude-Desktop-App. Hier kannst du eine Momentaufnahme öffnen, die `job-radar snapshot` geschrieben hat (.job-radar/snapshot.json); sie bleibt in diesem Browser-Tab.",
+    snapshotOpen: "Momentaufnahme öffnen",
+    snapshotTaken: (ms: number) => `Momentaufnahme erstellt: ${formats.ago(ms)}.`,
+    snapshotUnreadable: (message: string) => `Die Datei kann nicht angezeigt werden: ${message}`,
+    allowLive: "Live-Abfragen erlauben",
+    allowLiveHint: "Die Desktop-App fragt einmal nach vollem Zugriff, damit diese App curl für die Live-Abfragen ausführen kann.",
+    liveDenied: "Live-Abfragen bleiben aus: Voller Zugriff wurde nicht erlaubt. Du kannst ihn in den Berechtigungen der App erlauben.",
+  },
   sourcesLabel: "Quellen",
   footer: {
     title: "Quellen und Nutzungsbedingungen",

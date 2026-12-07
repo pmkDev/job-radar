@@ -1,5 +1,5 @@
 import { isChoiceOnlySource, parseSourceSettings, ROLE_PRESETS, searchTermsOf, type SourcePlugin, type SourceSettings } from "@job-radar/core";
-import { runsInBrowser, type LoadRadarOptions } from "./radar.js";
+import { reaches, type LoadRadarOptions, type Reach } from "./radar.js";
 import type { KeyValueStore } from "./view-settings.js";
 
 /** What the user set up besides the filters and the company list. Holds no API key; keys have their own store. */
@@ -88,12 +88,18 @@ export interface RunSettings {
   roles: readonly string[];
 }
 
-/** The run settings for the user's settings, keys and chosen roles. */
-export function runSettingsOf(plugins: readonly SourcePlugin[], settings: RadarSettings, keys: Readonly<Record<string, string>>, roles: readonly string[]): RunSettings {
+/** The run settings for the user's settings, keys and chosen roles, for a transport of the given reach. */
+export function runSettingsOf(
+  plugins: readonly SourcePlugin[],
+  settings: RadarSettings,
+  keys: Readonly<Record<string, string>>,
+  roles: readonly string[],
+  reach: Reach = "browser",
+): RunSettings {
   const enabled = plugins.filter((plugin) => isEnabled(settings, plugin));
-  // Roles only matter to a source that searches by them and that a browser can call; leaving them out of the
+  // Roles only matter to a source that searches by them and that the transport can call; leaving them out of the
   // run settings otherwise keeps a change of the role filter from reloading the radar.
-  const searchesByRole = enabled.some((plugin) => isChoiceOnlySource(plugin.id) && runsInBrowser(plugin));
+  const searchesByRole = enabled.some((plugin) => isChoiceOnlySource(plugin.id) && reaches(plugin, reach));
   return {
     enabled: enabled.map(({ id }) => id),
     sourceSettings: settings.sourceSettings,
