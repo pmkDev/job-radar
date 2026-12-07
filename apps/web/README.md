@@ -1,0 +1,101 @@
+# @job-radar/web
+
+The job-radar web app: Preact, built by Vite. Step-by-step instructions (online, local, with the proxy, as a claude.ai artifact) are in the [Quick start of the main README](../../README.md#quick-start); this page is the reference.
+
+`npm run dev` (from the repository root) starts it at `http://localhost:5173/`. `npm run build` writes it as static files (HTML, JavaScript, CSS) to `apps/web/dist`; asset paths are relative, so the build works from any folder, for example a GitHub Pages subpath.
+
+## What it shows
+
+Your browser queries the sources directly. The app:
+
+- runs the official sources that allow requests from browsers (CORS) for your company list, which is the [neutral starter list](../../docs/starter-companies.md) until you change it;
+- asks the sources for the selected region ("DACH or remote" at the start; a change loads again, from the cache within its freshness window);
+- shows a table with company, title, locations, work model, salary, posting date, source and a link to the original posting (unchanged), plus a status per source: how many jobs it returned, where its pages came from (`loaded`, `unchanged`, `from cache`, `old state`), why it was skipped and what failed.
+
+A source without CORS is listed as "not available in the browser", unless the build names a [proxy](#proxy-for-sources-without-cors) that forwards it. Unofficial sources are off.
+
+Results are kept in the browser's IndexedDB with the same freshness windows as the CLI, so a reload within the window sends no request; after it, the browser revalidates through its own HTTP cache instead of sending `If-*` headers, which would trigger CORS preflights.
+
+## Filters and sorting
+
+- The table narrows by region (the generic regions, or anywhere), work model, role presets, free text in the title, department or team (all words must appear), department, employment type, posting age (7, 30 or 90 days; jobs without a date stay, show "no date" and are explained by a hint next to the filter), only jobs that state a salary, and source.
+- Every column except the link sorts (newest first at the start; jobs without a value come last in both directions). The salary column sorts by the first number in the text, such as `70,000`, `60k`, `€60.000` or `55-65k`; a monthly or hourly figure is not converted.
+- The filters, the sort order and the chosen list are kept in the browser's `localStorage`.
+
+## Marks
+
+- Every job can be marked as interesting, applied (dated with the day you marked it, editable) or hidden, and unmarked again with a second click.
+- The buttons above the table switch between the lists open (not applied, not hidden, interesting ones included), interesting, applied, hidden and all; a list combines with the filters.
+- A marked job keeps a copy of what the source advertised, so it stays in its list as "no longer advertised" once its source stops listing it. That is only said when the source answered completely, left nothing out (page limit, age, role filter, duplicates) and the job lies in the region the jobs were loaded for; otherwise the job just stays in its list.
+- Marks are stored as versioned JSON in the browser's `localStorage` only (in the claude.ai artifact, in its own database; see [below](#as-a-private-claudeai-artifact)), and a save merges with what another tab saved meanwhile. Marks the app cannot read (damaged, or from a newer version) are left untouched and not editable.
+
+## Companies
+
+The "Companies" button opens your company list, grouped by board system.
+
+- Remove a company, or find one by name, slug or board URL across all board systems that a browser can call (the search of `findCompany`, the same as `job-radar find`) and add a hit with one click.
+- Export the list as `companies.json` (the schema of the CLI's file: `system`, `slug` and an optional `name`; only these fields are ever written, so an export never holds an API key) and import such a file (its companies are added, companies already on the list keep their entry, an invalid file changes nothing).
+- The list is kept in the browser's `localStorage`; a stored list the app cannot read is left untouched and not editable.
+
+## Sources in the table
+
+The source column links the name of an aggregator (a source of kind `aggregator`) to its site. A footer under the table names and links every source (the attribution text and link the plugin declares, else the source's name linked to its site), links its terms and says "terms not yet checked" or "terms not checked in detail" for the sources listed under [Sources and terms](../../README.md#sources-and-terms).
+
+## Setup assistant and settings
+
+- On the first start a setup assistant guides you: choose sources (official ones are on, unofficial ones are off and explained), one card per API key a source declares (explanation, "how to get it" link, hidden input, a test request, skip), an optional company list import and a summary. It is the state machine of the CLI's `job-radar setup` (`@job-radar/core`), so both ask the same questions.
+- The "Settings" button reopens it and changes the sources, the freshness window per source (hours), the maximum age and the page limit per source, and the keys.
+- The Bundesagentur searches only with the terms of the roles chosen in the filters, else with "Software", as in the CLI snapshot.
+
+### Keys
+
+- API keys are stored only in one entry of the browser's `localStorage`, by the name of their environment variable, and are sent to their source in a request header only (Adzuna's go into the request URL, see its entry in the [source list](../../README.md#sources)). They are never part of an export, the IndexedDB cache, a source status or a message (tests check this).
+- A source without CORS (Bundesagentur, Himalayas) cannot be called from a browser, so its key is saved untested; the Bundesagentur's is tested through the proxy when one is configured. In the artifact installed as a desktop app (below) it is tested through curl.
+
+### Settings file
+
+"Export settings" and "Import settings" in the settings follow the CLI's `presets.json` for what the web app has an equivalent for:
+
+- Exported and imported: the `sources` key (page limit and maximum age per source).
+- Not exported: which sources are on, and the freshness windows. `regions`, `roles` and `searchTerms` of an imported file are ignored.
+
+### Language
+
+The UI is English, or German when your browser prefers it. "Settings" has a language switch ("Same as the browser", English, Deutsch) that is kept in the browser's `localStorage`. Dates, counts and plurals follow the language through `Intl`, text sorts by its rules, and the generic regions and role presets are translated; a region or role you defined yourself keeps its label, and a salary stays as the source words it. French and Spanish are not translated yet. How to add a language: [Adding a language](../../README.md#adding-a-language).
+
+## Proxy for sources without CORS
+
+[`apps/proxy`](../proxy) is a minimal Cloudflare Worker that lets the browser call the Bundesagentur's Jobsuche API, which sends no CORS headers.
+
+- It forwards GET requests to an allowlist only (the Bundesagentur's search and job detail paths and its `X-API-Key` header), answers only the Pages app (`https://pmkdev.github.io`) and local development servers, applies a rate limit per client address, and stores nothing: no cache, no logs, no job data, keys or search terms.
+- When the web build sets `VITE_JOB_RADAR_PROXY_URL` to the proxy's URL (https, or http on a local address), the app outside claude.ai sends the Bundesagentur's requests through it, runs the source in the browser and tests its key there. Unset, the proxy is off. `npm run dev` reads the variable only when the dev server starts.
+- The proxy is deployed by hand with wrangler; its [README](../proxy/README.md) has the steps. It has not been deployed yet.
+- The Pages workflow does not set the variable yet, so the Pages app keeps the Bundesagentur unavailable.
+
+## As a private claude.ai artifact
+
+The same build runs as a private [claude.ai](https://claude.ai) artifact. At start the app checks where it runs (through `window.claude`, the artifact runtime) and picks its transport and storage:
+
+- **Outside claude.ai** (`npm run dev`, a static build, GitHub Pages): as described above, with the Bundesagentur through the proxy when the build names one.
+- **Installed as an app** from the Claude desktop app ("Install as app" in the artifact's menu): live queries run through `curl`, which the app starts as a process (the artifact's `desktop` capability with its `full-access` permission; the app asks for it once, after a click on "Allow live queries"). Every source works there, Bundesagentur and Himalayas included, and the setup tests their keys. Without full access the app shows the snapshot view below and says that live queries are off.
+  - A request asks for a compressed transfer, follows redirects to https only, revalidates with `If-None-Match`/`If-Modified-Since` (the source may answer 304) and reports the bytes curl received; the timeout and size limit of the other transports apply, and at most 6 requests run at once.
+  - The URL, the headers (API keys included) and the body go to curl on its standard input as a config file, never on its command line.
+  - Response headers need curl 7.83 or newer; with an older curl the app loads pages in full instead of revalidating them.
+- **Anywhere else** (a browser tab, the artifact panel of the Claude apps, a phone): no live queries. "Open a snapshot file" shows a `.job-radar/snapshot.json` that `npm run snapshot` wrote: its jobs, the state of each source and how old it is. The file is read in the browser tab only and not kept; this view has no setup, settings or keys.
+
+### Where the artifact stores things
+
+- Marks go to the artifact's own database (its `db` capability), one document per mark in the viewer's private part (`data/users/<viewer id>/job-radar/marks`). According to the platform documentation, nobody else with access to the artifact, its owner included, can read it (not yet verified in a live run).
+- Where the database or the viewer's id is not available (for example a signed-out view), marks stay in the browser's `localStorage`.
+- API keys, settings, the company list and the filters stay in the browser's `localStorage` in the artifact too: nothing but marks is written to the artifact's database (a test checks that a tested key never reaches it).
+
+### Publishing
+
+Publishing is done by a Claude session that has the Artifact tool, on request, never by CI; the repository and its CI publish no job data.
+
+1. Build the web app: `npm ci`, then `npm run build --workspace @job-radar/web` (writes `apps/web/dist`).
+2. Ask the Claude session to publish `apps/web/dist/index.html` as a private artifact, with every file under `apps/web/dist/assets/` as a supporting file at the same relative path (`assets/<file name>`), and with the capabilities `{"db": {}, "user": {}, "desktop": {}}`. The build's `index.html` already carries the desktop manifest (`{"permissions": ["full-access"]}`).
+3. To update it, build again and have the session republish to the same artifact URL; asset file names change with every build, so the files of the previous build can be removed. According to the platform documentation, marks in the artifact's database survive a republish (not yet verified in a live run).
+4. Open the artifact in the Claude desktop app and choose "Install as app" for live queries.
+
+Never publish a snapshot or any other job data with the artifact; open snapshot files in the browser view instead.
