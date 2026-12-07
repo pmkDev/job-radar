@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_FILTERS, effectiveFilters, filterJobs, filterOptions, type JobFilters } from "../src/job-filters.js";
+import { activeFilters, clearFilter, DEFAULT_FILTERS, effectiveFilters, filterJobs, filterOptions, type JobFilters } from "../src/job-filters.js";
 import { allJobs, jobRow, jobs, NOW } from "./support/job-rows.js";
 
 const everything: JobFilters = { ...DEFAULT_FILTERS, region: "" };
@@ -152,5 +152,53 @@ describe("effectiveFilters", () => {
   it("keeps the values the jobs do offer", () => {
     const stored = { ...DEFAULT_FILTERS, department: "Design", employmentType: "Part-time", source: "otherboard", text: "x" };
     expect(effectiveFilters(stored, options)).toEqual(stored);
+  });
+});
+
+describe("activeFilters and clearFilter", () => {
+  it("lists no filter for filters that leave every job open", () => {
+    expect(activeFilters(everything)).toEqual([]);
+  });
+
+  it("lists the region of the default filters", () => {
+    expect(activeFilters(DEFAULT_FILTERS)).toEqual(["region"]);
+  });
+
+  it("lists every narrowing filter in the order of the controls, and ignores blank text and roles", () => {
+    const all: JobFilters = {
+      region: "dach-or-remote",
+      workModel: "remote",
+      roles: ["backend"],
+      text: "  go ",
+      department: "Design",
+      employmentType: "Full-time",
+      maxAgeDays: 30,
+      salaryGiven: true,
+      source: "otherboard",
+    };
+    expect(activeFilters(all)).toEqual(["text", "region", "workModel", "department", "employmentType", "maxAgeDays", "salaryGiven", "source"]);
+    expect(activeFilters({ ...everything, text: "   ", roles: ["backend"] })).toEqual([]);
+  });
+
+  it("clears only the named filter, back to its open value", () => {
+    const all: JobFilters = {
+      region: "dach-or-remote",
+      workModel: "remote",
+      roles: ["backend"],
+      text: "go",
+      department: "Design",
+      employmentType: "Full-time",
+      maxAgeDays: 30,
+      salaryGiven: true,
+      source: "otherboard",
+    };
+    expect(clearFilter(all, "region")).toEqual({ ...all, region: "" });
+    expect(clearFilter(all, "workModel")).toEqual({ ...all, workModel: "" });
+    expect(clearFilter(all, "text")).toEqual({ ...all, text: "" });
+    expect(clearFilter(all, "department")).toEqual({ ...all, department: "" });
+    expect(clearFilter(all, "employmentType")).toEqual({ ...all, employmentType: "" });
+    expect(clearFilter(all, "maxAgeDays")).toEqual({ ...all, maxAgeDays: 0 });
+    expect(clearFilter(all, "salaryGiven")).toEqual({ ...all, salaryGiven: false });
+    expect(clearFilter(all, "source")).toEqual({ ...all, source: "" });
   });
 });

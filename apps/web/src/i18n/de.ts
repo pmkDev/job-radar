@@ -70,6 +70,9 @@ export const de: Messages = {
     source: "Quelle",
     anySource: "Alle Quellen",
     reset: "Filter zurücksetzen",
+    active: "Aktive Filter",
+    /** The accessible name of the button that removes one active filter; `label` is the chip's text. */
+    clear: (label: string) => `Filter entfernen: ${label}`,
   },
   marks: {
     views: "Stellen",

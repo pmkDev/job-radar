@@ -110,3 +110,37 @@ export function effectiveFilters(filters: JobFilters, options: FilterOptions, re
     source: options.sources.some(({ id }) => id === filters.source) ? filters.source : "",
   };
 }
+
+/** A filter that narrows the list right now and that the user can remove on its own. */
+export type ActiveFilter = "region" | "workModel" | "text" | "department" | "employmentType" | "maxAgeDays" | "salaryGiven" | "source";
+
+/**
+ * The filters that narrow the list, in the order of the controls. Roles are not listed: each role button is
+ * pressed while it applies and removes itself when pressed again.
+ */
+export function activeFilters(filters: JobFilters): ActiveFilter[] {
+  const active: ActiveFilter[] = [];
+  if (filters.text.trim() !== "") active.push("text");
+  if (filters.region !== "") active.push("region");
+  if (filters.workModel !== "") active.push("workModel");
+  if (filters.department !== "") active.push("department");
+  if (filters.employmentType !== "") active.push("employmentType");
+  if (filters.maxAgeDays > 0) active.push("maxAgeDays");
+  if (filters.salaryGiven) active.push("salaryGiven");
+  if (filters.source !== "") active.push("source");
+  return active;
+}
+
+/** The filters without `filter`; every other filter stays as it is. */
+export function clearFilter(filters: JobFilters, filter: ActiveFilter): JobFilters {
+  switch (filter) {
+    case "workModel":
+      return { ...filters, workModel: "" };
+    case "maxAgeDays":
+      return { ...filters, maxAgeDays: 0 };
+    case "salaryGiven":
+      return { ...filters, salaryGiven: false };
+    default:
+      return { ...filters, [filter]: "" };
+  }
+}

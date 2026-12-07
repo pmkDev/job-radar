@@ -266,6 +266,9 @@ export function App({ load, messages, language, storage, markStore, starterCompa
             onChange={changeFilters}
             onReset={() => changeFilters(DEFAULT_VIEW.filters)}
           />
+          <p class="table-count">
+            {messages.jobCountOf(shown.length, listed.length)}
+          </p>
           {shown.length === 0 ? (
             <p class="empty">{listed.length === 0 ? messages.marks.emptyList : messages.noJobsMatch}</p>
           ) : (

@@ -1,7 +1,7 @@
 import { useId } from "preact/hooks";
 import { REGIONS, ROLE_PRESETS, WORK_MODELS } from "@job-radar/core";
 import type { Messages } from "../i18n/en.js";
-import { AGE_WINDOWS, type FilterOptions, type JobFilters } from "../job-filters.js";
+import { activeFilters, AGE_WINDOWS, clearFilter, type ActiveFilter, type FilterOptions, type JobFilters } from "../job-filters.js";
 
 interface FilterBarProps {
   filters: JobFilters;
@@ -18,6 +18,29 @@ export function FilterBar({ filters, options, messages, onChange, onReset }: Fil
   const change = (patch: Partial<JobFilters>) => onChange({ ...filters, ...patch });
   const toggleRole = (id: string) =>
     change({ roles: filters.roles.includes(id) ? filters.roles.filter((role) => role !== id) : [...filters.roles, id] });
+  const describe = (filter: ActiveFilter): string => {
+    switch (filter) {
+      case "region": {
+        const region = REGIONS.find(({ id }) => id === filters.region);
+        return `${text.region}: ${region ? messages.regionLabel(region) : filters.region}`;
+      }
+      case "workModel":
+        return `${text.workModel}: ${filters.workModel === "" ? "" : messages.workModels[filters.workModel]}`;
+      case "text":
+        return `${text.text}: ${filters.text.trim()}`;
+      case "department":
+        return `${text.department}: ${filters.department}`;
+      case "employmentType":
+        return `${text.employmentType}: ${filters.employmentType}`;
+      case "maxAgeDays":
+        return `${text.age}: ${text.lastDays(filters.maxAgeDays)}`;
+      case "salaryGiven":
+        return text.salaryGiven;
+      case "source":
+        return `${text.source}: ${options.sources.find(({ id }) => id === filters.source)?.label ?? filters.source}`;
+    }
+  };
+  const active = activeFilters(filters);
   return (
     <section class="filters" aria-label={text.label}>
       <div class="chips" role="group" aria-label={text.roles}>
@@ -123,6 +146,18 @@ export function FilterBar({ filters, options, messages, onChange, onReset }: Fil
           {text.reset}
         </button>
       </div>
+      {active.length > 0 && (
+        <ul class="active-filters" aria-label={text.active}>
+          {active.map((filter) => (
+            <li key={filter}>
+              <button type="button" class="chip removable" aria-label={text.clear(describe(filter))} onClick={() => onChange(clearFilter(filters, filter))}>
+                {describe(filter)}
+                <span aria-hidden="true"> ×</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
