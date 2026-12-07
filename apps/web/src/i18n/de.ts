@@ -151,6 +151,7 @@ export const de: Messages = {
     mark: "Markierung",
   },
   openPosting: "Stelle öffnen",
+  tableLabel: "Stellentabelle (auf schmalen Bildschirmen seitlich scrollbar)",
   openSource: (label: string) => `${label} besuchen`,
   noDate: "kein Datum",
   day: formats.day,
