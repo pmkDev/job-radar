@@ -123,7 +123,7 @@ afterEach(() => {
 });
 
 function titles(root: HTMLElement): string[] {
-  return [...root.querySelectorAll("tbody tr")].map((row) => row.querySelector(".title")?.textContent ?? "");
+  return [...root.querySelectorAll("tbody tr")].map((row) => row.querySelector(".title .name")?.textContent ?? "");
 }
 
 function control<T extends Element>(root: HTMLElement, label: string, selector: string): T {
@@ -417,7 +417,7 @@ describe("App marks and views", () => {
   }
 
   function rowOf(root: HTMLElement, title: string): HTMLElement {
-    const found = [...root.querySelectorAll<HTMLElement>("tbody tr")].find((row) => row.querySelector(".title")?.textContent === title);
+    const found = [...root.querySelectorAll<HTMLElement>("tbody tr")].find((row) => row.querySelector(".title .name")?.textContent === title);
     if (!found) throw new Error(`No row ${title}`);
     return found;
   }

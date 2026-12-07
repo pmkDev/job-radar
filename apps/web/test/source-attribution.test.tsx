@@ -55,6 +55,10 @@ describe("source links in the job table", () => {
     const boardRow = rows.find((row) => row.textContent?.includes("Data Analyst"));
     const sourceCell = (row: Element | undefined) => row?.querySelectorAll("td")[6];
     expect(sourceCell(aggregatorRow)?.querySelector("a")?.getAttribute("href")).toBe("https://fakeagg.invalid");
+    const via = aggregatorRow?.querySelector(".via");
+    expect(via?.textContent).toBe("via Fake Aggregator");
+    expect(via?.querySelector("a")?.getAttribute("href")).toBe("https://fakeagg.invalid");
+    expect(boardRow?.querySelector(".via")).toBeNull();
     expect(sourceCell(aggregatorRow)?.textContent).toBe("Fake Aggregator");
     expect(sourceCell(boardRow)?.querySelector("a")).toBeNull();
     expect(sourceCell(boardRow)?.textContent).toBe("Fake Board");

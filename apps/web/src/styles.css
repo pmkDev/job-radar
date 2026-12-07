@@ -165,6 +165,14 @@ button:disabled {
   font-weight: 600;
 }
 
+.jobs .via {
+  display: block;
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--muted);
+  overflow-wrap: break-word;
+}
+
 .jobs .date {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -231,7 +239,7 @@ button.chip[aria-pressed="true"] {
 button.chip.removable {
   max-inline-size: 100%;
   text-align: start;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .table-count {
