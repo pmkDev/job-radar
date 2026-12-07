@@ -30,6 +30,8 @@ interface RuntimeAppProps {
   saveFile?: (name: string, text: string) => void;
   /** The `fetch` of the local transport; defaults to the global one. */
   fetch?: typeof fetch;
+  /** The job-radar proxy's base URL, for the sources without CORS it forwards; unset: off. */
+  proxyUrl?: string | undefined;
   /** The clock for filters, marks and the snapshot's age; defaults to `Date.now`. */
   now?: () => number;
 }
@@ -55,7 +57,7 @@ function liveServices({ transport, reach }: LiveQueries, plugins: readonly Sourc
  * The app where it runs (see `detectRuntime`): live queries where the transport allows them, else the snapshot view.
  * In the language the user chose in the settings, or else the one the browser prefers.
  */
-export function RuntimeApp({ claude, storage, plugins, starterCompanies, cacheStore, languages, saveFile, fetch, now = Date.now }: RuntimeAppProps) {
+export function RuntimeApp({ claude, storage, plugins, starterCompanies, cacheStore, languages, saveFile, fetch, proxyUrl, now = Date.now }: RuntimeAppProps) {
   const [choice, setChoice] = useState<LanguageChoice>(() => loadLanguageChoice(storage));
   const messages = messagesFor(languageFor(choice, languages));
   // Set during the render, not in an effect, so that the first paint already has the right `lang`; setting it twice is harmless.
@@ -72,7 +74,7 @@ export function RuntimeApp({ claude, storage, plugins, starterCompanies, cacheSt
   const [detections, setDetections] = useState(0);
   useEffect(() => {
     let current = true;
-    detectRuntime({ claude, storage, ...(fetch ? { fetch } : {}) }).then(
+    detectRuntime({ claude, storage, proxyUrl, ...(fetch ? { fetch } : {}) }).then(
       (detected) => current && setRuntime(detected),
       // Should detection fail all the same, the app still shows snapshots and keeps marks in the browser.
       () => current && setRuntime({ kind: "artifact-browser", markStore: localStorageMarkStore(storage) }),

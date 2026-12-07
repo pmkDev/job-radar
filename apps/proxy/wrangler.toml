@@ -1,0 +1,17 @@
+# Cloudflare Worker of the job-radar proxy. Deployed by hand with wrangler (see README.md); no workflow deploys it.
+name = "job-radar-proxy"
+main = "src/worker.ts"
+# 2024-11-11 or later: the upstream fetch may ask for `cache: "no-store"`.
+compatibility_date = "2026-11-01"
+workers_dev = true
+preview_urls = false
+
+# No Workers Logs: the proxy keeps no record of requests, search terms or keys.
+[observability]
+enabled = false
+
+# Requests per client address and minute; the proxy refuses to forward without this binding.
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "1461"
+simple = { limit = 60, period = 60 }

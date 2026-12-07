@@ -3,6 +3,7 @@ import type { ArtifactCapabilities, ClaudeRuntime, DesktopPermissionState } from
 import { artifactMarkStore } from "./artifact-mark-store.js";
 import { curlTransport } from "./curl-transport.js";
 import { localStorageMarkStore, type MarkStore } from "./marks-store.js";
+import { proxiedTransport, proxyUrlOf } from "./proxy.js";
 import type { Reach } from "./radar.js";
 import type { KeyValueStore } from "./view-settings.js";
 
@@ -41,6 +42,11 @@ export interface RuntimeEnvironment {
   storage: KeyValueStore | undefined;
   /** The `fetch` of the local transport; defaults to the global one. */
   fetch?: typeof fetch;
+  /**
+   * The job-radar proxy's base URL from the build configuration. Outside an artifact, the sources it forwards (the
+   * Bundesagentur) then run in the browser too. Unset or not a usable URL: off.
+   */
+  proxyUrl?: string | undefined;
 }
 
 /** `window.claude` if the page runs inside an artifact (an object with a `use` function), else undefined. */
@@ -61,7 +67,7 @@ function databaseMarkStore(db: NonNullable<ArtifactCapabilities["db"]>, viewerId
 
 /**
  * Picks transport and mark storage for where the app runs. Outside an artifact: `fetch` with the browser's HTTP cache
- * and marks in the browser's storage. Inside: marks in the artifact's database when it and the viewer's id are
+ * (through the proxy for the sources it forwards, when one is configured) and marks in the browser's storage. Inside: marks in the artifact's database when it and the viewer's id are
  * available, live queries through curl in the installed desktop app once full access is allowed, and a snapshot
  * view everywhere else. Nothing but marks goes to the artifact's database.
  */
@@ -71,7 +77,9 @@ export async function detectRuntime(environment: RuntimeEnvironment): Promise<Ru
     // The browser revalidates through its own HTTP cache (`cache: "no-cache"`), never with `If-*` headers, which
     // would trigger CORS preflights.
     const transport = fetchTransport({ revalidation: "browser-cache", ...(environment.fetch ? { fetch: environment.fetch } : {}) });
-    return { kind: "local", live: { transport, reach: "browser" }, markStore: localStorageMarkStore(storage) };
+    const proxy = proxyUrlOf(environment.proxyUrl);
+    const live: LiveQueries = proxy ? { transport: proxiedTransport(transport, proxy), reach: "proxy" } : { transport, reach: "browser" };
+    return { kind: "local", live, markStore: localStorageMarkStore(storage) };
   }
   // A capability this view cannot run resolves null; a failure of any kind counts the same.
   const use = async <K extends keyof ArtifactCapabilities>(name: K): Promise<ArtifactCapabilities[K] | null> => {

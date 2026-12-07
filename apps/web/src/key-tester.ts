@@ -5,8 +5,9 @@ import { reaches, type Reach } from "./radar.js";
 export type KeyTester = (plugin: SourcePlugin, credentialId: string, value: string, others: Readonly<Record<string, string>>) => Promise<CredentialTestResult>;
 
 /**
- * The key test of the web app, through the app's transport. A source the transport cannot call (no CORS, in a browser)
- * is not asked: its key is saved and reported as unverified. Through the desktop app (`any`) every key is tested.
+ * The key test of the web app, through the app's transport. A source the transport cannot call (no CORS and no proxy
+ * for it, in a browser) is not asked: its key is saved and reported as unverified. Through the desktop app (`any`)
+ * every key is tested, through the proxy (`proxy`) the keys of the sources it forwards as well.
  */
 export function keyTester(transport: Transport, reach: Reach = "browser"): KeyTester {
   return async (plugin, credentialId, value, others) =>

@@ -45,6 +45,8 @@ if (root) {
       cacheStore={indexedDbCacheStore()}
       languages={browserLanguages()}
       saveFile={saveFile}
+      // Set at build time; unset, sources without CORS stay unavailable in the browser.
+      proxyUrl={import.meta.env.VITE_JOB_RADAR_PROXY_URL}
     />,
     root,
   );
