@@ -1,6 +1,8 @@
 node_modules/
 dist/
 coverage/
+# Local state of `wrangler dev` (apps/proxy): never committed.
+.wrangler/
 *.log
 .env
 .env.*

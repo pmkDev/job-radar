@@ -16,10 +16,11 @@ import {
   type WorkModel,
 } from "@job-radar/core";
 import type { CompanyEntry } from "@job-radar/sources";
+import { isProxied } from "./proxy.js";
 
 /**
  * A source's state in the radar: the runner's state, `off` for a source that is not enabled and
- * `unavailable` for a source a browser cannot call (no CORS).
+ * `unavailable` for a source the app's transport cannot call (no CORS, and no proxy for it).
  */
 export type SourceLineState = SourceState | "off" | "unavailable";
 
@@ -115,14 +116,15 @@ export function runsInBrowser(plugin: SourcePlugin): boolean {
 }
 
 /**
- * Which sources the app's transport can call: `browser` only those that allow CORS (`fetch` in a browser), `any`
- * every source (curl through the desktop app, or a snapshot the CLI took).
+ * Which sources the app's transport can call: `browser` only those that allow CORS (`fetch` in a browser), `proxy`
+ * those plus the sources the job-radar proxy forwards (`fetch` in a browser with a proxy configured), `any` every
+ * source (curl through the desktop app, or a snapshot the CLI took).
  */
-export type Reach = "browser" | "any";
+export type Reach = "browser" | "proxy" | "any";
 
 /** Whether a transport of the given reach can call the source. */
 export function reaches(plugin: SourcePlugin, reach: Reach): boolean {
-  return reach === "any" || runsInBrowser(plugin);
+  return reach === "any" || runsInBrowser(plugin) || (reach === "proxy" && isProxied(plugin));
 }
 
 interface SourceEntry {

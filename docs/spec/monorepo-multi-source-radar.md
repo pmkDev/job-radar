@@ -148,7 +148,7 @@ The repository becomes a monorepo that turns the prototype into a typed, tested,
 - Preact with TSX, built by Vite. The TypeScript 7 compiler typechecks it; no second compiler version.
 - Filtering, sorting, marks, the setup flow and settings are plain, tested modules without DOM access. Components only render.
 - Storage and transport are injected: browser storage locally and on Pages, the artifact's own database for marks in the artifact, curl through the desktop app as the artifact's transport. API keys always stay in browser-local storage, also inside the artifact.
-- Delivery: a static build for local use, the private artifact (published by a Claude session, not by CI) and GitHub Pages. Pages runs live only: each visitor's browser queries the CORS-enabled sources directly; sources without CORS (Bundesagentur, Himalayas) report "not available in the browser". No snapshot is hosted.
+- Delivery: a static build for local use, the private artifact (published by a Claude session, not by CI) and GitHub Pages. Pages runs live only: each visitor's browser queries the CORS-enabled sources directly; sources without CORS report "not available in the browser", unless the web build names the CORS proxy of decision 12, which then forwards the sources on its allowlist (first the Bundesagentur). No snapshot is hosted.
 - Internationalization: English is the default and source of truth; the German dictionary ships with it. Each language is a typed dictionary that must have every key of the English one. Dates, numbers and plurals use `Intl`. Region and role labels are translated through the dictionaries. Layout uses CSS logical properties. French and Spanish are left as "good first issue" tickets.
 
 ### 6. Setup and credentials
@@ -175,7 +175,7 @@ The repository becomes a monorepo that turns the prototype into a typed, tested,
 
 ### 9. Matching boundary
 
-- No backend is part of this spec. A self-hosted server mode (static UI, proxy for sources without CORS, MCP over HTTP, scheduled runs) is planned as a later container image with its own spec.
+- No backend is part of this spec, apart from the CORS proxy of decision 12, which forwards requests and holds no data. A self-hosted server mode (static UI, proxy for sources without CORS, MCP over HTTP, scheduled runs) is planned as a later container image with its own spec.
 - The matching logic will live in a pure package behind an LLM client interface, so that the same logic can run behind MCP tools, in the browser with a user's own key, through the artifact's "ask Claude" capability or on a server. Where it runs first is decided in the matching spec.
 - The MCP server stays a first-class app. This spec only moves it into the monorepo; new tools (for example searching jobs) belong to the matching spec.
 
@@ -194,6 +194,20 @@ The repository becomes a monorepo that turns the prototype into a typed, tested,
 - First the gate changes (review policy, coding standards, CI jobs), then moving the existing code into workspaces without behaviour change, then a tracer bullet through the new plugin contract (Ashby, runner with cache, single-posting resolution and CLI `fetch` on top of it). After that, the other sources, de-duplication, snapshot, setup and status, the web app in slices, the Pages workflow and the documentation can proceed in parallel.
 - Issue #16 is closed as completed (its tickets are done). Issue #25 (Greenhouse on the old contract) is closed as superseded by this spec. The n8n example stays unchanged.
 
+### 12. Proxy for sources without CORS (amendment of 2026-12-07)
+
+A deliberate exception to "no backend", approved by the maintainer: the Bundesagentur's Jobsuche API sends no CORS headers, so the browser cannot call it.
+
+- `apps/proxy` is a minimal Cloudflare Worker. The web app sends a proxied source's request as `GET <proxy>/<host>/<path>?<query>`; the proxy forwards it to `https://<host>/<path>?<query>` and streams the answer back with its status and content type.
+- It may forward only GET requests to an allowlist of upstreams, each a host, its API paths (checked after URL normalization) and the request headers it may pass on (first: `rest.arbeitsagentur.de`, the search and job detail paths, `X-API-Key`). Every other host, path and method is refused before any upstream request; the CORS preflight is answered by the proxy and never forwarded. Redirects are not followed.
+- It answers browsers only from `https://pmkdev.github.io` and local development servers (`http://localhost` and `http://127.0.0.1` on any port), with CORS headers for that origin only; a request without an allowed `Origin` is refused.
+- It stores nothing: no cache (every answer is `Cache-Control: no-store`, the upstream request `cache: "no-store"`), no logs (it writes none and Workers Logs are off), no job data, keys, client ids, search terms or request contents. A key the browser sends passes through in its header only. It never repeats the request's URL, headers or key in an answer.
+- Abuse protection suited to a free tier: the origin check and Cloudflare's rate limiting binding (60 requests per client address and minute); without the binding the proxy refuses to forward. Its counters are Cloudflare's, kept per location for the period only.
+- It passes on no cookies, credentials or client addresses of the browser and sends a generic user agent.
+- The web app uses it outside the artifact when its build sets `VITE_JOB_RADAR_PROXY_URL` (https, or http on a local address); unset, the proxy is off and the sources without CORS stay unavailable in the browser. The app's list of proxied sources must match the proxy's allowlist. The plugin contract is unchanged.
+- A further source, for example one that needs a user's own key, is added as one allowlist entry (host, paths, key header). The key stays in the browser's storage and passes through in its header, as for the Bundesagentur.
+- The proxy is deployed by hand with wrangler from the maintainer's Cloudflare account; no workflow deploys it, and no Cloudflare token or other secret is in the repository.
+
 ## Testing Decisions
 
 - A good test exercises behaviour through a public interface and survives refactoring: resolve a URL and get a posting or an error, run sources and get jobs and statuses, apply a filter and get rows. No assertions on private helpers or on call counts of internals. Expected values come from fixtures and worked examples, never from re-running the code's own logic.
@@ -204,14 +218,15 @@ The repository becomes a monorepo that turns the prototype into a typed, tested,
   3. De-duplication and single-posting resolution (`resolvePosting`).
   4. CLI as a process and MCP over an in-memory transport (prior art: the existing CLI and MCP server tests).
   5. Web: the model modules (filters, sorting, marks, settings, setup flow) without DOM, plus a small render test of the main components.
-  6. Repository: architecture rules, privacy guard (prior art: the existing repository privacy test), starter-list schema, each plugin's terms and credential declarations.
+  6. Proxy: the request handler with a fake upstream and a fake rate limiter (allowlist, methods, origins, preflight, forwarded headers, redirects, rate limit, nothing cached or logged).
+  7. Repository: architecture rules, privacy guard (prior art: the existing repository privacy test), starter-list schema, each plugin's terms and credential declarations.
 - No browser end-to-end tests in CI for now.
 
 ## Out of Scope
 
 - Profile upload and matching postings against a profile (own spec).
 - New MCP tools such as searching jobs (matching spec).
-- A backend or server, MCP over HTTP, a container image, scheduled runs.
+- A backend or server beyond the CORS proxy of decision 12, MCP over HTTP, a container image, scheduled runs.
 - Publishing packages to npm and a release workflow.
 - Hosting snapshots or any job data publicly.
 - Translating posting content; UI languages beyond English and German.

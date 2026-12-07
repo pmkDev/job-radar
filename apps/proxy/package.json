@@ -1,0 +1,16 @@
+{
+  "name": "@job-radar/proxy",
+  "version": "0.0.0",
+  "private": true,
+  "description": "job-radar proxy: a Cloudflare Worker that forwards GET requests to an allowlist of job APIs without CORS, for the web app.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "vitest run --passWithNoTests",
+    "build": "tsc --build tsconfig.build.json"
+  },
+  "devDependencies": {
+    "@job-radar/sources": "0.0.0"
+  }
+}
