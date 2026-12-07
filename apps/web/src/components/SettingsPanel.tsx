@@ -123,6 +123,7 @@ export function SettingsPanel({ plugins, messages, settings, keysSet, notice, on
         </label>
       )}
       <h3>{text.sources}</h3>
+      <div class="table-scroll" role="region" aria-label={text.sources} tabIndex={0}>
       <table>
         <thead>
           <tr>
@@ -186,6 +187,7 @@ export function SettingsPanel({ plugins, messages, settings, keysSet, notice, on
           })}
         </tbody>
       </table>
+      </div>
 
       <h3>{text.keys}</h3>
       <p>{text.keysHint}</p>
@@ -200,6 +202,22 @@ export function SettingsPanel({ plugins, messages, settings, keysSet, notice, on
             setDrafts((current) => ({ ...current, [credential.envVar]: "" }));
             onSaveKey(credential.envVar, draft.trim());
           };
+          if (!reaches(plugin, reach)) {
+            // The transport never calls this source, so a key for it would never be used: no field, only where it works.
+            return (
+              <li key={credential.envVar}>
+                {text.keyInput(credential.label, plugin.label)} <span class="muted">{text.keyDesktopOnly}</span>
+                {set && (
+                  <>
+                    {" "}
+                    <button type="button" aria-label={`${text.keyRemove}: ${credential.label} (${plugin.label})`} onClick={() => onRemoveKey(credential.envVar)}>
+                      {text.keyRemove}
+                    </button>
+                  </>
+                )}
+              </li>
+            );
+          }
           return (
             <li key={credential.envVar}>
               <form onSubmit={save}>

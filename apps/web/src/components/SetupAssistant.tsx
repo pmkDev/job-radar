@@ -3,7 +3,7 @@ import { useEffect, useState } from "preact/hooks";
 import type { Messages } from "../i18n/en.js";
 import type { KeyTester } from "../key-tester.js";
 import { reaches, type Reach } from "../radar.js";
-import { assistantResult, stageOf, startAssistant, stepAssistant, type AssistantEvent, type AssistantState } from "../setup-assistant.js";
+import { assistantResult, stageOf, startAssistant, stepAssistant, withoutUnreachableKeys, type AssistantEvent, type AssistantState } from "../setup-assistant.js";
 import "./setup.css";
 
 interface SetupAssistantProps {
@@ -32,7 +32,7 @@ function messageOf(error: unknown): string {
 /** The guided setup: choose sources, one card per key (explanation, link, input, test, skip), optional company import, summary. */
 export function SetupAssistant({ plugins, messages, present, keys, chosen, testKey, onImportCompanies, onFinish, onCancel, reach }: SetupAssistantProps) {
   const text = messages.setup.assistant;
-  const [state, setState] = useState<AssistantState>(() => startAssistant(plugins, present, chosen));
+  const [state, setState] = useState<AssistantState>(() => startAssistant(withoutUnreachableKeys(plugins, reach), present, chosen));
   const [draft, setDraft] = useState("");
   const [problem, setProblem] = useState<string | undefined>();
   const send = (event: AssistantEvent) => {
@@ -92,8 +92,17 @@ export function SetupAssistant({ plugins, messages, present, keys, chosen, testK
   const result = assistantResult(state);
   return (
     <section class="setup" aria-label={text.title}>
+      <div class="setup-banner">
+        <span class="setup-badge">{text.badge}</span>
+        {stage !== "summary" && (
+          <button type="button" class="plain" onClick={onCancel}>
+            {text.cancel}
+          </button>
+        )}
+      </div>
       <h2>{text.title}</h2>
       <p>{text.intro}</p>
+      <p class="muted">{text.moveHint}</p>
       {problem !== undefined && (
         <p class="problem" role="alert">
           {problem}
@@ -206,13 +215,6 @@ export function SetupAssistant({ plugins, messages, present, keys, chosen, testK
         </div>
       )}
 
-      {stage !== "summary" && (
-        <p>
-          <button type="button" onClick={onCancel}>
-            {text.cancel}
-          </button>
-        </p>
-      )}
     </section>
   );
 }
