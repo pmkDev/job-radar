@@ -143,6 +143,8 @@ export const en = {
   tableLabel: "Jobs table (scrolls sideways on narrow screens)",
   /** The title of the link of an aggregator's name in the source column. */
   openSource: (label: string) => `Visit ${label}`,
+  /** Precedes the linked source name under the title of an aggregator's job. */
+  via: "via",
   /** Shown in the date column of a job without a posting date. */
   noDate: "no date",
   /** A posting day (`YYYY-MM-DD`) in the date column. */

@@ -50,7 +50,7 @@ afterEach(() => {
 });
 
 function titles(root: HTMLElement): string[] {
-  return [...root.querySelectorAll("tbody tr")].map((row) => row.querySelector(".title")?.textContent ?? "");
+  return [...root.querySelectorAll("tbody tr")].map((row) => row.querySelector(".title .name")?.textContent ?? "");
 }
 
 function button(root: HTMLElement, text: string): HTMLButtonElement | undefined {

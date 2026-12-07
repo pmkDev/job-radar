@@ -50,7 +50,17 @@ export function JobTable({ postings, sort, messages, onSort, marking }: JobTable
             return (
               <tr key={row.id} class={status === "gone" ? "gone" : undefined} data-mark={mark?.kind}>
                 <td>{row.company}</td>
-                <td class="title">{row.title}</td>
+                <td class="title">
+                  <span class="name">{row.title}</span>
+                  {row.sourceUrl !== undefined && (
+                    <span class="via">
+                      {messages.via}{" "}
+                      <a href={row.sourceUrl} target="_blank" rel="noopener noreferrer" title={messages.openSource(row.source)}>
+                        {row.source}
+                      </a>
+                    </span>
+                  )}
+                </td>
                 <td>{row.locations.join(", ")}</td>
                 <td>{messages.workModels[row.workModel]}</td>
                 <td>{row.compensation}</td>

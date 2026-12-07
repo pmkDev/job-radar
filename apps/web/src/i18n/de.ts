@@ -156,6 +156,7 @@ export const de: Messages = {
   openPosting: "Stelle öffnen",
   tableLabel: "Stellentabelle (auf schmalen Bildschirmen seitlich scrollbar)",
   openSource: (label: string) => `${label} besuchen`,
+  via: "über",
   noDate: "kein Datum",
   day: formats.day,
   workModels: {
