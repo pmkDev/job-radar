@@ -56,6 +56,11 @@
       "types": "./dist/jobicy/index.d.ts",
       "default": "./dist/jobicy/index.js"
     },
+    "./adzuna": {
+      "job-radar-source": "./src/adzuna/index.ts",
+      "types": "./dist/adzuna/index.d.ts",
+      "default": "./dist/adzuna/index.js"
+    },
     "./remotive": {
       "job-radar-source": "./src/remotive/index.ts",
       "types": "./dist/remotive/index.d.ts",

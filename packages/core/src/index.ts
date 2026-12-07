@@ -8,6 +8,7 @@ export {
   type CacheOptions,
   type CacheStore,
 } from "./cache.js";
+export { redactingStore, withoutSecrets } from "./secrets.js";
 export { testCredential, type CredentialTestResult } from "./credential-test.js";
 export { dedupeJobs } from "./dedupe.js";
 export { loadDescriptionWith, type DescriptionOptions } from "./descriptions.js";

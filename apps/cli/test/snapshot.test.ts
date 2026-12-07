@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFil
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { memoryCacheStore, type Transport, type TransportRequest } from "@job-radar/core";
+import { memoryCacheStore, type CacheStore, type Transport, type TransportRequest } from "@job-radar/core";
 import { starterCompanies } from "@job-radar/sources";
 import { runCli } from "../src/cli.js";
 
@@ -18,6 +18,7 @@ const board: { jobs: Record<string, unknown>[] } = JSON.parse(
 );
 const arbeitnowPage = readFileSync(new URL("./fixtures/arbeitnow-page.json", import.meta.url), "utf8");
 const jobicyFeed = readFileSync(new URL("./fixtures/jobicy-feed.json", import.meta.url), "utf8");
+const adzunaSearch = readFileSync(new URL("./fixtures/adzuna-search.json", import.meta.url), "utf8");
 const remotiveJobs = readFileSync(new URL("./fixtures/remotive-jobs.json", import.meta.url), "utf8");
 const baSearch = readFileSync(new URL("./fixtures/ba-search.json", import.meta.url), "utf8");
 /** Obviously not a real key. */
@@ -39,6 +40,7 @@ interface FakeBoards {
   requested: string[];
   /** The Bundesagentur requests: URL and the key header. */
   baRequests: { url: string; key: string | undefined }[];
+  adzunaRequests: string[];
   /** Slugs that answer 404, as a board that does not exist does. */
   missing: Set<string>;
 }
@@ -47,11 +49,16 @@ interface FakeBoards {
 function fakeBoards(): FakeBoards {
   const requested: string[] = [];
   const baRequests: FakeBoards["baRequests"] = [];
+  const adzunaRequests: string[] = [];
   const missing = new Set<string>();
   const transport: Transport = async (request: TransportRequest) => {
     if (new URL(request.url).host === "rest.arbeitsagentur.de") {
       baRequests.push({ url: request.url, key: request.headers?.["X-API-Key"] });
       return { status: 200, text: baSearch, headers: {}, bytes: BOARD_BYTES };
+    }
+    if (new URL(request.url).host === "api.adzuna.com") {
+      adzunaRequests.push(request.url);
+      return { status: 200, text: adzunaSearch, headers: {}, bytes: BOARD_BYTES };
     }
     if (new URL(request.url).host === "www.arbeitnow.com") {
       requested.push("arbeitnow");
@@ -87,7 +94,7 @@ function fakeBoards(): FakeBoards {
     if (request.validators?.etag === `"${slug}"`) return { status: 304, text: "", headers: {}, bytes: 100 };
     return { status: 200, text: boardOf(slug), headers: { etag: `"${slug}"` }, bytes: BOARD_BYTES };
   };
-  return { transport, requested, baRequests, missing };
+  return { transport, requested, baRequests, adzunaRequests, missing };
 }
 
 interface Workspace {
@@ -96,15 +103,20 @@ interface Workspace {
   run(args: string[], options?: { env?: Record<string, string>; at?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>;
   snapshot(): { fetchedAt: string; sources: Record<string, unknown>[]; jobs: { id: string }[]; credits: { id: string }[] };
   boards: FakeBoards;
+  /** Every key and value written to the cache so far, as text. */
+  cacheContents(): string;
 }
 
 function workspace(): Workspace {
   const directory = join(mkdtempSync(join(tmpdir(), "job-radar-cli-")), ".job-radar");
   const boards = fakeBoards();
-  const cache = memoryCacheStore();
+  const inner = memoryCacheStore();
+  const written: string[] = [];
+  const cache: CacheStore = { ...inner, set: async (key, value) => { written.push(key, value); await inner.set(key, value); } };
   return {
     directory,
     boards,
+    cacheContents: () => written.join("\n"),
     async run(args, { env = {}, at = START } = {}) {
       let stdout = "";
       let stderr = "";
@@ -396,7 +408,7 @@ describe("job-radar snapshot", () => {
     });
 
     it.each([
-      ["an unknown source", { JOB_RADAR_SOURCES: "ashby,nosuchsource" }, 'unknown source "nosuchsource"; known sources: ashby, arbeitnow, lever, greenhouse, smartrecruiters, personio, recruitee, ba, jobicy, himalayas, remotive, workable'],
+      ["an unknown source", { JOB_RADAR_SOURCES: "ashby,nosuchsource" }, 'unknown source "nosuchsource"; known sources: ashby, arbeitnow, lever, greenhouse, smartrecruiters, personio, recruitee, ba, jobicy, himalayas, remotive, adzuna, workable'],
       ["an unknown cache mode", { JOB_RADAR_CACHE_MODE: "sometimes" }, 'JOB_RADAR_CACHE_MODE must be one of stale, force, cached, off, not "sometimes"'],
     ])("rejects %s", async (_label, env, message) => {
       const w = workspace();
@@ -431,6 +443,35 @@ describe("job-radar snapshot", () => {
       expect(stdout + stderr).not.toContain(BA_KEY);
       expect(readFileSync(join(w.directory, "snapshot.json"), "utf8")).not.toContain(BA_KEY);
       expect(w.boards.baRequests.every(({ url }) => !url.includes(BA_KEY))).toBe(true);
+    });
+
+    describe("Adzuna, whose keys travel in the request URL", () => {
+      const APP_ID = "invented-app-id-0001";
+      const APP_KEY = "invented-app-key-0002";
+      const adzunaEnv = { JOB_RADAR_SOURCES: "adzuna", JOB_RADAR_ADZUNA_APP_ID: APP_ID, JOB_RADAR_ADZUNA_APP_KEY: APP_KEY, JOB_RADAR_ROLE_FILTER: "off", JOB_RADAR_SEARCH_TERMS: "Example Developer" };
+
+      it("sends both keys to Adzuna and never writes them into the snapshot, the output or the cache", async () => {
+        const w = workspace();
+        const { exitCode, stdout, stderr } = await w.run(["snapshot"], { env: adzunaEnv });
+
+        expect(exitCode).toBe(0);
+        expect(w.boards.adzunaRequests[0]).toContain(`app_id=${APP_ID}&app_key=${APP_KEY}`);
+        // The fixture says 120 results, so the plugin reads its default of 2 pages, each of which has the one unreadable entry.
+        expect(w.boards.adzunaRequests).toHaveLength(2);
+        expect(w.snapshot().sources[0]).toMatchObject({ source: "adzuna", state: "ok", jobs: 4, dropped: 2 });
+        for (const text of [stdout, stderr, readFileSync(join(w.directory, "snapshot.json"), "utf8"), w.cacheContents()]) {
+          expect(text).not.toContain(APP_ID);
+          expect(text).not.toContain(APP_KEY);
+        }
+      });
+
+      it("sends nothing and hints at `job-radar setup` while a key is missing", async () => {
+        const w = workspace();
+        const { stdout } = await w.run(["snapshot"], { env: { ...adzunaEnv, JOB_RADAR_ADZUNA_APP_KEY: "" } });
+
+        expect(w.boards.adzunaRequests).toEqual([]);
+        expect(stdout).toContain("Hint: no key for Adzuna; run `job-radar setup` to add it.");
+      });
     });
 
     it("skips the Bundesagentur with 'no key' and sends no request while the key is missing", async () => {

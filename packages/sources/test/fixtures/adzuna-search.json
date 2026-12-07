@@ -1,0 +1,63 @@
+{
+  "__CLASS__": "Adzuna::API::Response::JobSearchResults",
+  "count": 120,
+  "mean": 52000,
+  "results": [
+    {
+      "__CLASS__": "Adzuna::API::Response::Job",
+      "id": "4500001",
+      "title": "Sample <strong>Developer</strong> (m/w/d)",
+      "description": "We build <strong>examples</strong> &amp; more for sample customers in the invented city …",
+      "created": "2026-12-05T09:30:00Z",
+      "redirect_url": "https://www.adzuna.de/land/ad/4500001?se=invented-token&utm_medium=api&utm_source=invented-source&v=A1B2C3",
+      "company": { "__CLASS__": "Adzuna::API::Response::Company", "display_name": "Beispiel Werke GmbH" },
+      "location": { "__CLASS__": "Adzuna::API::Response::Location", "display_name": "Berlin", "area": ["Deutschland", "Berlin", "Berlin"] },
+      "category": { "__CLASS__": "Adzuna::API::Response::Category", "label": "IT Jobs", "tag": "it-jobs" },
+      "salary_min": 50000,
+      "salary_max": 70000,
+      "salary_is_predicted": "0",
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "latitude": 52.5,
+      "longitude": 13.4
+    },
+    {
+      "id": 4500002,
+      "title": "Sample Researcher",
+      "description": "Research examples.",
+      "created": "2026-12-04T08:00:00Z",
+      "redirect_url": "https://www.adzuna.de/land/ad/4500002?se=invented-token-2",
+      "company": { "display_name": "Demo Dienste AG" },
+      "location": { "display_name": "Deutschland", "area": ["Deutschland"] },
+      "salary_min": 38000.4,
+      "salary_max": 38000.4,
+      "salary_is_predicted": "1",
+      "contract_time": "part_time"
+    },
+    {
+      "id": "4500003",
+      "title": "Sample Helper",
+      "description": "Answer example questions.",
+      "created": "not a date",
+      "redirect_url": "https://www.adzuna.de/land/ad/4500003?se=invented-token-3",
+      "company": { "display_name": "Platzhalter Handel KG" },
+      "location": { "display_name": "München, Bayern", "area": ["Deutschland", "Bayern", "München"] },
+      "salary_min": 45000,
+      "salary_is_predicted": "0"
+    },
+    {
+      "id": "4500004",
+      "title": "Sample Lead",
+      "created": "2026-12-03T17:30:00Z",
+      "redirect_url": "https://www.adzuna.de/land/ad/4500004?se=invented-token-4",
+      "company": { "display_name": "Vorlage Muster SE" },
+      "location": { "display_name": "Hamburg" }
+    },
+    {
+      "id": "4500005",
+      "title": "Sample Without Link",
+      "description": "No link.",
+      "company": { "display_name": "Beispiel Werke GmbH" }
+    }
+  ]
+}

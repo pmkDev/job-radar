@@ -87,6 +87,16 @@ and a description with a heading, a list and a line break; a job with two requir
 salary; a job with an unreadable date; a job without a description or required place; and an entry
 without a URL, which the plugin counts as dropped. The fixture contains no personal data.
 
+`adzuna-search.json` is an invented response of Adzuna's job search API
+(`api.adzuna.com/v1/api/jobs/de/search/1?…&what=…`; the credentials are query parameters of the request, never part of a
+response or a fixture). Companies, ids, titles, dates, salaries, places, snippets and redirect URLs are invented; the
+structure (`__CLASS__`, `count`, `mean`, `results`, field names and nesting, `id` as text or number, `salary_is_predicted`
+as `"0"` or `"1"`, `area` as a list of places, title and snippet with `<strong>` tags and entities) follows the API
+documentation; it has not been re-checked live for this repository (no key). It covers: a job with a salary band, area,
+category and contract; a job with an estimated salary (not shown) and a numeric id; a job with a minimum salary and an
+unreadable date; a job without snippet and salary; and an entry without a redirect URL, which the plugin counts as
+dropped. The fixture contains no personal data and no key.
+
 `himalayas-search.json` is an invented page of Himalayas' search API
 (`himalayas.app/jobs/api/search?q=…&country=Germany&sort=recent&page=1`). Companies, slugs, ids,
 titles, dates, salaries and texts are invented; the structure (`totalCount`, `jobs`, field names,

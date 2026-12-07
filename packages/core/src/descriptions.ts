@@ -8,6 +8,7 @@ import {
   type CacheOptions,
   type CacheStore,
 } from "./cache.js";
+import { credentialValues, redactingStore } from "./secrets.js";
 import { JobRadarError } from "./errors.js";
 import type { SourceConfig, SourcePlugin } from "./plugin.js";
 import type { RegionDefinition } from "./regions.js";
@@ -173,7 +174,7 @@ export async function describeJob(
 export async function loadDescriptionWith(job: JobSummary, options: DescriptionOptions): Promise<string> {
   const plugin = options.plugins.find((candidate) => candidate.id === job.source);
   if (!plugin) throw new JobRadarError("UNKNOWN_SOURCE", `No plugin for source "${job.source}" of ${job.id}`);
-  const cache = options.cache && { ...options.cache, store: guardedStore(options.cache.store) };
+  const cache = options.cache && { ...options.cache, store: guardedStore(redactingStore(options.cache.store, credentialValues(Object.values(options.config ?? {})))) };
   return describeJob(plugin, job, options.transport, {
     cache: descriptionCacheFor(cache),
     pages: pageCacheFor(plugin, cache),

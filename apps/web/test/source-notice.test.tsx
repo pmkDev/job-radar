@@ -10,6 +10,7 @@ import { fakeBoard } from "./support/fake-plugins.js";
 import { sourceLine } from "./support/radar-view.js";
 
 const recruitee = fakeBoard("recruitee", "Recruitee");
+const adzuna = fakeBoard("adzuna", "Adzuna");
 const other = fakeBoard("fakeboard", "Fake Board");
 
 let container: HTMLElement | undefined;
@@ -33,6 +34,26 @@ describe("the notice that Recruitee ends", () => {
     const root = mount(<SourceFooter credits={sourceCredits([recruitee, other])} messages={messages} />);
     expect(root.querySelector('li[data-source="recruitee"] .notice')?.textContent).toContain(words);
     expect(root.querySelector('li[data-source="fakeboard"] .notice')).toBeNull();
+  });
+});
+
+describe("the note on Adzuna's free tier", () => {
+  it.each([
+    [en, "meant for evaluation"],
+    [de, "für Tests gedacht"],
+  ])("stands in the footer next to the terms link, in each language", (messages, words) => {
+    const root = mount(<SourceFooter credits={sourceCredits([adzuna, other])} messages={messages} />);
+    const item = root.querySelector('li[data-source="adzuna"]');
+    expect(item?.querySelector(".notice")?.textContent).toContain(words);
+    expect([...(item?.querySelectorAll("a") ?? [])].map((link) => link.textContent)).toContain(messages.footer.terms);
+    expect(root.querySelector('li[data-source="fakeboard"] .notice')).toBeNull();
+  });
+
+  it("is not offered as the reason for a refused key", () => {
+    const line = { ...sourceLine("adzuna", "error"), label: "Adzuna", errors: [{ target: "x", code: "UNAUTHORIZED" as const, message: "m" }] };
+    const root = mount(<SourceStatusList sources={[line]} messages={en} />);
+    expect(root.textContent).toContain("Adzuna refused the request (HTTP 401)");
+    expect(root.textContent).not.toContain("meant for evaluation");
   });
 });
 

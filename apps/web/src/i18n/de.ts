@@ -135,6 +135,7 @@ export const de: Messages = {
   sourcesLabel: "Quellen",
   sourceNotices: {
     recruitee: "Funktioniert ab dem 10.02.2027 nicht mehr: Recruitee verlangt dann ein Token des Arbeitgebers, das job-radar nicht beschaffen kann. Standardmäßig aus.",
+    adzuna: "Braucht deinen eigenen kostenlosen Schlüssel von developer.adzuna.com, der in diesem Browser bleibt. Das kostenlose Kontingent ist für Tests gedacht. Nur Deutschland.",
   },
   unauthorized: (label: string) => `${label} hat die Anfrage abgelehnt (HTTP 401): Die Quelle verlangt ein Token oder einen Schlüssel, der fehlt oder nicht akzeptiert wird.`,
   footer: {
