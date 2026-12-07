@@ -14,7 +14,7 @@ import {
   type SourceStatus,
   type Transport,
 } from "@job-radar/core";
-import { defaultPlugins, parseCompanyList, starterCompanies, type CompanyEntry } from "@job-radar/sources";
+import { defaultPlugins, parseCompanyList, sourceFreshnessMs, starterCompanies, type CompanyEntry } from "@job-radar/sources";
 import { invalidConfig as invalid, readLocalJson } from "./local-file.js";
 import { readSelection, type Selection } from "./presets.js";
 import { formatCredits, sourceCredits } from "./source-credits.js";
@@ -228,7 +228,7 @@ export async function runSnapshot(io: SnapshotIo): Promise<number> {
   const selection = await readSelection(io.env, io.directory, available);
   const companies = [...starterCompanies, ...(await localCompanies(io))];
   const cache: CacheOptions | undefined =
-    setting === "off" ? undefined : { store: io.cache, mode: setting satisfies CacheMode, now: io.now };
+    setting === "off" ? undefined : { store: io.cache, mode: setting satisfies CacheMode, now: io.now, freshnessMs: sourceFreshnessMs };
 
   const config = runConfig(companies, plugins, io.env, selection);
   const selected = new Set(plugins.map(({ id }) => id));

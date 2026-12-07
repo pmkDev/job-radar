@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { JobRadarError } from "@job-radar/core";
+import { findRegion, inRegion, JobRadarError, type RegionDefinition } from "@job-radar/core";
 import { remotivePlugin } from "@job-radar/sources/remotive";
 
 interface Feed {
@@ -63,6 +63,23 @@ describe("Remotive plugin: parse", () => {
     expect(jobs[2]).not.toHaveProperty("postedOn");
     expect(jobs[2]).not.toHaveProperty("compensation");
     expect(jobs[3]).toMatchObject({ locations: [], remote: true, postedOn: "2026-12-03" });
+  });
+
+  it("keeps a composite place such as USA/Canada as one place", () => {
+    const body = { jobs: [{ ...feed().jobs[0], id: 1, candidate_required_location: "USA/Canada" }] };
+    expect(remotivePlugin.parse(body, context).jobs[0]).toMatchObject({ locations: ["USA/Canada"] });
+  });
+
+  it("passes the region filter by its place, and for a job without a place only where the region allows remote jobs without one", () => {
+    const { jobs } = remotivePlugin.parse(feed(), context);
+    const region = (id: string) => findRegion(id) as RegionDefinition;
+    const [germany, europe, worldwide, noPlace] = jobs as [(typeof jobs)[number], (typeof jobs)[number], (typeof jobs)[number], (typeof jobs)[number]];
+    expect(inRegion(germany, region("dach"))).toBe(true);
+    expect(inRegion(europe, region("dach"))).toBe(false);
+    expect(inRegion(worldwide, region("dach-or-remote"))).toBe(true);
+    expect(inRegion(noPlace, region("dach-or-remote"))).toBe(true);
+    expect(inRegion(noPlace, region("remote-worldwide"))).toBe(true);
+    expect(inRegion(noPlace, region("dach"))).toBe(false);
   });
 
   it("rejects a response without a jobs list", () => {

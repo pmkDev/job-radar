@@ -1,5 +1,6 @@
 import { DEFAULT_FRESHNESS_MS, isChoiceOnlySource, parseSourceSettings, ROLE_PRESETS, searchTermsOf, type SourcePlugin, type SourceSettings } from "@job-radar/core";
 import { reaches, type LoadRadarOptions, type Reach } from "./radar.js";
+import { sourceFreshnessMs } from "@job-radar/sources";
 import type { KeyValueStore } from "./view-settings.js";
 
 /** What the user set up besides the filters and the company list. Holds no API key; keys have their own store. */
@@ -23,16 +24,9 @@ export const MAX_FRESHNESS_HOURS = 168;
 
 const HOUR_MS = 3_600_000;
 
-/**
- * Freshness windows in hours of sources that ask for fewer requests than the default of their kind (2 hours for an
- * aggregator): Remotive asks for no more than four requests a day. The user's own window replaces these.
- */
-const SOURCE_FRESHNESS_HOURS: Readonly<Record<string, number>> = { remotive: 6 };
-
 /** The freshness window of a source in milliseconds when the user set none. */
 export function defaultFreshnessMs(plugin: SourcePlugin): number {
-  const hours = SOURCE_FRESHNESS_HOURS[plugin.id];
-  return hours === undefined ? DEFAULT_FRESHNESS_MS[plugin.kind] : hours * HOUR_MS;
+  return sourceFreshnessMs[plugin.id] ?? DEFAULT_FRESHNESS_MS[plugin.kind];
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -92,7 +86,7 @@ export function isEnabled(settings: RadarSettings, plugin: SourcePlugin): boolea
 export interface RunSettings {
   enabled: readonly string[];
   sourceSettings: Readonly<Record<string, SourceSettings>>;
-  /** Freshness windows in milliseconds by source id; only the ones the user changed. */
+  /** Freshness windows in milliseconds by source id: the ones the user changed, and the longer windows some sources ask for. */
   freshnessMs: Readonly<Record<string, number>>;
   /** API keys by the name of their environment variable, as the CLI names them. */
   keys: Readonly<Record<string, string>>;
@@ -116,7 +110,7 @@ export function runSettingsOf(
     enabled: enabled.map(({ id }) => id),
     sourceSettings: settings.sourceSettings,
     freshnessMs: {
-      ...Object.fromEntries(plugins.filter((plugin) => plugin.id in SOURCE_FRESHNESS_HOURS).map((plugin) => [plugin.id, defaultFreshnessMs(plugin)])),
+      ...Object.fromEntries(plugins.filter((plugin) => plugin.id in sourceFreshnessMs).map((plugin) => [plugin.id, defaultFreshnessMs(plugin)])),
       ...Object.fromEntries(Object.entries(settings.freshnessHours).map(([id, hours]) => [id, hours * HOUR_MS])),
     },
     keys,

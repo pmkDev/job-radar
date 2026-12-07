@@ -55,7 +55,7 @@ function toJob(record: Record<string, unknown>): JobSummary | undefined {
     department: text(record, "category"),
     employmentType: employmentType(record),
     // The place candidates must live in ("Worldwide", "Germany", "Europe"); the runner's region filter reads it.
-    locations: (text(record, "candidate_required_location") ?? "").split(/\s*[,;/]\s*/),
+    locations: (text(record, "candidate_required_location") ?? "").split(/\s*[,;]\s*/),
     workModel: "remote",
     postedAt: text(record, "publication_date"),
     compensation: text(record, "salary"),
@@ -67,7 +67,8 @@ function toJob(record: Record<string, unknown>): JobSummary | undefined {
  * (HTML) in the listing; the API has no pages and no place filter. Its terms ask to link every job to
  * its Remotive URL, to name Remotive as the source and not to pass the jobs on to other job boards;
  * the jobs appear with a delay of 24 hours. The API asks for few requests, so the plugin sends one per
- * run and the runner revalidates it with `Last-Modified`.
+ * run, the apps keep its answer for `sourceFreshnessMs` (6 hours) and the runner revalidates it with
+ * `Last-Modified`.
  */
 export const remotivePlugin: SourcePlugin = {
   id: SOURCE,

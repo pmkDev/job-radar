@@ -157,6 +157,17 @@ describe("job-radar snapshot", () => {
     expect(second.stdout.split("\n")[1]?.split(/\s{2,}/)).toEqual(["Ashby", String(starterSlugs.length), "cache", "1 h", "0 B"]);
   });
 
+  it("keeps Remotive's answer for 6 hours but asks Jobicy again after 3 hours, because Remotive asks for few requests", async () => {
+    const w = workspace();
+    const env = { JOB_RADAR_SOURCES: "jobicy,remotive" };
+    await w.run(["snapshot"], { env });
+    await w.run(["snapshot"], { env, at: START + 3 * HOUR });
+    expect(w.boards.requested.filter((id) => id === "remotive")).toHaveLength(1);
+    expect(w.boards.requested.filter((id) => id === "jobicy")).toHaveLength(2);
+    await w.run(["snapshot"], { env, at: START + 7 * HOUR });
+    expect(w.boards.requested.filter((id) => id === "remotive")).toHaveLength(2);
+  });
+
   it("merges the local company list with the starter list", async () => {
     const w = workspace();
     writeLocalFile(join(w.directory, "companies.json"), [

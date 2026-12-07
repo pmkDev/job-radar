@@ -12,6 +12,7 @@ import {
 import { defaultPlugins } from "./plugins.js";
 
 export { boardSystems, parseCompanyList, type CompanyEntry } from "./companies.js";
+export { sourceFreshnessMs } from "./freshness.js";
 export { defaultPlugins } from "./plugins.js";
 export { starterCompanies } from "./starter-companies.js";
 
