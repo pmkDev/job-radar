@@ -21,17 +21,24 @@ export const REUSABLE_VERDICT_STEP: Record<Verdict, string> = {
 const REVIEW_JOB = "review";
 
 /**
- * A PR touching any of these is always reviewed: they decide how it is reviewed, and an earlier
- * run on such a PR may have used the PR's own copy of the review setup.
+ * What decides how a PR is reviewed: the workflow, the gate and this script, the policy and the
+ * rules files at any depth. If the base branch changed one of them since the earlier review, the
+ * verdict may differ.
  */
-const SETUP_PATHS = /^(\.github\/|REVIEW\.md$|CODING_STANDARDS\.md$|CLAUDE\.md$|scripts\/review\/)/;
+const REVIEW_SETUP =
+  /^(\.github\/workflows\/review\.yml$|scripts\/review\/|REVIEW\.md$)|(^|\/)(CODING_STANDARDS|CLAUDE|AGENTS)\.md$/;
 
-/** If the base branch changed one of these since the earlier review, the verdict may differ. */
-const POLICY_PATHS = /^(REVIEW\.md|CODING_STANDARDS\.md|CLAUDE\.md)$/;
+/**
+ * A PR touching any of these is always reviewed: besides the review setup, an earlier run on a
+ * PR that changes workflows may have used the PR's own copy of them.
+ */
+const PR_SETUP = (path: string): boolean => path.startsWith(".github/") || REVIEW_SETUP.test(path);
 
 export interface ReuseEvent {
   /** The pull_request event action (`opened`, `synchronize`, ...). */
   action: string;
+  /** `github.run_attempt`: above 1 when someone re-ran the review by hand. */
+  runAttempt: number;
   prNumber: number;
   /** The base branch tip the PR is compared to. */
   baseSha: string;
@@ -136,6 +143,7 @@ export async function decideReuse(
 ): Promise<ReuseDecision> {
   const review = (reason: string): ReuseDecision => ({ reuse: false, reason });
   if (event.action !== "synchronize") return review(`${event.action} always runs the review`);
+  if (event.runAttempt !== 1) return review("a re-run always runs the review");
   const previous = event.previousHeadSha;
   if (!previous) return review("the previous head is unknown");
 
@@ -145,7 +153,7 @@ export async function decideReuse(
 
   const paths = repo.changedPaths(currentBase, event.headSha);
   if (!paths) return review("the changed files could not be listed");
-  const setup = paths.find((path) => SETUP_PATHS.test(path));
+  const setup = paths.find(PR_SETUP);
   if (setup) return review(`the PR changes the review setup or workflows (${setup})`);
 
   const current = repo.diff(currentBase, event.headSha);
@@ -157,8 +165,8 @@ export async function decideReuse(
 
   const basePaths = repo.changedPaths(previousBase, currentBase);
   if (!basePaths) return review("the base branch changes could not be listed");
-  const policy = basePaths.find((path) => POLICY_PATHS.test(path));
-  if (policy) return review(`the review policy changed on the base branch (${policy})`);
+  const baseSetup = basePaths.find((path) => REVIEW_SETUP.test(path));
+  if (baseSetup) return review(`the review setup changed on the base branch (${baseSetup})`);
 
   const earlier = await findEarlierResult(history, previous, event.prNumber);
   if (!earlier.ok) return review(earlier.reason);
@@ -209,6 +217,7 @@ function githubHistory(apiUrl: string, repository: string, token: string): Revie
         authorization: `Bearer ${token}`,
         "x-github-api-version": "2022-11-28",
       },
+      signal: AbortSignal.timeout(15_000),
     });
     if (!response.ok) throw new Error(`GitHub API ${path}: HTTP ${response.status}`);
     return response.json();
@@ -222,6 +231,7 @@ function githubHistory(apiUrl: string, repository: string, token: string): Revie
 
 // CLI used by the review workflow:
 //   EVENT_ACTION PR_NUMBER BASE_SHA HEAD_SHA BEFORE_SHA GITHUB_TOKEN node reuse.ts
+// (GITHUB_RUN_ATTEMPT, GITHUB_REPOSITORY and GITHUB_API_URL come from the runner.)
 // Writes `reuse=true|false` (and `verdict` when reusing) to $GITHUB_OUTPUT. Never fails the
 // step: any error means `reuse=false`, so the review runs.
 async function main(): Promise<void> {
@@ -234,6 +244,7 @@ async function main(): Promise<void> {
     decision = await decideReuse(
       {
         action: env["EVENT_ACTION"] ?? "",
+        runAttempt: Number(env["GITHUB_RUN_ATTEMPT"]),
         prNumber: Number(env["PR_NUMBER"]),
         baseSha: env["BASE_SHA"] ?? "",
         headSha: env["HEAD_SHA"] ?? "",

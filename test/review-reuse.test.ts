@@ -99,7 +99,7 @@ describe("decideReuse", () => {
     const head = commit({ "src/b.ts": "export const b = 1;\n" }, "feature");
 
     const decision = await decideReuse(
-      { action, prNumber: PR, baseSha: base, headSha: head, previousHeadSha: undefined },
+      { action, runAttempt: 1, prNumber: PR, baseSha: base, headSha: head, previousHeadSha: undefined },
       historyWith(head, "APPROVE"),
       gitRepository(dir),
     );
@@ -134,10 +134,12 @@ describe("decideReuse", () => {
   async function decide(
     push: { base: string; previous: string; head: string },
     history: ReviewHistory,
+    runAttempt = 1,
   ) {
     return decideReuse(
       {
         action: "synchronize",
+        runAttempt,
         prNumber: PR,
         baseSha: push.base,
         headSha: push.head,
@@ -223,14 +225,25 @@ describe("decideReuse", () => {
     },
   );
 
-  it("reviews when the review policy changed on the base branch since the earlier review", async () => {
-    const push = pushAfterBaseMerge({ "CODING_STANDARDS.md": "a new rule\n" });
+  it.each([
+    "CODING_STANDARDS.md",
+    "packages/core/CLAUDE.md",
+    "scripts/review/gate.ts",
+    ".github/workflows/review.yml",
+  ])("reviews when the base branch changed %s since the earlier review", async (path) => {
+    const push = pushAfterBaseMerge({ [path]: "a new rule\n" });
 
     const decision = await decide(push, historyWith(push.previous, "APPROVE"));
 
-    expect(decision.reason).toBe(
-      "the review policy changed on the base branch (CODING_STANDARDS.md)",
-    );
+    expect(decision.reason).toBe(`the review setup changed on the base branch (${path})`);
+  });
+
+  it("reviews on a manual re-run, so a stale REWORK or an edited spec gets a fresh review", async () => {
+    const push = pushAfterBaseMerge({ "src/c.ts": "c\n" });
+
+    const decision = await decide(push, historyWith(push.previous, "REWORK"), 2);
+
+    expect(decision.reason).toBe("a re-run always runs the review");
   });
 
   it("reviews when the previous head is not a commit git knows", async () => {

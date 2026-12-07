@@ -65,11 +65,13 @@ jobs:
           fi
 
       - name: Reuse the previous result?
-        # Only on synchronize; opened, reopened and ready_for_review always review. The script
-        # never fails the step and answers reuse=false whenever it cannot be sure.
+        # Only on synchronize; opened, reopened, ready_for_review and a manual re-run always
+        # review. The script answers reuse=false whenever it cannot be sure, and a failed or
+        # timed-out step leaves reuse unset, which also means: review.
         id: reuse
         if: github.event.action == 'synchronize'
         continue-on-error: true
+        timeout-minutes: 3
         env:
           EVENT_ACTION: ${{ github.event.action }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
