@@ -121,6 +121,7 @@ export const en = {
   /** A notice that stays next to a source; see `source-notices.ts`. */
   sourceNotices: {
     recruitee: "Stops working on 10 Feb 2027: Recruitee then requires a token that belongs to the employer, which job-radar cannot get. Off by default.",
+    adzuna: "Needs your own free key from developer.adzuna.com, which stays in this browser. The free tier is meant for evaluation. Germany only.",
   },
   /** A source answered HTTP 401: it needs a token or key that is missing or was not accepted. */
   unauthorized: (label: string) => `${label} refused the request (HTTP 401): it requires a token or key that is missing or not accepted.`,

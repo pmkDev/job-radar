@@ -1,7 +1,7 @@
 import type { PageOrigin } from "@job-radar/core";
 import type { Messages } from "../i18n/en.js";
 import type { SourceLine } from "../radar.js";
-import { noticeOf } from "../source-notices.js";
+import { explainsRefusal, noticeOf } from "../source-notices.js";
 
 interface SourceStatusListProps {
   sources: readonly SourceLine[];
@@ -37,7 +37,7 @@ export function SourceStatusList({ sources, messages }: SourceStatusListProps) {
               {error.code === "UNAUTHORIZED" ? ` · ${messages.unauthorized(line.label)}` : ` · ${error.target}: ${error.message}`}
             </span>
           ))}
-          {notice && line.errors.some(({ code }) => code === "UNAUTHORIZED") && <span class="error">{` · ${messages.sourceNotices[notice]}`}</span>}
+          {notice && explainsRefusal(notice) && line.errors.some(({ code }) => code === "UNAUTHORIZED") && <span class="error">{` · ${messages.sourceNotices[notice]}`}</span>}
         </li>
         );
       })}

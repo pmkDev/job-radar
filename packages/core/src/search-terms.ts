@@ -8,7 +8,11 @@ export interface SearchSelection {
 }
 
 /** Sources that search only with what the user chose (a rule of the apps, not of the plugin), and the one broad term they use without a choice. */
-const BROAD_SEARCH_TERMS: ReadonlyMap<string, string> = new Map([["ba", "Software"]]);
+const BROAD_SEARCH_TERMS: ReadonlyMap<string, string> = new Map([
+  ["ba", "Software"],
+  // Adzuna's free tier limits the requests, so it searches with the chosen roles only, as the Bundesagentur does.
+  ["adzuna", "Software"],
+]);
 
 /** Whether a source searches only with what the user chose, or with one broad term when the user chose nothing. */
 export function isChoiceOnlySource(pluginId: string): boolean {

@@ -16,6 +16,7 @@ import {
 } from "./cache.js";
 import { dedupeJobs } from "./dedupe.js";
 import { JobRadarError, type JobRadarErrorCode } from "./errors.js";
+import { credentialValues, redactingStore, withoutSecrets } from "./secrets.js";
 import type { SourceConfig, SourcePlugin, SourceRequest, SourceSettings } from "./plugin.js";
 import type { JobSummary } from "./posting.js";
 import { inRegion, type RegionDefinition } from "./regions.js";
@@ -613,7 +614,9 @@ export async function runSources(
   if (!Number.isInteger(maxPages) || maxPages < 1) {
     throw new JobRadarError("INVALID_OPTION", `maxPages must be a whole number of at least 1, got ${String(maxPages)}`);
   }
-  const cache = options.cache && { ...options.cache, store: guardedStore(options.cache.store) };
+  // A credential that a plugin puts into a URL must not reach the cache, which keeps URLs; see `redactingStore`.
+  const secrets = credentialValues(Object.values(config));
+  const cache = options.cache && { ...options.cache, store: guardedStore(redactingStore(options.cache.store, secrets)) };
   if (cache && cache.mode !== "cached") await pruneExpired(cache);
   const filters: JobFilters = {
     region: options.region,
@@ -625,6 +628,13 @@ export async function runSources(
     plugins.map((plugin, index) => runSource(plugin, config[plugin.id] ?? {}, limited, maxPages, caches[index], filters)),
   );
   const sources = results.map(({ status }) => status);
+  // A message may quote a request, whose URL may hold a credential.
+  for (const status of sources) {
+    const own = credentialValues([config[status.source]]);
+    if (own.length === 0) continue;
+    status.errors = status.errors.map((error) => ({ ...error, target: withoutSecrets(error.target, own), message: withoutSecrets(error.message, own) }));
+    if (status.note !== undefined) status.note = withoutSecrets(status.note, own);
+  }
   const jobs = results.flatMap(({ jobs }) => jobs);
   const unique = options.dedupe === false ? jobs : dedupeJobs(jobs, Object.fromEntries(plugins.map(({ id, kind }) => [id, kind])));
   const keptIds = new Set(unique.map((job) => job.id));

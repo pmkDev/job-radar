@@ -35,6 +35,9 @@ README there for what it covers.
 `remotive-jobs.json` is a copy of the invented Remotive response in `packages/sources/test/fixtures/`; see the
 README there.
 
+`adzuna-search.json` is a copy of the invented Adzuna response in `packages/sources/test/fixtures/`; see the
+README there for what it covers. The snapshot test serves it through a fake transport.
+
 `recruitee-offers.json` is a copy of the invented Recruitee offers fixture of `packages/sources` (three offers, the
 structure of the real careers API response). The snapshot test serves it through a fake transport. It contains no
 personal data.

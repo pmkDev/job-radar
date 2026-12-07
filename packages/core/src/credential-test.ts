@@ -1,4 +1,5 @@
 import { runSources } from "./runner.js";
+import { withoutSecrets } from "./secrets.js";
 import type { SourcePlugin } from "./plugin.js";
 import type { Transport } from "./transport.js";
 
@@ -6,14 +7,6 @@ import type { Transport } from "./transport.js";
 export interface CredentialTestResult {
   result: "works" | "unverified" | "failed";
   message?: string;
-}
-
-/** Removes every occurrence of the secrets, also as a percent-encoded URL part, from a message. Blank secrets are skipped. */
-function withoutSecrets(message: string, secrets: readonly string[]): string {
-  return secrets
-    .filter((secret) => secret !== "")
-    .flatMap((secret) => [secret, encodeURIComponent(secret)])
-    .reduce((text, secret) => text.split(secret).join("***"), message);
 }
 
 /**
