@@ -6,6 +6,7 @@ import { languageFor, loadLanguageChoice, messagesFor, saveLanguageChoice, type 
 import { keyTester } from "../key-tester.js";
 import { loadRadar, radarView, reaches } from "../radar.js";
 import { radarOptionsOf, type RunSettings } from "../radar-settings.js";
+import { localStorageMarkStore } from "../marks-store.js";
 import { detectRuntime, type LiveQueries, type Runtime } from "../runtime.js";
 import { snapshotView, type Snapshot } from "../snapshot.js";
 import { sourceCredits } from "../source-credits.js";
@@ -71,7 +72,11 @@ export function RuntimeApp({ claude, storage, plugins, starterCompanies, cacheSt
   const [detections, setDetections] = useState(0);
   useEffect(() => {
     let current = true;
-    detectRuntime({ claude, storage, ...(fetch ? { fetch } : {}) }).then((detected) => current && setRuntime(detected));
+    detectRuntime({ claude, storage, ...(fetch ? { fetch } : {}) }).then(
+      (detected) => current && setRuntime(detected),
+      // Should detection fail all the same, the app still shows snapshots and keeps marks in the browser.
+      () => current && setRuntime({ kind: "artifact-browser", markStore: localStorageMarkStore(storage) }),
+    );
     return () => {
       current = false;
     };
@@ -103,7 +108,7 @@ export function RuntimeApp({ claude, storage, plugins, starterCompanies, cacheSt
           onOpen={setSnapshot}
           requestLiveAccess={runtime.requestLiveAccess}
           onLiveAccess={() => setDetections((count) => count + 1)}
-          liveDenied={runtime.kind === "artifact-desktop" && !runtime.requestLiveAccess}
+          liveDenied={runtime.liveAccess === "denied"}
           now={now}
         />
       }

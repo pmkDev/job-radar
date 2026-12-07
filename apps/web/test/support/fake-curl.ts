@@ -55,12 +55,14 @@ function parseConfig(text: string): [string, string | true][] {
     });
 }
 
-/** curl's `--write-out` for an answer: `%{json}` and `%{header_json}` filled in. */
+/** curl's `--write-out` for an answer: `%{http_code}`, `%{size_download}` and `%{header_json}` filled in. */
 function writeOut(format: string, answer: { status: number; headers?: Record<string, string[]>; sizeDownload?: number; headerJson?: false }, body: string): string {
-  const json = JSON.stringify({ http_code: answer.status, size_download: answer.sizeDownload ?? body.length, exitcode: 0 });
   // An older curl does not know `%{header_json}` and writes nothing for it.
   const headerJson = answer.headerJson === false ? "" : JSON.stringify(answer.headers ?? {});
-  return format.replace("%{json}", json).replace("%{header_json}", headerJson);
+  return format
+    .replace("%{http_code}", String(answer.status))
+    .replace("%{size_download}", String(answer.sizeDownload ?? new TextEncoder().encode(body).byteLength))
+    .replace("%{header_json}", headerJson);
 }
 
 /**

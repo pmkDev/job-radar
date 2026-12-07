@@ -56,12 +56,15 @@ function curlConfig(request: TransportRequest, maxBytes: number, timeoutMs: numb
     `proto-redir = ${quoted("=https")}`,
     `max-time = ${timeoutMs / 1000}`,
     `max-filesize = ${maxBytes}`,
-    `write-out = ${quoted(`${WRITE_OUT_MARKER}%{json}${WRITE_OUT_MARKER}%{header_json}`)}`,
+    // `%{http_code}` and `%{size_download}` exist in every curl; an older curl than 7.83 writes nothing for `%{header_json}`.
+    `write-out = ${quoted(`${WRITE_OUT_MARKER}%{http_code} %{size_download}${WRITE_OUT_MARKER}%{header_json}`)}`,
   ];
-  if (request.method === "POST") lines.push(`request = "POST"`);
+  // A body makes the request a POST by itself; an explicit method would also be kept on a 303 redirect, unlike `fetch`.
+  if (request.method === "POST" && request.body === undefined) lines.push(`request = "POST"`);
   for (const [name, value] of Object.entries(conditionalHeaders(request))) {
     if (/[\r\n\0]/.test(name) || /[\r\n\0]/.test(value)) throw invalidRequest(`Request header ${JSON.stringify(name.replace(/[\r\n\0]/g, " "))} contains a line break`);
-    lines.push(`header = ${quoted(`${name}: ${value}`)}`);
+    // curl drops a header written "name:" with nothing after it; "name;" sends it empty.
+    lines.push(`header = ${quoted(value === "" ? `${name};` : `${name}: ${value}`)}`);
   }
   if (request.body !== undefined) {
     if (request.body.includes("\0")) throw invalidRequest("Request body contains a NUL character");
@@ -124,6 +127,7 @@ function runCurl(processes: DesktopChildProcesses, config: string, maxBytes: num
     const timer = setTimeout(() => stop(new JobRadarError("NETWORK", `Request to ${host} timed out after ${timeoutMs} ms`)), timeoutMs + GRACE_MS);
     child.stdout.on("data", (chunk) => {
       stdout += chunk;
+      // A safety stop for a stream that curl's `max-filesize` cannot catch (no size announced, older curl); characters never outnumber bytes.
       if (stdout.length > maxBytes + WRITE_OUT_ALLOWANCE) stop(new JobRadarError("RESPONSE_TOO_LARGE", `Response is larger than ${maxBytes} bytes`));
     });
     child.stderr.on("data", (chunk) => {
@@ -138,31 +142,30 @@ function runCurl(processes: DesktopChildProcesses, config: string, maxBytes: num
   });
 }
 
-/** The response in curl's output: the body, then the marker and `%{json}`, then the marker and `%{header_json}`. */
+/** The response in curl's output: the body, then the marker with status and bytes received, then the marker and `%{header_json}`. */
 function responseOf(run: CurlRun, maxBytes: number, timeoutMs: number, host: string): TransportResponse {
   if (run.code === CURL_TIMED_OUT) throw new JobRadarError("NETWORK", `Request to ${host} timed out after ${timeoutMs} ms`);
   if (run.code === CURL_TOO_LARGE) throw new JobRadarError("RESPONSE_TOO_LARGE", `Response is larger than ${maxBytes} bytes`);
   const headerStart = run.stdout.lastIndexOf(WRITE_OUT_MARKER);
   const infoStart = headerStart > 0 ? run.stdout.lastIndexOf(WRITE_OUT_MARKER, headerStart - 1) : -1;
-  const info = infoStart < 0 ? undefined : parseJson(run.stdout.slice(infoStart + WRITE_OUT_MARKER.length, headerStart));
-  const status = isRecord(info) ? info["http_code"] : undefined;
-  if (run.code !== 0 || typeof status !== "number" || status === 0) {
+  const info = infoStart < 0 ? undefined : /^(\d{3}) (\d+)$/.exec(run.stdout.slice(infoStart + WRITE_OUT_MARKER.length, headerStart));
+  const status = Number(info?.[1] ?? 0);
+  if (run.code !== 0 || status === 0) {
     const reason = run.stderr.trim().split("\n")[0] || `curl ended with code ${String(run.code)}`;
     throw new JobRadarError("NETWORK", `Could not reach ${host}: ${reason}`);
   }
   const text = run.stdout.slice(0, infoStart);
-  if (text.length > maxBytes) throw new JobRadarError("RESPONSE_TOO_LARGE", `Response is larger than ${maxBytes} bytes`);
+  if (new TextEncoder().encode(text).byteLength > maxBytes) throw new JobRadarError("RESPONSE_TOO_LARGE", `Response is larger than ${maxBytes} bytes`);
   const headers = headersOf(run.stdout.slice(headerStart + WRITE_OUT_MARKER.length));
-  const received = isRecord(info) ? info["size_download"] : undefined;
   const ok = status >= 200 && status < 300;
-  return { status, text: ok ? text : "", headers, bytes: typeof received === "number" ? received : text.length };
+  return { status, text: ok ? text : "", headers, bytes: Number(info?.[2] ?? 0) };
 }
 
 /**
  * A transport over curl, run as a process of the artifact installed as a desktop app. Not bound by CORS, so it reaches
  * every source; it asks for a compressed transfer, sends a revalidation with `If-*` headers (the source may answer 304)
- * and reports the bytes curl received. The timeout and size limit of every transport apply. Needs curl 7.83 or newer
- * for the response headers; with an older curl the headers stay empty and revalidation falls back to full loads.
+ * and reports the bytes curl received. The timeout and size limit of every transport apply. Response headers need
+ * curl 7.83 or newer; with an older curl the headers stay empty and revalidation falls back to full loads.
  */
 export function curlTransport(processes: DesktopChildProcesses, options: CurlTransportOptions = {}): Transport {
   const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;

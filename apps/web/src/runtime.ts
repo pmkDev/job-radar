@@ -1,5 +1,5 @@
 import { fetchTransport, type Transport } from "@job-radar/core";
-import type { ClaudeRuntime } from "./artifact-api.js";
+import type { ArtifactCapabilities, ClaudeRuntime, DesktopPermissionState } from "./artifact-api.js";
 import { artifactMarkStore } from "./artifact-mark-store.js";
 import { curlTransport } from "./curl-transport.js";
 import { localStorageMarkStore, type MarkStore } from "./marks-store.js";
@@ -30,6 +30,8 @@ export interface Runtime {
    * Call it from a click. Resolves whether access was granted; detect the runtime again afterwards.
    */
   requestLiveAccess?: () => Promise<boolean>;
+  /** In the installed app: the state of its `full-access` permission, which live queries need. */
+  liveAccess?: DesktopPermissionState;
 }
 
 export interface RuntimeEnvironment {
@@ -48,6 +50,15 @@ export function claudeRuntimeOf(value: unknown): ClaudeRuntime | undefined {
   return value as ClaudeRuntime;
 }
 
+/** Marks in the artifact's database, or undefined where the store refuses the viewer's path. */
+function databaseMarkStore(db: NonNullable<ArtifactCapabilities["db"]>, viewerId: string): MarkStore | undefined {
+  try {
+    return artifactMarkStore(db, viewerId);
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Picks transport and mark storage for where the app runs. Outside an artifact: `fetch` with the browser's HTTP cache
  * and marks in the browser's storage. Inside: marks in the artifact's database when it and the viewer's id are
@@ -62,23 +73,27 @@ export async function detectRuntime(environment: RuntimeEnvironment): Promise<Ru
     const transport = fetchTransport({ revalidation: "browser-cache", ...(environment.fetch ? { fetch: environment.fetch } : {}) });
     return { kind: "local", live: { transport, reach: "browser" }, markStore: localStorageMarkStore(storage) };
   }
-  // A capability this view cannot run resolves null; a rejection counts the same.
-  const [desktop, db, user] = await Promise.all([
-    claude.use("desktop").catch(() => null),
-    claude.use("db").catch(() => null),
-    claude.use("user").catch(() => null),
-  ]);
+  // A capability this view cannot run resolves null; a failure of any kind counts the same.
+  const use = async <K extends keyof ArtifactCapabilities>(name: K): Promise<ArtifactCapabilities[K] | null> => {
+    try {
+      return await claude.use(name);
+    } catch {
+      return null;
+    }
+  };
+  const [desktop, db, user] = await Promise.all([use("desktop"), use("db"), use("user")]);
   const viewerId = user ? await user.id().catch(() => null) : null;
-  const markStore = db && viewerId ? artifactMarkStore(db, viewerId) : localStorageMarkStore(storage);
+  const markStore = (db && viewerId ? databaseMarkStore(db, viewerId) : undefined) ?? localStorageMarkStore(storage);
   const processes = desktop?.childProcess;
   const permissions = desktop?.permissions;
   if (!processes || !permissions) return { kind: "artifact-browser", markStore };
   const access = await permissions.state("full-access").catch(() => "unavailable" as const);
-  if (access === "granted") return { kind: "artifact-desktop", live: { transport: curlTransport(processes), reach: "any" }, markStore };
-  if (access !== "prompt") return { kind: "artifact-desktop", markStore };
+  if (access === "granted") return { kind: "artifact-desktop", live: { transport: curlTransport(processes), reach: "any" }, markStore, liveAccess: access };
+  if (access !== "prompt") return { kind: "artifact-desktop", markStore, liveAccess: access };
   return {
     kind: "artifact-desktop",
     markStore,
+    liveAccess: access,
     requestLiveAccess: async () => {
       const states = await permissions.request(["full-access"]).catch(() => undefined);
       return states?.["full-access"] === "granted";

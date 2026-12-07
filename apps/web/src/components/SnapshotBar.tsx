@@ -11,7 +11,7 @@ interface SnapshotBarProps {
   requestLiveAccess?: (() => Promise<boolean>) | undefined;
   /** Called once full access was granted, so that the app switches to live queries. */
   onLiveAccess?: () => void;
-  /** Whether the installed desktop app was refused full access. */
+  /** Whether the person refused the installed desktop app full access. */
   liveDenied?: boolean;
   /** The clock for the snapshot's age; defaults to `Date.now`. */
   now?: () => number;
@@ -28,7 +28,10 @@ export function SnapshotBar({ messages, snapshot, onOpen, requestLiveAccess, onL
   const [problem, setProblem] = useState<((texts: Messages) => string) | undefined>();
   const [asking, setAsking] = useState(false);
   const open = (event: Event) => {
-    const file = (event.currentTarget as HTMLInputElement).files?.[0];
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    // Cleared, so that choosing the same file again (the CLI rewrote it, or it failed) reads it again.
+    input.value = "";
     if (!file) return;
     file.text().then(
       (content) => {

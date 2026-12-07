@@ -125,6 +125,20 @@ describe("runtime detection", () => {
     expect(runtime.requestLiveAccess).toBeUndefined();
   });
 
+  it("treats a capability whose call throws as one this view cannot run", async () => {
+    const storage = memoryStorage();
+    const claude = {
+      use: () => {
+        throw new Error("not served here");
+      },
+    };
+    const runtime = await detectRuntime({ claude, storage });
+
+    expect(runtime.kind).toBe("artifact-browser");
+    await runtime.markStore.save(marks);
+    expect(storage.values.has(MARKS_STORAGE_KEY)).toBe(true);
+  });
+
   it("recognizes the runtime object of an artifact and nothing else", () => {
     const claude = fakeClaude({});
     expect(claudeRuntimeOf(claude)).toBe(claude);

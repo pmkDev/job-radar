@@ -55,8 +55,18 @@ describe("curl transport through the desktop app", () => {
     await curlTransport(curl)({ url: "https://api.example.invalid/graphql", method: "POST", headers: { "content-type": "application/json" }, body });
 
     const call = curl.calls[0] as CurlCall;
-    expect(option(call, "request")).toBe("POST");
+    // The body makes it a POST; an explicit method would survive a 303 redirect, which `fetch` turns into a GET.
+    expect(option(call, "request")).toBeUndefined();
     expect(option(call, "data-raw")).toBe(body);
+  });
+
+  it("sends a POST without a body as a POST, and an empty header as empty", async () => {
+    const curl = fakeCurl(() => ({ status: 200, body: "[]" }));
+    await curlTransport(curl)({ url: "https://api.example.invalid/ping", method: "POST", headers: { "x-empty": "" } });
+
+    const call = curl.calls[0] as CurlCall;
+    expect(option(call, "request")).toBe("POST");
+    expect(headerLines(call)).toEqual(["x-empty;"]);
   });
 
   it("revalidates with If-* headers and reports a 304 as unchanged with no body", async () => {
@@ -117,7 +127,8 @@ describe("curl transport through the desktop app", () => {
     });
     expect(option(curlLimit.calls[0] as CurlCall, "max-filesize")).toBe("10");
 
-    const unannounced = fakeCurl(() => ({ status: 200, body: "x".repeat(11) }));
+    // Six characters, twelve bytes.
+    const unannounced = fakeCurl(() => ({ status: 200, body: "ääääää" }));
     await expect(curlTransport(unannounced, { maxBytes: 10 })({ url: "https://big.example.invalid/", method: "GET", headers: {} })).rejects.toMatchObject({
       code: "RESPONSE_TOO_LARGE",
     });
