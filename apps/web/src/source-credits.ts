@@ -4,12 +4,16 @@ import { isWebUrl } from "./radar.js";
 /**
  * Where the repository records that a source's terms were not (fully) reviewed. The plugin contract has
  * no field for this, so the web app keeps the list itself; every entry repeats a statement of the README:
- * - `not-checked`: Workable ("its terms were not checked"), Bundesagentur ("Its terms have not been
- *   checked against the Bundesagentur's own conditions").
+ * - `not-checked`: Ashby, Greenhouse, Lever, Personio and Workable ("Terms not yet checked"/"its terms were not
+ *   checked"), Bundesagentur ("Its terms have not been checked against the Bundesagentur's own conditions").
  * - `not-in-detail`: SmartRecruiters and Recruitee ("have not been checked in detail").
  * A source that is not listed here has no such statement; the app then says nothing about its review.
  */
 const TERMS_CHECK: ReadonlyMap<string, TermsCheck> = new Map([
+  ["ashby", "not-checked"],
+  ["greenhouse", "not-checked"],
+  ["lever", "not-checked"],
+  ["personio", "not-checked"],
   ["workable", "not-checked"],
   ["ba", "not-checked"],
   ["smartrecruiters", "not-in-detail"],

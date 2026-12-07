@@ -118,13 +118,13 @@ The same build runs as a private [claude.ai](https://claude.ai) artifact. At sta
 - **Installed as an app** from the Claude desktop app ("Install as app" in the artifact's menu): live queries run through `curl`, which the app starts as a process (the artifact's `desktop` capability with its `full-access` permission; the app asks for it once, after a click on "Allow live queries"). Every source works there, Bundesagentur and Himalayas included, and the setup tests their keys. A request asks for a compressed transfer, follows redirects to https only, revalidates with `If-None-Match`/`If-Modified-Since` (the source may answer 304) and reports the bytes curl received; the timeout and size limit of the other transports apply, and at most 6 requests run at once. The URL, the headers (API keys included) and the body go to curl on its standard input as a config file, never on its command line. Response headers need curl 7.83 or newer; with an older curl the app loads pages in full instead of revalidating them. Without full access the app shows the snapshot view below and says that live queries are off.
 - **Anywhere else** (a browser tab, the artifact panel of the Claude apps, a phone): no live queries. "Open a snapshot file" shows a `.job-radar/snapshot.json` that `npm run snapshot` wrote: its jobs, the state of each source and how old it is. The file is read in the browser tab only and not kept; this view has no setup, settings or keys.
 
-Inside the artifact, marks go to the artifact's own database (its `db` capability), one document per mark in the viewer's private part (`data/users/<viewer id>/job-radar/marks`), which nobody else with access to the artifact, its owner included, can read; where the database or the viewer's id is not available (for example a signed-out view), marks stay in the browser's `localStorage`. API keys, settings, the company list and the filters stay in the browser's `localStorage` in the artifact too: nothing but marks is written to the artifact's database (a test checks that a tested key never reaches it).
+Inside the artifact, marks go to the artifact's own database (its `db` capability), one document per mark in the viewer's private part (`data/users/<viewer id>/job-radar/marks`); according to the platform documentation, nobody else with access to the artifact, its owner included, can read it (not yet verified in a live run); where the database or the viewer's id is not available (for example a signed-out view), marks stay in the browser's `localStorage`. API keys, settings, the company list and the filters stay in the browser's `localStorage` in the artifact too: nothing but marks is written to the artifact's database (a test checks that a tested key never reaches it).
 
 Publishing is done by a Claude session that has the Artifact tool, on request, never by CI; the repository and its CI publish no job data:
 
 1. Build the web app: `npm ci`, then `npm run build --workspace @job-radar/web` (writes `apps/web/dist`).
 2. Ask the Claude session to publish `apps/web/dist/index.html` as a private artifact, with every file under `apps/web/dist/assets/` as a supporting file at the same relative path (`assets/<file name>`), and with the capabilities `{"db": {}, "user": {}, "desktop": {}}`. The build's `index.html` already carries the desktop manifest (`{"permissions": ["full-access"]}`).
-3. To update it, build again and have the session republish to the same artifact URL; asset file names change with every build, so the files of the previous build can be removed. Marks in the artifact's database survive a republish.
+3. To update it, build again and have the session republish to the same artifact URL; asset file names change with every build, so the files of the previous build can be removed. According to the platform documentation, marks in the artifact's database survive a republish (not yet verified in a live run).
 4. Open the artifact in the Claude desktop app and choose "Install as app" for live queries.
 
 Never publish a snapshot or any other job data with the artifact; open snapshot files in the browser view instead.
@@ -143,10 +143,10 @@ job-radar fetches postings from the public interfaces of the sources below, on y
 
 | Source | Terms or API documentation | What the repository documents |
 | --- | --- | --- |
-| Ashby | [Public job posting API](https://developers.ashbyhq.com/docs/public-job-posting-api) | Link only; no attribution is declared and no review of the terms is documented. |
-| Greenhouse | [Job Board API](https://developers.greenhouse.io/job-board.html) | Link only; no attribution is declared and no review of the terms is documented. |
-| Lever | [Postings API](https://github.com/lever/postings-api) | Link only; no attribution is declared and no review of the terms is documented. |
-| Personio | [Open job positions](https://developer.personio.de/docs/retrieving-open-job-positions) | Link only; no attribution is declared and no review of the terms is documented. |
+| Ashby | [Public job posting API](https://developers.ashbyhq.com/docs/public-job-posting-api) | Terms not yet checked; no attribution is declared. |
+| Greenhouse | [Job Board API](https://developers.greenhouse.io/job-board.html) | Terms not yet checked; no attribution is declared. |
+| Lever | [Postings API](https://github.com/lever/postings-api) | Terms not yet checked; no attribution is declared. |
+| Personio | [Open job positions](https://developer.personio.de/docs/retrieving-open-job-positions) | Terms not yet checked; no attribution is declared. |
 | SmartRecruiters | [Posting API](https://developers.smartrecruiters.com/docs/posting-api) | Terms not checked in detail; no attribution is declared. |
 | Recruitee | [Careers site API](https://docs.recruitee.com/reference/intro-to-careers-site-api) | Terms not checked in detail; no attribution is declared. |
 | Workable (unofficial, off by default) | [workable.com](https://www.workable.com) (the terms page was not reachable) | Terms not checked. |

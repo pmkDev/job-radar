@@ -102,11 +102,11 @@ describe("source footer", () => {
       if (plugin.terms.attribution) expect(item?.textContent, plugin.id).toContain(plugin.terms.attribution.text);
     }
     const text = (id: string) => root.querySelector(`.credits li[data-source="${id}"]`)?.textContent ?? "";
-    expect(text("workable")).toContain("terms not yet checked");
+    for (const id of ["ashby", "greenhouse", "lever", "personio", "workable"]) expect(text(id), id).toContain("terms not yet checked");
     expect(text("ba")).toContain("terms not yet checked");
     expect(text("smartrecruiters")).toContain("terms not checked in detail");
     expect(text("recruitee")).toContain("terms not checked in detail");
-    for (const id of ["ashby", "greenhouse", "lever", "personio", "arbeitnow", "jobicy", "himalayas"]) expect(text(id), id).not.toContain("not ");
+    for (const id of ["arbeitnow", "jobicy", "himalayas"]) expect(text(id), id).not.toContain("not ");
   });
 });
 
