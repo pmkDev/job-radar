@@ -89,7 +89,7 @@ interface Workspace {
   directory: string;
   /** Runs `job-radar <args>` with the given environment at the given time. */
   run(args: string[], options?: { env?: Record<string, string>; at?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>;
-  snapshot(): { fetchedAt: string; sources: Record<string, unknown>[]; jobs: { id: string }[] };
+  snapshot(): { fetchedAt: string; sources: Record<string, unknown>[]; jobs: { id: string }[]; credits: { id: string }[] };
   boards: FakeBoards;
 }
 
@@ -264,6 +264,41 @@ describe("job-radar snapshot", () => {
 
     expect(exitCode).toBe(2);
     expect(stderr).toMatch(/^INVALID_CONFIG: Could not write the snapshot/);
+  });
+
+  describe("source attribution", () => {
+    it("names the active sources with their link in the snapshot file and on the console", async () => {
+      const w = workspace();
+      const { exitCode, stdout } = await w.run(["snapshot"], { env: { JOB_RADAR_SOURCES: "ashby,arbeitnow" } });
+
+      expect(exitCode).toBe(0);
+      const credits = w.snapshot().credits;
+      expect(credits).toEqual([
+        { id: "ashby", label: "Ashby", siteUrl: "https://www.ashbyhq.com" },
+        {
+          id: "arbeitnow",
+          label: "Arbeitnow",
+          siteUrl: expect.stringMatching(/^https:\/\//),
+          attribution: { text: "Jobs from Arbeitnow", url: "https://www.arbeitnow.com" },
+        },
+      ]);
+      const lines = stdout.split("\n");
+      const start = lines.indexOf("Sources:");
+      expect(lines.slice(start)).toEqual([
+        "Sources:",
+        "  Ashby: https://www.ashbyhq.com",
+        "  Arbeitnow: Jobs from Arbeitnow, https://www.arbeitnow.com",
+        "",
+      ]);
+    });
+
+    it("leaves out a source that was skipped", async () => {
+      const w = workspace();
+      const { stdout } = await w.run(["snapshot"], { env: { JOB_RADAR_SOURCES: "ashby,ba" } });
+
+      expect(w.snapshot().credits.map(({ id }) => id)).toEqual(["ashby"]);
+      expect(stdout).not.toContain("Bundesagentur:");
+    });
   });
 
   describe("environment options", () => {
