@@ -17,6 +17,7 @@ import {
 import { defaultPlugins, parseCompanyList, starterCompanies, type CompanyEntry } from "@job-radar/sources";
 import { invalidConfig as invalid, readLocalJson } from "./local-file.js";
 import { readSelection, type Selection } from "./presets.js";
+import { formatCredits, sourceCredits } from "./source-credits.js";
 
 /** Where the CLI keeps its local data (cache, company list, snapshot), relative to the working directory. Ignored by git. */
 export const DEFAULT_DATA_DIRECTORY = ".job-radar";
@@ -239,6 +240,9 @@ export async function runSnapshot(io: SnapshotIo): Promise<number> {
     ...(selection.region ? { region: selection.region } : {}),
     ...(cache ? { cache } : {}),
   });
+  // The sources that took part in this run; one that was skipped (for example for a missing key) used nothing.
+  const ran = new Set(result.sources.filter(({ state }) => state !== "skipped").map(({ source }) => source));
+  const credits = sourceCredits(plugins.filter(({ id }) => ran.has(id)));
   const hint = missingKeyHint(result.sources, plugins, io.env);
   const table = [formatStatusTable(result.sources.map((status) => withSearchTerms(status, config))), ...(hint ? [hint] : [])].join("\n");
 
@@ -247,7 +251,7 @@ export async function runSnapshot(io: SnapshotIo): Promise<number> {
     io.stdout(`${table}\n\nNo source loaded; the snapshot was not changed.\n`);
     return 1;
   }
-  const file = await writeSnapshot(io.directory, JSON.stringify({ fetchedAt: new Date(io.now()).toISOString(), ...result }));
-  io.stdout(`${table}\n\n${result.jobs.length} jobs from ${requested} companies -> ${file}\n`);
+  const file = await writeSnapshot(io.directory, JSON.stringify({ fetchedAt: new Date(io.now()).toISOString(), ...result, credits }));
+  io.stdout(`${table}\n\n${result.jobs.length} jobs from ${requested} companies -> ${file}\n\n${formatCredits(credits)}\n`);
   return result.sources.some(({ state }) => state === "error") ? 1 : 0;
 }
