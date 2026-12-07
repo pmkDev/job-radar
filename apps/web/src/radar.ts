@@ -99,6 +99,8 @@ export interface LoadRadarOptions {
   searchSelection?: SearchSelection;
   /** The clock for the maximum age, in milliseconds; defaults to the cache's clock, then `Date.now`. */
   now?: () => number;
+  /** Which sources the transport can call; defaults to `browser`. */
+  reach?: Reach;
 }
 
 const NO_PAGES: Readonly<Record<PageOrigin, number>> = { cache: 0, unchanged: 0, loaded: 0, old: 0 };
@@ -110,6 +112,17 @@ function isOfficial(plugin: SourcePlugin): boolean {
 /** Whether a browser can call the source (it allows CORS). */
 export function runsInBrowser(plugin: SourcePlugin): boolean {
   return plugin.cors !== false;
+}
+
+/**
+ * Which sources the app's transport can call: `browser` only those that allow CORS (`fetch` in a browser), `any`
+ * every source (curl through the desktop app, or a snapshot the CLI took).
+ */
+export type Reach = "browser" | "any";
+
+/** Whether a transport of the given reach can call the source. */
+export function reaches(plugin: SourcePlugin, reach: Reach): boolean {
+  return reach === "any" || runsInBrowser(plugin);
 }
 
 interface SourceEntry {
@@ -174,16 +187,17 @@ function jobRow(job: JobSummary, labels: ReadonlyMap<string, string>, sites: Rea
 
 /**
  * The radar's view of a runner result: a row per job and a line per plugin, in plugin order. A plugin
- * the result has no status for did not run: it is `unavailable` without CORS and `off` otherwise.
+ * the result has no status for did not run: it is `unavailable` when the transport of `reach` cannot call it and
+ * `off` otherwise.
  */
-export function radarView(plugins: readonly SourcePlugin[], result: RunResult, region?: RegionDefinition): RadarView {
+export function radarView(plugins: readonly SourcePlugin[], result: RunResult, region?: RegionDefinition, reach: Reach = "browser"): RadarView {
   const labels = new Map(plugins.map(({ id, label }) => [id, label]));
   const sites = new Map(plugins.filter(({ kind, site }) => kind === "aggregator" && isWebUrl(site)).map(({ id, site }) => [id, site]));
   const statuses = new Map(result.sources.map((status) => [status.source, status]));
   const sources = plugins.map((plugin): SourceLine => {
     const status = statuses.get(plugin.id);
     if (!status) {
-      const state = runsInBrowser(plugin) ? "off" : "unavailable";
+      const state = reaches(plugin, reach) ? "off" : "unavailable";
       return { source: plugin.id, label: plugin.label, state, complete: false, jobs: 0, pages: { ...NO_PAGES }, errors: [] };
     }
     const { source, label, state, jobs, pages, cacheAgeMs, errors, note, filtered } = status;
@@ -203,14 +217,14 @@ export function radarView(plugins: readonly SourcePlugin[], result: RunResult, r
   return { rows: result.jobs.map((job) => jobRow(job, labels, sites)), sources, ...(region ? { region } : {}) };
 }
 
-/** Runs the enabled sources a browser can call for `companies` and returns what the radar shows. */
+/** Runs the enabled sources the transport can call for `companies` and returns what the radar shows. */
 export async function loadRadar(options: LoadRadarOptions): Promise<RadarView> {
-  const { plugins, companies, transport, cache, enabled = isOfficial, region, settings, now, credentials, searchSelection } = options;
-  const running = plugins.filter((plugin) => enabled(plugin) && runsInBrowser(plugin));
+  const { plugins, companies, transport, cache, enabled = isOfficial, region, settings, now, credentials, searchSelection, reach = "browser" } = options;
+  const running = plugins.filter((plugin) => enabled(plugin) && reaches(plugin, reach));
   const result = await runSources(running, radarConfig(companies, settings, running, credentials, searchSelection), transport, {
     ...(cache ? { cache } : {}),
     ...(region ? { region } : {}),
     ...(now ? { now } : {}),
   });
-  return radarView(plugins, result, region);
+  return radarView(plugins, result, region, reach);
 }

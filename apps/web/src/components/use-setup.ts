@@ -3,6 +3,7 @@ import { useMemo, useRef, useState } from "preact/hooks";
 import { loadKeys, saveKeys } from "../key-store.js";
 import type { Messages } from "../i18n/en.js";
 import { isEnabled, loadRadarSettings, runSettingsOf, saveRadarSettings, type RadarSettings, type RunSettings } from "../radar-settings.js";
+import type { Reach } from "../radar.js";
 import { exportSettings, importSettings } from "../settings-file.js";
 import type { KeyValueStore } from "../view-settings.js";
 
@@ -17,6 +18,8 @@ interface UseSetupOptions {
   /** The ids of the roles chosen in the filters. */
   roles: readonly string[];
   saveFile?: ((name: string, text: string) => void) | undefined;
+  /** Which sources the app's transport can call. */
+  reach: Reach;
 }
 
 function messageOf(error: unknown): string {
@@ -28,7 +31,7 @@ function messageOf(error: unknown): string {
  * settings the radar loads with. The keys stay in this hook and the browser storage; the panels get the
  * names of the keys that are set, never their values.
  */
-export function useSetup({ plugins, storage, messages, roles, saveFile }: UseSetupOptions) {
+export function useSetup({ plugins, storage, messages, roles, saveFile, reach }: UseSetupOptions) {
   const text = messages.setup;
   const [settings, setSettings] = useState<RadarSettings>(() => loadRadarSettings(storage));
   const [keys, setKeys] = useState<Record<string, string>>(() => loadKeys(storage));
@@ -61,8 +64,8 @@ export function useSetup({ plugins, storage, messages, roles, saveFile }: UseSet
 
   const rolesKey = roles.join(",");
   const run: RunSettings | undefined = useMemo(
-    () => (plugins ? runSettingsOf(plugins, settings, keys, rolesKey === "" ? [] : rolesKey.split(",")) : undefined),
-    [plugins, settings, keys, rolesKey],
+    () => (plugins ? runSettingsOf(plugins, settings, keys, rolesKey === "" ? [] : rolesKey.split(","), reach) : undefined),
+    [plugins, settings, keys, rolesKey, reach],
   );
   const keysSet = useMemo(() => new Set(Object.keys(keys)), [keys]);
 

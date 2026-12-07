@@ -88,19 +88,27 @@ function networkError(error: unknown, host: string, timeoutMs: number): JobRadar
   return new JobRadarError("NETWORK", `Could not reach ${host}: ${String(error)}`);
 }
 
+/**
+ * The request's headers, plus `If-None-Match`/`If-Modified-Since` and `Cache-Control: max-age=0` when it
+ * revalidates (the `headers` revalidation). For a transport that is not bound by CORS.
+ */
+export function conditionalHeaders(request: TransportRequest): Record<string, string> {
+  const headers = { ...request.headers };
+  const { validators } = request;
+  if (!validators) return headers;
+  if (validators.etag) headers["if-none-match"] = validators.etag;
+  if (validators.lastModified) headers["if-modified-since"] = validators.lastModified;
+  if (validators.etag || validators.lastModified) headers["cache-control"] = "max-age=0";
+  return headers;
+}
+
 /** The request headers and cache mode that make `request` conditional the way `revalidation` says. */
 function conditional(
   request: TransportRequest,
   revalidation: Revalidation,
 ): { headers: Record<string, string>; cache?: "no-cache" } {
-  const headers = { ...request.headers };
-  const { validators } = request;
-  if (!validators) return { headers };
-  if (revalidation === "browser-cache") return { headers, cache: "no-cache" };
-  if (validators.etag) headers["if-none-match"] = validators.etag;
-  if (validators.lastModified) headers["if-modified-since"] = validators.lastModified;
-  if (validators.etag || validators.lastModified) headers["cache-control"] = "max-age=0";
-  return { headers };
+  if (request.validators && revalidation === "browser-cache") return { headers: { ...request.headers }, cache: "no-cache" };
+  return { headers: conditionalHeaders(request) };
 }
 
 /** A transport over `fetch`, for browsers and Node, with a timeout and a size limit per request. */

@@ -102,6 +102,18 @@ export const en = {
     importFailed: (message: string) => `The file could not be imported: ${message}`,
   },
   setup: enSetup,
+  /** Where the app runs: the snapshot view and live queries in the claude.ai artifact. */
+  runtime: {
+    starting: "Starting …",
+    snapshotTitle: "Snapshot",
+    snapshotHint: "Live queries need this artifact installed as an app in the Claude desktop app. Here you can open a snapshot file that `job-radar snapshot` wrote (.job-radar/snapshot.json); it stays in this browser tab.",
+    snapshotOpen: "Open a snapshot file",
+    snapshotTaken: (ms: number) => `Snapshot taken ${formats.ago(ms)}.`,
+    snapshotUnreadable: (message: string) => `The file cannot be shown: ${message}`,
+    allowLive: "Allow live queries",
+    allowLiveHint: "The desktop app asks once for full access, which lets this app run curl for the live queries.",
+    liveDenied: "Live queries stay off: full access was not granted. You can allow it in the app's permissions.",
+  },
   sourcesLabel: "Sources",
   footer: {
     title: "Sources and terms",

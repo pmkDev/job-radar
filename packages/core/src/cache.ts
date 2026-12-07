@@ -168,7 +168,8 @@ function isOptional(value: unknown, type: "string" | "number"): boolean {
 
 const OPTIONAL_JOB_TEXT = ["department", "team", "employmentType", "postedOn", "compensation", "board", "changeStamp"];
 
-function isJobSummary(value: unknown): value is JobSummary {
+/** Whether untrusted data (a cache entry, a snapshot file) is a job summary with every field of the right type. */
+export function isJobSummary(value: unknown): value is JobSummary {
   if (!isRecord(value)) return false;
   const { id, source, company, title, url, locations, workModel, remote } = value;
   return (

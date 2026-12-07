@@ -2,6 +2,7 @@ export {
   DEFAULT_FRESHNESS_MS,
   DEFAULT_RETENTION_MS,
   DESCRIPTION_TTL_MS,
+  isJobSummary,
   memoryCacheStore,
   type CacheMode,
   type CacheOptions,
@@ -10,7 +11,7 @@ export {
 export { testCredential, type CredentialTestResult } from "./credential-test.js";
 export { dedupeJobs } from "./dedupe.js";
 export { loadDescriptionWith, type DescriptionOptions } from "./descriptions.js";
-export { JobRadarError, type JobRadarErrorCode } from "./errors.js";
+export { JOB_RADAR_ERROR_CODES, JobRadarError, type JobRadarErrorCode } from "./errors.js";
 export { findCompany, type FindOptions, type FindResult, type FoundBoard, type ProbeFailure } from "./find.js";
 export { htmlToText } from "./html-text.js";
 export { jobId, jobSummary, type JobFields } from "./job.js";
@@ -34,6 +35,7 @@ export { matchesRole, matchingRoles, parseRolePresets, ROLE_PRESETS, searchTerms
 export { resolveWith, type ResolveOptions } from "./resolve.js";
 export {
   DEFAULT_MAX_PAGES,
+  limitConcurrency,
   runSources,
   type RunConfig,
   type RunOptions,
@@ -62,6 +64,7 @@ export { parseXml, xmlChild, xmlChildren, xmlText, type XmlElement } from "./xml
 export {
   DEFAULT_MAX_BYTES,
   DEFAULT_TIMEOUT_MS,
+  conditionalHeaders,
   fetchTransport,
   type FetchTransportOptions,
   type Transport,

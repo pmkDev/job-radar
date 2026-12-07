@@ -2,7 +2,7 @@ import type { SourcePlugin } from "@job-radar/core";
 import { useEffect, useState } from "preact/hooks";
 import type { Messages } from "../i18n/en.js";
 import type { KeyTester } from "../key-tester.js";
-import { runsInBrowser } from "../radar.js";
+import { reaches, type Reach } from "../radar.js";
 import { assistantResult, stageOf, startAssistant, stepAssistant, type AssistantEvent, type AssistantState } from "../setup-assistant.js";
 import "./setup.css";
 
@@ -21,6 +21,8 @@ interface SetupAssistantProps {
   /** Called with the sources and keys the user chose; the owner stores them. */
   onFinish: (result: { selected: readonly string[]; entered: Readonly<Record<string, string>> }) => void;
   onCancel: () => void;
+  /** Which sources the app's transport can call; the others are marked. */
+  reach: Reach;
 }
 
 function messageOf(error: unknown): string {
@@ -28,7 +30,7 @@ function messageOf(error: unknown): string {
 }
 
 /** The guided setup: choose sources, one card per key (explanation, link, input, test, skip), optional company import, summary. */
-export function SetupAssistant({ plugins, messages, present, keys, chosen, testKey, onImportCompanies, onFinish, onCancel }: SetupAssistantProps) {
+export function SetupAssistant({ plugins, messages, present, keys, chosen, testKey, onImportCompanies, onFinish, onCancel, reach }: SetupAssistantProps) {
   const text = messages.setup.assistant;
   const [state, setState] = useState<AssistantState>(() => startAssistant(plugins, present, chosen));
   const [draft, setDraft] = useState("");
@@ -116,7 +118,7 @@ export function SetupAssistant({ plugins, messages, present, keys, chosen, testK
                     <input type="checkbox" checked={source.selected} onChange={() => send({ type: "toggle", id: source.id })} /> {source.label}
                     {source.official ? "" : ` (${text.unofficial})`}
                   </label>
-                  {plugin && !runsInBrowser(plugin) && <span class="muted"> {text.notInBrowser}</span>}
+                  {plugin && !reaches(plugin, reach) && <span class="muted"> {text.notInBrowser}</span>}
                 </li>
               );
             })}

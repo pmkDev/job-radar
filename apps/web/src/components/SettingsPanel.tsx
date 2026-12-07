@@ -3,7 +3,7 @@ import { useState } from "preact/hooks";
 import type { Messages } from "../i18n/en.js";
 import { LANGUAGE_NAMES, LANGUAGES, parseLanguageChoice, type LanguageSwitch } from "../i18n/language.js";
 import { isEnabled, MAX_FRESHNESS_HOURS, type RadarSettings } from "../radar-settings.js";
-import { runsInBrowser } from "../radar.js";
+import { reaches, type Reach } from "../radar.js";
 import "./setup.css";
 
 interface SettingsPanelProps {
@@ -25,6 +25,8 @@ interface SettingsPanelProps {
   onClose: () => void;
   /** The language switch; without it the language is not changeable here. */
   language?: LanguageSwitch | undefined;
+  /** Which sources the app's transport can call; the others are marked. */
+  reach: Reach;
 }
 
 interface NumberFieldProps {
@@ -55,7 +57,7 @@ function NumberField({ label, value, placeholder, min, max, onCommit, onInvalid 
 }
 
 /** The sources (on or off, freshness window, maximum age, page limit), the API keys, and the settings file. */
-export function SettingsPanel({ plugins, messages, settings, keysSet, notice, onChange, onSaveKey, onRemoveKey, onReopenSetup, onExport, onImport, onImportUnreadable, onClose, language }: SettingsPanelProps) {
+export function SettingsPanel({ plugins, messages, settings, keysSet, notice, onChange, onSaveKey, onRemoveKey, onReopenSetup, onExport, onImport, onImportUnreadable, onClose, language, reach }: SettingsPanelProps) {
   const text = messages.setup.settings;
   const [rangeProblem, setRangeProblem] = useState<string | undefined>();
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -141,7 +143,7 @@ export function SettingsPanel({ plugins, messages, settings, keysSet, notice, on
                 <th scope="row">
                   {plugin.label}
                   {plugin.official ? "" : ` (${messages.setup.assistant.unofficial})`}
-                  {!runsInBrowser(plugin) && <small class="muted"> {messages.setup.assistant.notInBrowser}</small>}
+                  {!reaches(plugin, reach) && <small class="muted"> {messages.setup.assistant.notInBrowser}</small>}
                 </th>
                 <td>
                   <input type="checkbox" aria-label={`${text.enabled}: ${plugin.label}`} checked={isEnabled(settings, plugin)} onChange={() => toggle(plugin)} />
