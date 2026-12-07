@@ -35,7 +35,7 @@ The web app is published at <https://pmkdev.github.io/job-radar/> (GitHub Pages;
 
 What works here: every source that allows requests from browsers (CORS). The Bundesagentur and Himalayas show as "not available in the browser"; the Pages build has no proxy yet (see [Troubleshooting](#troubleshooting)).
 
-Your data: marks (interesting, applied, hidden), filters, your company list and keys stay in the browser's storage on this device; nothing is sent to a job-radar server.
+Your data: marks (interesting, applied, hidden), filters, your company list and keys stay in the browser's storage on this device; nothing is sent to a job-radar server. If the address does not open, the Pages deployment may not have run yet; check the workflow linked above.
 
 **Move your settings to another device.** Keys are never exported, so enter them again on the other device.
 
@@ -143,7 +143,7 @@ Good to know:
 
 6. Show a snapshot in the artifact: open it as in [way 6](#6-claudeai-artifact) outside the desktop app and use "Open a snapshot file" there.
 
-Your data: keys are in `.job-radar/.env`; the cache is in your user cache directory (`~/.cache/job-radar` on Linux; the others are in the [CLI reference](apps/cli/README.md#cache)). To use the same settings on another computer, copy `.job-radar/companies.json` and `.job-radar/presets.json` (never `.job-radar/.env`) and run `npm run setup` there. The web app's "Export settings" file uses the format of `presets.json`.
+Your data: keys are in `.job-radar/.env`; the cache is in your user cache directory (`~/.cache/job-radar` on Linux; the others are in the [CLI reference](apps/cli/README.md#cache)). To use the same settings on another computer, copy `.job-radar/companies.json` and `.job-radar/presets.json` (never `.job-radar/.env`) and run `npm run setup` there. The web app's "Export settings" file (page limit and maximum age per source) uses the format of the `sources` key of `presets.json`, and its company export uses the format of `companies.json`; which sources are on is not exported, so choose them again in the setup.
 
 All variables, options, regions and role presets: [apps/cli/README.md](apps/cli/README.md).
 
@@ -207,7 +207,7 @@ Your data: marks go to the artifact's own database (one document per mark, in yo
 
 ### 7. Deploy the proxy on Cloudflare
 
-This makes the Bundesagentur available to a web build that is not on your own computer. You need Node.js 22 or newer and a Cloudflare account (the free plan; check that it offers the Workers rate limiting binding). The steps are in [apps/proxy/README.md](apps/proxy/README.md#deploying-by-hand): log in with wrangler, deploy with `npx wrangler@4.171.1 deploy` from `apps/proxy`, check that the proxy refuses what it should, and build the web app with `VITE_JOB_RADAR_PROXY_URL` set to the Worker's URL. The proxy has not been deployed yet, and the Pages workflow does not set the variable yet.
+This is for the Bundesagentur in the Pages app or in a web build you serve from your own computer. The deployed proxy answers only the origin `https://pmkdev.github.io` and local development servers (`http://localhost` and `http://127.0.0.1`, any port); a web app on another address gets 403 until the allowlist in `apps/proxy/src/origins.ts` is changed. You need Node.js 22 or newer and a Cloudflare account (the free plan; check that it offers the Workers rate limiting binding). The steps are in [apps/proxy/README.md](apps/proxy/README.md#deploying-by-hand): log in with wrangler, deploy with `npx wrangler@4.171.1 deploy` from `apps/proxy`, check that the proxy refuses what it should, and build the web app with `VITE_JOB_RADAR_PROXY_URL` set to the Worker's URL. The proxy has not been deployed yet, and the Pages workflow does not set the variable yet.
 
 ## Troubleshooting
 
