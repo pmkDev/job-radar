@@ -213,6 +213,33 @@ button.chip[aria-pressed="true"] {
   color: var(--bg);
 }
 
+.active-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A long value (a department name) wraps inside its chip instead of widening the page. */
+.active-filters li {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+button.chip.removable {
+  max-inline-size: 100%;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.table-count {
+  margin-block: 12px 4px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
 .controls {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));

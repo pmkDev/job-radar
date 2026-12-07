@@ -53,6 +53,9 @@ export const en = {
     source: "Source",
     anySource: "All sources",
     reset: "Reset filters",
+    active: "Active filters",
+    /** The accessible name of the button that removes one active filter; `label` is the chip's text. */
+    clear: (label: string) => `Remove filter: ${label}`,
   },
   marks: {
     /** The label of the group of list buttons. */

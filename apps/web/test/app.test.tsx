@@ -329,6 +329,83 @@ describe("App filters and sorting", () => {
     await vi.waitFor(() => expect(titles(root)).toEqual(["Data Analyst", "Backend Engineer", "Frontend Developer"]));
     expect(search.value).toBe("");
   });
+
+  function typeText(root: HTMLElement, value: string): void {
+    const search = control<HTMLInputElement>(root, "Title or team contains", "input");
+    search.value = value;
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  function countAtTable(root: HTMLElement): string | undefined {
+    return root.querySelector(".table-count")?.textContent ?? undefined;
+  }
+
+  function activeChips(root: HTMLElement): string[] {
+    return [...root.querySelectorAll(".active-filters button")].map((chip) => chip.getAttribute("aria-label") ?? "");
+  }
+
+  it("shows how many jobs the table lists of all, and updates it with every filter", async () => {
+    const root = await ready(memoryStorage());
+    expect(countAtTable(root)).toBe("3 of 4 jobs");
+
+    choose(root, "Region", "");
+    await vi.waitFor(() => expect(countAtTable(root)).toBe("4 of 4 jobs"));
+
+    typeText(root, "analyst");
+    await vi.waitFor(() => expect(countAtTable(root)).toBe("1 of 4 jobs"));
+
+    typeText(root, "astronaut");
+    await vi.waitFor(() => expect(countAtTable(root)).toBe("0 of 4 jobs"));
+    expect(root.textContent).toContain("No job matches these filters.");
+  });
+
+  it("lists the active filters and offers no chip while none narrows the list", async () => {
+    const root = await ready(anywhere());
+    expect(root.querySelector(".active-filters")).toBeNull();
+
+    typeText(root, "analyst");
+    await vi.waitFor(() => expect(activeChips(root)).toHaveLength(1));
+    choose(root, "Work model", "hybrid");
+
+    await vi.waitFor(() =>
+      expect(activeChips(root)).toEqual(["Remove filter: Title or team contains: analyst", "Remove filter: Work model: Hybrid"]),
+    );
+  });
+
+  it("removes one filter with its chip and keeps the others", async () => {
+    const root = await ready(memoryStorage());
+    typeText(root, "engineer");
+    await vi.waitFor(() => expect(activeChips(root)).toHaveLength(2));
+    choose(root, "Work model", "hybrid");
+    await vi.waitFor(() => expect(titles(root)).toEqual(["Backend Engineer"]));
+
+    button(root, "Title or team contains: engineer").click();
+
+    await vi.waitFor(() => expect(control<HTMLInputElement>(root, "Title or team contains", "input").value).toBe(""));
+    expect(control<HTMLSelectElement>(root, "Work model", "select").value).toBe("hybrid");
+    expect(control<HTMLSelectElement>(root, "Region", "select").value).toBe("dach-or-remote");
+    expect(titles(root)).toEqual(["Backend Engineer"]);
+    expect(activeChips(root).map((label) => label.replace(/^Remove filter: /, "").split(":")[0])).toEqual(["Region", "Work model"]);
+    expect(countAtTable(root)).toBe("1 of 4 jobs");
+  });
+
+  it("removes the region with its chip to show jobs from anywhere, and still resets everything at once", async () => {
+    const root = await ready(memoryStorage());
+    typeText(root, "analyst");
+    await vi.waitFor(() => expect(titles(root)).toEqual(["Data Analyst"]));
+
+    button(root, "Region:").click();
+    await vi.waitFor(() => expect(control<HTMLSelectElement>(root, "Region", "select").value).toBe(""));
+    expect(titles(root)).toEqual(["Data Analyst"]);
+
+    choose(root, "Work model", "hybrid");
+    await vi.waitFor(() => expect(root.textContent).toContain("No job matches these filters."));
+    button(root, "Reset filters").click();
+
+    await vi.waitFor(() => expect(titles(root)).toEqual(["Data Analyst", "Backend Engineer", "Frontend Developer"]));
+    expect(control<HTMLInputElement>(root, "Title or team contains", "input").value).toBe("");
+    expect(control<HTMLSelectElement>(root, "Work model", "select").value).toBe("");
+  });
 });
 
 describe("App marks and views", () => {

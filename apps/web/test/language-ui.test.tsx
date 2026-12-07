@@ -64,6 +64,21 @@ describe("the German UI", () => {
     expect(dates).toEqual(["30.11.2026", "kein Datum"]);
   });
 
+  it("words the count at the table and the filter chips in German", async () => {
+    const root = mount(de);
+    await vi.waitFor(() => expect(root.querySelectorAll("tbody tr")).toHaveLength(2));
+    expect(root.querySelector(".table-count")?.textContent).toBe("2 von 2 Jobs");
+
+    const select = [...root.querySelectorAll("label")].find((label) => label.textContent?.startsWith("Arbeitsmodell"))?.querySelector("select");
+    select!.value = "hybrid";
+    select!.dispatchEvent(new Event("change", { bubbles: true }));
+
+    await vi.waitFor(() => expect(root.querySelector(".table-count")?.textContent).toBe("1 von 2 Jobs"));
+    const chip = root.querySelector(".active-filters button");
+    expect(chip?.textContent?.trim()).toBe("Arbeitsmodell: Hybrid ×");
+    expect(chip?.getAttribute("aria-label")).toBe("Filter entfernen: Arbeitsmodell: Hybrid");
+  });
+
   it("translates the region and role choices", async () => {
     const root = mount(de);
     await vi.waitFor(() => expect(root.querySelector(".filters")).not.toBeNull());
