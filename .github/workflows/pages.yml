@@ -1,0 +1,62 @@
+name: pages
+
+# Deploys the web app (apps/web) to GitHub Pages: https://pmkdev.github.io/job-radar/
+# Not a required check. The site runs live in the visitor's browser; no job data is deployed.
+# One-time setup: Settings -> Pages -> Source: "GitHub Actions".
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Only what Pages needs: read the code, write the Pages deployment, request the OIDC token.
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time; a running deployment is finished, not cancelled.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - run: npm ci
+      # Asset paths are relative (base "./" in apps/web/vite.config.ts), so the build works under /job-radar/.
+      - run: npm run build --workspace @job-radar/web
+      # The artifact may hold index.html and assets/ only: no job data, snapshot or cache.
+      - name: check the artifact folder
+        run: |
+          cd apps/web/dist
+          find . -type f | sort
+          unexpected=$(find . -type f ! -path './index.html' ! -path './assets/*')
+          if [ -n "$unexpected" ]; then
+            echo "::error::unexpected files in the Pages artifact:"
+            echo "$unexpected"
+            exit 1
+          fi
+          test -f index.html
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: apps/web/dist
+
+  deploy:
+    name: deploy
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
