@@ -1,4 +1,5 @@
 import { startSetup, stepSetup, type SetupEvent, type SetupState, type SourcePlugin } from "@job-radar/core";
+import { reaches, type Reach } from "./radar.js";
 
 /**
  * The web setup assistant: the core's setup flow (choose sources, one step per key, summary) with one
@@ -16,6 +17,14 @@ export interface AssistantState {
 export type AssistantEvent = SetupEvent | { type: "import-companies"; added: number; skipped: number } | { type: "skip-companies" };
 
 export type AssistantStage = "sources" | "key" | "companies" | "summary";
+
+/**
+ * The plugins as the assistant asks for keys: a source the app's transport cannot call (no CORS in a browser) has no
+ * key step, because a key for it would never be sent. The source stays in the list of choices.
+ */
+export function withoutUnreachableKeys(plugins: readonly SourcePlugin[], reach: Reach): SourcePlugin[] {
+  return plugins.map((plugin) => (reaches(plugin, reach) ? plugin : { ...plugin, credentials: [] }));
+}
 
 /** The first state. `present` names the keys already stored; `chosen` is the user's earlier choice of sources. */
 export function startAssistant(plugins: readonly SourcePlugin[], present: ReadonlySet<string>, chosen?: ReadonlySet<string>): AssistantState {
