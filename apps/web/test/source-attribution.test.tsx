@@ -106,7 +106,7 @@ describe("source footer", () => {
     expect(text("ba")).toContain("terms not yet checked");
     expect(text("smartrecruiters")).toContain("terms not checked in detail");
     expect(text("recruitee")).toContain("terms not checked in detail");
-    for (const id of ["arbeitnow", "jobicy", "himalayas"]) expect(text(id), id).not.toContain("not ");
+    for (const id of ["arbeitnow", "jobicy", "himalayas", "remotive"]) expect(text(id), id).not.toContain("not ");
   });
 });
 

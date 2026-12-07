@@ -50,6 +50,12 @@ describe("run settings", () => {
     expect(runSettingsOf(plugins, settings({ freshnessHours: { fakeboard: 3 } }), {}, []).freshnessMs).toEqual({ fakeboard: 3 * 3_600_000 });
   });
 
+  it("gives Remotive a 6-hour window, which asks for few requests, until the user sets one", () => {
+    const remotive = keyedAggregator("remotive", "Fake Remotive", { credentials: [], skip: () => undefined });
+    expect(runSettingsOf([...plugins, remotive], settings(), {}, []).freshnessMs).toEqual({ remotive: 6 * 3_600_000 });
+    expect(runSettingsOf([...plugins, remotive], settings({ freshnessHours: { remotive: 1 } }), {}, []).freshnessMs).toEqual({ remotive: 3_600_000 });
+  });
+
   it("passes the chosen roles only while a source that searches by role is on, so that the role filter does not reload the radar otherwise", () => {
     expect(runSettingsOf(plugins, settings(), {}, ["backend"]).roles).toEqual([]);
     expect(runSettingsOf(plugins, settings({ sources: ["ba"] }), {}, ["backend"]).roles).toEqual(["backend"]);

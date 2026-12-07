@@ -32,6 +32,9 @@ The snapshot test serves it through a fake transport. It contains no personal da
 `jobicy-feed.json` is a copy of the invented Jobicy feed in `packages/sources/test/fixtures/`; see the
 README there for what it covers.
 
+`remotive-jobs.json` is a copy of the invented Remotive response in `packages/sources/test/fixtures/`; see the
+README there.
+
 `recruitee-offers.json` is a copy of the invented Recruitee offers fixture of `packages/sources` (three offers, the
 structure of the real careers API response). The snapshot test serves it through a fake transport. It contains no
 personal data.

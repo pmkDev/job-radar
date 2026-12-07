@@ -78,6 +78,15 @@ a job with two job types and only a minimum salary; a job without salary and wit
 a job without optional lists; and an entry without a URL, which the plugin counts as dropped. The
 fixture contains no personal data.
 
+`remotive-jobs.json` is an invented response of Remotive's remote-jobs API
+(`remotive.com/api/remote-jobs?limit=200`). Companies, ids, titles, dates, salaries and texts are
+invented; the structure (`0-legal-notice`, `job-count`, `jobs`, field names and value types, numeric
+`id`, `job_type` with underscores, `publication_date` without a zone, `description` as HTML) follows the
+API documentation; it has not been re-checked live for this repository. It covers: a job with a salary
+and a description with a heading, a list and a line break; a job with two required places and an empty
+salary; a job with an unreadable date; a job without a description or required place; and an entry
+without a URL, which the plugin counts as dropped. The fixture contains no personal data.
+
 `himalayas-search.json` is an invented page of Himalayas' search API
 (`himalayas.app/jobs/api/search?q=…&country=Germany&sort=recent&page=1`). Companies, slugs, ids,
 titles, dates, salaries and texts are invented; the structure (`totalCount`, `jobs`, field names,

@@ -1,8 +1,8 @@
-import { DEFAULT_FRESHNESS_MS, type SourcePlugin, type SourceSettings } from "@job-radar/core";
+import type { SourcePlugin, SourceSettings } from "@job-radar/core";
 import { useState } from "preact/hooks";
 import type { Messages } from "../i18n/en.js";
 import { LANGUAGE_NAMES, LANGUAGES, parseLanguageChoice, type LanguageSwitch } from "../i18n/language.js";
-import { isEnabled, MAX_FRESHNESS_HOURS, type RadarSettings } from "../radar-settings.js";
+import { defaultFreshnessMs, isEnabled, MAX_FRESHNESS_HOURS, type RadarSettings } from "../radar-settings.js";
 import { reaches, type Reach } from "../radar.js";
 import "./setup.css";
 
@@ -153,7 +153,7 @@ export function SettingsPanel({ plugins, messages, settings, keysSet, notice, on
                   <NumberField
                     label={`${text.freshness}: ${plugin.label}`}
                     value={settings.freshnessHours[plugin.id]}
-                    placeholder={text.defaultValue(DEFAULT_FRESHNESS_MS[plugin.kind] / 3_600_000)}
+                    placeholder={text.defaultValue(defaultFreshnessMs(plugin) / 3_600_000)}
                     min={0}
                     max={MAX_FRESHNESS_HOURS}
                     onCommit={(value) => setFreshness(plugin.id, value)}

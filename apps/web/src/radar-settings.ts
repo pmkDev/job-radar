@@ -1,4 +1,4 @@
-import { isChoiceOnlySource, parseSourceSettings, ROLE_PRESETS, searchTermsOf, type SourcePlugin, type SourceSettings } from "@job-radar/core";
+import { DEFAULT_FRESHNESS_MS, isChoiceOnlySource, parseSourceSettings, ROLE_PRESETS, searchTermsOf, type SourcePlugin, type SourceSettings } from "@job-radar/core";
 import { reaches, type LoadRadarOptions, type Reach } from "./radar.js";
 import type { KeyValueStore } from "./view-settings.js";
 
@@ -22,6 +22,18 @@ export const SETTINGS_STORAGE_KEY = "job-radar.web.settings";
 export const MAX_FRESHNESS_HOURS = 168;
 
 const HOUR_MS = 3_600_000;
+
+/**
+ * Freshness windows in hours of sources that ask for fewer requests than the default of their kind (2 hours for an
+ * aggregator): Remotive asks for no more than four requests a day. The user's own window replaces these.
+ */
+const SOURCE_FRESHNESS_HOURS: Readonly<Record<string, number>> = { remotive: 6 };
+
+/** The freshness window of a source in milliseconds when the user set none. */
+export function defaultFreshnessMs(plugin: SourcePlugin): number {
+  const hours = SOURCE_FRESHNESS_HOURS[plugin.id];
+  return hours === undefined ? DEFAULT_FRESHNESS_MS[plugin.kind] : hours * HOUR_MS;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -103,7 +115,10 @@ export function runSettingsOf(
   return {
     enabled: enabled.map(({ id }) => id),
     sourceSettings: settings.sourceSettings,
-    freshnessMs: Object.fromEntries(Object.entries(settings.freshnessHours).map(([id, hours]) => [id, hours * HOUR_MS])),
+    freshnessMs: {
+      ...Object.fromEntries(plugins.filter((plugin) => plugin.id in SOURCE_FRESHNESS_HOURS).map((plugin) => [plugin.id, defaultFreshnessMs(plugin)])),
+      ...Object.fromEntries(Object.entries(settings.freshnessHours).map(([id, hours]) => [id, hours * HOUR_MS])),
+    },
     keys,
     roles: searchesByRole ? roles : [],
   };
