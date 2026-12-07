@@ -123,7 +123,8 @@ function toJob(record: Record<string, unknown>, context: ParseContext): JobSumma
  * Recruitee's public careers API: every company has its own subdomain, and one request to
  * `<slug>.recruitee.com/api/offers/` returns its whole board with the full texts (HTML). The API
  * sends no cache validators, so every run loads the board again, and it mirrors the request's origin,
- * so browsers may call it.
+ * so browsers may call it. Recruitee's documentation sets 10 February 2027 as the deadline after which
+ * calls without an authorization token answer 401; the runner reports that as `UNAUTHORIZED`.
  */
 export const recruiteePlugin: SourcePlugin = {
   id: SOURCE,
@@ -131,7 +132,9 @@ export const recruiteePlugin: SourcePlugin = {
   kind: "board",
   site: "https://recruitee.com",
   format: "json",
-  official: true,
+  // Marked unofficial so that the source is off until the user turns it on (as Himalayas is): from 10 February 2027
+  // Recruitee answers 401 to calls without a token that belongs to the employer, which job-radar cannot get.
+  official: false,
   cors: true,
   terms: { url: "https://docs.recruitee.com/reference/intro-to-careers-site-api" },
   credentials: [],

@@ -118,6 +118,12 @@ export const en = {
     liveDenied: "Live queries stay off: full access was not granted. You can allow it in the app's permissions.",
   },
   sourcesLabel: "Sources",
+  /** A notice that stays next to a source; see `source-notices.ts`. */
+  sourceNotices: {
+    recruitee: "Stops working on 10 Feb 2027: Recruitee then requires a token that belongs to the employer, which job-radar cannot get. Off by default.",
+  },
+  /** A source answered HTTP 401: it needs a token or key that is missing or was not accepted. */
+  unauthorized: (label: string) => `${label} refused the request (HTTP 401): it requires a token or key that is missing or not accepted.`,
   footer: {
     title: "Sources and terms",
     note: "Jobs link to the original posting, unchanged. Each source's terms apply; you are responsible for complying with them.",

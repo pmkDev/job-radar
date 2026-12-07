@@ -1,5 +1,6 @@
 import type { SourcePlugin } from "@job-radar/core";
 import { isWebUrl } from "./radar.js";
+import { noticeOf, type SourceNoticeId } from "./source-notices.js";
 
 /**
  * Where the repository records that a source's terms were not (fully) reviewed. The plugin contract has
@@ -34,12 +35,15 @@ export interface SourceCredit {
   attribution?: { text: string; url: string };
   /** Present where the repository documents that the terms were not (fully) checked. */
   termsCheck?: TermsCheck;
+  /** Present where the web app carries a notice for the source (see `source-notices.ts`). */
+  notice?: SourceNoticeId;
 }
 
 /** One credit per plugin, in plugin order. */
 export function sourceCredits(plugins: readonly SourcePlugin[]): SourceCredit[] {
   return plugins.map(({ id, label, site, terms }) => {
     const termsCheck = TERMS_CHECK.get(id);
+    const notice = noticeOf(id);
     const { attribution } = terms;
     return {
       id,
@@ -48,6 +52,7 @@ export function sourceCredits(plugins: readonly SourcePlugin[]): SourceCredit[] 
       ...(isWebUrl(terms.url) ? { termsUrl: terms.url } : {}),
       ...(attribution && isWebUrl(attribution.url) ? { attribution: { text: attribution.text, url: attribution.url } } : {}),
       ...(termsCheck === undefined ? {} : { termsCheck }),
+      ...(notice === undefined ? {} : { notice }),
     };
   });
 }

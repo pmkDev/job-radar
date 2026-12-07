@@ -93,6 +93,34 @@ describe("runSources", () => {
     ]);
   });
 
+  it("reports a 401 as a missing or refused token, once for the source and without retrying", async () => {
+    const { transport, requests } = fakeTransport({
+      "https://example.test/alpha?page=1": { status: 401 },
+      "https://example.test/beta?page=1": { status: 401 },
+    });
+
+    const result = await runSources([examplePlugin()], { example: { companies: [{ slug: "alpha" }, { slug: "beta" }] } }, transport);
+
+    expect(requests).toHaveLength(2);
+    expect(result.sources[0]).toMatchObject({ state: "error", jobs: 0 });
+    expect(result.sources[0]?.errors).toEqual([
+      { target: "example", code: "UNAUTHORIZED", message: "Example answered with HTTP 401: it requires a token or key that is missing or not accepted" },
+    ]);
+  });
+
+  it("keeps the other companies' jobs when only one board answers 401", async () => {
+    const { transport } = fakeTransport({
+      "https://example.test/alpha?page=1": { status: 401 },
+      "https://example.test/beta?page=1": ok({ titles: ["b1"], more: false }),
+    });
+
+    const result = await runSources([examplePlugin()], { example: { companies: [{ slug: "alpha" }, { slug: "beta" }] } }, transport);
+
+    expect(titlesOf(result.jobs)).toEqual(["b1"]);
+    expect(result.sources[0]).toMatchObject({ state: "partial" });
+    expect(result.sources[0]?.errors).toMatchObject([{ target: "alpha", code: "UNAUTHORIZED" }]);
+  });
+
   it("follows pagination until the source has no next page", async () => {
     const { transport } = fakeTransport({
       "https://example.test/alpha?page=1": ok({ titles: ["p1"], more: true }),

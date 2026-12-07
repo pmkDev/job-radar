@@ -3,6 +3,7 @@ import { useEffect, useState } from "preact/hooks";
 import type { Messages } from "../i18n/en.js";
 import type { KeyTester } from "../key-tester.js";
 import { reaches, type Reach } from "../radar.js";
+import { noticeOf } from "../source-notices.js";
 import { assistantResult, stageOf, startAssistant, stepAssistant, withoutUnreachableKeys, type AssistantEvent, type AssistantState } from "../setup-assistant.js";
 import "./setup.css";
 
@@ -121,6 +122,7 @@ export function SetupAssistant({ plugins, messages, present, keys, chosen, testK
           <ul class="setup-sources">
             {flow.sources.map((source) => {
               const plugin = plugins.find(({ id }) => id === source.id);
+              const notice = noticeOf(source.id);
               return (
                 <li key={source.id}>
                   <label>
@@ -128,6 +130,7 @@ export function SetupAssistant({ plugins, messages, present, keys, chosen, testK
                     {source.official ? "" : ` (${text.unofficial})`}
                   </label>
                   {plugin && !reaches(plugin, reach) && <span class="muted"> {text.notInBrowser}</span>}
+                  {notice && <span class="muted notice"> {messages.sourceNotices[notice]}</span>}
                 </li>
               );
             })}

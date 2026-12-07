@@ -1,6 +1,7 @@
 import type { PageOrigin } from "@job-radar/core";
 import type { Messages } from "../i18n/en.js";
 import type { SourceLine } from "../radar.js";
+import { noticeOf } from "../source-notices.js";
 
 interface SourceStatusListProps {
   sources: readonly SourceLine[];
@@ -26,16 +27,20 @@ function details(line: SourceLine, messages: Messages): string[] {
 export function SourceStatusList({ sources, messages }: SourceStatusListProps) {
   return (
     <ul class="sources" aria-label={messages.sourcesLabel}>
-      {sources.map((line) => (
+      {sources.map((line) => {
+        const notice = noticeOf(line.source);
+        return (
         <li key={line.source} data-source={line.source} data-state={line.state}>
           <strong>{line.label}:</strong> {[messages.sourceStates[line.state], ...details(line, messages)].join(" · ")}
           {line.errors.map((error) => (
             <span class="error" key={`${error.target}:${error.code}`}>
-              {` · ${error.target}: ${error.message}`}
+              {error.code === "UNAUTHORIZED" ? ` · ${messages.unauthorized(line.label)}` : ` · ${error.target}: ${error.message}`}
             </span>
           ))}
+          {notice && line.errors.some(({ code }) => code === "UNAUTHORIZED") && <span class="error">{` · ${messages.sourceNotices[notice]}`}</span>}
         </li>
-      ))}
+        );
+      })}
     </ul>
   );
 }

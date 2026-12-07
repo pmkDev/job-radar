@@ -229,6 +229,9 @@ async function send(
   if (status === 404 && plugin.kind === "board") {
     throw new JobRadarError("BOARD_NOT_FOUND", `No ${plugin.label} job board for "${request.label ?? request.url}"`);
   }
+  if (status === 401) {
+    throw new JobRadarError("UNAUTHORIZED", `${plugin.label} answered with HTTP 401: it requires a token or key that is missing or not accepted`);
+  }
   throw new JobRadarError("NETWORK", `${plugin.label} answered with HTTP ${status}`);
 }
 
@@ -537,6 +540,11 @@ async function runSource(
   );
   const pages = chains.flatMap((chain) => chain.pages);
   status.errors = [...buildErrors, ...chains.flatMap((chain) => (chain.error ? [chain.error] : []))];
+  // A source that refuses every request for lack of a token says so once, not once per company.
+  const refusals = status.errors.filter(({ code }) => code === "UNAUTHORIZED");
+  if (refusals.length > 1) {
+    status.errors = [...status.errors.filter(({ code }) => code !== "UNAUTHORIZED"), { target: plugin.id, code: "UNAUTHORIZED", message: refusals[0]?.message ?? "" }];
+  }
   const notes = chains.flatMap((chain) => (chain.note ? [chain.note] : []));
   for (const { origin, bytes, dropped } of pages) {
     status.pages[origin]++;
