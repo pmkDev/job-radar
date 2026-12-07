@@ -2,6 +2,7 @@ import type { SourcePlugin, SourceSettings } from "@job-radar/core";
 import { useState } from "preact/hooks";
 import type { Messages } from "../i18n/en.js";
 import { LANGUAGE_NAMES, LANGUAGES, parseLanguageChoice, type LanguageSwitch } from "../i18n/language.js";
+import { noticeOf } from "../source-notices.js";
 import { defaultFreshnessMs, isEnabled, MAX_FRESHNESS_HOURS, type RadarSettings } from "../radar-settings.js";
 import { reaches, type Reach } from "../radar.js";
 import "./setup.css";
@@ -138,6 +139,7 @@ export function SettingsPanel({ plugins, messages, settings, keysSet, notice, on
           {plugins.map((plugin) => {
             const own = settings.sourceSettings[plugin.id];
             const limits = plugin.settings;
+            const notice = noticeOf(plugin.id);
             const invalid = (name: string, min: number, max: number | undefined) => () => setRangeProblem(text.outOfRange(name, min, max));
             return (
               <tr key={plugin.id} data-source={plugin.id}>
@@ -145,6 +147,7 @@ export function SettingsPanel({ plugins, messages, settings, keysSet, notice, on
                   {plugin.label}
                   {plugin.official ? "" : ` (${messages.setup.assistant.unofficial})`}
                   {!reaches(plugin, reach) && <small class="muted"> {messages.setup.assistant.notInBrowser}</small>}
+                  {notice && <small class="muted notice"> {messages.sourceNotices[notice]}</small>}
                 </th>
                 <td>
                   <input type="checkbox" aria-label={`${text.enabled}: ${plugin.label}`} checked={isEnabled(settings, plugin)} onChange={() => toggle(plugin)} />

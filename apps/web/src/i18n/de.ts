@@ -133,6 +133,10 @@ export const de: Messages = {
     liveDenied: "Live-Abfragen bleiben aus: Voller Zugriff wurde nicht erlaubt. Du kannst ihn in den Berechtigungen der App erlauben.",
   },
   sourcesLabel: "Quellen",
+  sourceNotices: {
+    recruitee: "Funktioniert ab dem 10.02.2027 nicht mehr: Recruitee verlangt dann ein Token des Arbeitgebers, das job-radar nicht beschaffen kann. Standardmäßig aus.",
+  },
+  unauthorized: (label: string) => `${label} hat die Anfrage abgelehnt (HTTP 401): Die Quelle verlangt ein Token oder einen Schlüssel, der fehlt oder nicht akzeptiert wird.`,
   footer: {
     title: "Quellen und Nutzungsbedingungen",
     note: "Jobs verlinken unverändert auf die ursprüngliche Stellenanzeige. Es gelten die Nutzungsbedingungen der jeweiligen Quelle; du bist selbst dafür verantwortlich, sie einzuhalten.",

@@ -17,7 +17,7 @@ export function SourceFooter({ credits, messages }: SourceFooterProps) {
       <h2>{footer.title}</h2>
       <p>{footer.note}</p>
       <ul>
-        {credits.map(({ id, label, siteUrl, termsUrl, attribution, termsCheck }) => (
+        {credits.map(({ id, label, siteUrl, termsUrl, attribution, termsCheck, notice }) => (
           <li key={id} data-source={id}>
             {attribution ? (
               <a href={attribution.url} target="_blank" rel="noopener noreferrer">
@@ -39,6 +39,12 @@ export function SourceFooter({ credits, messages }: SourceFooterProps) {
               </>
             )}
             {termsCheck && ` · ${footer.termsCheck[termsCheck]}`}
+            {notice && (
+              <>
+                {" · "}
+                <span class="notice">{messages.sourceNotices[notice]}</span>
+              </>
+            )}
           </li>
         ))}
       </ul>

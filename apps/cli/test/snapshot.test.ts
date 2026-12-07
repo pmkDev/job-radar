@@ -168,6 +168,13 @@ describe("job-radar snapshot", () => {
     expect(w.boards.requested.filter((id) => id === "remotive")).toHaveLength(2);
   });
 
+  it("still runs Recruitee when JOB_RADAR_SOURCES names it", async () => {
+    const w = workspace();
+    const { exitCode } = await w.run(["snapshot"], { env: { JOB_RADAR_SOURCES: "recruitee" } });
+    expect(exitCode).toBe(0);
+    expect(w.snapshot().sources[0]).toMatchObject({ source: "recruitee", state: "ok", jobs: 3 });
+  });
+
   it("merges the local company list with the starter list", async () => {
     const w = workspace();
     writeLocalFile(join(w.directory, "companies.json"), [
@@ -361,19 +368,18 @@ describe("job-radar snapshot", () => {
       expect(w.snapshot().sources.map((status) => status["source"])).toEqual(["ashby"]);
     });
 
-    it("runs Greenhouse, SmartRecruiters, Personio, Recruitee, Jobicy, Remotive and Arbeitnow with the other official sources when no source is selected", async () => {
+    it("runs Greenhouse, SmartRecruiters, Personio, Jobicy, Remotive and Arbeitnow with the other official sources when no source is selected, and leaves Recruitee off", async () => {
       const w = workspace();
       const { exitCode } = await w.run(["snapshot"], { env: { JOB_RADAR_SOURCES: "", JOB_RADAR_ROLE_FILTER: "off" } });
       expect(exitCode).toBe(0);
       const snapshot = w.snapshot();
-      expect(snapshot.sources.map((status) => status["source"])).toEqual(["ashby", "arbeitnow", "lever", "greenhouse", "smartrecruiters", "personio", "recruitee", "jobicy", "remotive"]);
+      expect(snapshot.sources.map((status) => status["source"])).toEqual(["ashby", "arbeitnow", "lever", "greenhouse", "smartrecruiters", "personio", "jobicy", "remotive"]);
       expect(snapshot.sources[5]).toMatchObject({ source: "personio", state: "ok", jobs: 3 });
       expect(snapshot.sources[2]).toMatchObject({ source: "lever", state: "ok", jobs: 3 });
       expect(snapshot.sources[1]).toMatchObject({ source: "arbeitnow", state: "ok", jobs: 3 });
       expect(snapshot.sources[4]).toMatchObject({ source: "smartrecruiters", state: "ok" });
-      expect(snapshot.sources[6]).toMatchObject({ source: "recruitee", state: "ok", jobs: 3 });
-      expect(snapshot.sources[7]).toMatchObject({ source: "jobicy", state: "ok", jobs: 4 });
-      expect(snapshot.sources[8]).toMatchObject({ source: "remotive", state: "ok", jobs: 4 });
+      expect(snapshot.sources[6]).toMatchObject({ source: "jobicy", state: "ok", jobs: 4 });
+      expect(snapshot.sources[7]).toMatchObject({ source: "remotive", state: "ok", jobs: 4 });
       expect(snapshot.jobs.filter(({ id }) => id.startsWith("arbeitnow:")).map(({ id }) => id)).toEqual([
         "arbeitnow:example-engineer-berlin-100001",
         "arbeitnow:example-analyst-remote-100002",

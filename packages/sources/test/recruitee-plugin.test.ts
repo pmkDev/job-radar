@@ -24,6 +24,12 @@ describe("Recruitee plugin: requests", () => {
     );
   });
 
+  it("is off by default, because Recruitee requires an employer's token from 10 February 2027, and stays selectable", () => {
+    expect(recruiteePlugin.official).toBe(false);
+    expect(defaultPlugins.filter(({ official }) => official).map(({ id }) => id)).not.toContain("recruitee");
+    expect(defaultPlugins.map(({ id }) => id)).toContain("recruitee");
+  });
+
   it("is registered, needs no credential and allows browsers", () => {
     expect(defaultPlugins.map(({ id }) => id)).toContain("recruitee");
     expect(recruiteePlugin.credentials).toEqual([]);
@@ -185,5 +191,25 @@ describe("Recruitee through the runner", () => {
     await runSources([recruiteePlugin], { recruitee: { companies: [company] } }, transport);
     await runSources([recruiteePlugin], { recruitee: { companies: [company] } }, transport);
     expect(transport.requests.every((request) => request.validators === undefined)).toBe(true);
+  });
+});
+
+describe("Recruitee plugin: a token requirement (HTTP 401)", () => {
+  const refuse = async () => ({ status: 401, text: "", headers: {}, bytes: 0 });
+
+  it("fails with one clear, non-retried error for the source and sends no secret", async () => {
+    const requested: string[] = [];
+    const transport = async (request: { url: string }) => {
+      requested.push(request.url);
+      return refuse();
+    };
+    const result = await runSources([recruiteePlugin], { recruitee: { companies: [company, { slug: "otherco" }] } }, transport);
+
+    expect(requested.sort()).toEqual(["https://exampleco.recruitee.com/api/offers/", "https://otherco.recruitee.com/api/offers/"]);
+    expect(result.jobs).toEqual([]);
+    expect(result.sources[0]).toMatchObject({ source: "recruitee", state: "error", jobs: 0, requests: 2 });
+    expect(result.sources[0]?.errors).toEqual([
+      { target: "recruitee", code: "UNAUTHORIZED", message: "Recruitee answered with HTTP 401: it requires a token or key that is missing or not accepted" },
+    ]);
   });
 });
