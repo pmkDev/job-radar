@@ -9,6 +9,11 @@ export interface GateResult {
   warning: boolean;
   message: string;
   comment: string;
+  /**
+   * The verdict when the gate judged a readable, consistent one; undefined otherwise. Only such
+   * a verdict may be reused by a later push that leaves the PR's own change as it is.
+   */
+  verdict?: "APPROVE" | "REWORK";
 }
 
 export const COMMENT_MARKER = "<!-- job-radar-review -->";
@@ -168,12 +173,16 @@ export function evaluateReview(
   options: { workflowChanged: boolean },
 ): GateResult {
   const { passed, warning, message, review } = judge(rawOutput, options.workflowChanged);
-  return { passed, warning, message, comment: renderComment(message, review) };
+  const result: GateResult = { passed, warning, message, comment: renderComment(message, review) };
+  // An APPROVE that still lists a hard finding is not passed and is not a reusable verdict.
+  if (review && (review.verdict === "REWORK" || passed)) result.verdict = review.verdict;
+  return result;
 }
 
 // CLI used by the review workflow:
 //   REVIEW_OUTPUT=<structured output> WORKFLOW_CHANGED=true|false node gate.ts <comment-file>
-// Prints the one-line result, writes the PR comment, exits 1 when the merge must be blocked.
+// Prints the one-line result, writes the PR comment, writes `verdict=<APPROVE|REWORK>` to
+// $GITHUB_OUTPUT when the verdict may be reused, exits 1 when the merge must be blocked.
 function main(argv: string[]): number {
   const commentFile = argv[2];
   if (!commentFile) {
@@ -186,6 +195,8 @@ function main(argv: string[]): number {
   writeFileSync(commentFile, result.comment);
   const summary = process.env["GITHUB_STEP_SUMMARY"];
   if (summary) appendFileSync(summary, result.comment);
+  const output = process.env["GITHUB_OUTPUT"];
+  if (output && result.verdict) appendFileSync(output, `verdict=${result.verdict}\n`);
   console.log(result.warning ? `::warning::${result.message}` : result.message);
   return result.passed ? 0 : 1;
 }
