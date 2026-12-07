@@ -63,6 +63,8 @@ export interface JobRow {
   sourceId: string;
   /** The label of the source the job came from. */
   source: string;
+  /** The source's site, for an aggregator (the terms of some ask for a visible link); left out for a board and unless it is an http or https URL. */
+  sourceUrl?: string;
   /** The original posting URL, unchanged; left out unless it is an http or https URL. */
   url?: string;
 }
@@ -150,7 +152,7 @@ export function isWebUrl(url: string): boolean {
   return protocol === "http:" || protocol === "https:";
 }
 
-function jobRow(job: JobSummary, labels: ReadonlyMap<string, string>): JobRow {
+function jobRow(job: JobSummary, labels: ReadonlyMap<string, string>, sites: ReadonlyMap<string, string>): JobRow {
   return {
     id: job.id,
     company: job.company,
@@ -165,6 +167,7 @@ function jobRow(job: JobSummary, labels: ReadonlyMap<string, string>): JobRow {
     ...(job.compensation === undefined ? {} : { compensation: job.compensation }),
     sourceId: job.source,
     source: labels.get(job.source) ?? job.source,
+    ...(sites.has(job.source) ? { sourceUrl: sites.get(job.source) as string } : {}),
     ...(isWebUrl(job.url) ? { url: job.url } : {}),
   };
 }
@@ -175,6 +178,7 @@ function jobRow(job: JobSummary, labels: ReadonlyMap<string, string>): JobRow {
  */
 export function radarView(plugins: readonly SourcePlugin[], result: RunResult, region?: RegionDefinition): RadarView {
   const labels = new Map(plugins.map(({ id, label }) => [id, label]));
+  const sites = new Map(plugins.filter(({ kind, site }) => kind === "aggregator" && isWebUrl(site)).map(({ id, site }) => [id, site]));
   const statuses = new Map(result.sources.map((status) => [status.source, status]));
   const sources = plugins.map((plugin): SourceLine => {
     const status = statuses.get(plugin.id);
@@ -196,7 +200,7 @@ export function radarView(plugins: readonly SourcePlugin[], result: RunResult, r
       ...(note === undefined ? {} : { note }),
     };
   });
-  return { rows: result.jobs.map((job) => jobRow(job, labels)), sources, ...(region ? { region } : {}) };
+  return { rows: result.jobs.map((job) => jobRow(job, labels, sites)), sources, ...(region ? { region } : {}) };
 }
 
 /** Runs the enabled sources a browser can call for `companies` and returns what the radar shows. */

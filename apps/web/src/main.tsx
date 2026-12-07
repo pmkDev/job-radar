@@ -8,6 +8,7 @@ import { indexedDbCacheStore } from "./indexeddb-cache-store.js";
 import { keyTester } from "./key-tester.js";
 import { localStorageMarkStore, type MarkStore } from "./marks-store.js";
 import { loadRadar } from "./radar.js";
+import { sourceCredits } from "./source-credits.js";
 import { radarOptionsOf, type RunSettings } from "./radar-settings.js";
 import "./styles.css";
 
@@ -84,6 +85,7 @@ function LanguageApp({ storage, markStore }: { storage: Storage | undefined; mar
       plugins={defaultPlugins}
       testKey={testKey}
       saveFile={saveFile}
+      credits={sourceCredits(defaultPlugins)}
     />
   );
 }

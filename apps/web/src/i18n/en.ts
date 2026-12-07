@@ -103,6 +103,16 @@ export const en = {
   },
   setup: enSetup,
   sourcesLabel: "Sources",
+  footer: {
+    title: "Sources and terms",
+    note: "Jobs link to the original posting, unchanged. Each source's terms apply; you are responsible for complying with them.",
+    terms: "Terms",
+    /** Only where the repository documents that a source's terms were not (fully) reviewed. */
+    termsCheck: {
+      "not-checked": "terms not yet checked",
+      "not-in-detail": "terms not checked in detail",
+    },
+  },
   columns: {
     company: "Company",
     title: "Title",
@@ -115,6 +125,8 @@ export const en = {
     mark: "Mark",
   },
   openPosting: "Open posting",
+  /** The title of the link of an aggregator's name in the source column. */
+  openSource: (label: string) => `Visit ${label}`,
   /** Shown in the date column of a job without a posting date. */
   noDate: "no date",
   /** A posting day (`YYYY-MM-DD`) in the date column. */

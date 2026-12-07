@@ -119,6 +119,15 @@ export const de: Messages = {
   },
   setup: deSetup,
   sourcesLabel: "Quellen",
+  footer: {
+    title: "Quellen und Nutzungsbedingungen",
+    note: "Jobs verlinken unverändert auf die ursprüngliche Stellenanzeige. Es gelten die Nutzungsbedingungen der jeweiligen Quelle; du bist selbst dafür verantwortlich, sie einzuhalten.",
+    terms: "Nutzungsbedingungen",
+    termsCheck: {
+      "not-checked": "Nutzungsbedingungen noch nicht geprüft",
+      "not-in-detail": "Nutzungsbedingungen nicht im Detail geprüft",
+    },
+  },
   columns: {
     company: "Firma",
     title: "Titel",
@@ -131,6 +140,7 @@ export const de: Messages = {
     mark: "Markierung",
   },
   openPosting: "Stelle öffnen",
+  openSource: (label: string) => `${label} besuchen`,
   noDate: "kein Datum",
   day: formats.day,
   workModels: {

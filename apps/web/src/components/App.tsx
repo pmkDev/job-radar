@@ -12,12 +12,14 @@ import type { KeyTester } from "../key-tester.js";
 import type { MarkStore } from "../marks-store.js";
 import { markOf, markPosting, NO_MARKS, refreshPostings, setAppliedOn, today, unmarkPosting, type MarkKind, type Marks } from "../marks.js";
 import type { RadarView } from "../radar.js";
+import type { SourceCredit } from "../source-credits.js";
 import type { RunSettings } from "../radar-settings.js";
 import { DEFAULT_VIEW, loadViewSettings, saveViewSettings, type KeyValueStore, type ViewSettings } from "../view-settings.js";
 import { CompanyPanel } from "./CompanyPanel.js";
 import { FilterBar } from "./FilterBar.js";
 import { JobTable } from "./JobTable.js";
 import { MarkViewBar } from "./MarkViewBar.js";
+import { SourceFooter } from "./SourceFooter.js";
 import { SetupPanels } from "./SetupPanels.js";
 import { SourceStatusList } from "./SourceStatusList.js";
 import { useSetup } from "./use-setup.js";
@@ -46,6 +48,8 @@ interface AppProps {
   find?: (query: string) => Promise<FindResult>;
   /** Offers `text` to the user as a file called `name`. */
   saveFile?: (name: string, text: string) => void;
+  /** The sources named and linked in the footer, from the plugins' declarations. */
+  credits?: readonly SourceCredit[];
   /** The sources the app knows. With them the app has the setup assistant (on the first start) and the settings. */
   plugins?: readonly SourcePlugin[];
   /** Sends the test request of a key in the setup; without it keys are saved untested. */
@@ -61,7 +65,7 @@ function messageOf(error: unknown): string {
 }
 
 /** The radar: a refresh button, the status of every source, the lists of postings, the filters and the job table. */
-export function App({ load, messages, language, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, plugins, testKey = untested, now = Date.now }: AppProps) {
+export function App({ load, messages, language, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, plugins, testKey = untested, credits = [], now = Date.now }: AppProps) {
   const [phase, setPhase] = useState<Phase>({ name: "loading" });
   const [settings, setSettings] = useState<ViewSettings>(() => loadViewSettings(storage));
   // Changes made before the next render build on each other instead of on the same old settings.
@@ -276,6 +280,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
           )}
         </>
       )}
+      {credits.length > 0 && <SourceFooter credits={credits} messages={messages} />}
     </main>
   );
 }
