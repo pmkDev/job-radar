@@ -1,4 +1,5 @@
 import type { SourcePlugin } from "@job-radar/core";
+import type { ColorSchemeSwitch } from "../color-scheme.js";
 import type { Messages } from "../i18n/en.js";
 import type { LanguageSwitch } from "../i18n/language.js";
 import type { KeyTester } from "../key-tester.js";
@@ -15,11 +16,12 @@ interface SetupPanelsProps {
   /** Adds the companies of a file to the user's list; throws for a file that cannot be imported. */
   onImportCompanies: (text: string) => { added: number; skipped: number };
   language?: LanguageSwitch | undefined;
+  colorScheme: ColorSchemeSwitch;
   reach: Reach;
 }
 
 /** The setup assistant or the settings, whichever is open. */
-export function SetupPanels({ setup, plugins, messages, testKey, onImportCompanies, language, reach }: SetupPanelsProps) {
+export function SetupPanels({ setup, plugins, messages, testKey, onImportCompanies, language, colorScheme, reach }: SetupPanelsProps) {
   if (setup.view === "assistant") {
     return (
       <SetupAssistant
@@ -53,6 +55,7 @@ export function SetupPanels({ setup, plugins, messages, testKey, onImportCompani
         onImportUnreadable={setup.importUnreadable}
         onClose={setup.close}
         language={language}
+        colorScheme={colorScheme}
         reach={reach}
       />
     );

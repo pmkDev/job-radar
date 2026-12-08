@@ -23,6 +23,7 @@ import { MarkViewBar } from "./MarkViewBar.js";
 import { SourceFooter } from "./SourceFooter.js";
 import { SetupPanels } from "./SetupPanels.js";
 import { SourceStatusList } from "./SourceStatusList.js";
+import { useColorScheme } from "./use-color-scheme.js";
 import { useSetup } from "./use-setup.js";
 
 /** The view stays on screen while it reloads and when a reload fails. */
@@ -71,6 +72,7 @@ function messageOf(error: unknown): string {
 
 /** The radar: a refresh button, the status of every source, the lists of postings, the filters and the job table. */
 export function App({ load, messages, language, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, plugins, testKey = untested, credits = [], now = Date.now, reach = "browser", banner }: AppProps) {
+  const colorScheme = useColorScheme(storage);
   const [phase, setPhase] = useState<Phase>({ name: "loading" });
   const [settings, setSettings] = useState<ViewSettings>(() => loadViewSettings(storage));
   // Changes made before the next render build on each other instead of on the same old settings.
@@ -244,7 +246,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
           onImportUnreadable={() => setCompanyNotice({ kind: "problem", text: (t) => t.companies.importFailed(t.companies.fileUnreadable) })}
         />
       )}
-      {plugins && <SetupPanels setup={setup} plugins={plugins} messages={messages} testKey={testKey} onImportCompanies={importCompaniesForSetup} language={language} reach={reach} />}
+      {plugins && <SetupPanels setup={setup} plugins={plugins} messages={messages} testKey={testKey} onImportCompanies={importCompaniesForSetup} language={language} colorScheme={colorScheme} reach={reach} />}
       {(unreadable ?? saveProblem) !== undefined && (
         <p class="problem" role="alert">
           {unreadable === undefined ? messages.marks.saveFailed(saveProblem ?? "") : messages.marks.loadFailed(unreadable)}

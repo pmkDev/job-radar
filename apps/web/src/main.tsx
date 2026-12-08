@@ -1,6 +1,7 @@
 import { defaultPlugins, starterCompanies } from "@job-radar/sources";
 import { render } from "preact";
 import { RuntimeApp } from "./components/RuntimeApp.js";
+import { applyColorScheme, loadColorSchemeChoice, resolveColorScheme, systemPrefersDark } from "./color-scheme.js";
 import { indexedDbCacheStore } from "./indexeddb-cache-store.js";
 import { claudeRuntimeOf } from "./runtime.js";
 import "./styles.css";
@@ -34,6 +35,8 @@ function browserLanguages(): readonly string[] {
 
 const root = document.getElementById("app");
 if (root) {
+  // Before the first paint, so that the page does not flash light for a user of the dark scheme.
+  applyColorScheme(resolveColorScheme(loadColorSchemeChoice(browserStorage()), systemPrefersDark()));
   render(
     <RuntimeApp
       // Inside a claude.ai artifact the platform defines `window.claude`; elsewhere it is absent.
