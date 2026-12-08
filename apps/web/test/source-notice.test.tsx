@@ -51,7 +51,7 @@ describe("the note on Adzuna's free tier", () => {
 
   it("is not offered as the reason for a refused key", () => {
     const line = { ...sourceLine("adzuna", "error"), label: "Adzuna", errors: [{ target: "x", code: "UNAUTHORIZED" as const, message: "m" }] };
-    const root = mount(<SourceStatusList sources={[line]} messages={en} />);
+    const root = mount(<SourceStatusList sources={[line]} messages={en} selected={[]} onToggle={() => undefined} />);
     expect(root.textContent).toContain("Adzuna refused the request (HTTP 401)");
     expect(root.textContent).not.toContain("meant for evaluation");
   });
@@ -68,7 +68,7 @@ describe("a source that answers 401", () => {
     [en, "Recruitee refused the request (HTTP 401)", "Stops working on 10 Feb 2027"],
     [de, "Recruitee hat die Anfrage abgelehnt (HTTP 401)", "Funktioniert ab dem 10.02.2027 nicht mehr"],
   ])("shows a clear failed state and the notice in each language", (messages, refused, notice) => {
-    const root = mount(<SourceStatusList sources={[line]} messages={messages} />);
+    const root = mount(<SourceStatusList sources={[line]} messages={messages} selected={[]} onToggle={() => undefined} />);
     const item = root.querySelector('li[data-source="recruitee"]');
     expect(item?.getAttribute("data-state")).toBe("error");
     expect(item?.textContent).toContain(refused);
@@ -76,7 +76,7 @@ describe("a source that answers 401", () => {
   });
 
   it("shows no notice for a source without one, only the refusal", () => {
-    const root = mount(<SourceStatusList sources={[{ ...line, source: "fakeboard", label: "Fake Board" }]} messages={en} />);
+    const root = mount(<SourceStatusList sources={[{ ...line, source: "fakeboard", label: "Fake Board" }]} messages={en} selected={[]} onToggle={() => undefined} />);
     expect(root.textContent).toContain("Fake Board refused the request (HTTP 401)");
     expect(root.textContent).not.toContain("Stops working");
   });

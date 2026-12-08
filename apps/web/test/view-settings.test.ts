@@ -19,7 +19,7 @@ const chosen: ViewSettings = {
     employmentType: "Full-time",
     maxAgeDays: 30,
     salaryGiven: true,
-    source: "fakeboard",
+    sources: ["fakeboard", "otherboard"],
   },
   sort: { key: "compensation", direction: "desc" },
   markView: "applied",
@@ -62,7 +62,7 @@ describe("view settings", () => {
         employmentType: "Full-time",
         maxAgeDays: -3,
         salaryGiven: "yes",
-        source: "fakeboard",
+        sources: ["fakeboard", 3, "", "fakeboard"],
         extra: "ignored",
       },
       sort: { key: "salary", direction: "desc" },
@@ -75,11 +75,21 @@ describe("view settings", () => {
         roles: ["backend", "data"],
         text: "platform",
         employmentType: "Full-time",
-        source: "fakeboard",
+        sources: ["fakeboard"],
       },
       sort: DEFAULT_SORT,
       markView: "open",
     });
+  });
+
+  it("read a single source stored by an earlier version as a list of one", () => {
+    const load = (filters: unknown) => loadViewSettings(memoryStorage({ [VIEW_STORAGE_KEY]: JSON.stringify({ filters }) })).filters.sources;
+
+    expect(load({ source: "fakeboard" })).toEqual(["fakeboard"]);
+    expect(load({ source: "" })).toEqual([]);
+    expect(load({ source: 4 })).toEqual([]);
+    expect(load({ source: "old", sources: ["new"] })).toEqual(["new"]);
+    expect(load({})).toEqual([]);
   });
 
   it("keep the chosen list of postings and fall back to the open ones for an unknown list", () => {

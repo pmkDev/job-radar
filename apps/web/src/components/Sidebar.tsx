@@ -11,6 +11,9 @@ interface SidebarProps {
   counts: Record<MarkView, number> | undefined;
   onSelect: (view: MarkView) => void;
   sources: readonly SourceLine[] | undefined;
+  /** The ids of the selected sources. */
+  selectedSources: readonly string[];
+  onToggleSource: (source: string) => void;
   companyCount: number;
   companiesOpen: boolean;
   onToggleCompanies: () => void;
@@ -22,7 +25,7 @@ interface SidebarProps {
 const VIEW_ICONS: Record<MarkView, IconName> = { open: "inbox", interesting: "star", applied: "check", hidden: "hide", all: "layers" };
 
 /** The navigation that stays in place while the table scrolls: the lists, every source with its state, then companies and settings. */
-export function Sidebar({ messages, selected, counts, onSelect, sources, companyCount, companiesOpen, onToggleCompanies, settingsOpen = false, onToggleSettings }: SidebarProps) {
+export function Sidebar({ messages, selected, counts, onSelect, sources, selectedSources, onToggleSource, companyCount, companiesOpen, onToggleCompanies, settingsOpen = false, onToggleSettings }: SidebarProps) {
   return (
     <aside class="sidebar" aria-label={messages.layout.sidebar}>
       <span class="brand">
@@ -44,7 +47,7 @@ export function Sidebar({ messages, selected, counts, onSelect, sources, company
       {sources && sources.length > 0 && (
         <div>
           <p class="group">{messages.sourcesLabel}</p>
-          <SourceStatusList sources={sources} messages={messages} />
+          <SourceStatusList sources={sources} messages={messages} selected={selectedSources} onToggle={onToggleSource} />
         </div>
       )}
       <div class="bottom">

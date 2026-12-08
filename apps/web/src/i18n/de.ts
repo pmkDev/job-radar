@@ -69,6 +69,7 @@ export const de: Messages = {
     salaryGiven: "Nur mit Gehaltsangabe",
     source: "Quelle",
     anySource: "Alle Quellen",
+    severalSources: (count: number) => `${formats.number(count)} Quellen gewählt`,
     reset: "Filter zurücksetzen",
     active: "Aktive Filter",
     /** The accessible name of the button that removes one active filter; `label` is the chip's text. */

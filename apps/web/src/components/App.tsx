@@ -6,7 +6,7 @@ import { addCompany, exportCompanies, importCompanies, removeCompany } from "../
 import { loadCompanies, saveCompanies } from "../company-store.js";
 import type { Messages } from "../i18n/en.js";
 import type { LanguageSwitch } from "../i18n/language.js";
-import { effectiveFilters, filterJobs, filterOptions, type JobFilters } from "../job-filters.js";
+import { effectiveFilters, filterJobs, filterOptions, toggleSource, type JobFilters } from "../job-filters.js";
 import { sortJobs, toggleSort, type SortKey } from "../job-sort.js";
 import { MARK_VIEWS, postingsInView, refinePostings, type MarkView, type Posting } from "../mark-views.js";
 import type { KeyTester } from "../key-tester.js";
@@ -248,6 +248,8 @@ export function App({ load, messages, language, storage, markStore, starterCompa
         counts={counts}
         onSelect={(markView: MarkView) => changeSettings((current) => ({ ...current, markView }))}
         sources={view?.sources}
+        selectedSources={filters.sources}
+        onToggleSource={(source) => changeSettings((current) => ({ ...current, filters: { ...current.filters, sources: toggleSource(current.filters.sources, source) } }))}
         companyCount={companies.length}
         companiesOpen={panel === "companies"}
         onToggleCompanies={toggleCompanies}

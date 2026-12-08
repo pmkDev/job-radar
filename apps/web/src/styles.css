@@ -175,16 +175,42 @@ button.nav-item[aria-pressed="true"] .icon {
 
 .sources > li {
   position: relative;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding-block: 4px;
-  padding-inline: 10px;
   border-radius: var(--radius);
 }
 
-.sources > li:hover {
+.sources .source-button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  inline-size: 100%;
+  padding-block: 4px;
+  padding-inline: 10px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.sources > li:hover .source-button {
   background: var(--chip);
+}
+
+/* A selected source is highlighted, like the selected list above. */
+.sources .source-button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.sources .source-button[aria-disabled="true"] {
+  cursor: default;
+}
+
+.sources > li:hover .source-button[aria-disabled="true"] {
+  background: transparent;
 }
 
 .sources .source-name {

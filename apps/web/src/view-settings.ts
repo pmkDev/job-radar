@@ -34,6 +34,13 @@ function workModel(value: unknown): WorkModel | "" {
   return WORK_MODELS.find((model) => model === value) ?? "";
 }
 
+/** The selected sources: a list of ids, or the single id that earlier versions stored as `source`. */
+function sourcesFrom(value: Record<string, unknown>): string[] {
+  const { sources, source } = value;
+  if (Array.isArray(sources)) return [...new Set(sources.filter((id): id is string => typeof id === "string" && id !== ""))];
+  return typeof source === "string" && source !== "" ? [source] : [];
+}
+
 function filtersFrom(value: unknown): JobFilters {
   if (!isRecord(value)) return DEFAULT_FILTERS;
   const { maxAgeDays, salaryGiven, roles } = value;
@@ -46,7 +53,7 @@ function filtersFrom(value: unknown): JobFilters {
     employmentType: text(value["employmentType"], ""),
     maxAgeDays: typeof maxAgeDays === "number" && Number.isInteger(maxAgeDays) && maxAgeDays >= 0 ? maxAgeDays : 0,
     salaryGiven: typeof salaryGiven === "boolean" ? salaryGiven : false,
-    source: text(value["source"], ""),
+    sources: sourcesFrom(value),
   };
 }
 

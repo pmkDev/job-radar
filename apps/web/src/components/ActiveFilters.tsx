@@ -2,9 +2,9 @@ import { REGIONS, ROLE_PRESETS } from "@job-radar/core";
 import type { Messages } from "../i18n/en.js";
 import { activeFilters, clearFilter, type ActiveFilter, type FilterOptions, type JobFilters } from "../job-filters.js";
 
-/** How many filters narrow the list: each active filter and each chosen role. */
+/** How many filters narrow the list: each active filter, each chosen role and each selected source. */
 export function activeFilterCount(filters: JobFilters): number {
-  return activeFilters(filters).length + filters.roles.length;
+  return activeFilters(filters).filter((filter) => filter !== "sources").length + filters.roles.length + filters.sources.length;
 }
 
 interface ActiveFiltersProps {
@@ -35,12 +35,20 @@ export function ActiveFilters({ filters, options, messages, onChange }: ActiveFi
         return `${text.age}: ${text.lastDays(filters.maxAgeDays)}`;
       case "salaryGiven":
         return text.salaryGiven;
-      case "source":
-        return `${text.source}: ${options.sources.find(({ id }) => id === filters.source)?.label ?? filters.source}`;
+      case "sources":
+        return "";
     }
   };
+  // Each selected source is a chip of its own, so that one click removes only that source.
+  const sourceChips = filters.sources.map((id) => ({
+    key: `source:${id}`,
+    label: `${text.source}: ${options.sources.find((source) => source.id === id)?.label ?? id}`,
+    remove: () => onChange({ ...filters, sources: filters.sources.filter((source) => source !== id) }),
+  }));
   const chips = [
-    ...activeFilters(filters).map((filter) => ({ key: filter, label: describe(filter), remove: () => onChange(clearFilter(filters, filter)) })),
+    ...activeFilters(filters).flatMap((filter) =>
+      filter === "sources" ? sourceChips : [{ key: filter, label: describe(filter), remove: () => onChange(clearFilter(filters, filter)) }],
+    ),
     ...ROLE_PRESETS.filter(({ id }) => filters.roles.includes(id)).map((preset) => ({
       key: `role:${preset.id}`,
       label: `${text.roles}: ${messages.roleLabel(preset)}`,

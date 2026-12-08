@@ -52,6 +52,8 @@ export const en = {
     salaryGiven: "Only with salary",
     source: "Source",
     anySource: "All sources",
+    /** Shown in the source dropdown while the sidebar selection holds several sources; choosing a single source replaces it. */
+    severalSources: (count: number) => `${formats.number(count)} sources selected`,
     reset: "Reset filters",
     active: "Active filters",
     /** The accessible name of the button that removes one active filter; `label` is the chip's text. */
