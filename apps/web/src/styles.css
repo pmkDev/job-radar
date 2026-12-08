@@ -1,14 +1,6 @@
 /* Layout uses logical properties only (inline/block instead of left/right/top/bottom), so a
    right-to-left language needs no second stylesheet. */
-:root {
-  color-scheme: light dark;
-  --bg: light-dark(#ffffff, #14110f);
-  --ink: light-dark(#151515, #f1ede9);
-  --muted: light-dark(#5b5b5b, #a8a09a);
-  --line: light-dark(#e2dfdc, #2f2824);
-  --accent: light-dark(#c2410c, #fb8a5a);
-  --chip: light-dark(#f3f1ef, #201a17);
-}
+@import "./color-schemes.css";
 
 * {
   box-sizing: border-box;
@@ -16,9 +8,9 @@
 
 body {
   margin: 0;
-  background: var(--bg);
+  background: var(--page);
   color: var(--ink);
-  font: 16px/1.5 system-ui, sans-serif;
+  font: 16px/1.5 var(--font-body);
 }
 
 .radar {
@@ -35,6 +27,14 @@ body {
   gap: 8px 24px;
   border-block-end: 3px solid var(--ink);
   padding-block-end: 12px;
+}
+
+/* What people read: titles, and the posting text (class "reading"). The font comes from the scheme: a serif in paper. */
+h1,
+h2,
+h3,
+.reading {
+  font-family: var(--font-reading);
 }
 
 h1 {
@@ -54,10 +54,10 @@ button {
   min-block-size: 44px;
   padding-block: 8px;
   padding-inline: 16px;
-  border: 1px solid var(--ink);
-  border-radius: 8px;
-  background: var(--ink);
-  color: var(--bg);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--on-accent);
   font-weight: 600;
   cursor: pointer;
 }
@@ -90,9 +90,14 @@ button:disabled {
   background: var(--chip);
 }
 
-.sources > li[data-state="error"],
+.sources > li[data-state="error"] {
+  border-color: var(--red-50);
+  background: var(--red-10);
+}
+
 .sources > li[data-state="partial"] {
-  border-color: var(--accent);
+  border-color: var(--orange-50);
+  background: var(--orange-20);
 }
 
 .sources > li[data-state="off"],
@@ -104,7 +109,7 @@ button:disabled {
 }
 
 .sources .error {
-  color: var(--accent);
+  color: var(--red-100);
 }
 
 .credits {
@@ -216,9 +221,9 @@ button.chip {
 }
 
 button.chip[aria-pressed="true"] {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--bg);
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .active-filters {
@@ -295,16 +300,16 @@ button.chip.removable {
   font: inherit;
   font-size: 16px;
   color: var(--ink);
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--gray-70);
+  border-radius: var(--radius);
   min-block-size: 44px;
   padding-block: 8px;
   padding-inline: 12px;
 }
 
 button.plain {
-  border-color: var(--line);
+  border-color: var(--gray-70);
   background: transparent;
   color: var(--ink);
   font-weight: 400;
@@ -352,7 +357,7 @@ button.plain {
 button.mark {
   padding: 2px 8px;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: var(--radius-s);
   background: var(--chip);
   color: var(--ink);
   font: inherit;
@@ -361,9 +366,9 @@ button.mark {
 }
 
 button.mark[aria-pressed="true"] {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--bg);
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 button.mark:focus-visible {
@@ -377,7 +382,7 @@ button.mark:focus-visible {
 
 .jobs .note {
   display: block;
-  color: var(--accent);
+  color: var(--orange-100);
   font-size: 0.8125rem;
   font-weight: 600;
 }
@@ -395,7 +400,7 @@ button.mark:focus-visible {
 }
 
 .problem {
-  border-inline-start: 4px solid var(--accent);
+  border-inline-start: 4px solid var(--red-50);
   padding-inline-start: 12px;
 }
 
@@ -460,7 +465,7 @@ button.mark:focus-visible {
   margin-block: 12px;
   padding: 8px 12px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius);
 }
 
 .snapshot-bar p {

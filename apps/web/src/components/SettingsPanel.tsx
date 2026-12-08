@@ -1,5 +1,6 @@
 import type { SourcePlugin, SourceSettings } from "@job-radar/core";
 import { useState } from "preact/hooks";
+import { COLOR_SCHEME_CHOICES, parseColorSchemeChoice, type ColorSchemeSwitch } from "../color-scheme.js";
 import type { Messages } from "../i18n/en.js";
 import { LANGUAGE_NAMES, LANGUAGES, parseLanguageChoice, type LanguageSwitch } from "../i18n/language.js";
 import { noticeOf } from "../source-notices.js";
@@ -26,6 +27,8 @@ interface SettingsPanelProps {
   onClose: () => void;
   /** The language switch; without it the language is not changeable here. */
   language?: LanguageSwitch | undefined;
+  /** The colour scheme switch. */
+  colorScheme: ColorSchemeSwitch;
   /** Which sources the app's transport can call; the others are marked. */
   reach: Reach;
 }
@@ -58,7 +61,7 @@ function NumberField({ label, value, placeholder, min, max, onCommit, onInvalid 
 }
 
 /** The sources (on or off, freshness window, maximum age, page limit), the API keys, and the settings file. */
-export function SettingsPanel({ plugins, messages, settings, keysSet, notice, onChange, onSaveKey, onRemoveKey, onReopenSetup, onExport, onImport, onImportUnreadable, onClose, language, reach }: SettingsPanelProps) {
+export function SettingsPanel({ plugins, messages, settings, keysSet, notice, onChange, onSaveKey, onRemoveKey, onReopenSetup, onExport, onImport, onImportUnreadable, onClose, language, colorScheme, reach }: SettingsPanelProps) {
   const text = messages.setup.settings;
   const [rangeProblem, setRangeProblem] = useState<string | undefined>();
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -104,6 +107,22 @@ export function SettingsPanel({ plugins, messages, settings, keysSet, notice, on
           {rangeProblem}
         </p>
       )}
+      <label class="color-scheme">
+        {text.colorScheme}
+        <select
+          value={colorScheme.choice}
+          onChange={(event) => {
+            const choice = parseColorSchemeChoice(event.currentTarget.value);
+            if (choice) colorScheme.onChange(choice);
+          }}
+        >
+          {COLOR_SCHEME_CHOICES.map((choice) => (
+            <option value={choice} key={choice}>
+              {text.colorSchemes[choice]}
+            </option>
+          ))}
+        </select>
+      </label>
       {language && (
         <label class="language">
           {text.language}

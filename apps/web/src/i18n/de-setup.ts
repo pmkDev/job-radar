@@ -87,5 +87,7 @@ export const deSetup: typeof enSetup = {
     close: "Einstellungen schließen",
     language: "Sprache",
     languageAuto: "Wie der Browser",
+    colorScheme: "Farbschema",
+    colorSchemes: { light: "Hell", dark: "Dunkel", paper: "Papier", system: "Wie das System" },
   },
 };

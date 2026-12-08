@@ -1,0 +1,120 @@
+/* The colour tokens of the three schemes. Every component takes its colours from these tokens and nowhere else; the
+   schemes are the only place with colour values. The attribute `data-scheme` on the document root picks one (see
+   color-scheme.ts); without it the light one applies.
+
+   Contrast (WCAG AA, checked by test/color-tokens.test.ts): ink, muted, accent and the state colours ending in -100
+   as text on page, surface and chip; on-accent on accent; --gray-70 as the border of an input (3:1). */
+
+:root,
+:root[data-scheme="light"] {
+  color-scheme: light;
+  --page: #ffffff;
+  --surface: #f9fbfb;
+  --ink: #181c26;
+  --muted: var(--gray-80);
+  --line: var(--gray-40);
+  --chip: var(--gray-20);
+  --accent: #0066c0;
+  --accent-soft: #d9ebfa;
+  --on-accent: #ffffff;
+  --gray-10: #f9fbfb;
+  --gray-20: #f1f4f6;
+  --gray-30: #ebedf3;
+  --gray-40: #e2e6ea;
+  --gray-50: #caccce;
+  --gray-60: #a4a6ae;
+  --gray-70: #85878e;
+  --gray-80: #5a5f66;
+  --gray-90: #494c56;
+  --green-20: #d4f3e6;
+  --green-50: #1a8f5c;
+  --green-100: #0d6e3f;
+  --orange-20: #fde8c8;
+  --orange-50: #c26a00;
+  --orange-100: #954c00;
+  --red-10: #fee8eb;
+  --red-50: #d4303f;
+  --red-100: #b5202f;
+  --radius-s: 4px;
+  --radius: 8px;
+  --radius-l: 12px;
+  --shadow: 0 8px 24px rgb(0 0 0 / 18%);
+  --font-body: system-ui, sans-serif;
+  --font-reading: var(--font-body);
+}
+
+:root[data-scheme="dark"] {
+  color-scheme: dark;
+  --page: #14171f;
+  --surface: #22252c;
+  --ink: #eaf3fc;
+  --muted: var(--gray-80);
+  --line: var(--gray-40);
+  --chip: var(--gray-20);
+  --accent: #4f9ee8;
+  --accent-soft: #2a3b4e;
+  --on-accent: #14171f;
+  --gray-10: #282b32;
+  --gray-20: #2e3138;
+  --gray-30: #34383f;
+  --gray-40: #3c4047;
+  --gray-50: #50545c;
+  --gray-60: #70757d;
+  --gray-70: #848a92;
+  --gray-80: #aab1b9;
+  --gray-90: #c0c8d0;
+  --green-20: #234c41;
+  --green-50: #3fb883;
+  --green-100: #5cd1a1;
+  --orange-20: #564423;
+  --orange-50: #d9962a;
+  --orange-100: #f5b944;
+  --red-10: #422b34;
+  --red-50: #e5596a;
+  --red-100: #f87a88;
+  --radius-s: 4px;
+  --radius: 8px;
+  --radius-l: 12px;
+  --shadow: 0 8px 24px rgb(0 0 0 / 60%);
+  --font-body: system-ui, sans-serif;
+  --font-reading: var(--font-body);
+}
+
+/* Paper: a warm light scheme. Page and ink are warm, the accent is the ink itself, corners are tight, and what people
+   read (posting text, headings) is set in a serif face from the system's fonts; no web font is loaded. */
+:root[data-scheme="paper"] {
+  color-scheme: light;
+  --page: #faf9f5;
+  --surface: #fffefb;
+  --ink: #141413;
+  --muted: var(--gray-80);
+  --line: var(--gray-40);
+  --chip: var(--gray-20);
+  --accent: #141413;
+  --accent-soft: #ece7dc;
+  --on-accent: #ffffff;
+  --gray-10: #f4f2ec;
+  --gray-20: #eeebe3;
+  --gray-30: #e6e2d8;
+  --gray-40: #dcd7cb;
+  --gray-50: #c2bcae;
+  --gray-60: #9d978a;
+  --gray-70: #858075;
+  --gray-80: #5e5a52;
+  --gray-90: #3d3a35;
+  --green-20: #e3eddf;
+  --green-50: #5a8a4f;
+  --green-100: #3f6b36;
+  --orange-20: #f6e3d6;
+  --orange-50: #b8572f;
+  --orange-100: #9a4724;
+  --red-10: #fbe9e6;
+  --red-50: #d8372a;
+  --red-100: #b52617;
+  --radius-s: 5px;
+  --radius: 6px;
+  --radius-l: 6px;
+  --shadow: 0 8px 24px rgb(61 58 53 / 14%);
+  --font-body: system-ui, sans-serif;
+  --font-reading: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+}

@@ -59,6 +59,10 @@ The source column links the name of an aggregator (a source of kind `aggregator`
 - Exported and imported: the `sources` key (page limit and maximum age per source).
 - Not exported: which sources are on, and the freshness windows. `regions`, `roles` and `searchTerms` of an imported file are ignored.
 
+### Colour scheme
+
+"Settings" has a colour scheme switch: Light, Dark, Paper and System. Paper is a warm off-white page with near-black ink and headings and posting text in a serif face from your system's fonts (no web font is loaded). System, the default, follows your operating system's light or dark setting and switches with it while the page is open. The choice is kept in the browser's `localStorage`. The styles take every colour from the tokens in [`src/color-schemes.css`](src/color-schemes.css), one value set per scheme.
+
 ### Language
 
 The UI is English, or German when your browser prefers it. "Settings" has a language switch ("Same as the browser", English, Deutsch) that is kept in the browser's `localStorage`. Dates, counts and plurals follow the language through `Intl`, text sorts by its rules, and the generic regions and role presets are translated; a region or role you defined yourself keeps its label, and a salary stays as the source words it. French and Spanish are not translated yet. How to add a language: [Adding a language](../../README.md#adding-a-language).

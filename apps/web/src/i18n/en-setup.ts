@@ -83,5 +83,7 @@ export const enSetup = {
     close: "Close settings",
     language: "Language",
     languageAuto: "Same as the browser",
+    colorScheme: "Colour scheme",
+    colorSchemes: { light: "Light", dark: "Dark", paper: "Paper", system: "Same as the system" },
   },
 };
