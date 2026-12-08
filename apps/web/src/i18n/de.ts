@@ -212,6 +212,11 @@ export const de: Messages = {
     link: "Link",
     mark: "Markierung",
   },
+  sort: {
+    label: "Sortieren nach",
+    ascending: "Aufsteigend, auf absteigend umschalten",
+    descending: "Absteigend, auf aufsteigend umschalten",
+  },
   openPosting: "Stelle öffnen",
   tableLabel: "Stellentabelle (auf schmalen Bildschirmen seitlich scrollbar)",
   openSource: (label: string) => `${label} besuchen`,

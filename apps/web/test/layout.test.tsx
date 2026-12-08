@@ -49,14 +49,14 @@ function anywhere(): KeyValueStore {
   return memoryStorage({ [VIEW_STORAGE_KEY]: JSON.stringify({ filters: { region: "" } }), [SETTINGS_STORAGE_KEY]: JSON.stringify({ setupDone: true }) });
 }
 
-function mount(load: () => Promise<RadarView>, options: { messages?: typeof en; withSettings?: boolean } = {}): HTMLElement {
+function mount(load: () => Promise<RadarView>, options: { messages?: typeof en; withSettings?: boolean; storage?: KeyValueStore } = {}): HTMLElement {
   container = document.createElement("div");
   document.body.append(container);
   render(
     <App
       load={load}
       messages={options.messages ?? en}
-      storage={anywhere()}
+      storage={options.storage ?? anywhere()}
       markStore={memoryMarkStore()}
       now={() => clock}
       {...(options.withSettings === false ? {} : { plugins })}
@@ -66,7 +66,7 @@ function mount(load: () => Promise<RadarView>, options: { messages?: typeof en; 
   return container;
 }
 
-async function ready(options?: { messages?: typeof en; withSettings?: boolean }): Promise<HTMLElement> {
+async function ready(options?: { messages?: typeof en; withSettings?: boolean; storage?: KeyValueStore }): Promise<HTMLElement> {
   const root = mount(async () => radarView(plugins, result), options);
   await vi.waitFor(() => expect(root.querySelectorAll("tbody tr")).toHaveLength(3));
   return root;
@@ -574,6 +574,72 @@ describe("the sidebar as a drawer on narrow screens", () => {
     }
 
     afterEach(() => void vi.unstubAllGlobals());
+
+    describe("the sort control", () => {
+      const sortSelect = (root: HTMLElement) => root.querySelector<HTMLSelectElement>(".sort-compact select");
+      const choose = (select: HTMLSelectElement, value: string) => {
+        select.value = value;
+        act(() => void select.dispatchEvent(new Event("change", { bubbles: true })));
+      };
+
+      it("replaces the header sort buttons with a select and a direction button on narrow screens", async () => {
+        fakeScreen(360);
+        const root = await ready();
+
+        expect(root.querySelector("thead")).toBeNull();
+        expect(sortSelect(root)?.value).toBe("posted");
+        expect([...(sortSelect(root)?.options ?? [])].map((option) => option.value)).toEqual(["company", "title", "locations", "workModel", "compensation", "posted", "source"]);
+        expect(named(root, "Descending").getAttribute("aria-label")).toBe("Descending, switch to ascending");
+        expect(titles(root)).toEqual(["Data Analyst", "Backend Engineer", "Product Designer"]);
+      });
+
+      it("keeps the table header and no select on wide screens", async () => {
+        fakeScreen(1200);
+        const root = await ready();
+
+        expect(sortSelect(root)).toBeNull();
+        expect(root.querySelector("thead th[aria-sort]")?.getAttribute("aria-sort")).toBe("descending");
+      });
+
+      it("sorts by the chosen column, and the direction button reverses the order", async () => {
+        fakeScreen(360);
+        const root = await ready();
+
+        choose(sortSelect(root) as HTMLSelectElement, "company");
+        await vi.waitFor(() => expect(titles(root)).toEqual(["Backend Engineer", "Data Analyst", "Product Designer"]));
+        expect(named(root, "Ascending").getAttribute("aria-label")).toBe("Ascending, switch to descending");
+
+        act(() => named(root, "Ascending").click());
+        await vi.waitFor(() => expect(titles(root)).toEqual(["Product Designer", "Data Analyst", "Backend Engineer"]));
+        expect(named(root, "Descending").getAttribute("aria-label")).toBe("Descending, switch to ascending");
+      });
+
+      it("stores the same view setting as a click on the header and shows it on a wide screen", async () => {
+        const narrowStorage = anywhere();
+        fakeScreen(360);
+        const narrowRoot = await ready({ storage: narrowStorage });
+        choose(sortSelect(narrowRoot) as HTMLSelectElement, "title");
+        await vi.waitFor(() => expect(titles(narrowRoot)).toEqual(["Backend Engineer", "Data Analyst", "Product Designer"]));
+        render(null, container as HTMLElement);
+        container?.remove();
+
+        fakeScreen(1200);
+        const wideStorage = anywhere();
+        const wideRoot = await ready({ storage: wideStorage });
+        act(() => named(wideRoot, "Title").click());
+        await vi.waitFor(() => expect(wideRoot.querySelector("th[aria-sort]")?.getAttribute("aria-sort")).toBe("ascending"));
+
+        expect(narrowStorage.getItem(VIEW_STORAGE_KEY)).toBe(wideStorage.getItem(VIEW_STORAGE_KEY));
+      });
+
+      it("has German texts", async () => {
+        fakeScreen(360);
+        const root = await ready({ messages: de });
+
+        expect(root.querySelector(".sort-compact label")?.textContent).toContain("Sortieren nach");
+        expect(named(root, "Absteigend").getAttribute("aria-label")).toBe("Absteigend, auf aufsteigend umschalten");
+      });
+    });
 
     it("closes an open drawer at a fractional width between the narrow and the wide layout, and gives Esc back to the detail page", async () => {
       const screen = fakeScreen(700);
