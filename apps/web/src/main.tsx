@@ -4,6 +4,10 @@ import { RuntimeApp } from "./components/RuntimeApp.js";
 import { indexedDbCacheStore } from "./indexeddb-cache-store.js";
 import { claudeRuntimeOf } from "./runtime.js";
 import "./styles.css";
+// PROTOTYPE (throwaway): themes, layouts and the switcher bar, dev builds only.
+import "./prototype/themes.css";
+import "./prototype/prototype.css";
+import { PrototypeSwitcher } from "./prototype/Switcher.js";
 
 /** Offers a text as a download. */
 function saveFile(name: string, text: string): void {
@@ -50,4 +54,10 @@ if (root) {
     />,
     root,
   );
+}
+
+if (import.meta.env.DEV) {
+  const bar = document.createElement("div");
+  document.body.append(bar);
+  render(<PrototypeSwitcher />, bar);
 }

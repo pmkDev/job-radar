@@ -1,0 +1,357 @@
+/*
+ * PROTOTYPE (throwaway): colour palettes to try out with ?theme=.
+ *
+ * :root holds the light defaults. Each [data-theme] block overrides them.
+ * Use: <html data-theme="cyber-teal"> and color: var(--black); background: var(--page); etc.
+ * Every theme also has --theme-base (page colour) and --theme-accent, the two colours it is built from.
+ */
+
+:root {
+  color-scheme: light;
+  --theme-base: #ffffff;
+  --theme-accent: #0066c0;
+  --page: #ffffff;
+  --white: #ffffff;
+  --black: #181c26;
+  --gray-10: #f9fbfb;
+  --gray-20: #f1f4f6;
+  --gray-30: #ebedf3;
+  --gray-40: #e2e6ea;
+  --gray-50: #caccce;
+  --gray-60: #a4a6ae;
+  --gray-70: #8e9096;
+  --gray-80: #61666c;
+  --gray-90: #494c56;
+  --green-20: #d4f3e6;
+  --green-50: #26c281;
+  --green-100: #118e53;
+  --blue-20: #d9ebfa;
+  --blue-50: #0066c0;
+  --blue-100: #2c6997;
+  --red-10: #fee8eb;
+  --red-20: #fbbbc2;
+  --red-30: #f98e99;
+  --red-50: #f64e60;
+  --red-100: #ce2638;
+  --orange-20: #ffcc66;
+  --orange-50: #f1a106;
+  --orange-100: #f26500;
+  --yellow: #faea00;
+  --ci-primary-hover: #327eb6;
+  --ci-primary-pressed: #286592;
+}
+
+/* Dark mode */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --theme-base: #14171f;
+  --theme-accent: #4f9ee8;
+  --page: #14171f;
+  --white: #22252c;
+  --black: #eaf3fc;
+  --blue-20: #2a3b4e;
+  --blue-50: #4f9ee8;
+  --blue-100: #7bb6ee;
+  --ci-primary-hover: #468bcc;
+  --ci-primary-pressed: #3b77ae;
+  --shadow-color: #000000;
+  --gray-10: #282b32;
+  --gray-20: #2e3138;
+  --gray-30: #34383f;
+  --gray-40: #3c4047;
+  --gray-50: #50545c;
+  --gray-60: #70757d;
+  --gray-70: #848a92;
+  --gray-80: #aab1b9;
+  --gray-90: #c0c8d0;
+  --green-20: #234c41;
+  --green-100: #5cd1a1;
+  --red-20: #572f39;
+  --red-100: #f87a88;
+  --orange-20: #564423;
+  --orange-100: #f5b944;
+  --red-10: #422b34;
+  --red-30: #8c3a46;
+}
+
+/* Blueberry · Cream Soda */
+[data-theme="blueberry"] {
+  color-scheme: light;
+  --theme-base: #ffd6a5;
+  --theme-accent: #6a00f4;
+  --page: #ffd6a5;
+  --white: #ffefdb;
+  --black: #150031;
+  --blue-20: #e4c4e0;
+  --blue-50: #6a00f4;
+  --blue-100: #5500c3;
+  --ci-primary-hover: #5d00d7;
+  --ci-primary-pressed: #5000b7;
+  --shadow-color: #400092;
+  --gray-10: #f8e8d6;
+  --gray-20: #f1e1d1;
+  --gray-30: #ead9cc;
+  --gray-40: #e1d0c5;
+  --gray-50: #c9b8b4;
+  --gray-60: #a49299;
+  --gray-70: #8c7a88;
+  --gray-80: #604c67;
+  --gray-90: #463255;
+}
+
+/* Prompt Blue · AI Green */
+[data-theme="prompt-blue"] {
+  color-scheme: dark;
+  --theme-base: #0b132b;
+  --theme-accent: #39ff88;
+  --page: #0b132b;
+  --white: #1a2138;
+  --black: #e7fff1;
+  --blue-20: #204946;
+  --blue-50: #39ff88;
+  --blue-100: #6bffa6;
+  --ci-primary-hover: #32e078;
+  --ci-primary-pressed: #2bbf66;
+  --shadow-color: #000000;
+  --gray-10: #20283e;
+  --gray-20: #262e43;
+  --gray-30: #2c3549;
+  --gray-40: #353e50;
+  --gray-50: #495463;
+  --gray-60: #6a7880;
+  --gray-70: #7e8e93;
+  --gray-80: #a5b8b6;
+  --gray-90: #bcd0ca;
+  --green-20: #1d494a;
+  --green-100: #5cd1a1;
+  --red-20: #512c42;
+  --red-100: #f87a88;
+  --orange-20: #50412c;
+  --orange-100: #f5b944;
+  --red-10: #3b283e;
+  --red-30: #88384c;
+}
+
+/* Raspberry · Pale Sky */
+[data-theme="raspberry"] {
+  color-scheme: light;
+  --theme-base: #e8deff;
+  --theme-accent: #5b3df5;
+  --page: #e8deff;
+  --white: #f6f2ff;
+  --black: #120c31;
+  --blue-20: #dad1fd;
+  --blue-50: #5b3df5;
+  --blue-100: #4931c4;
+  --ci-primary-hover: #5036d8;
+  --ci-primary-pressed: #442eb8;
+  --shadow-color: #372593;
+  --gray-10: #efebf9;
+  --gray-20: #e8e4f3;
+  --gray-30: #e1ddec;
+  --gray-40: #d8d4e4;
+  --gray-50: #c2bdd0;
+  --gray-60: #9d98af;
+  --gray-70: #86819a;
+  --gray-80: #5b5673;
+  --gray-90: #423c5c;
+}
+
+/* Cyber Teal · Aqua Foam */
+[data-theme="cyber-teal"] {
+  color-scheme: light;
+  --theme-base: #d8f6f1;
+  --theme-accent: #00c4cc;
+  --page: #d8f6f1;
+  --white: #effbf9;
+  --black: #002729;
+  --blue-20: #c4f1f1;
+  --blue-50: #00c4cc;
+  --blue-100: #009da3;
+  --ci-primary-hover: #00acb4;
+  --ci-primary-pressed: #009399;
+  --shadow-color: #00767a;
+  --gray-10: #e8f5f3;
+  --gray-20: #e1eeed;
+  --gray-30: #d9e8e6;
+  --gray-40: #d0dfde;
+  --gray-50: #b8cac9;
+  --gray-60: #92a8a8;
+  --gray-70: #7a9393;
+  --gray-80: #4c6b6c;
+  --gray-90: #325455;
+}
+
+/* Quantum Blue · Ice Glass */
+[data-theme="quantum-blue"] {
+  color-scheme: dark;
+  --theme-base: #23262f;
+  --theme-accent: #b6ff2e;
+  --page: #23262f;
+  --white: #30333b;
+  --black: #f6ffe6;
+  --blue-20: #485839;
+  --blue-50: #b6ff2e;
+  --blue-100: #c8ff62;
+  --ci-primary-hover: #a0e028;
+  --ci-primary-pressed: #89bf23;
+  --shadow-color: #000000;
+  --gray-10: #363940;
+  --gray-20: #3c3f45;
+  --gray-30: #42454a;
+  --gray-40: #4a4e51;
+  --gray-50: #5e6262;
+  --gray-60: #7d837e;
+  --gray-70: #91978f;
+  --gray-80: #b7beaf;
+  --gray-90: #ccd4c2;
+  --green-20: #2e574d;
+  --green-100: #5cd1a1;
+  --red-20: #623a44;
+  --red-100: #f87a88;
+  --orange-20: #604f2e;
+  --orange-100: #f5b944;
+  --red-10: #4e3741;
+  --red-30: #93414e;
+}
+
+/* Clay Brown · Soft Butter */
+[data-theme="clay-brown"] {
+  color-scheme: light;
+  --theme-base: #fff1a6;
+  --theme-accent: #6b352a;
+  --page: #fff1a6;
+  --white: #fff9db;
+  --black: #150b08;
+  --blue-20: #e4d6bb;
+  --blue-50: #6b352a;
+  --blue-100: #562a22;
+  --ci-primary-hover: #5e2f25;
+  --ci-primary-pressed: #502820;
+  --shadow-color: #402019;
+  --gray-10: #f8f2d5;
+  --gray-20: #f1ebce;
+  --gray-30: #eae4c8;
+  --gray-40: #e1dac0;
+  --gray-50: #c9c2aa;
+  --gray-60: #a49c89;
+  --gray-70: #8c8474;
+  --gray-80: #60574c;
+  --gray-90: #463d34;
+}
+
+/* Signal Violet · Mist Gray */
+[data-theme="signal-violet"] {
+  color-scheme: light;
+  --theme-base: #f0f2f5;
+  --theme-accent: #7a35ff;
+  --page: #f0f2f5;
+  --white: #f9fafb;
+  --black: #180b33;
+  --blue-20: #e2d7fc;
+  --blue-50: #7a35ff;
+  --blue-100: #622acc;
+  --ci-primary-hover: #6b2fe0;
+  --ci-primary-pressed: #5c28bf;
+  --shadow-color: #492099;
+  --gray-10: #f2f3f5;
+  --gray-20: #ececef;
+  --gray-30: #e5e4e9;
+  --gray-40: #dcdbe1;
+  --gray-50: #c5c3cd;
+  --gray-60: #a19dad;
+  --gray-70: #8b8599;
+  --gray-80: #605773;
+  --gray-90: #473d5d;
+}
+
+/* Forest Graphite · Acid Mint */
+[data-theme="forest-graphite"] {
+  color-scheme: dark;
+  --theme-base: #18251d;
+  --theme-accent: #b7ff72;
+  --page: #18251d;
+  --white: #26322b;
+  --black: #f6ffee;
+  --blue-20: #405738;
+  --blue-50: #b7ff72;
+  --blue-100: #c9ff95;
+  --ci-primary-hover: #a1e064;
+  --ci-primary-pressed: #89bf56;
+  --shadow-color: #000000;
+  --gray-10: #2c3831;
+  --gray-20: #323e37;
+  --gray-30: #39443d;
+  --gray-40: #414d44;
+  --gray-50: #566158;
+  --gray-60: #778277;
+  --gray-70: #8c968b;
+  --gray-80: #b3bdb0;
+  --gray-90: #cad4c5;
+  --green-20: #265641;
+  --green-100: #5cd1a1;
+  --red-20: #5a3938;
+  --red-100: #f87a88;
+  --orange-20: #594e22;
+  --orange-100: #f5b944;
+  --red-10: #453633;
+  --red-30: #8e4046;
+}
+
+/* Inkberry · Peach */
+[data-theme="inkberry"] {
+  color-scheme: dark;
+  --theme-base: #1a0b2e;
+  --theme-accent: #ffb7a5;
+  --page: #1a0b2e;
+  --white: #281a3b;
+  --black: #fff6f4;
+  --blue-20: #4f364e;
+  --blue-50: #ffb7a5;
+  --blue-100: #ffc9bc;
+  --ci-primary-hover: #e0a191;
+  --ci-primary-pressed: #bf897c;
+  --shadow-color: #000000;
+  --gray-10: #2e2141;
+  --gray-20: #352746;
+  --gray-30: #3b2e4c;
+  --gray-40: #443753;
+  --gray-50: #594d66;
+  --gray-60: #7c7083;
+  --gray-70: #918696;
+  --gray-80: #bab0b9;
+  --gray-90: #d2c8cd;
+  --green-20: #28444d;
+  --green-100: #5cd1a1;
+  --red-20: #5c2744;
+  --red-100: #f87a88;
+  --orange-20: #5a3c2e;
+  --orange-100: #f5b944;
+  --red-10: #472241;
+  --red-30: #8f344e;
+}
+
+/* Neon Orange · Porcelain */
+[data-theme="neon-orange"] {
+  color-scheme: light;
+  --theme-base: #fffcf4;
+  --theme-accent: #ff6115;
+  --page: #fffcf4;
+  --white: #fffefb;
+  --black: #331304;
+  --blue-20: #ffe2d2;
+  --blue-50: #ff6115;
+  --blue-100: #cc4e11;
+  --ci-primary-hover: #e05512;
+  --ci-primary-pressed: #bf4910;
+  --shadow-color: #993a0d;
+  --gray-10: #f9f7f4;
+  --gray-20: #f3f0ec;
+  --gray-30: #ede9e5;
+  --gray-40: #e4dfdb;
+  --gray-50: #d0c8c2;
+  --gray-60: #afa29b;
+  --gray-70: #9b8b82;
+  --gray-80: #745e53;
+  --gray-90: #5e4438;
+}

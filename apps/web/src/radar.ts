@@ -167,7 +167,16 @@ export function isWebUrl(url: string): boolean {
   return protocol === "http:" || protocol === "https:";
 }
 
+/** PROTOTYPE (throwaway): the summary behind each row, so that the detail view can load the full text. */
+const summaries = new Map<string, JobSummary>();
+
+/** PROTOTYPE: the summary of the row with `id`, if a load in this visit returned it. */
+export function summaryOf(id: string): JobSummary | undefined {
+  return summaries.get(id);
+}
+
 function jobRow(job: JobSummary, labels: ReadonlyMap<string, string>, sites: ReadonlyMap<string, string>): JobRow {
+  summaries.set(job.id, job);
   return {
     id: job.id,
     company: job.company,

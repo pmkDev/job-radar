@@ -24,6 +24,13 @@ import { SourceFooter } from "./SourceFooter.js";
 import { SetupPanels } from "./SetupPanels.js";
 import { SourceStatusList } from "./SourceStatusList.js";
 import { useSetup } from "./use-setup.js";
+import { MARK_VIEWS } from "../mark-views.js";
+import { activeFilters } from "../job-filters.js";
+import { DEFAULT_VARIANT, sameCompany, useParam, type LayoutProps } from "../prototype/parts.js";
+import { VariantA, VariantB, VariantC, VariantD } from "../prototype/variants.js";
+
+// PROTOTYPE (throwaway): the layouts switched by ?variant=; dev builds only.
+const PROTOTYPE_LAYOUTS = { A: VariantA, B: VariantB, C: VariantC, D: VariantD } as const;
 
 /** The view stays on screen while it reloads and when a reload fails. */
 type Phase =
@@ -61,6 +68,8 @@ interface AppProps {
   reach?: Reach;
   /** Shown under the header, for example the snapshot controls. */
   banner?: ComponentChildren;
+  /** PROTOTYPE: loads a posting's full text by row id; without it the detail view shows no text. */
+  loadText?: (id: string) => Promise<string>;
 }
 
 const untested: KeyTester = async () => ({ result: "unverified" });
@@ -70,7 +79,7 @@ function messageOf(error: unknown): string {
 }
 
 /** The radar: a refresh button, the status of every source, the lists of postings, the filters and the job table. */
-export function App({ load, messages, language, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, plugins, testKey = untested, credits = [], now = Date.now, reach = "browser", banner }: AppProps) {
+export function App({ load, messages, language, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, plugins, testKey = untested, credits = [], now = Date.now, reach = "browser", banner, loadText }: AppProps) {
   const [phase, setPhase] = useState<Phase>({ name: "loading" });
   const [settings, setSettings] = useState<ViewSettings>(() => loadViewSettings(storage));
   // Changes made before the next render build on each other instead of on the same old settings.
@@ -207,6 +216,119 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   const listed = known ? postingsInView(known.view, known.marks, settings.markView) : [];
   const shown = refinePostings(listed, (rows) => sortJobs(filterJobs(rows, filters, { now: now() }), settings.sort, messages.locale));
   const changeFilters = (next: JobFilters) => changeSettings((current) => ({ ...current, filters: next }));
+
+  // PROTOTYPE (throwaway): the same state, rendered by the layout chosen with ?variant=.
+  const variant = useParam("variant", DEFAULT_VARIANT);
+  // PROTOTYPE: several sources at once (the real filter holds one); kept for this visit only.
+  const [sourceSet, setSourceSet] = useState<readonly string[]>([]);
+  // PROTOTYPE: a company filter (the real filters have none), set from the detail view's breadcrumb.
+  const [companyFilter, setCompanyFilter] = useState<string | undefined>();
+  const Layout = import.meta.env.DEV ? PROTOTYPE_LAYOUTS[variant as keyof typeof PROTOTYPE_LAYOUTS] : undefined;
+  if (Layout) {
+    const protoShown = shown.filter(
+      ({ row }) => (sourceSet.length === 0 || sourceSet.includes(row.sourceId)) && (companyFilter === undefined || sameCompany(row.company, companyFilter)),
+    );
+    // Every company with jobs in this load, most jobs first, for the company search.
+    const companyCounts = new Map<string, number>();
+    for (const { row } of everything) companyCounts.set(row.company, (companyCounts.get(row.company) ?? 0) + 1);
+    const companyNames = [...companyCounts].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count);
+    // Picking a single source in the dropdown replaces the multiple choice.
+    const protoChangeFilters = (next: JobFilters) => {
+      if (next.source !== "" && next.source !== filters.source) setSourceSet([]);
+      changeFilters(next);
+    };
+    const toggleSource = (id: string) => {
+      const base = filters.source === "" ? sourceSet : [...new Set([...sourceSet, filters.source])];
+      setSourceSet(base.includes(id) ? base.filter((source) => source !== id) : [...base, id]);
+      if (filters.source !== "") changeFilters({ ...filters, source: "" });
+    };
+    const counts = Object.fromEntries(MARK_VIEWS.map((markView) => [markView, known ? postingsInView(known.view, known.marks, markView).length : 0])) as LayoutProps["counts"];
+    const marking = canMark
+      ? { onToggle: toggle, onAppliedOn: (id: string, date: string) => changeMarks((current) => setAppliedOn(current, id, date)) }
+      : undefined;
+    const onSort = (key: SortKey) => changeSettings((current) => ({ ...current, sort: toggleSort(current.sort, key) }));
+    const layoutProps: LayoutProps = {
+      messages,
+      phase: { name: phase.name, ...(phase.name === "failed" ? { message: phase.message } : {}) },
+      refresh,
+      sources: view?.sources,
+      known: known !== undefined,
+      total: everything.length,
+      shown: protoShown,
+      listed: listed.length,
+      sourceSet,
+      toggleSource,
+      companyFilter,
+      setCompanyFilter,
+      companyNames,
+      findBoards: find,
+      addCompany: addFoundCompany,
+      companyEntries: companies,
+      settingsApi: plugins ? { setup, plugins, language, reach } : undefined,
+      loadText,
+      counts,
+      markView: settings.markView,
+      onSelectView: (markView: MarkView) => changeSettings((current) => ({ ...current, markView })),
+      filters,
+      options,
+      changeFilters: protoChangeFilters,
+      resetFilters: () => {
+        setSourceSet([]);
+        setCompanyFilter(undefined);
+        changeFilters(DEFAULT_VIEW.filters);
+      },
+      activeFilterCount: activeFilters(filters).length + (sourceSet.length > 0 ? 1 : 0) + (companyFilter === undefined ? 0 : 1),
+      sort: settings.sort,
+      onSort,
+      marking,
+      companyCount: companies.length,
+      companiesOpen,
+      toggleCompanies: () => setCompaniesOpen((open) => !open),
+      setupView: plugins ? setup.view : undefined,
+      toggleSettings: plugins ? setup.toggleSettings : undefined,
+      closeSettings: plugins ? setup.close : undefined,
+      slots: {
+        filterBar: (
+          <FilterBar
+            filters={filters}
+            options={options}
+            messages={messages}
+            onChange={protoChangeFilters}
+            onReset={() => {
+              setSourceSet([]);
+              setCompanyFilter(undefined);
+              changeFilters(DEFAULT_VIEW.filters);
+            }}
+          />
+        ),
+        jobTable: <JobTable postings={protoShown} sort={settings.sort} messages={messages} marking={marking} onSort={onSort} />,
+        sourceList: view && <SourceStatusList sources={view.sources} messages={messages} />,
+        companyPanel: (
+          <CompanyPanel
+            companies={companies}
+            systems={systems}
+            messages={messages}
+            notice={companyNotice && { kind: companyNotice.kind, text: companyNotice.text(messages) }}
+            find={find}
+            onAdd={addFoundCompany}
+            onRemove={({ system, slug }) => changeCompanies((current) => removeCompany(current, system, slug))}
+            onExport={() => saveFile?.("companies.json", exportCompanies(latestCompanies.current))}
+            onImport={importFile}
+            onImportUnreadable={() => setCompanyNotice({ kind: "problem", text: (t) => t.companies.importFailed(t.companies.fileUnreadable) })}
+          />
+        ),
+        setupPanels: plugins && <SetupPanels setup={setup} plugins={plugins} messages={messages} testKey={testKey} onImportCompanies={importCompaniesForSetup} language={language} reach={reach} />,
+        problem: (unreadable ?? saveProblem) !== undefined && (
+          <p class="problem" role="alert">
+            {unreadable === undefined ? messages.marks.saveFailed(saveProblem ?? "") : messages.marks.loadFailed(unreadable)}
+          </p>
+        ),
+        banner,
+        footer: credits.length > 0 && <SourceFooter credits={credits} messages={messages} />,
+      },
+    };
+    return <Layout {...layoutProps} />;
+  }
   return (
     <main class="radar">
       <header class="top">

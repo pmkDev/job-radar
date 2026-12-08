@@ -1,10 +1,10 @@
-import { findCompany, type CacheStore, type RegionDefinition, type SourcePlugin } from "@job-radar/core";
+import { findCompany, loadDescriptionWith, type CacheStore, type RegionDefinition, type SourcePlugin } from "@job-radar/core";
 import type { CompanyEntry } from "@job-radar/sources";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { ClaudeRuntime } from "../artifact-api.js";
 import { languageFor, loadLanguageChoice, messagesFor, saveLanguageChoice, type LanguageChoice } from "../i18n/language.js";
 import { keyTester } from "../key-tester.js";
-import { loadRadar, radarView, reaches } from "../radar.js";
+import { loadRadar, radarView, reaches, summaryOf } from "../radar.js";
 import { radarOptionsOf, type RunSettings } from "../radar-settings.js";
 import { localStorageMarkStore } from "../marks-store.js";
 import { detectRuntime, type LiveQueries, type Runtime } from "../runtime.js";
@@ -50,7 +50,13 @@ function liveServices({ transport, reach }: LiveQueries, plugins: readonly Sourc
     });
   // A company search asks every board system the transport can call.
   const find = (query: string) => findCompany(query, { plugins: plugins.filter((plugin) => reaches(plugin, reach)), transport });
-  return { load, find, testKey: keyTester(transport, reach) };
+  // PROTOTYPE: the full text for the detail view; sources that need a key are not given one here.
+  const loadText = (id: string) => {
+    const job = summaryOf(id);
+    if (!job) return Promise.reject(new Error("Dieser Job ist in diesem Besuch nicht geladen worden."));
+    return loadDescriptionWith(job, { plugins, transport, cache: { store: cacheStore } });
+  };
+  return { load, find, testKey: keyTester(transport, reach), loadText };
 }
 
 /**
@@ -95,7 +101,7 @@ export function RuntimeApp({ claude, storage, plugins, starterCompanies, cacheSt
   if (!runtime) return <p class="summary">{messages.runtime.starting}</p>;
   const shared = { messages, storage, markStore: runtime.markStore, starterCompanies, systems, credits, now, ...(saveFile ? { saveFile } : {}) };
   if (live && runtime.live) {
-    return <App {...shared} load={live.load} language={languageSwitch} find={live.find} plugins={plugins} testKey={live.testKey} reach={runtime.live.reach} />;
+    return <App {...shared} load={live.load} language={languageSwitch} find={live.find} plugins={plugins} testKey={live.testKey} reach={runtime.live.reach} loadText={live.loadText} />;
   }
   // Without live queries there is nothing to set up: no keys, no sources to switch.
   return (
