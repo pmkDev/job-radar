@@ -147,6 +147,8 @@ export const en = {
   sourcesLabel: "Sources",
   /** The layout around the table: sidebar, top bar and filter card. */
   layout: {
+    /** The accessible name of the button in the top bar that opens the sidebar as a drawer on narrow screens. */
+    menu: "Menu",
     /** The accessible name of the sidebar. */
     sidebar: "Main navigation",
     lists: "Lists",

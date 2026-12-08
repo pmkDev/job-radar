@@ -17,16 +17,20 @@ interface TopBarProps {
   onToggleFilters: () => void;
   /** The job count, or that the jobs are loading or failed to load. */
   status: string;
+  /** Whether `status` is the job count, which the bar drops on narrower screens; loading and failure stay. */
+  statusIsCount: boolean;
   /** How old the loaded data is; undefined until something is loaded. */
   age: string | undefined;
   loading: boolean;
   onRefresh: () => void;
   /** The filter card, shown under the search field while it is open. */
   card?: ComponentChildren;
+  /** The button that opens the sidebar on narrow screens. */
+  menu?: ComponentChildren;
 }
 
 /** The slim bar above the table: the list's name, the search field with the filter icon, the job count, the data's age and the refresh icon. */
-export function TopBar({ messages, title, search, onSearch, activeFilters, filtersOpen, filtersId, onToggleFilters, status, age, loading, onRefresh, card }: TopBarProps) {
+export function TopBar({ messages, title, search, onSearch, activeFilters, filtersOpen, filtersId, onToggleFilters, status, statusIsCount, age, loading, onRefresh, card, menu }: TopBarProps) {
   const toggle = useRef<HTMLButtonElement>(null);
   // Esc closes the card from anywhere in it, and the focus returns to the icon that opened it.
   const closeOnEscape = (event: KeyboardEvent) => {
@@ -36,6 +40,7 @@ export function TopBar({ messages, title, search, onSearch, activeFilters, filte
   };
   return (
     <header class="top-bar" onKeyDown={closeOnEscape}>
+      {menu}
       <h1>{title}</h1>
       <div class="search-bar">
         <label class="search-field">
@@ -67,7 +72,7 @@ export function TopBar({ messages, title, search, onSearch, activeFilters, filte
         {card}
       </div>
       <div class="status">
-        <span class="summary" role="status">
+        <span class={statusIsCount ? "summary count" : "summary"} role="status">
           {status}
         </span>
         {age !== undefined && <span class="age">{age}</span>}

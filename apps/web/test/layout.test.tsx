@@ -387,6 +387,109 @@ describe("the settings dialog", () => {
   });
 });
 
+describe("the sidebar as a drawer on narrow screens", () => {
+  const menu = (root: HTMLElement) => named(root.querySelector(".top-bar") as HTMLElement, "Menu");
+  const expanded = (root: HTMLElement) => menu(root).getAttribute("aria-expanded");
+  const backdrop = (root: HTMLElement) => root.querySelector<HTMLElement>(".drawer-backdrop");
+  const pressEscape = () => act(() => void document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+
+  it("has a menu button in the top bar that is named, reports that the sidebar is closed and points to the sidebar", async () => {
+    const root = await ready();
+
+    expect(menu(root).getAttribute("aria-label")).toBe("Menu");
+    expect(expanded(root)).toBe("false");
+    expect(menu(root).getAttribute("aria-controls")).toBe(root.querySelector("aside.sidebar")?.id);
+    expect(backdrop(root)).toBeNull();
+  });
+
+  it("opens with the menu button, which then reports that it is expanded, and closes with it again", async () => {
+    const root = await ready();
+
+    act(() => menu(root).click());
+    expect(expanded(root)).toBe("true");
+    expect(backdrop(root)).not.toBeNull();
+    expect(document.activeElement).toBe(root.querySelector("aside.sidebar"));
+
+    act(() => menu(root).click());
+    expect(expanded(root)).toBe("false");
+    expect(backdrop(root)).toBeNull();
+  });
+
+  it("closes when a list is selected, and the list changes", async () => {
+    const root = await ready();
+    act(() => menu(root).click());
+
+    act(() => listButton(root, "All").click());
+
+    expect(expanded(root)).toBe("false");
+    expect(root.querySelector(".top-bar h1")?.textContent).toBe("All");
+  });
+
+  it("closes when a source is selected, and the source is selected", async () => {
+    const root = await ready();
+    act(() => menu(root).click());
+    const source = root.querySelector<HTMLButtonElement>('.sidebar [data-source="fakeboard"] button');
+
+    act(() => source?.click());
+
+    expect(expanded(root)).toBe("false");
+    expect(source?.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("closes on a click on the backdrop", async () => {
+    const root = await ready();
+    act(() => menu(root).click());
+
+    act(() => backdrop(root)?.click());
+
+    expect(expanded(root)).toBe("false");
+    expect(backdrop(root)).toBeNull();
+  });
+
+  it("closes on Esc, and returns the focus to the menu button", async () => {
+    const root = await ready();
+    act(() => menu(root).focus());
+    act(() => menu(root).click());
+
+    pressEscape();
+
+    expect(expanded(root)).toBe("false");
+    expect(document.activeElement).toBe(menu(root));
+  });
+
+  it("closes when Companies or Settings is chosen, which open the settings dialog", async () => {
+    const root = await ready();
+    act(() => menu(root).click());
+
+    act(() => named(root.querySelector(".sidebar") as HTMLElement, "Companies").click());
+
+    expect(expanded(root)).toBe("false");
+    expect(root.querySelector('[role="dialog"]')).not.toBeNull();
+  });
+
+  it("has the menu button on a posting's detail page too, and Esc closes only the drawer there, not the page", async () => {
+    const root = await ready();
+    act(() => root.querySelector<HTMLElement>("tbody tr")?.click());
+    await vi.waitFor(() => expect(root.querySelector(".detail")).not.toBeNull());
+    const detailMenu = named(root.querySelector(".detail-bar") as HTMLElement, "Menu");
+
+    act(() => detailMenu.click());
+    expect(detailMenu.getAttribute("aria-expanded")).toBe("true");
+    pressEscape();
+
+    expect(detailMenu.getAttribute("aria-expanded")).toBe("false");
+    expect(root.querySelector(".detail")).not.toBeNull();
+    pressEscape();
+    await vi.waitFor(() => expect(root.querySelector(".detail")).toBeNull());
+  });
+
+  it("is named in German", async () => {
+    const root = await ready({ messages: de });
+
+    expect(named(root.querySelector(".top-bar") as HTMLElement, "Menü").getAttribute("aria-expanded")).toBe("false");
+  });
+});
+
 describe("keyboard and screen readers", () => {
   it("names the sidebar, its lists and sources, the search field and the filter icon, and the controls are native elements", async () => {
     const root = await ready();
