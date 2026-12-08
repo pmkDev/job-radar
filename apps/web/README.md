@@ -31,6 +31,14 @@ Results are kept in the browser's IndexedDB with the same freshness windows as t
 - Every column except the link sorts (newest first at the start; jobs without a value come last in both directions). The salary column sorts by the first number in the text, such as `70,000`, `60k`, `€60.000` or `55-65k`; a monthly or hourly figure is not converted.
 - The filters, the sort order and the chosen list are kept in the browser's `localStorage`.
 
+## Job detail page
+
+- A click on a row of the table (or Enter on a focused row) opens the posting's detail page in place of the table; the sidebar stays. Clicks on the links, the mark buttons and the date field in the row do what they did before. A click on a list or a source in the sidebar closes the page.
+- The page shows the company, the title and the posting's full text, and a card on the right (above the text below about 1000 px) with "Open posting", the marks, the application date of an applied posting and the facts: location, work model, salary, date posted, department, employment type and source. A posting its source no longer advertises says so. "Back" returns to the list with the filters and the scroll position kept.
+- Where the app runs live, the text is loaded from the posting's source with the same transport, cache and API keys as the radar, so sources that need a key load their texts too. It shows a placeholder while loading, a message when it cannot be loaded ("Open posting" stays), and is kept in memory so that a text opened once does not load again during the visit. In the snapshot view there is no full text: the page shows the facts and "Open posting" with a note.
+- The text is shown as text, never as HTML: a line of at most 60 characters without closing punctuation that more text follows is a heading, lines starting with "• ", "- " or "– " form lists, and http(s) addresses become links that open in a new tab with `noopener noreferrer`.
+- The address does not change when a page opens, and the browser's back button, Esc, a breadcrumb and stepping to the next posting are not built yet.
+
 ## Marks
 
 - Every job can be marked as interesting, applied (dated with the day you marked it, editable) or hidden, and unmarked again with a second click.

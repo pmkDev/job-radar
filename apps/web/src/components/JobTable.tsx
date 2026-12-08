@@ -1,16 +1,7 @@
 import type { Messages } from "../i18n/en.js";
 import type { SortKey, SortState } from "../job-sort.js";
 import type { Posting } from "../mark-views.js";
-import { isDay, type MarkKind } from "../marks.js";
-import { Icon, type IconName } from "./Icon.js";
-
-/** What the mark column does; a table without it only lists the postings. */
-export interface MarkActions {
-  /** Marks the posting, or removes the mark when it already has this one. */
-  onToggle: (posting: Posting, kind: MarkKind) => void;
-  /** Sets the application date of an applied posting. */
-  onAppliedOn: (id: string, date: string) => void;
-}
+import { MarkControls, type MarkActions } from "./MarkControls.js";
 
 interface JobTableProps {
   postings: readonly Posting[];
@@ -18,17 +9,21 @@ interface JobTableProps {
   messages: Messages;
   onSort: (key: SortKey) => void;
   marking?: MarkActions | undefined;
+  /** Opens the posting's detail page; a click on a row does, except one on a link, a button or the date field in it. */
+  onOpen: (posting: Posting) => void;
 }
 
 /** The sortable columns in table order; the link and mark columns have nothing to sort by. */
 const SORTABLE: readonly SortKey[] = ["company", "title", "locations", "workModel", "compensation", "posted", "source"];
 
-const MARK_KINDS: readonly MarkKind[] = ["interesting", "applied", "hidden"];
+/** What a click or key press inside a row leaves to: it does its own job and does not open the detail. */
+const OWN_CLICK = "a, button, input, label, select, textarea";
 
-const MARK_ICONS: Record<MarkKind, IconName> = { interesting: "star", applied: "check", hidden: "hide" };
-
-/** The postings, one row each, with a link to the original posting and the marks as icon buttons; a click on a column header sorts by it. */
-export function JobTable({ postings, sort, messages, onSort, marking }: JobTableProps) {
+/**
+ * The postings, one row each, with a link to the original posting and the marks as icon buttons; a click on a column
+ * header sorts by it, a click on a row (or Enter on it) opens the posting.
+ */
+export function JobTable({ postings, sort, messages, onSort, marking, onOpen }: JobTableProps) {
   const { columns } = messages;
   return (
     <div class="table-scroll" role="region" aria-label={messages.tableLabel} tabIndex={0}>
@@ -51,7 +46,19 @@ export function JobTable({ postings, sort, messages, onSort, marking }: JobTable
           {postings.map((posting) => {
             const { row, mark, status } = posting;
             return (
-              <tr key={row.id} class={status === "gone" ? "gone" : undefined} data-mark={mark?.kind}>
+              <tr
+                key={row.id}
+                class={status === "gone" ? "gone" : undefined}
+                data-mark={mark?.kind}
+                data-posting={row.id}
+                tabIndex={0}
+                onClick={(event) => {
+                  if (!(event.target as Element).closest(OWN_CLICK)) onOpen(posting);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && event.target === event.currentTarget) onOpen(posting);
+                }}
+              >
                 <td>{row.company}</td>
                 <td class="title">
                   <span class="name">{row.title}</span>
@@ -87,37 +94,7 @@ export function JobTable({ postings, sort, messages, onSort, marking }: JobTable
                 {marking && (
                   <td class="marks">
                     {status === "gone" && <span class="note">{messages.marks.gone}</span>}
-                    <span class="mark-buttons">
-                      {MARK_KINDS.map((kind) => (
-                        <button
-                          type="button"
-                          class="mark"
-                          data-kind={kind}
-                          key={kind}
-                          aria-pressed={mark?.kind === kind}
-                          aria-label={messages.marks.actionOn(kind, row)}
-                          title={messages.marks.actions[kind]}
-                          onClick={() => marking.onToggle(posting, kind)}
-                        >
-                          <Icon name={MARK_ICONS[kind]} size={16} />
-                        </button>
-                      ))}
-                    </span>
-                    {mark?.kind === "applied" && mark.appliedOn !== undefined && (
-                      <label class="applied-on">
-                        {messages.marks.appliedOn}
-                        <input
-                          type="date"
-                          value={mark.appliedOn}
-                          onChange={(event) => {
-                            const { value } = event.currentTarget;
-                            // A cleared field or a typed year with too many digits is no day: the stored date comes back.
-                            if (isDay(value)) marking.onAppliedOn(row.id, value);
-                            else event.currentTarget.value = mark.appliedOn ?? "";
-                          }}
-                        />
-                      </label>
-                    )}
+                    <MarkControls posting={posting} messages={messages} marking={marking} />
                   </td>
                 )}
               </tr>

@@ -178,6 +178,18 @@ export const de: Messages = {
       "not-in-detail": "Nutzungsbedingungen nicht im Detail geprüft",
     },
   },
+  detail: {
+    back: "Zurück",
+    page: (title: string, company: string) => `Stelle: ${title} bei ${company}`,
+    text: "Volltext",
+    loading: "Der Volltext wird geladen …",
+    failed: (message: string) => `Der Volltext konnte nicht geladen werden: ${message}`,
+    unavailable: "In dieser Ansicht gibt es keinen Volltext. Öffne die Stelle, um sie auf der Seite der Quelle zu lesen.",
+    gone: "Diese Stelle wird von ihrer Quelle nicht mehr ausgeschrieben.",
+    card: "Eckdaten der Stelle",
+    facts: "Eckdaten",
+    notStated: "Nicht angegeben",
+  },
   columns: {
     company: "Firma",
     title: "Titel",

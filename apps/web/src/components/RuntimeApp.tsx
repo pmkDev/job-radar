@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import type { ClaudeRuntime } from "../artifact-api.js";
 import { languageFor, loadLanguageChoice, messagesFor, saveLanguageChoice, type LanguageChoice } from "../i18n/language.js";
 import { keyTester } from "../key-tester.js";
+import { jobTexts } from "../full-text.js";
 import { loadRadar, radarView, reaches } from "../radar.js";
 import { radarOptionsOf, type RunSettings } from "../radar-settings.js";
 import { localStorageMarkStore } from "../marks-store.js";
@@ -36,21 +37,26 @@ interface RuntimeAppProps {
   now?: () => number;
 }
 
-/** The radar's loader, company search and key test for live queries through `live`. */
+/** The radar's loader, full-text loader, company search and key test for live queries through `live`. */
 function liveServices({ transport, reach }: LiveQueries, plugins: readonly SourcePlugin[], cacheStore: CacheStore) {
+  // The full texts load with the transport, cache and credentials of the load that returned the job.
+  const texts = jobTexts();
   const load = (region: RegionDefinition | undefined, companies: readonly CompanyEntry[], run?: RunSettings) =>
-    loadRadar({
-      plugins,
-      companies,
-      transport,
-      reach,
-      cache: { store: cacheStore, ...(run ? { freshnessMs: run.freshnessMs } : {}) },
-      ...(region ? { region } : {}),
-      ...(run ? radarOptionsOf(plugins, run) : {}),
-    });
+    texts.load(
+      {
+        plugins,
+        companies,
+        transport,
+        reach,
+        cache: { store: cacheStore, ...(run ? { freshnessMs: run.freshnessMs } : {}) },
+        ...(region ? { region } : {}),
+        ...(run ? radarOptionsOf(plugins, run) : {}),
+      },
+      loadRadar,
+    );
   // A company search asks every board system the transport can call.
   const find = (query: string) => findCompany(query, { plugins: plugins.filter((plugin) => reaches(plugin, reach)), transport });
-  return { load, find, testKey: keyTester(transport, reach) };
+  return { load, loadText: texts.text, find, testKey: keyTester(transport, reach) };
 }
 
 /**
@@ -95,7 +101,7 @@ export function RuntimeApp({ claude, storage, plugins, starterCompanies, cacheSt
   if (!runtime) return <p class="summary">{messages.runtime.starting}</p>;
   const shared = { messages, storage, markStore: runtime.markStore, starterCompanies, systems, credits, now, ...(saveFile ? { saveFile } : {}) };
   if (live && runtime.live) {
-    return <App {...shared} load={live.load} language={languageSwitch} find={live.find} plugins={plugins} testKey={live.testKey} reach={runtime.live.reach} />;
+    return <App {...shared} load={live.load} loadText={live.loadText} language={languageSwitch} find={live.find} plugins={plugins} testKey={live.testKey} reach={runtime.live.reach} />;
   }
   // Without live queries there is nothing to set up: no keys, no sources to switch.
   return (
