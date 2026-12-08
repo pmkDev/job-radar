@@ -369,6 +369,60 @@ describe("searching the job boards for a company", () => {
     expect(statusText(root)).not.toContain("Initech on Greenhouse");
   });
 
+  it("does not search when the user leaves the field during the pause", async () => {
+    const { root, find } = await mount();
+
+    await type(root, "Initech");
+    await act(async () => void field(root).dispatchEvent(new Event("blur")));
+    await pause(2000);
+    expect(find).not.toHaveBeenCalled();
+
+    await type(root, "Initech");
+    await act(async () => void field(root).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
+    await pause(2000);
+    expect(find).not.toHaveBeenCalled();
+  });
+
+  it("says that the suggestions are open only while the list has entries", async () => {
+    const { root } = await mount();
+
+    await type(root, "glo");
+    expect(field(root).getAttribute("aria-expanded")).toBe("true");
+    await type(root, "Initech");
+    expect(field(root).getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("drops the confirmation and Undo when the company chip is removed", async () => {
+    const storage = storageWith();
+    const { root } = await mount({ storage });
+    await type(root, "Initech");
+    await pause();
+    expect(statusText(root)).toContain("Undo");
+
+    await act(async () => root.querySelector<HTMLButtonElement>("button.filter-toggle")?.click());
+    await press(root, "Remove filter: Company: Initech");
+    await act(async () => root.querySelector<HTMLButtonElement>("button.filter-toggle")?.click());
+
+    expect(field(root).value).toBe("");
+    expect(statusText(root)).not.toContain("Undo");
+    expect(statusText(root)).not.toContain("Initech on Greenhouse");
+    expect(storedCompanies(storage)).toEqual([...starter, { system: "greenhouse", slug: "initech", name: "Initech" }]);
+  });
+
+  it("keeps the answer of a search when a reload makes the company known", async () => {
+    const { root, load, find } = await mount({ find: async () => found() });
+    await type(root, "Umbrella");
+    await pause();
+    expect(statusText(root)).toContain('No job board lists open jobs for "Umbrella".');
+    load.mockImplementation(async (_region, companies) => radarView(plugins, { jobs: [...jobsFor(companies), ...rowsOf("Umbrella", ["Chemist"])], sources: [] }));
+
+    await press(root, "Refresh");
+    await pause(2000);
+
+    expect(statusText(root)).toContain('No job board lists open jobs for "Umbrella".');
+    expect(find).toHaveBeenCalledOnce();
+  });
+
   it("does not search where the app has no finder, and says that nothing matches", async () => {
     const { root, find } = await mount({ find: null });
 
