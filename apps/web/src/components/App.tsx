@@ -1,12 +1,12 @@
-import { findRegion, type FindResult, type RegionDefinition, type SourcePlugin } from "@job-radar/core";
+import { findRegion, type FindResult, type FoundBoard, type RegionDefinition, type SourcePlugin } from "@job-radar/core";
 import type { CompanyEntry } from "@job-radar/sources";
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
-import { addCompany, exportCompanies, importCompanies, removeCompany } from "../company-list.js";
+import { addCompany, companyOfBoard, exportCompanies, hasCompany, importCompanies, removeCompany } from "../company-list.js";
 import { loadCompanies, saveCompanies } from "../company-store.js";
 import type { Messages } from "../i18n/en.js";
 import type { LanguageSwitch } from "../i18n/language.js";
-import { effectiveFilters, filterJobs, filterOptions, toggleSource, type JobFilters } from "../job-filters.js";
+import { effectiveFilters, filterJobs, filterOptions, matchesCompany, toggleSource, type JobFilters } from "../job-filters.js";
 import { sortJobs, toggleSort, type SortKey } from "../job-sort.js";
 import { MARK_VIEWS, postingsInView, refinePostings, type MarkView, type Posting } from "../mark-views.js";
 import type { KeyTester } from "../key-tester.js";
@@ -26,6 +26,7 @@ import { SidePanel } from "./SidePanel.js";
 import { SourceFooter } from "./SourceFooter.js";
 import { TopBar } from "./TopBar.js";
 import { useColorScheme } from "./use-color-scheme.js";
+import { useCompanySearch } from "./use-company-search.js";
 import { useDataAge } from "./use-data-age.js";
 import { useSetup } from "./use-setup.js";
 
@@ -122,6 +123,13 @@ export function App({ load, messages, language, storage, markStore, starterCompa
       setCompanyNotice({ kind: "problem", text: () => messageOf(error) });
     }
   };
+  /** Puts a board on the company list; false when it is on the list already. Throws when the board cannot be added. */
+  const addBoard = (board: FoundBoard): boolean => {
+    const entry = companyOfBoard(board);
+    if (hasCompany(latestCompanies.current, entry.system, entry.slug)) return false;
+    changeCompanies((current) => addCompany(current, entry));
+    return true;
+  };
   const importFile = (text: string) => {
     try {
       const { list, added, skipped } = importCompanies(latestCompanies.current, text);
@@ -210,6 +218,16 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   useEffect(refresh, [refresh]);
 
   const { view } = phase;
+  const latestView = useRef(view);
+  latestView.current = view;
+  const setCompanyFilter = (company: string) => changeSettings((current) => ({ ...current, filters: { ...current.filters, company } }));
+  const boardSearch = useCompanySearch({
+    find,
+    addBoard,
+    removeEntries: (entries) => changeCompanies((current) => entries.reduce((list, { system, slug }) => removeCompany(list, system, slug), current)),
+    setCompany: setCompanyFilter,
+    currentView: () => latestView.current,
+  });
   // A marked posting keeps a copy of what the source advertised; a new load brings the copies up to date.
   useEffect(() => {
     if (view && canMark) changeMarks((current) => refreshPostings(current, view.rows));
@@ -222,6 +240,23 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   const listed = known ? postingsInView(known.view, known.marks, settings.markView) : [];
   const shown = refinePostings(listed, (rows) => sortJobs(filterJobs(rows, filters, { now: now() }), settings.sort, messages.locale));
   const changeFilters = (next: JobFilters) => changeSettings((current) => ({ ...current, filters: next }));
+  // How many jobs of the company a search found are loaded; they are not before the reload that its adding started has ended.
+  const found = boardSearch.state.name === "found" ? boardSearch.state : undefined;
+  const reloading = found?.waitingFor !== undefined && found.waitingFor.view === view;
+  const loadedJobs = (board: FoundBoard) => view?.rows.filter((row) => matchesCompany(row.company, board.name)).length;
+  const jobsInList: number | "loading" | undefined = found === undefined ? undefined : reloading ? (phase.name === "failed" ? undefined : "loading") : loadedJobs(found.board);
+  const boards = find
+    ? {
+        state: boardSearch.state,
+        jobsInList,
+        regionChosen: region !== undefined,
+        listed: (board: FoundBoard) => hasCompany(companies, board.system, board.slug),
+        onSearch: boardSearch.search,
+        onCancel: boardSearch.cancel,
+        onUndo: boardSearch.undo,
+        onAddOther: boardSearch.addOther,
+      }
+    : undefined;
   const counts = known ? (Object.fromEntries(MARK_VIEWS.map((markView) => [markView, postingsInView(known.view, known.marks, markView).length])) as Record<MarkView, number>) : undefined;
   const status =
     phase.name === "loading"
@@ -273,7 +308,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
           onRefresh={refresh}
           card={
             filtersOpen && (
-              <FilterCard id={filtersId} filters={filters} options={options} rows={everything.map(({ row }) => row)} messages={messages} onChange={changeFilters} onReset={() => changeFilters(DEFAULT_VIEW.filters)} />
+              <FilterCard id={filtersId} filters={filters} options={options} rows={everything.map(({ row }) => row)} messages={messages} boards={boards} onChange={changeFilters} onReset={() => { boardSearch.cancel(); changeFilters(DEFAULT_VIEW.filters); }} />
             )
           }
         />

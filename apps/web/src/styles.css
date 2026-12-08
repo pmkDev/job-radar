@@ -904,3 +904,41 @@ button.mark[aria-pressed="true"][data-kind="interesting"] .icon {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
+
+/* The board search of the company field: the entry under the suggestions and the confirmation of a found company. */
+.suggestions .search-boards {
+  color: var(--muted);
+  border-block-start: 1px solid var(--line);
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+
+.board-found {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.board-found p {
+  margin: 0;
+}
+
+.board-found .also-found {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+}
+
+.board-found .also-found ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.board-found .also-found li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
