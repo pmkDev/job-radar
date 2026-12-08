@@ -901,6 +901,25 @@ a.open-posting {
     flex-basis: 100%;
   }
 
+  /* A long company name shortens and the trail wraps, so that the bar never grows wider than the screen. */
+  .breadcrumb ol {
+    flex-wrap: wrap;
+  }
+
+  .breadcrumb li {
+    max-inline-size: 100%;
+  }
+
+  .breadcrumb li button {
+    max-inline-size: 100%;
+    min-block-size: 36px;
+    padding-block: 4px;
+    padding-inline: 10px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .detail-page {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1068,8 +1087,8 @@ button.icon-button.menu-button,
   }
 }
 
-/* Below 800px the sidebar is a drawer: hidden beside the page, slid in over it by the menu button. */
-@media (max-width: 800px) {
+/* On narrow screens the sidebar is a drawer: hidden beside the page, slid in over it by the menu button, and the table is laid out as cards. Narrow means a window below 800px or a phone held sideways (a touch screen no taller than 500px); keep the query equal to NARROW in use-drawer.ts. */
+@media (max-width: 800px), (pointer: coarse) and (max-height: 500px) {
   .shell {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1111,9 +1130,12 @@ button.icon-button.menu-button,
     opacity: 0.4;
   }
 
+  /* Only the hamburger icon, in a 44px touch target. */
   button.icon-button.menu-button {
     display: inline-grid;
     flex: none;
+    inline-size: 44px;
+    block-size: 44px;
   }
 
   /* Row one: menu, title and the refresh icon; row two: the search; row three: a loading or load error note, if any. */
@@ -1156,6 +1178,139 @@ button.icon-button.menu-button,
   .top-bar .summary:not(.count) {
     grid-area: note;
     margin-block-start: 8px;
+  }
+
+  /* ── The table as cards: the same rows and cells, laid out as blocks. The headers become a row of sort buttons; every job is a card with the title and the company on top, the location, work model, salary, date and source in one wrapping line, and the link and the marks at the bottom. ── */
+  .table-scroll {
+    overflow-x: visible;
+    border: 0;
+    background: transparent;
+  }
+
+  .jobs,
+  .jobs thead,
+  .jobs tbody {
+    display: block;
+  }
+
+  .jobs thead tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-block-end: 10px;
+  }
+
+  .jobs th {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  .jobs th.unsortable {
+    display: none;
+  }
+
+  .jobs th button.sort {
+    min-block-size: 32px;
+    padding-inline: 12px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--surface);
+    font-size: 13px;
+  }
+
+  .jobs th[aria-sort] button.sort {
+    border-color: var(--accent);
+  }
+
+  .jobs tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 12px;
+    margin-block-end: 10px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+
+  .jobs td,
+  .jobs tbody tr:last-child td {
+    min-inline-size: 0;
+    padding: 0;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* A cell with nothing in it (no salary stated, no link) takes no place. */
+  .jobs td:empty {
+    display: none;
+  }
+
+  .jobs td.title,
+  .jobs td.company {
+    flex-basis: 100%;
+  }
+
+  .jobs td.title {
+    order: 1;
+    font-size: 16px;
+  }
+
+  .jobs td.company {
+    order: 2;
+    font-weight: 500;
+  }
+
+  /* The source is named in the line below, so "via" under the title would say it twice. */
+  .jobs .via {
+    display: none;
+  }
+
+  .jobs td.locations,
+  .jobs td.work-model,
+  .jobs td.salary,
+  .jobs td.date,
+  .jobs td.source {
+    order: 3;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .jobs td.link {
+    order: 4;
+  }
+
+  /* The detail bar is up to three rows high here; it scrolls away with the page instead of covering a fifth of the screen. */
+  .detail-bar {
+    position: static;
+  }
+
+  .jobs td.link a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 40px;
+  }
+
+  .jobs td.marks {
+    order: 5;
+    min-inline-size: 0;
+    margin-inline-start: auto;
+  }
+
+  button.mark {
+    inline-size: 40px;
+    block-size: 40px;
+  }
+}
+
+/* A phone held sideways has little height: the top bar scrolls away with the page instead of covering a third of it. */
+@media (max-height: 500px) {
+  .top-bar {
+    position: static;
   }
 }
 

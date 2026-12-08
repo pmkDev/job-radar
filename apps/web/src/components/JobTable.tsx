@@ -21,7 +21,8 @@ const OWN_CLICK = "a, button, input, label, select, textarea";
 
 /**
  * The postings, one row each, with a link to the original posting and the marks as icon buttons; a click on a column
- * header sorts by it, a click on a row (or Enter on it) opens the posting.
+ * header sorts by it, a click on a row (or Enter on it) opens the posting. On narrow screens the same table is laid out
+ * as cards by styles.css: the column headers become a row of sort buttons and every row a card.
  */
 export function JobTable({ postings, sort, messages, onSort, marking, onOpen }: JobTableProps) {
   const { columns } = messages;
@@ -38,8 +39,14 @@ export function JobTable({ postings, sort, messages, onSort, marking, onOpen }: 
                 </button>
               </th>
             ))}
-            <th scope="col">{columns.link}</th>
-            {marking && <th scope="col">{columns.mark}</th>}
+            <th scope="col" class="unsortable">
+              {columns.link}
+            </th>
+            {marking && (
+              <th scope="col" class="unsortable">
+                {columns.mark}
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -59,7 +66,7 @@ export function JobTable({ postings, sort, messages, onSort, marking, onOpen }: 
                   if (event.key === "Enter" && event.target === event.currentTarget) onOpen(posting);
                 }}
               >
-                <td>{row.company}</td>
+                <td class="company">{row.company}</td>
                 <td class="title">
                   <span class="name">{row.title}</span>
                   {row.sourceUrl !== undefined && (
@@ -71,11 +78,11 @@ export function JobTable({ postings, sort, messages, onSort, marking, onOpen }: 
                     </span>
                   )}
                 </td>
-                <td>{row.locations.join(", ")}</td>
-                <td>{messages.workModels[row.workModel]}</td>
-                <td>{row.compensation}</td>
+                <td class="locations">{row.locations.join(", ")}</td>
+                <td class="work-model">{messages.workModels[row.workModel]}</td>
+                <td class="salary">{row.compensation}</td>
                 <td class="date">{row.postedOn === undefined ? <span class="no-date">{messages.noDate}</span> : messages.day(row.postedOn)}</td>
-                <td>
+                <td class="source">
                   {row.sourceUrl === undefined ? (
                     row.source
                   ) : (
@@ -84,7 +91,7 @@ export function JobTable({ postings, sort, messages, onSort, marking, onOpen }: 
                     </a>
                   )}
                 </td>
-                <td>
+                <td class="link">
                   {row.url !== undefined && (
                     <a href={row.url} target="_blank" rel="noopener noreferrer">
                       {messages.openPosting}
