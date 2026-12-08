@@ -483,6 +483,113 @@ describe("the sidebar as a drawer on narrow screens", () => {
     await vi.waitFor(() => expect(root.querySelector(".detail")).toBeNull());
   });
 
+  it("is modal: the page behind is inert, Tab stays inside, and the focus returns to the menu button on close", async () => {
+    const root = await ready();
+    act(() => menu(root).focus());
+    act(() => menu(root).click());
+    const sidebar = root.querySelector("aside.sidebar") as HTMLElement;
+    const buttons = [...sidebar.querySelectorAll<HTMLButtonElement>("button")];
+    const first = buttons[0] as HTMLButtonElement;
+    const last = buttons[buttons.length - 1] as HTMLButtonElement;
+
+    expect(root.querySelector("main")?.hasAttribute("inert")).toBe(true);
+    expect(sidebar.hasAttribute("inert")).toBe(false);
+    expect(backdrop(root)?.hasAttribute("inert")).toBe(false);
+    act(() => last.focus());
+    const forward = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+    act(() => void last.dispatchEvent(forward));
+    expect(forward.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(first);
+    const backward = new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true, cancelable: true });
+    act(() => void first.dispatchEvent(backward));
+    expect(backward.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(last);
+    const inside = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+    act(() => buttons[1]?.focus());
+    act(() => void buttons[1]?.dispatchEvent(inside));
+    expect(inside.defaultPrevented).toBe(false);
+
+    pressEscape();
+
+    expect(root.querySelector("main")?.hasAttribute("inert")).toBe(false);
+    expect(document.activeElement).toBe(menu(root));
+  });
+
+  it("puts the focus on the new menu button when a selection removes the detail page that had the one that opened it", async () => {
+    const root = await ready();
+    act(() => root.querySelector<HTMLElement>("tbody tr")?.click());
+    await vi.waitFor(() => expect(root.querySelector(".detail")).not.toBeNull());
+    const detailMenu = named(root.querySelector(".detail-bar") as HTMLElement, "Menu");
+    act(() => detailMenu.focus());
+    act(() => detailMenu.click());
+
+    act(() => listButton(root, "All").click());
+
+    await vi.waitFor(() => expect(root.querySelector(".detail")).toBeNull());
+    expect(detailMenu.isConnected).toBe(false);
+    expect(document.activeElement).toBe(menu(root));
+  });
+
+  describe("when the width changes", () => {
+    /** A stand-in for matchMedia that answers the width queries "(max-width: Npx)" and "(min-width: Npx)", also with a leading "not". */
+    function fakeScreen(initial: number) {
+      let width = initial;
+      const watchers: Array<{ query: string; listener: (event: { matches: boolean }) => void }> = [];
+      const matches = (query: string): boolean => {
+        const negated = /^not\b/.test(query.trim());
+        const found = /\((max|min)-width:\s*([\d.]+)px\)/.exec(query);
+        if (!found) return false; // another kind of query, such as the colour scheme
+        const limit = Number(found[2]);
+        return (found[1] === "max" ? width <= limit : width >= limit) !== negated;
+      };
+      vi.stubGlobal("matchMedia", (query: string) => ({
+        get matches() {
+          return matches(query);
+        },
+        addEventListener: (_type: string, listener: (event: { matches: boolean }) => void) => watchers.push({ query, listener }),
+        removeEventListener: (_type: string, listener: unknown) => {
+          const at = watchers.findIndex((watcher) => watcher.listener === listener);
+          if (at >= 0) watchers.splice(at, 1);
+        },
+      }));
+      return {
+        resize: (next: number) => {
+          width = next;
+          act(() => watchers.slice().forEach((watcher) => watcher.listener({ matches: matches(watcher.query) })));
+        },
+      };
+    }
+
+    afterEach(() => void vi.unstubAllGlobals());
+
+    it("closes an open drawer at a fractional width between the narrow and the wide layout, and gives Esc back to the detail page", async () => {
+      const screen = fakeScreen(700);
+      const root = await ready();
+      act(() => root.querySelector<HTMLElement>("tbody tr")?.click());
+      await vi.waitFor(() => expect(root.querySelector(".detail")).not.toBeNull());
+      const detailMenu = named(root.querySelector(".detail-bar") as HTMLElement, "Menu");
+      act(() => detailMenu.click());
+      expect(detailMenu.getAttribute("aria-expanded")).toBe("true");
+
+      screen.resize(800.5);
+
+      expect(detailMenu.getAttribute("aria-expanded")).toBe("false");
+      expect(root.querySelector("main")?.hasAttribute("inert")).toBe(false);
+      pressEscape();
+      await vi.waitFor(() => expect(root.querySelector(".detail")).toBeNull());
+    });
+
+    it("stays open while the width stays narrow", async () => {
+      const screen = fakeScreen(700);
+      const root = await ready();
+      act(() => menu(root).click());
+
+      screen.resize(799.5);
+
+      expect(expanded(root)).toBe("true");
+    });
+  });
+
   it("is named in German", async () => {
     const root = await ready({ messages: de });
 

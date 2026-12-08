@@ -1046,13 +1046,23 @@ button.icon-button.menu-button,
   display: none;
 }
 
-/* Below 1100px the top bar drops the job count and the data's age (the refresh icon stays), so that it keeps one line. */
+/* Below 1100px the top bar drops the data's age (the refresh icon stays) and hides the job count visually only, so that it keeps one line and the count is still announced (the same rules as .sr-only). */
 @media (max-width: 1100px) {
   .top-bar {
     grid-template-columns: minmax(7rem, 1fr) minmax(0, 560px) minmax(auto, 1fr);
   }
 
-  .top-bar .summary.count,
+  .top-bar .summary.count {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   .top-bar .age {
     display: none;
   }
