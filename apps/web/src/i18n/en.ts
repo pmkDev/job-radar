@@ -188,6 +188,15 @@ export const en = {
     gone: "This posting is no longer advertised by its source.",
     card: "Posting facts",
     facts: "Facts",
+    breadcrumb: "Breadcrumb",
+    jobs: "Jobs",
+    /** The tooltip of the company in the breadcrumb, which filters the list to it. */
+    companyJobs: (company: string) => `Show all jobs of ${company}`,
+    stepper: "Step through the list",
+    previous: "Previous job",
+    next: "Next job",
+    /** The place of the open posting in the list, "3 / 38". */
+    position: (place: number, total: number) => `${place} / ${total}`,
     notStated: "Not stated",
   },
   columns: {

@@ -188,6 +188,15 @@ export const de: Messages = {
     gone: "Diese Stelle wird von ihrer Quelle nicht mehr ausgeschrieben.",
     card: "Eckdaten der Stelle",
     facts: "Eckdaten",
+    breadcrumb: "Brotkrumen",
+    jobs: "Jobs",
+    /** The tooltip of the company in the breadcrumb, which filters the list to it. */
+    companyJobs: (company: string) => `Alle Stellen von ${company} zeigen`,
+    stepper: "Durch die Liste blättern",
+    previous: "Vorherige Stelle",
+    next: "Nächste Stelle",
+    /** The place of the open posting in the list, "3 / 38". */
+    position: (place: number, total: number) => `${place} / ${total}`,
     notStated: "Nicht angegeben",
   },
   columns: {

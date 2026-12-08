@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "preact/hooks";
 import type { Messages } from "../i18n/en.js";
 import type { Posting } from "../mark-views.js";
+import { Icon } from "./Icon.js";
 import { MarkControls, type MarkActions } from "./MarkControls.js";
 import { PostingText } from "./PostingText.js";
 import type { TextState } from "./use-full-text.js";
@@ -12,8 +13,22 @@ interface JobDetailProps {
   text: TextState;
   /** Without it (the marks cannot be read) the card has no marks. */
   marking?: MarkActions | undefined;
+  /** The name of the list the posting was opened from, for the breadcrumb. */
+  listName: string;
+  stepper: StepperProps;
   /** Returns to the list. */
   onBack: () => void;
+  /** Shows the list filtered to the company. */
+  onCompany: (company: string) => void;
+}
+
+interface StepperProps {
+  /** The posting's place in the list, counted from 1; undefined when a mark took it out of the list. */
+  position: number | undefined;
+  /** How many jobs the list holds. */
+  total: number;
+  /** Moves to the previous (-1) or the next (1) job of the list. */
+  onStep: (direction: -1 | 1) => void;
 }
 
 /** The facts of a posting in the order the card lists them; a fact the source left out reads "Not stated". */
@@ -53,11 +68,11 @@ function TextBody({ text, messages }: { text: TextState; messages: Messages }) {
 }
 
 /**
- * A posting's detail page, shown in place of the table: a bar with "Back" on top, the company, the title and the full
+ * A posting's detail page, shown in place of the table: a sticky bar with "Back", the breadcrumb and the stepper on top, the company, the title and the full
  * text on the left, and on the right a card with "Open posting", the marks, the application date and the facts (above
  * the text on narrow screens).
  */
-export function JobDetail({ posting, messages, text, marking, onBack }: JobDetailProps) {
+export function JobDetail({ posting, messages, text, marking, listName, stepper, onBack, onCompany }: JobDetailProps) {
   const { row, status } = posting;
   const back = useRef<HTMLButtonElement>(null);
   // The page opens with the focus on "Back": the row that was clicked is gone.
@@ -68,6 +83,37 @@ export function JobDetail({ posting, messages, text, marking, onBack }: JobDetai
         <button type="button" class="plain" ref={back} onClick={onBack}>
           ← {messages.detail.back}
         </button>
+        <nav class="breadcrumb" aria-label={messages.detail.breadcrumb}>
+          <ol>
+            <li>
+              <button type="button" class="plain" onClick={onBack}>
+                {messages.detail.jobs}
+              </button>
+            </li>
+            <li>
+              <button type="button" class="plain" onClick={onBack}>
+                {listName}
+              </button>
+            </li>
+            <li>
+              <button type="button" class="plain" title={messages.detail.companyJobs(row.company)} onClick={() => onCompany(row.company)}>
+                {row.company}
+              </button>
+            </li>
+            <li class="current" aria-current="page">
+              {row.title}
+            </li>
+          </ol>
+        </nav>
+        <div class="stepper" role="group" aria-label={messages.detail.stepper}>
+          <button type="button" class="icon-button" aria-label={messages.detail.previous} title={`${messages.detail.previous} (k)`} disabled={stepper.position === undefined || stepper.position <= 1} onClick={() => stepper.onStep(-1)}>
+            <Icon name="up" size={16} />
+          </button>
+          {stepper.position !== undefined && <span class="position">{messages.detail.position(stepper.position, stepper.total)}</span>}
+          <button type="button" class="icon-button" aria-label={messages.detail.next} title={`${messages.detail.next} (j)`} disabled={stepper.position === undefined || stepper.position >= stepper.total} onClick={() => stepper.onStep(1)}>
+            <Icon name="down" size={16} />
+          </button>
+        </div>
       </div>
       <div class="detail-page">
         <article class="detail-main" aria-label={messages.detail.page(row.title, row.company)}>

@@ -719,6 +719,54 @@ button.mark[aria-pressed="true"][data-kind="interesting"] .icon {
   border-block-end: 1px solid var(--line);
 }
 
+.breadcrumb {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.breadcrumb ol {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+
+.breadcrumb li {
+  min-inline-size: 0;
+  white-space: nowrap;
+}
+
+.breadcrumb li + li::before {
+  content: "›";
+  margin-inline-end: 6px;
+  color: var(--muted);
+}
+
+.breadcrumb li.current {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted);
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+
+.stepper .position {
+  min-inline-size: 5ch;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
 .detail-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 320px;
@@ -844,6 +892,15 @@ a.open-posting {
 }
 
 @media (max-width: 1000px) {
+  .detail-bar {
+    flex-wrap: wrap;
+  }
+
+  .breadcrumb {
+    order: 3;
+    flex-basis: 100%;
+  }
+
   .detail-page {
     grid-template-columns: minmax(0, 1fr);
   }
