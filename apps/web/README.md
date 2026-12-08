@@ -12,26 +12,34 @@ Your browser queries the sources directly. The app:
 - asks the sources for the selected region ("DACH or remote" at the start; a change loads again, from the cache within its freshness window);
 - shows a table with company, title, locations, work model, salary, posting date, source and a link to the original posting (unchanged), plus a status per source: how many jobs it returned, where its pages came from (`loaded`, `unchanged`, `from cache`, `old state`), why it was skipped and what failed.
 
+## Layout
+
+- A **sidebar** stays in place while the table scrolls. It holds the lists (open, interesting, applied, hidden, all, each with its count, the selected one highlighted), every source with a coloured state dot (ok, partly failed, failed, off or unavailable) and its job count, with its state in words as a tooltip, and at the bottom Companies and Settings, which open in a panel at the side of the page (Esc or its close button closes it).
+- The **top bar** names the selected list, has one search field in the centre (title, department, team), and shows the job count, how old the loaded data is ("updated 12 min ago", kept current while the page is open) and a refresh icon that spins while loading.
+- The **filter icon** in the search field, with a badge counting the active filters, opens a card with the role chips and the detailed filters (Esc closes it). While the card is closed, the active filters show as removable chips under the top bar.
+- The marks are icon buttons; each keeps its name ("Mark interesting: title at company") as its accessible label.
+- The snapshot view and the artifact use the same layout, with the snapshot controls under the top bar; there the age is the snapshot's.
+
 A source without CORS is listed as "not available in the browser", unless the build names a [proxy](#proxy-for-sources-without-cors) that forwards it. Unofficial sources are off.
 
 Results are kept in the browser's IndexedDB with the same freshness windows as the CLI, so a reload within the window sends no request; after it, the browser revalidates through its own HTTP cache instead of sending `If-*` headers, which would trigger CORS preflights.
 
 ## Filters and sorting
 
-- The table narrows by region (the generic regions, or anywhere), work model, role presets, free text in the title, department or team (all words must appear), department, employment type, posting age (7, 30 or 90 days; jobs without a date stay, show "no date" and are explained by a hint next to the filter), only jobs that state a salary, and source.
+- The table narrows by region (the generic regions, or anywhere), work model, role presets, free text in the title, department or team (all words must appear; the search field in the top bar), department, employment type, posting age (7, 30 or 90 days; jobs without a date stay, show "no date" and are explained by a hint next to the filter), only jobs that state a salary, and source.
 - Every column except the link sorts (newest first at the start; jobs without a value come last in both directions). The salary column sorts by the first number in the text, such as `70,000`, `60k`, `€60.000` or `55-65k`; a monthly or hourly figure is not converted.
 - The filters, the sort order and the chosen list are kept in the browser's `localStorage`.
 
 ## Marks
 
 - Every job can be marked as interesting, applied (dated with the day you marked it, editable) or hidden, and unmarked again with a second click.
-- The buttons above the table switch between the lists open (not applied, not hidden, interesting ones included), interesting, applied, hidden and all; a list combines with the filters.
+- The lists in the sidebar switch between the lists open (not applied, not hidden, interesting ones included), interesting, applied, hidden and all; a list combines with the filters.
 - A marked job keeps a copy of what the source advertised, so it stays in its list as "no longer advertised" once its source stops listing it. That is only said when the source answered completely, left nothing out (page limit, age, role filter, duplicates) and the job lies in the region the jobs were loaded for; otherwise the job just stays in its list.
 - Marks are stored as versioned JSON in the browser's `localStorage` only (in the claude.ai artifact, in its own database; see [below](#as-a-private-claudeai-artifact)), and a save merges with what another tab saved meanwhile. Marks the app cannot read (damaged, or from a newer version) are left untouched and not editable.
 
 ## Companies
 
-The "Companies" button opens your company list, grouped by board system.
+The "Companies" entry in the sidebar opens your company list, grouped by board system.
 
 - Remove a company, or find one by name, slug or board URL across all board systems that a browser can call (the search of `findCompany`, the same as `job-radar find`) and add a hit with one click.
 - Export the list as `companies.json` (the schema of the CLI's file: `system`, `slug` and an optional `name`; only these fields are ever written, so an export never holds an API key) and import such a file (its companies are added, companies already on the list keep their entry, an invalid file changes nothing).
@@ -44,7 +52,7 @@ The source column links the name of an aggregator (a source of kind `aggregator`
 ## Setup assistant and settings
 
 - On the first start a setup assistant guides you: choose sources (official ones are on, unofficial ones are off and explained), one card per API key a source declares (explanation, "how to get it" link, hidden input, a test request, skip), an optional company list import and a summary. It is the state machine of the CLI's `job-radar setup` (`@job-radar/core`), so both ask the same questions.
-- The "Settings" button reopens it and changes the sources, the freshness window per source (hours), the maximum age and the page limit per source, and the keys.
+- The "Settings" entry in the sidebar reopens it and changes the sources, the freshness window per source (hours), the maximum age and the page limit per source, and the keys.
 - The Bundesagentur searches only with the terms of the roles chosen in the filters, else with "Software", as in the CLI snapshot.
 
 ### Keys

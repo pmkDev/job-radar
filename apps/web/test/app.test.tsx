@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { jobSummary, type RegionDefinition, type RunResult, type SourceStatus } from "@job-radar/core";
 import { render } from "preact";
+import { act } from "preact/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/components/App.js";
 import { localStorageMarkStore, type MarkStore } from "../src/marks-store.js";
@@ -126,9 +127,23 @@ function titles(root: HTMLElement): string[] {
   return [...root.querySelectorAll("tbody tr")].map((row) => row.querySelector(".title .name")?.textContent ?? "");
 }
 
+/** Opens or closes the filter card with the filter icon in the top bar. */
+function filterCard(root: HTMLElement, open: boolean): void {
+  const toggle = root.querySelector<HTMLButtonElement>("button.filter-toggle");
+  if (!toggle) throw new Error("No filter icon");
+  if ((toggle.getAttribute("aria-expanded") === "true") !== open) act(() => toggle.click());
+}
+
 function control<T extends Element>(root: HTMLElement, label: string, selector: string): T {
+  filterCard(root, true);
   const found = [...root.querySelectorAll("label")].find((item) => item.textContent?.startsWith(label))?.querySelector<T>(selector);
   if (!found) throw new Error(`No control labelled ${label}`);
+  return found;
+}
+
+function searchField(root: HTMLElement): HTMLInputElement {
+  const found = root.querySelector<HTMLInputElement>('input[type="search"]');
+  if (!found) throw new Error("No search field");
   return found;
 }
 
@@ -138,8 +153,9 @@ function choose(root: HTMLElement, label: string, value: string): void {
   select.dispatchEvent(new Event("change", { bubbles: true }));
 }
 
+/** The first button whose text, or else accessible label, starts with `text`. */
 function button(root: HTMLElement, text: string): HTMLButtonElement {
-  const found = [...root.querySelectorAll("button")].find((item) => item.textContent?.trim().startsWith(text));
+  const found = [...root.querySelectorAll("button")].find((item) => (item.textContent?.trim() || item.getAttribute("aria-label") || "").startsWith(text));
   if (!found) throw new Error(`No button ${text}`);
   return found;
 }
@@ -155,9 +171,10 @@ function jobIdOf(title: string): string {
   return row.id;
 }
 
+/** A source's state in words: the tooltip of its line in the sidebar. */
 function sourceLine(root: HTMLElement, label: string): string {
-  const line = [...root.querySelectorAll("[data-source]")].find((item) => item.textContent?.includes(label));
-  return line?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+  const line = [...root.querySelectorAll(".sidebar [data-source]")].find((item) => item.querySelector(".source-name")?.textContent === label);
+  return line?.getAttribute("title") ?? "";
 }
 
 describe("App", () => {
@@ -195,7 +212,7 @@ describe("App", () => {
     const root = mount(load);
     await vi.waitFor(() => expect(root.textContent).toContain("No jobs yet."));
 
-    root.querySelector<HTMLButtonElement>("button")?.click();
+    button(root, "Refresh").click();
 
     await vi.waitFor(() => expect(root.querySelectorAll("tbody tr")).toHaveLength(2));
     expect(load).toHaveBeenCalledTimes(2);
@@ -209,7 +226,7 @@ describe("App", () => {
     const root = mount(load);
     await vi.waitFor(() => expect(root.querySelectorAll("tbody tr")).toHaveLength(2));
 
-    root.querySelector<HTMLButtonElement>("button")?.click();
+    button(root, "Refresh").click();
 
     await vi.waitFor(() => expect(root.textContent).toContain("Could not load jobs: storage is gone"));
     expect(root.querySelectorAll("tbody tr")).toHaveLength(2);
@@ -276,6 +293,7 @@ describe("App filters and sorting", () => {
 
   it("narrows the list by a role chip and by text", async () => {
     const root = await ready();
+    filterCard(root, true);
 
     button(root, "Backend").click();
     await vi.waitFor(() => expect(titles(root)).toEqual(["Backend Engineer"]));
@@ -283,7 +301,7 @@ describe("App filters and sorting", () => {
 
     button(root, "Backend").click();
     await vi.waitFor(() => expect(titles(root)).toHaveLength(4));
-    const search = control<HTMLInputElement>(root, "Title or team contains", "input");
+    const search = searchField(root);
     search.value = "design";
     search.dispatchEvent(new Event("input", { bubbles: true }));
     await vi.waitFor(() => expect(titles(root)).toEqual(["Product Designer"]));
@@ -319,10 +337,11 @@ describe("App filters and sorting", () => {
 
   it("says when no job matches and offers to reset the filters", async () => {
     const root = await ready();
-    const search = control<HTMLInputElement>(root, "Title or team contains", "input");
+    const search = searchField(root);
     search.value = "astronaut";
     search.dispatchEvent(new Event("input", { bubbles: true }));
     await vi.waitFor(() => expect(root.textContent).toContain("No job matches these filters."));
+    filterCard(root, true);
 
     button(root, "Reset filters").click();
 
@@ -331,16 +350,18 @@ describe("App filters and sorting", () => {
   });
 
   function typeText(root: HTMLElement, value: string): void {
-    const search = control<HTMLInputElement>(root, "Title or team contains", "input");
+    const search = searchField(root);
     search.value = value;
     search.dispatchEvent(new Event("input", { bubbles: true }));
   }
 
   function countAtTable(root: HTMLElement): string | undefined {
-    return root.querySelector(".table-count")?.textContent ?? undefined;
+    return root.querySelector("[role=status]")?.textContent ?? undefined;
   }
 
+  /** The active filters as chips; they show while the filter card is closed. */
   function activeChips(root: HTMLElement): string[] {
+    filterCard(root, false);
     return [...root.querySelectorAll(".active-filters button")].map((chip) => chip.getAttribute("aria-label") ?? "");
   }
 
@@ -349,7 +370,7 @@ describe("App filters and sorting", () => {
     expect(countAtTable(root)).toBe("3 of 4 jobs");
 
     choose(root, "Region", "");
-    await vi.waitFor(() => expect(countAtTable(root)).toBe("4 of 4 jobs"));
+    await vi.waitFor(() => expect(countAtTable(root)).toBe("4 jobs"));
 
     typeText(root, "analyst");
     await vi.waitFor(() => expect(countAtTable(root)).toBe("1 of 4 jobs"));
@@ -378,10 +399,11 @@ describe("App filters and sorting", () => {
     await vi.waitFor(() => expect(activeChips(root)).toHaveLength(2));
     choose(root, "Work model", "hybrid");
     await vi.waitFor(() => expect(titles(root)).toEqual(["Backend Engineer"]));
+    filterCard(root, false);
 
     button(root, "Title or team contains: engineer").click();
 
-    await vi.waitFor(() => expect(control<HTMLInputElement>(root, "Title or team contains", "input").value).toBe(""));
+    await vi.waitFor(() => expect(searchField(root).value).toBe(""));
     expect(control<HTMLSelectElement>(root, "Work model", "select").value).toBe("hybrid");
     expect(control<HTMLSelectElement>(root, "Region", "select").value).toBe("dach-or-remote");
     expect(titles(root)).toEqual(["Backend Engineer"]);
@@ -394,16 +416,18 @@ describe("App filters and sorting", () => {
     typeText(root, "analyst");
     await vi.waitFor(() => expect(titles(root)).toEqual(["Data Analyst"]));
 
+    filterCard(root, false);
     button(root, "Region:").click();
     await vi.waitFor(() => expect(control<HTMLSelectElement>(root, "Region", "select").value).toBe(""));
     expect(titles(root)).toEqual(["Data Analyst"]);
 
     choose(root, "Work model", "hybrid");
     await vi.waitFor(() => expect(root.textContent).toContain("No job matches these filters."));
+    filterCard(root, true);
     button(root, "Reset filters").click();
 
     await vi.waitFor(() => expect(titles(root)).toEqual(["Data Analyst", "Backend Engineer", "Frontend Developer"]));
-    expect(control<HTMLInputElement>(root, "Title or team contains", "input").value).toBe("");
+    expect(searchField(root).value).toBe("");
     expect(control<HTMLSelectElement>(root, "Work model", "select").value).toBe("");
   });
 });

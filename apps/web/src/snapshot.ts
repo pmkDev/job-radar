@@ -116,5 +116,5 @@ export function parseSnapshot(text: string): Snapshot {
 
 /** What the radar shows for a snapshot: its jobs and sources; a source the snapshot did not run is off. */
 export function snapshotView(plugins: readonly SourcePlugin[], snapshot: Snapshot): RadarView {
-  return radarView(plugins, snapshot.result, undefined, "any");
+  return { ...radarView(plugins, snapshot.result, undefined, "any"), fetchedAt: Date.parse(snapshot.fetchedAt) };
 }

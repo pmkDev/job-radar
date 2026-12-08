@@ -49,7 +49,7 @@ function mount(options: { storage?: KeyValueStore; find?: ((query: string) => Pr
 /** Clicks the enabled button with this label or text, once the render has put it on the page. */
 async function press(root: HTMLElement, name: string): Promise<void> {
   await vi.waitFor(() => {
-    const found = [...root.querySelectorAll("button")].find((candidate) => (candidate.getAttribute("aria-label") ?? candidate.textContent) === name);
+    const found = [...root.querySelectorAll("button")].find((candidate) => (candidate.getAttribute("aria-label") ?? candidate.querySelector(".label")?.textContent ?? candidate.textContent) === name);
     if (!found || found.disabled) throw new Error(`no enabled button "${name}"`);
     found.click();
   });
@@ -57,7 +57,7 @@ async function press(root: HTMLElement, name: string): Promise<void> {
 
 async function type(root: HTMLElement, text: string): Promise<void> {
   await vi.waitFor(() => {
-    const input = root.querySelector<HTMLInputElement>('input[type="search"]');
+    const input = root.querySelector<HTMLInputElement>('.side-panel input[type="search"]');
     if (!input) throw new Error("no search field");
     input.value = text;
     input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -208,7 +208,8 @@ describe("company panel", () => {
     const { root } = mount({ find: null });
     await press(root, "Companies");
 
-    expect(root.querySelector('input[type="search"]')).toBeNull();
+    await vi.waitFor(() => expect(root.querySelector(".side-panel .companies")).not.toBeNull());
+    expect(root.querySelector('.side-panel input[type="search"]')).toBeNull();
   });
 
   it("leaves a stored list it cannot read untouched and does not save over it", async () => {

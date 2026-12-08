@@ -76,6 +76,8 @@ export interface RadarView {
   sources: SourceLine[];
   /** The region the sources were asked for; jobs outside it are not in `rows`. Undefined for jobs anywhere. */
   region?: RegionDefinition;
+  /** When the data was fetched, in milliseconds, where that is not when it was loaded (a snapshot); undefined for a live load. */
+  fetchedAt?: number;
 }
 
 export interface LoadRadarOptions {

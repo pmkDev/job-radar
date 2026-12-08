@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { jobSummary, type RunResult } from "@job-radar/core";
 import { render } from "preact";
+import { act } from "preact/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/components/App.js";
 import { de } from "../src/i18n/de.js";
@@ -47,9 +48,14 @@ afterEach(() => {
 });
 
 function button(root: HTMLElement, text: string): HTMLButtonElement {
-  const found = [...root.querySelectorAll("button")].find((item) => item.textContent?.trim().startsWith(text));
+  const found = [...root.querySelectorAll("button")].find((item) => (item.textContent?.trim() || item.getAttribute("aria-label") || "").startsWith(text));
   if (!found) throw new Error(`No button ${text}`);
   return found;
+}
+
+/** Opens or closes the filter card with the filter icon. */
+function toggleFilters(root: HTMLElement): void {
+  act(() => root.querySelector<HTMLButtonElement>("button.filter-toggle")?.click());
 }
 
 describe("the German UI", () => {
@@ -67,13 +73,15 @@ describe("the German UI", () => {
   it("words the count at the table and the filter chips in German", async () => {
     const root = mount(de);
     await vi.waitFor(() => expect(root.querySelectorAll("tbody tr")).toHaveLength(2));
-    expect(root.querySelector(".table-count")?.textContent).toBe("2 von 2 Jobs");
+    expect(root.querySelector(".summary")?.textContent).toBe("2 Jobs");
+    toggleFilters(root);
 
     const select = [...root.querySelectorAll("label")].find((label) => label.textContent?.startsWith("Arbeitsmodell"))?.querySelector("select");
     select!.value = "hybrid";
     select!.dispatchEvent(new Event("change", { bubbles: true }));
 
-    await vi.waitFor(() => expect(root.querySelector(".table-count")?.textContent).toBe("1 von 2 Jobs"));
+    await vi.waitFor(() => expect(root.querySelector(".summary")?.textContent).toBe("1 von 2 Jobs"));
+    toggleFilters(root);
     const chip = root.querySelector(".active-filters button");
     expect(chip?.textContent?.trim()).toBe("Arbeitsmodell: Hybrid ×");
     expect(chip?.getAttribute("aria-label")).toBe("Filter entfernen: Arbeitsmodell: Hybrid");
@@ -81,7 +89,8 @@ describe("the German UI", () => {
 
   it("translates the region and role choices", async () => {
     const root = mount(de);
-    await vi.waitFor(() => expect(root.querySelector(".filters")).not.toBeNull());
+    await vi.waitFor(() => expect(root.querySelectorAll("tbody tr")).toHaveLength(2));
+    toggleFilters(root);
 
     const regions = [...root.querySelectorAll(".filters select")].find((select) => select.parentElement?.textContent?.startsWith("Region"));
     expect([...(regions?.querySelectorAll("option") ?? [])].map((option) => option.textContent)).toContain("DACH oder remote (Europa oder weltweit)");
@@ -95,7 +104,8 @@ describe("the hint at the posting age filter", () => {
     [de, "Jobs ohne Veröffentlichungsdatum bleiben bei jeder Einstellung in der Liste."],
   ])("is shown and describes the filter", async (messages, hint) => {
     const root = mount(messages);
-    await vi.waitFor(() => expect(root.querySelector(".filters")).not.toBeNull());
+    await vi.waitFor(() => expect(root.querySelectorAll("tbody tr")).toHaveLength(2));
+    toggleFilters(root);
 
     const select = root.querySelector("select[aria-describedby]");
     const hintId = select?.getAttribute("aria-describedby");

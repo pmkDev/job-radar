@@ -118,6 +118,19 @@ export const en = {
     liveDenied: "Live queries stay off: full access was not granted. You can allow it in the app's permissions.",
   },
   sourcesLabel: "Sources",
+  /** The layout around the table: sidebar, top bar and filter card. */
+  layout: {
+    /** The accessible name of the sidebar. */
+    sidebar: "Main navigation",
+    lists: "Lists",
+    searchLabel: "Search jobs",
+    searchPlaceholder: "Search title, department or team",
+    /** The accessible name of the button that opens the filter card; `active` is the number of filters that narrow the list. */
+    filtersButton: (active: number) => (active === 0 ? "Filters" : `Filters, ${formats.number(active)} active`),
+    /** How old the loaded data is. */
+    updated: (ms: number) => (ms < 60_000 ? "updated just now" : `updated ${formats.ago(ms)}`),
+    close: "Close",
+  },
   /** A notice that stays next to a source; see `source-notices.ts`. */
   sourceNotices: {
     recruitee: "Stops working on 10 Feb 2027: Recruitee then requires a token that belongs to the employer, which job-radar cannot get. Off by default.",

@@ -133,6 +133,15 @@ export const de: Messages = {
     liveDenied: "Live-Abfragen bleiben aus: Voller Zugriff wurde nicht erlaubt. Du kannst ihn in den Berechtigungen der App erlauben.",
   },
   sourcesLabel: "Quellen",
+  layout: {
+    sidebar: "Hauptnavigation",
+    lists: "Listen",
+    searchLabel: "Jobs durchsuchen",
+    searchPlaceholder: "Titel, Abteilung oder Team suchen",
+    filtersButton: (active: number) => (active === 0 ? "Filter" : `Filter, ${formats.number(active)} aktiv`),
+    updated: (ms: number) => (ms < 60_000 ? "gerade aktualisiert" : `aktualisiert ${formats.ago(ms)}`),
+    close: "Schließen",
+  },
   sourceNotices: {
     recruitee: "Funktioniert ab dem 10.02.2027 nicht mehr: Recruitee verlangt dann ein Token des Arbeitgebers, das job-radar nicht beschaffen kann. Standardmäßig aus.",
     adzuna: "Braucht deinen eigenen kostenlosen Schlüssel von developer.adzuna.com, der in diesem Browser bleibt. Das kostenlose Kontingent ist für Tests gedacht. Nur Deutschland.",
