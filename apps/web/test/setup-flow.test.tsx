@@ -17,6 +17,7 @@ import { fakeBoard } from "./support/fake-plugins.js";
 import { KEY, keyedAggregator, keyedTransport, OTHER_KEY } from "./support/keyed-plugin.js";
 import { memoryMarkStore } from "./support/memory-mark-store.js";
 import { memoryStorage } from "./support/memory-storage.js";
+import { openSettings, pressEscape } from "./support/settings-dialog.js";
 
 const VAR = "JOB_RADAR_KEYED_API_KEY";
 const board = fakeBoard("fakeboard", "Fake Board");
@@ -142,11 +143,11 @@ describe("setup assistant on first start", () => {
     await vi.waitFor(() => expect(root.querySelector("h1")).not.toBeNull());
     expect(root.querySelector("section.setup")).toBeNull();
 
-    button(root, "Settings").click();
-    await vi.waitFor(() => expect(root.querySelector("section.settings")).not.toBeNull());
+    await openSettings(root, "data");
     button(root, "Run the setup again").click();
 
     await vi.waitFor(() => expect(root.querySelector("section.setup")).not.toBeNull());
+    expect(root.querySelector(".settings-dialog")).toBeNull();
   });
 
   it("asks for at least one source", async () => {
@@ -323,19 +324,20 @@ describe("keys stay in the browser's local storage", () => {
     const saveFile = vi.fn<(name: string, text: string) => void>();
     const root = await setUpWithKey(storage, { saveFile, starterCompanies: [{ system: "fakeboard", slug: "acme" }] });
 
-    button(root, "Companies").click();
-    await vi.waitFor(() => expect(root.querySelector("section.companies")).not.toBeNull());
+    await openSettings(root, "companies");
     button(root, "Export").click();
-    button(root, "Settings").click();
-    await vi.waitFor(() => expect(root.querySelector("section.settings")).not.toBeNull());
+    pressEscape();
+    await vi.waitFor(() => expect(root.querySelector(".settings-dialog")).toBeNull());
+    await openSettings(root, "data");
     button(root, "Export settings").click();
 
     expect(saveFile.mock.calls.map(([name]) => name)).toEqual(["companies.json", "presets.json"]);
     for (const [, text] of saveFile.mock.calls) expect(text).not.toContain(KEY);
-    // The settings page shows that a key is saved, never its value.
-    expect(root.querySelector(".settings")?.textContent).toContain("saved");
+    // The keys section shows that a key is saved, never its value.
+    const keys = await openSettings(root, "keys");
+    expect(keys.querySelector('[data-key="JOB_RADAR_KEYED_API_KEY"]')?.textContent).toContain("saved");
     expect(root.innerHTML).not.toContain(KEY);
-    expect(root.querySelector<HTMLInputElement>('.settings input[type="password"]')?.value).toBe("");
+    expect(keys.querySelector<HTMLInputElement>('input[type="password"]')?.value).toBe("");
   });
 
   it("sends the key to its source in a header and writes it to no cache entry, status or message", async () => {
@@ -379,10 +381,9 @@ describe("keys stay in the browser's local storage", () => {
     const storage = memoryStorage({ [SETTINGS_STORAGE_KEY]: JSON.stringify({ setupDone: true }) });
     const root = mount({ storage });
     await vi.waitFor(() => expect(root.querySelector("h1")).not.toBeNull());
-    button(root, "Settings").click();
-    await vi.waitFor(() => expect(root.querySelector("section.settings")).not.toBeNull());
+    await openSettings(root, "keys");
 
-    const form = root.querySelector(".settings li form");
+    const form = root.querySelector('form.key-row[data-key="JOB_RADAR_KEYED_API_KEY"]');
     type(form!.querySelector<HTMLInputElement>('input[type="password"]')!, KEY);
     await vi.waitFor(() => expect(form!.querySelector<HTMLInputElement>('input[type="password"]')?.value).toBe(KEY));
     submit(form);
@@ -394,19 +395,23 @@ describe("keys stay in the browser's local storage", () => {
 });
 
 describe("settings", () => {
-  async function openSettings(): Promise<HTMLElement> {
-    const root = mount({ storage: memoryStorage({ [SETTINGS_STORAGE_KEY]: JSON.stringify({ setupDone: true }) }) });
+  async function mountSettings(section: Parameters<typeof openSettings>[1], options: Parameters<typeof mount>[0] = {}): Promise<HTMLElement> {
+    const root = mount({ storage: settingsDone(), ...options });
     await vi.waitFor(() => expect(root.querySelector("h1")).not.toBeNull());
-    button(root, "Settings").click();
-    await vi.waitFor(() => expect(root.querySelector("section.settings")).not.toBeNull());
+    await openSettings(root, section, options.messages);
     return root;
   }
 
   const settingsDone = () => memoryStorage({ [SETTINGS_STORAGE_KEY]: JSON.stringify({ setupDone: true }) });
-  const keyItem = (root: HTMLElement, label: string) => [...root.querySelectorAll(".settings li")].find((item) => item.textContent?.includes(label));
+  const keyItem = (root: HTMLElement, label: string) => [...root.querySelectorAll(".key-row")].find((item) => item.textContent?.includes(label));
+  /** Presses "Adjust" of a source and waits for its fields. */
+  const adjust = async (root: HTMLElement, source: string) => {
+    root.querySelector<HTMLButtonElement>(`[aria-label="Adjust: ${source}"]`)!.click();
+    await vi.waitFor(() => expect(root.querySelector(`[aria-label="Page limit: ${source}"]`)).not.toBeNull());
+  };
 
   it("has no key field for a source a browser cannot call, and says where the key works", async () => {
-    const root = await openSettings();
+    const root = await mountSettings("keys");
 
     const closedItem = keyItem(root, "Closed Source key");
     expect(closedItem?.textContent).toContain("Only in the desktop app or CLI");
@@ -416,10 +421,7 @@ describe("settings", () => {
   });
 
   it("words the missing key field in German", async () => {
-    const root = mount({ storage: settingsDone(), messages: de });
-    await vi.waitFor(() => expect(root.querySelector("h1")).not.toBeNull());
-    button(root, "Einstellungen").click();
-    await vi.waitFor(() => expect(root.querySelector("section.settings")).not.toBeNull());
+    const root = await mountSettings("keys", { messages: de });
 
     const closedItem = keyItem(root, "Closed Source key");
     expect(closedItem?.textContent).toContain("Nur in der Desktop-App oder CLI");
@@ -427,13 +429,10 @@ describe("settings", () => {
   });
 
   it("keeps the key field of that source where the transport can call it", async () => {
-    const root = mount({ storage: settingsDone(), reach: "any" });
-    await vi.waitFor(() => expect(root.querySelector("h1")).not.toBeNull());
-    button(root, "Settings").click();
-    await vi.waitFor(() => expect(root.querySelector("section.settings")).not.toBeNull());
+    const root = await mountSettings("keys", { reach: "any" });
 
     expect(keyItem(root, "Closed Source key")?.querySelector('input[type="password"]')).not.toBeNull();
-    expect(root.querySelector(".settings")?.textContent).not.toContain("Only in the desktop app or CLI");
+    expect(root.querySelector(".settings-dialog")?.textContent).not.toContain("Only in the desktop app or CLI");
   });
 
   it("lets the user remove a key that is saved for such a source", async () => {
@@ -443,8 +442,7 @@ describe("settings", () => {
     });
     const root = mount({ storage });
     await vi.waitFor(() => expect(root.querySelector("h1")).not.toBeNull());
-    button(root, "Settings").click();
-    await vi.waitFor(() => expect(root.querySelector("section.settings")).not.toBeNull());
+    await openSettings(root, "keys");
 
     keyItem(root, "Closed Source key")?.querySelector("button")?.click();
 
@@ -456,10 +454,9 @@ describe("settings", () => {
     const storage = memoryStorage({ [SETTINGS_STORAGE_KEY]: JSON.stringify({ setupDone: true }) });
     const root = mount({ storage, load });
     await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(1));
-    button(root, "Settings").click();
-    await vi.waitFor(() => expect(root.querySelector("section.settings")).not.toBeNull());
+    await openSettings(root, "sources");
 
-    root.querySelector<HTMLInputElement>('[data-source="shady"] input[type="checkbox"]')!.click();
+    root.querySelector<HTMLInputElement>('[data-source="shady"] [role="switch"]')!.click();
 
     await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(2));
     expect(load.mock.calls[1]?.[2]?.enabled).toEqual(["fakeboard", "shady", "keyed"]);
@@ -470,8 +467,8 @@ describe("settings", () => {
     const load = vi.fn<NonNullable<ComponentProps<typeof App>["load"]>>(empty);
     const storage = memoryStorage({ [SETTINGS_STORAGE_KEY]: JSON.stringify({ setupDone: true }) });
     const root = mount({ storage, load });
-    button(root, "Settings").click();
-    await vi.waitFor(() => expect(root.querySelector("section.settings")).not.toBeNull());
+    await openSettings(root, "sources");
+    await adjust(root, "Fake Board");
     const field = (label: string) => root.querySelector<HTMLInputElement>(`[aria-label="${label}: Fake Board"]`)!;
 
     for (const [label, value] of [["Freshness window (hours)", "12"], ["Maximum age (days)", "14"], ["Page limit", "2"]] as const) {
@@ -486,8 +483,8 @@ describe("settings", () => {
   it("rejects a value that is not a whole number in range", async () => {
     const storage = memoryStorage({ [SETTINGS_STORAGE_KEY]: JSON.stringify({ setupDone: true }) });
     const root = mount({ storage });
-    button(root, "Settings").click();
-    await vi.waitFor(() => expect(root.querySelector("section.settings")).not.toBeNull());
+    await openSettings(root, "sources");
+    await adjust(root, "Fake Board");
     const input = root.querySelector<HTMLInputElement>('[aria-label="Page limit: Fake Board"]')!;
 
     input.value = "0";
@@ -501,8 +498,8 @@ describe("settings", () => {
   it("names the lower and the upper bound of a value", async () => {
     const storage = memoryStorage({ [SETTINGS_STORAGE_KEY]: JSON.stringify({ setupDone: true }) });
     const root = mount({ storage });
-    button(root, "Settings").click();
-    await vi.waitFor(() => expect(root.querySelector("section.settings")).not.toBeNull());
+    await openSettings(root, "sources");
+    await adjust(root, "Fake Board");
     const input = root.querySelector<HTMLInputElement>('[aria-label="Freshness window (hours): Fake Board"]')!;
 
     input.value = "1000";
@@ -522,46 +519,44 @@ describe("settings", () => {
       },
     };
     const root = mount({ storage });
-    button(root, "Settings").click();
-    await vi.waitFor(() => expect(root.querySelector("section.settings")).not.toBeNull());
+    await openSettings(root, "keys");
     const save = async (value: string) => {
-      const form = root.querySelector(".settings li form")!;
+      const form = root.querySelector("form.key-row")!;
       type(form.querySelector<HTMLInputElement>('input[type="password"]')!, value);
       await vi.waitFor(() => expect(form.querySelector<HTMLInputElement>('input[type="password"]')?.value).toBe(value));
       submit(form);
     };
 
     await save(KEY);
-    await vi.waitFor(() => expect(root.querySelector(".settings .problem")?.textContent).toBe("Your keys could not be saved and are lost when you reload the page: The keys cannot be saved: browser storage is not available or full"));
+    await vi.waitFor(() => expect(root.querySelector(".settings-dialog .problem")?.textContent).toBe("Your keys could not be saved and are lost when you reload the page: The keys cannot be saved: browser storage is not available or full"));
     expect(root.innerHTML).not.toContain(KEY);
 
     full = false;
     await save(OTHER_KEY);
-    await vi.waitFor(() => expect(root.querySelector(".settings .problem")).toBeNull());
+    await vi.waitFor(() => expect(root.querySelector(".settings-dialog .problem")).toBeNull());
   });
 
   it("imports a settings file and reports what it ignored", async () => {
     const storage = memoryStorage({ [SETTINGS_STORAGE_KEY]: JSON.stringify({ setupDone: true }) });
     const root = mount({ storage });
-    button(root, "Settings").click();
-    await vi.waitFor(() => expect(root.querySelector("section.settings")).not.toBeNull());
-    const input = root.querySelector<HTMLInputElement>('.settings input[type="file"]')!;
+    await openSettings(root, "data");
+    const input = root.querySelector<HTMLInputElement>('.settings-dialog input[type="file"]')!;
     const content = JSON.stringify({ roles: [], sources: { fakeboard: { maxPages: 3 } } });
     Object.defineProperty(input, "files", { value: [new File([content], "presets.json")], configurable: true });
 
     input.dispatchEvent(new Event("change", { bubbles: true }));
 
-    await vi.waitFor(() => expect(root.querySelector(".settings .notice")?.textContent).toBe("Settings of 1 source imported. Ignored, the web app has no equivalent: roles."));
+    await vi.waitFor(() => expect(root.querySelector(".settings-dialog .notice")?.textContent).toBe("Settings of 1 source imported. Ignored, the web app has no equivalent: roles."));
     expect(JSON.parse(storage.values.get(SETTINGS_STORAGE_KEY) ?? "{}").sourceSettings).toEqual({ fakeboard: { maxPages: 3 } });
   });
 
   it("tells that a file cannot be imported and changes nothing", async () => {
-    const root = await openSettings();
-    const input = root.querySelector<HTMLInputElement>('.settings input[type="file"]')!;
+    const root = await mountSettings("data");
+    const input = root.querySelector<HTMLInputElement>('.settings-dialog input[type="file"]')!;
     Object.defineProperty(input, "files", { value: [new File(["{oops"], "presets.json")], configurable: true });
 
     input.dispatchEvent(new Event("change", { bubbles: true }));
 
-    await vi.waitFor(() => expect(root.querySelector(".settings .problem")?.textContent).toBe("The file could not be imported: The file is not valid JSON"));
+    await vi.waitFor(() => expect(root.querySelector(".settings-dialog .problem")?.textContent).toBe("The file could not be imported: The file is not valid JSON"));
   });
 });

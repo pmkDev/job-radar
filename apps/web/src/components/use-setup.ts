@@ -7,7 +7,7 @@ import type { Reach } from "../radar.js";
 import { exportSettings, importSettings } from "../settings-file.js";
 import type { KeyValueStore } from "../view-settings.js";
 
-export type SetupView = "closed" | "assistant" | "settings";
+export type SetupView = "closed" | "assistant";
 
 interface UseSetupOptions {
   /** The sources the app knows; without them there is no setup and no settings. */
@@ -27,9 +27,9 @@ function messageOf(error: unknown): string {
 }
 
 /**
- * The settings, the keys and which of the setup assistant and the settings panel is open, with the run
- * settings the radar loads with. The keys stay in this hook and the browser storage; the panels get the
- * names of the keys that are set, never their values.
+ * The settings, the keys and whether the setup assistant is open, with the run settings the radar loads with.
+ * The keys stay in this hook and the browser storage; the settings dialog gets the names of the keys that are
+ * set, never their values.
  */
 export function useSetup({ plugins, storage, messages, roles, saveFile, reach }: UseSetupOptions) {
   const text = messages.setup;
@@ -77,8 +77,8 @@ export function useSetup({ plugins, storage, messages, roles, saveFile, reach }:
     keysSet,
     notice: notice && { kind: notice.kind, text: notice.text(text) },
     chosen: new Set((plugins ?? []).filter((plugin) => isEnabled(settings, plugin)).map(({ id }) => id)),
-    toggleSettings: () => setView((current) => (current === "settings" ? "closed" : "settings")),
     reopenSetup: () => setView("assistant"),
+    /** Puts the assistant aside without marking it done: it opens again on the next start. */
     close: () => setView("closed"),
     /** Closes the assistant without changes; it does not open on its own again. */
     cancelSetup: () => {

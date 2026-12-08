@@ -17,9 +17,9 @@ import type { SourceCredit } from "../source-credits.js";
 import type { RunSettings } from "../radar-settings.js";
 import { DEFAULT_VIEW, loadViewSettings, saveViewSettings, type KeyValueStore, type ViewSettings } from "../view-settings.js";
 import { ActiveFilters, activeFilterCount } from "./ActiveFilters.js";
-import { CompanyPanel } from "./CompanyPanel.js";
 import { FilterCard } from "./FilterCard.js";
 import { JobTable } from "./JobTable.js";
+import { SettingsDialog, type SettingsSection } from "./SettingsDialog.js";
 import { SetupPanels } from "./SetupPanels.js";
 import { Sidebar } from "./Sidebar.js";
 import { SidePanel } from "./SidePanel.js";
@@ -81,6 +81,8 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   const [dataFrom, setDataFrom] = useState<number | undefined>();
   const dataAge = useDataAge(dataFrom, now);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // The section the settings dialog is open on; undefined while it is closed.
+  const [settingsSection, setSettingsSection] = useState<SettingsSection | undefined>();
   const filtersId = useId();
   const [settings, setSettings] = useState<ViewSettings>(() => loadViewSettings(storage));
   // Changes made before the next render build on each other instead of on the same old settings.
@@ -96,7 +98,6 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   const [stored] = useState(() => loadCompanies(storage));
   const [companies, setCompanies] = useState<readonly CompanyEntry[]>(() => stored.list ?? starterCompanies);
   const latestCompanies = useRef(companies);
-  const [companiesOpen, setCompaniesOpen] = useState(false);
   // A notice keeps how to word itself, not the words: after a language switch it is worded in the new language.
   const [companyNotice, setCompanyNotice] = useState<{ kind: "info" | "problem"; text: (texts: Messages) => string } | undefined>(
     stored.problem === undefined ? undefined : { kind: "problem", text: (t) => t.companies.unreadable(stored.problem ?? "") },
@@ -230,15 +231,15 @@ export function App({ load, messages, language, storage, markStore, starterCompa
         : shown.length === listed.length
           ? messages.jobCount(shown.length)
           : messages.jobCountOf(shown.length, listed.length);
-  // One side panel at a time: the setup assistant or the settings, else the companies.
-  const panel = setup.view !== "closed" ? setup.view : companiesOpen ? "companies" : undefined;
-  const toggleCompanies = () => {
-    if (setup.view === "settings") setup.close();
-    setCompaniesOpen((open) => !open);
+  // The settings dialog and the setup assistant never show together: opening the dialog puts the assistant aside,
+  // and restarting the assistant closes the dialog.
+  const openSettings = (section: SettingsSection) => {
+    setup.close();
+    setSettingsSection(section);
   };
-  const toggleSettings = () => {
-    setCompaniesOpen(false);
-    setup.toggleSettings();
+  const reopenSetup = () => {
+    setSettingsSection(undefined);
+    setup.reopenSetup();
   };
   return (
     <div class="shell">
@@ -251,10 +252,10 @@ export function App({ load, messages, language, storage, markStore, starterCompa
         selectedSources={filters.sources}
         onToggleSource={(source) => changeSettings((current) => ({ ...current, filters: { ...current.filters, sources: toggleSource(current.filters.sources, source) } }))}
         companyCount={companies.length}
-        companiesOpen={panel === "companies"}
-        onToggleCompanies={toggleCompanies}
-        settingsOpen={panel === "settings"}
-        onToggleSettings={plugins ? toggleSettings : undefined}
+        companiesOpen={settingsSection === "companies"}
+        onToggleCompanies={() => openSettings("companies")}
+        settingsOpen={settingsSection !== undefined && settingsSection !== "companies"}
+        onToggleSettings={plugins ? () => openSettings("appearance") : undefined}
       />
       <main class="radar">
         <TopBar
@@ -306,25 +307,33 @@ export function App({ load, messages, language, storage, markStore, starterCompa
         )}
         {credits.length > 0 && <SourceFooter credits={credits} messages={messages} />}
       </main>
-      {panel === "companies" && (
-        <SidePanel messages={messages} title={messages.companies.title} onClose={() => setCompaniesOpen(false)}>
-          <CompanyPanel
-            companies={companies}
-            systems={systems}
-            messages={messages}
-            notice={companyNotice && { kind: companyNotice.kind, text: companyNotice.text(messages) }}
-            find={find}
-            onAdd={addFoundCompany}
-            onRemove={({ system, slug }) => changeCompanies((current) => removeCompany(current, system, slug))}
-            onExport={() => saveFile?.("companies.json", exportCompanies(latestCompanies.current))}
-            onImport={importFile}
-            onImportUnreadable={() => setCompanyNotice({ kind: "problem", text: (t) => t.companies.importFailed(t.companies.fileUnreadable) })}
-          />
-        </SidePanel>
+      {settingsSection !== undefined && setup.view === "closed" && (
+        <SettingsDialog
+          messages={messages}
+          initial={settingsSection}
+          plugins={plugins}
+          setup={setup}
+          language={language}
+          colorScheme={colorScheme}
+          reach={reach}
+          companies={{
+            companies,
+            systems,
+            notice: companyNotice && { kind: companyNotice.kind, text: companyNotice.text(messages) },
+            find,
+            onAdd: addFoundCompany,
+            onRemove: ({ system, slug }) => changeCompanies((current) => removeCompany(current, system, slug)),
+            onExport: () => saveFile?.("companies.json", exportCompanies(latestCompanies.current)),
+            onImport: importFile,
+            onImportUnreadable: () => setCompanyNotice({ kind: "problem", text: (t) => t.companies.importFailed(t.companies.fileUnreadable) }),
+          }}
+          onReopenSetup={reopenSetup}
+          onClose={() => setSettingsSection(undefined)}
+        />
       )}
-      {plugins && (panel === "assistant" || panel === "settings") && (
-        <SidePanel messages={messages} title={messages.setup.settingsOpen} onClose={panel === "assistant" ? setup.cancelSetup : setup.close}>
-          <SetupPanels setup={setup} plugins={plugins} messages={messages} testKey={testKey} onImportCompanies={importCompaniesForSetup} language={language} colorScheme={colorScheme} reach={reach} />
+      {plugins && setup.view === "assistant" && (
+        <SidePanel messages={messages} title={messages.setup.settingsOpen} onClose={setup.cancelSetup}>
+          <SetupPanels setup={setup} plugins={plugins} messages={messages} testKey={testKey} onImportCompanies={importCompaniesForSetup} reach={reach} />
         </SidePanel>
       )}
     </div>

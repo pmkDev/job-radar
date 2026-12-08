@@ -57,7 +57,7 @@ async function press(root: HTMLElement, name: string): Promise<void> {
 
 async function type(root: HTMLElement, text: string): Promise<void> {
   await vi.waitFor(() => {
-    const input = root.querySelector<HTMLInputElement>('.side-panel input[type="search"]');
+    const input = root.querySelector<HTMLInputElement>('.settings-dialog .companies input[type="search"]');
     if (!input) throw new Error("no search field");
     input.value = text;
     input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -208,8 +208,8 @@ describe("company panel", () => {
     const { root } = mount({ find: null });
     await press(root, "Companies");
 
-    await vi.waitFor(() => expect(root.querySelector(".side-panel .companies")).not.toBeNull());
-    expect(root.querySelector('.side-panel input[type="search"]')).toBeNull();
+    await vi.waitFor(() => expect(root.querySelector(".settings-dialog .companies")).not.toBeNull());
+    expect(root.querySelector('.settings-dialog .companies input[type="search"]')).toBeNull();
   });
 
   it("leaves a stored list it cannot read untouched and does not save over it", async () => {
