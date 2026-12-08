@@ -6,6 +6,7 @@ import viteConfig from "./vite.config.js";
 export default mergeConfig(
   viteConfig,
   defineProject({
+    test: { setupFiles: ["./test/support/reset-address.ts"] },
     ssr: { resolve: { conditions: ["job-radar-source", ...defaultServerConditions] } },
   }),
 );

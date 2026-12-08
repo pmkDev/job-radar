@@ -31,6 +31,8 @@ import { TopBar } from "./TopBar.js";
 import { useColorScheme } from "./use-color-scheme.js";
 import { useCompanySearch } from "./use-company-search.js";
 import { useDataAge } from "./use-data-age.js";
+import { useDetailKeys } from "./use-detail-keys.js";
+import { useDetailRoute } from "./use-detail-route.js";
 import { useFullText } from "./use-full-text.js";
 import { useSetup } from "./use-setup.js";
 
@@ -253,26 +255,36 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   const filters = effectiveFilters(settings.filters, options);
   const listed = known ? postingsInView(known.view, known.marks, settings.markView) : [];
   const shown = refinePostings(listed, (rows) => sortJobs(filterJobs(rows, filters, { now: now() }), settings.sort, messages.locale));
-  // The posting whose detail page is open, by id. It is looked up among every posting, not among the listed ones, so
-  // that the page stays open when a mark takes the posting out of the current list.
-  const [openId, setOpenId] = useState<string | undefined>();
+  // The posting whose detail page is open, by id; it lives in the address and the browser's history. It is looked up
+  // among every posting, not among the listed ones, so that the page stays open when a mark takes the posting out of
+  // the current list.
+  const route = useDetailRoute();
+  const openId = route.openId;
   const detail = openId === undefined ? undefined : everything.find(({ row }) => row.id === openId);
   const text = useFullText(loadText, detail?.row.id);
-  // Where the list was when the page opened, so that "Back" returns to it.
+  // The place in the list and where the list was when the page opened, so that closing returns to it.
   const listPlace = useRef<{ scrollY: number; id: string } | undefined>(undefined);
-  const restorePlace = useRef(false);
+  const wasOpen = useRef(false);
   const openDetail = ({ row }: Posting) => {
     listPlace.current = { scrollY: window.scrollY, id: row.id };
     window.scrollTo(0, 0);
-    setOpenId(row.id);
+    route.open(row.id);
   };
-  const backToList = () => {
-    restorePlace.current = true;
-    setOpenId(undefined);
+  // Closing for any reason (button, breadcrumb, Esc, the browser's back) puts the list where it was; a click on a list
+  // or a source in the sidebar leaves it at the top.
+  const backToList = () => route.close();
+  const leaveForList = () => {
+    if (openId === undefined) return;
+    listPlace.current = undefined;
+    route.close();
   };
   useEffect(() => {
-    if (detail || !restorePlace.current) return;
-    restorePlace.current = false;
+    if (detail) {
+      wasOpen.current = true;
+      return;
+    }
+    if (!wasOpen.current) return;
+    wasOpen.current = false;
     const place = listPlace.current;
     if (!place) return;
     window.scrollTo(0, place.scrollY);
@@ -280,8 +292,20 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   }, [detail]);
   // A posting that is not in the radar any more (and has no mark) leaves nothing to show: the list is back.
   useEffect(() => {
-    if (openId !== undefined && known && !detail) setOpenId(undefined);
+    if (openId !== undefined && known && !detail) route.drop();
   }, [openId, known !== undefined, detail]);
+  // The job before and after the open one in the list on screen, with its position. A posting a mark took out of the
+  // list stays open but has no place in it, so there is nothing to step to.
+  const position = detail ? shown.findIndex(({ row }) => row.id === detail.row.id) : -1;
+  const stepTo = (direction: -1 | 1) => {
+    const target = position < 0 ? undefined : shown[position + direction];
+    if (!target) return;
+    if (listPlace.current) listPlace.current = { ...listPlace.current, id: target.row.id };
+    window.scrollTo(0, 0);
+    route.step(target.row.id);
+  };
+  // Esc and j / k belong to the page, not to the settings dialog or the setup assistant over it.
+  useDetailKeys({ active: detail !== undefined && settingsSection === undefined && setup.view === "closed", onClose: backToList, onStep: stepTo });
   const changeFilters = (next: JobFilters) => changeSettings((current) => ({ ...current, filters: next }));
   // How many jobs of the company a search found are loaded; they are not before the reload that its adding started has ended.
   const found = boardSearch.state.name === "found" ? boardSearch.state : undefined;
@@ -329,13 +353,13 @@ export function App({ load, messages, language, storage, markStore, starterCompa
         selected={settings.markView}
         counts={counts}
         onSelect={(markView: MarkView) => {
-          setOpenId(undefined);
+          leaveForList();
           changeSettings((current) => ({ ...current, markView }));
         }}
         sources={view?.sources}
         selectedSources={filters.sources}
         onToggleSource={(source) => {
-          setOpenId(undefined);
+          leaveForList();
           changeSettings((current) => ({ ...current, filters: { ...current.filters, sources: toggleSource(current.filters.sources, source) } }));
         }}
         companyCount={companies.length}
@@ -375,7 +399,19 @@ export function App({ load, messages, language, storage, markStore, starterCompa
             {unreadable === undefined ? messages.marks.saveFailed(saveProblem ?? "") : messages.marks.loadFailed(unreadable)}
           </p>
         )}
-        {detail && <JobDetail posting={detail} messages={messages} text={text} marking={marking} onBack={backToList} />}
+        {detail && <JobDetail
+            posting={detail}
+            messages={messages}
+            text={text}
+            marking={marking}
+            listName={messages.marks.viewNames[settings.markView]}
+            stepper={{ position: position < 0 ? undefined : position + 1, total: shown.length, onStep: stepTo }}
+            onBack={backToList}
+            onCompany={(company) => {
+              setCompanyFilter(company);
+              backToList();
+            }}
+          />}
         {!detail && known && everything.length === 0 && <p class="empty">{messages.noJobs}</p>}
         {!detail && known && everything.length > 0 && (
           shown.length === 0 ? (
