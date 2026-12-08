@@ -531,16 +531,28 @@ describe("the sidebar as a drawer on narrow screens", () => {
   });
 
   describe("when the width changes", () => {
-    /** A stand-in for matchMedia that answers the width queries "(max-width: Npx)" and "(min-width: Npx)", also with a leading "not". */
-    function fakeScreen(initial: number) {
+    /**
+     * A stand-in for matchMedia for a screen with a width, a height and a touch screen or a mouse. It answers lists of
+     * conditions joined by "and" and separated by commas with "(max-width: Npx)", "(min-width: Npx)", "(max-height: Npx)" and
+     * "(pointer: coarse)", also with a leading "not" for the whole list.
+     */
+    function fakeScreen(initial: number, options: { height?: number; touch?: boolean } = {}) {
       let width = initial;
+      let height = options.height ?? 800;
+      const touch = options.touch ?? false;
       const watchers: Array<{ query: string; listener: (event: { matches: boolean }) => void }> = [];
+      const holds = (condition: string): boolean => {
+        const found = /\((max|min)-(width|height):\s*([\d.]+)px\)/.exec(condition);
+        if (found) {
+          const size = found[2] === "width" ? width : height;
+          return found[1] === "max" ? size <= Number(found[3]) : size >= Number(found[3]);
+        }
+        return /\(pointer:\s*coarse\)/.test(condition) && touch; // another kind of query, such as the colour scheme, does not hold
+      };
       const matches = (query: string): boolean => {
         const negated = /^not\b/.test(query.trim());
-        const found = /\((max|min)-width:\s*([\d.]+)px\)/.exec(query);
-        if (!found) return false; // another kind of query, such as the colour scheme
-        const limit = Number(found[2]);
-        return (found[1] === "max" ? width <= limit : width >= limit) !== negated;
+        const listed = query.replace(/^\s*not\b/, "").split(",").some((alternative) => alternative.split(/\band\b/).every(holds));
+        return listed !== negated;
       };
       vi.stubGlobal("matchMedia", (query: string) => ({
         get matches() {
@@ -553,8 +565,9 @@ describe("the sidebar as a drawer on narrow screens", () => {
         },
       }));
       return {
-        resize: (next: number) => {
-          width = next;
+        resize: (nextWidth: number, nextHeight = height) => {
+          width = nextWidth;
+          height = nextHeight;
           act(() => watchers.slice().forEach((watcher) => watcher.listener({ matches: matches(watcher.query) })));
         },
       };
@@ -587,6 +600,26 @@ describe("the sidebar as a drawer on narrow screens", () => {
       screen.resize(799.5);
 
       expect(expanded(root)).toBe("true");
+    });
+
+    it("stays open on a phone held sideways, which is wider than the narrow width but has a touch screen and little height", async () => {
+      const screen = fakeScreen(700, { height: 390, touch: true });
+      const root = await ready();
+      act(() => menu(root).click());
+
+      screen.resize(844, 390);
+
+      expect(expanded(root)).toBe("true");
+    });
+
+    it("closes when a touch screen is tall, as a tablet held upright is", async () => {
+      const screen = fakeScreen(700, { height: 390, touch: true });
+      const root = await ready();
+      act(() => menu(root).click());
+
+      screen.resize(1024, 768);
+
+      expect(expanded(root)).toBe("false");
     });
   });
 

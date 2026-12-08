@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 
-/** The widths at which the sidebar is a drawer. It is the query of the drawer rules in styles.css (keep them equal), and the drawer closes when it stops matching, so that no width in between leaves a drawer open beside the sidebar. */
-const NARROW = "(max-width: 800px)";
+/** The screens on which the sidebar is a drawer: narrow windows and phones held sideways (a touch screen no taller than 500px, whatever its width). It is the query of the narrow-screen rules in styles.css (keep them equal), and the drawer closes when it stops matching, so that no width in between leaves a drawer open beside the sidebar. */
+const NARROW = "(max-width: 800px), (pointer: coarse) and (max-height: 500px)";
 
 const FOCUSABLE = 'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
