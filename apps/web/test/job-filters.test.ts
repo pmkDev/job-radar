@@ -20,7 +20,7 @@ describe("DEFAULT_FILTERS", () => {
       employmentType: "",
       maxAgeDays: 0,
       salaryGiven: false,
-      source: "",
+      sources: [],
     });
     // Berlin, a remote job without a place, Vienna and Zurich; not the American remote job.
     expect(filterJobs(allJobs, DEFAULT_FILTERS, { now: NOW }).map(({ id }) => id)).toEqual(["1", "2", "3", "5"]);
@@ -104,12 +104,24 @@ describe("filterJobs", () => {
   });
 
   it("filters by source", () => {
-    expect(ids({ source: "otherboard" })).toEqual(["2", "5"]);
+    expect(ids({ sources: ["otherboard"] })).toEqual(["2", "5"]);
+  });
+
+  it("keeps the jobs of every selected source when several are selected", () => {
+    const third = jobRow({ id: "6", title: "Site Reliability Engineer", sourceId: "thirdboard", source: "Third Board" });
+    const rows = [...allJobs, third];
+    expect(ids({ sources: ["fakeboard", "thirdboard"] }, rows)).toEqual(["1", "3", "4", "6"]);
+    expect(ids({ sources: ["otherboard", "thirdboard"] }, rows)).toEqual(["2", "5", "6"]);
+    expect(ids({ sources: ["fakeboard", "otherboard", "thirdboard"] }, rows)).toEqual(["1", "2", "3", "4", "5", "6"]);
+  });
+
+  it("leaves every source open for an empty selection", () => {
+    expect(ids({ sources: [] })).toEqual(ids({}));
   });
 
   it("combines every filter", () => {
-    expect(ids({ region: "dach-or-remote", workModel: "hybrid", roles: ["engineering-management"], source: "otherboard" })).toEqual(["5"]);
-    expect(ids({ region: "dach-or-remote", workModel: "hybrid", roles: ["backend"], source: "otherboard" })).toEqual([]);
+    expect(ids({ region: "dach-or-remote", workModel: "hybrid", roles: ["engineering-management"], sources: ["otherboard"] })).toEqual(["5"]);
+    expect(ids({ region: "dach-or-remote", workModel: "hybrid", roles: ["backend"], sources: ["otherboard"] })).toEqual([]);
   });
 });
 
@@ -134,8 +146,13 @@ describe("effectiveFilters", () => {
   const options = filterOptions(allJobs);
 
   it("clears a department, employment type or source the jobs do not offer", () => {
-    const stored = { ...DEFAULT_FILTERS, department: "Legal", employmentType: "Intern", source: "gone" };
-    expect(effectiveFilters(stored, options)).toEqual({ ...DEFAULT_FILTERS, department: "", employmentType: "", source: "" });
+    const stored = { ...DEFAULT_FILTERS, department: "Legal", employmentType: "Intern", sources: ["gone"] };
+    expect(effectiveFilters(stored, options)).toEqual({ ...DEFAULT_FILTERS, department: "", employmentType: "", sources: [] });
+  });
+
+  it("drops only the selected sources the jobs do not offer", () => {
+    const stored = { ...DEFAULT_FILTERS, sources: ["gone", "otherboard"] };
+    expect(effectiveFilters(stored, options).sources).toEqual(["otherboard"]);
   });
 
   it("clears a region that is not known and an age that is no window", () => {
@@ -150,7 +167,7 @@ describe("effectiveFilters", () => {
   });
 
   it("keeps the values the jobs do offer", () => {
-    const stored = { ...DEFAULT_FILTERS, department: "Design", employmentType: "Part-time", source: "otherboard", text: "x" };
+    const stored = { ...DEFAULT_FILTERS, department: "Design", employmentType: "Part-time", sources: ["otherboard"], text: "x" };
     expect(effectiveFilters(stored, options)).toEqual(stored);
   });
 });
@@ -174,9 +191,9 @@ describe("activeFilters and clearFilter", () => {
       employmentType: "Full-time",
       maxAgeDays: 30,
       salaryGiven: true,
-      source: "otherboard",
+      sources: ["otherboard", "fakeboard"],
     };
-    expect(activeFilters(all)).toEqual(["text", "region", "workModel", "department", "employmentType", "maxAgeDays", "salaryGiven", "source"]);
+    expect(activeFilters(all)).toEqual(["text", "region", "workModel", "department", "employmentType", "maxAgeDays", "salaryGiven", "sources"]);
     expect(activeFilters({ ...everything, text: "   ", roles: ["backend"] })).toEqual([]);
   });
 
@@ -190,7 +207,7 @@ describe("activeFilters and clearFilter", () => {
       employmentType: "Full-time",
       maxAgeDays: 30,
       salaryGiven: true,
-      source: "otherboard",
+      sources: ["otherboard", "fakeboard"],
     };
     expect(clearFilter(all, "region")).toEqual({ ...all, region: "" });
     expect(clearFilter(all, "workModel")).toEqual({ ...all, workModel: "" });
@@ -199,6 +216,6 @@ describe("activeFilters and clearFilter", () => {
     expect(clearFilter(all, "employmentType")).toEqual({ ...all, employmentType: "" });
     expect(clearFilter(all, "maxAgeDays")).toEqual({ ...all, maxAgeDays: 0 });
     expect(clearFilter(all, "salaryGiven")).toEqual({ ...all, salaryGiven: false });
-    expect(clearFilter(all, "source")).toEqual({ ...all, source: "" });
+    expect(clearFilter(all, "sources")).toEqual({ ...all, sources: [] });
   });
 });

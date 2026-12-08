@@ -16,8 +16,8 @@ export interface JobFilters {
   maxAgeDays: number;
   /** Only jobs that state a salary. */
   salaryGiven: boolean;
-  /** A source id; empty for every source. */
-  source: string;
+  /** The ids of the sources whose jobs stay; empty for every source. */
+  sources: string[];
 }
 
 /** DACH plus remote jobs open to Europe or worldwide, and nothing else restricted. */
@@ -30,7 +30,7 @@ export const DEFAULT_FILTERS: JobFilters = {
   employmentType: "",
   maxAgeDays: 0,
   salaryGiven: false,
-  source: "",
+  sources: [],
 };
 
 /** What a filter run needs besides the filters. */
@@ -70,7 +70,7 @@ export function filterJobs(rows: readonly JobRow[], filters: JobFilters, context
     if (filters.employmentType !== "" && row.employmentType !== filters.employmentType) return false;
     if (earliest !== undefined && row.postedOn !== undefined && row.postedOn < earliest) return false;
     if (filters.salaryGiven && row.compensation === undefined) return false;
-    if (filters.source !== "" && row.sourceId !== filters.source) return false;
+    if (filters.sources.length > 0 && !filters.sources.includes(row.sourceId)) return false;
     return true;
   });
 }
@@ -107,12 +107,12 @@ export function effectiveFilters(filters: JobFilters, options: FilterOptions, re
     maxAgeDays: AGE_WINDOWS.includes(filters.maxAgeDays) ? filters.maxAgeDays : 0,
     department: options.departments.includes(filters.department) ? filters.department : "",
     employmentType: options.employmentTypes.includes(filters.employmentType) ? filters.employmentType : "",
-    source: options.sources.some(({ id }) => id === filters.source) ? filters.source : "",
+    sources: filters.sources.filter((source) => options.sources.some(({ id }) => id === source)),
   };
 }
 
 /** A filter that narrows the list right now and that the user can remove on its own. */
-export type ActiveFilter = "region" | "workModel" | "text" | "department" | "employmentType" | "maxAgeDays" | "salaryGiven" | "source";
+export type ActiveFilter = "region" | "workModel" | "text" | "department" | "employmentType" | "maxAgeDays" | "salaryGiven" | "sources";
 
 /**
  * The filters that narrow the list, in the order of the controls. Roles are not listed: each role button is
@@ -127,7 +127,7 @@ export function activeFilters(filters: JobFilters): ActiveFilter[] {
   if (filters.employmentType !== "") active.push("employmentType");
   if (filters.maxAgeDays > 0) active.push("maxAgeDays");
   if (filters.salaryGiven) active.push("salaryGiven");
-  if (filters.source !== "") active.push("source");
+  if (filters.sources.length > 0) active.push("sources");
   return active;
 }
 
@@ -140,7 +140,14 @@ export function clearFilter(filters: JobFilters, filter: ActiveFilter): JobFilte
       return { ...filters, maxAgeDays: 0 };
     case "salaryGiven":
       return { ...filters, salaryGiven: false };
+    case "sources":
+      return { ...filters, sources: [] };
     default:
       return { ...filters, [filter]: "" };
   }
+}
+
+/** The sources with `source` added to the selection, or removed from it when it is selected; the other sources stay as they are. */
+export function toggleSource(sources: readonly string[], source: string): string[] {
+  return sources.includes(source) ? sources.filter((selected) => selected !== source) : [...sources, source];
 }

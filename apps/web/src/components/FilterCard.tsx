@@ -3,6 +3,9 @@ import { REGIONS, ROLE_PRESETS, WORK_MODELS } from "@job-radar/core";
 import type { Messages } from "../i18n/en.js";
 import { AGE_WINDOWS, type FilterOptions, type JobFilters } from "../job-filters.js";
 
+/** The dropdown value while the sidebar selection holds several sources; it cannot be chosen. */
+const SEVERAL = "\u0000several";
+
 interface FilterCardProps {
   /** The id of the card, for the button that opens it. */
   id: string;
@@ -104,8 +107,13 @@ export function FilterCard({ id, filters, options, messages, onChange, onReset }
         </div>
         <label>
           {text.source}
-          <select value={filters.source} onChange={(event) => change({ source: event.currentTarget.value })}>
+          <select value={filters.sources.length === 1 ? (filters.sources[0] ?? "") : filters.sources.length > 1 ? SEVERAL : ""} onChange={(event) => change({ sources: event.currentTarget.value === "" ? [] : [event.currentTarget.value] })}>
             <option value="">{text.anySource}</option>
+            {filters.sources.length > 1 && (
+              <option value={SEVERAL} disabled>
+                {text.severalSources(filters.sources.length)}
+              </option>
+            )}
             {options.sources.map(({ id, label }) => (
               <option value={id} key={id}>
                 {label}
