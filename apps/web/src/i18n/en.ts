@@ -62,6 +62,23 @@ export const en = {
     companySuggestion: (name: string, jobCount: string) => `${name}, ${jobCount}`,
     /** Said when no loaded job has a company that matches what was typed. */
     noCompany: (query: string) => `No loaded jobs from "${query}".`,
+    /** The entry that starts a board search although the loaded jobs have suggestions. */
+    searchBoards: "Search the job boards",
+    /** Said while the job boards are searched for a company the loaded jobs do not know. */
+    searchingBoards: (query: string) => `No loaded jobs from "${query}". Searching the job boards …`,
+    /** Said when no job board has the company; the user can try the name the company's careers page uses. */
+    boardsNone: (query: string) => `No job board lists open jobs for "${query}". Try the name from the company's careers URL.`,
+    boardsFailed: (message: string) => `The search of the job boards failed: ${message}`,
+    /** The confirmation after a company was found: its board, the board system and the board's open jobs. */
+    boardFound: (name: string, system: string, openJobs: string) => `${name} on ${system} has ${openJobs}.`,
+    boardAdded: "Added to your company list.",
+    boardListed: "Already on your company list.",
+    boardLoading: "Loading its jobs …",
+    boardJobsInList: (count: number) => `In the list: ${jobs(count)}.`,
+    boardOutsideRegion: "All of its jobs lie outside the chosen region.",
+    boardNoneInList: "None of its jobs is in the list.",
+    boardUndo: "Undo",
+    alsoFound: "Also found:",
     reset: "Reset filters",
     active: "Active filters",
     /** The accessible name of the button that removes one active filter; `label` is the chip's text. */
