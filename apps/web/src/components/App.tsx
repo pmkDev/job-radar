@@ -4,6 +4,7 @@ import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
 import { addCompany, companyOfBoard, exportCompanies, hasCompany, importCompanies, removeCompany } from "../company-list.js";
 import { loadCompanies, saveCompanies } from "../company-store.js";
+import type { TextLoader } from "../full-text.js";
 import type { Messages } from "../i18n/en.js";
 import type { LanguageSwitch } from "../i18n/language.js";
 import { effectiveFilters, filterJobs, filterOptions, matchesCompany, toggleSource, type JobFilters } from "../job-filters.js";
@@ -18,7 +19,9 @@ import type { RunSettings } from "../radar-settings.js";
 import { DEFAULT_VIEW, loadViewSettings, saveViewSettings, type KeyValueStore, type ViewSettings } from "../view-settings.js";
 import { ActiveFilters, activeFilterCount } from "./ActiveFilters.js";
 import { FilterCard } from "./FilterCard.js";
+import { JobDetail } from "./JobDetail.js";
 import { JobTable } from "./JobTable.js";
+import type { MarkActions } from "./MarkControls.js";
 import { SettingsDialog, type SettingsSection } from "./SettingsDialog.js";
 import { SetupPanels } from "./SetupPanels.js";
 import { Sidebar } from "./Sidebar.js";
@@ -28,6 +31,7 @@ import { TopBar } from "./TopBar.js";
 import { useColorScheme } from "./use-color-scheme.js";
 import { useCompanySearch } from "./use-company-search.js";
 import { useDataAge } from "./use-data-age.js";
+import { useFullText } from "./use-full-text.js";
 import { useSetup } from "./use-setup.js";
 
 /** The view stays on screen while it reloads and when a reload fails. */
@@ -58,6 +62,8 @@ interface AppProps {
   credits?: readonly SourceCredit[];
   /** The sources the app knows. With them the app has the setup assistant (on the first start) and the settings. */
   plugins?: readonly SourcePlugin[];
+  /** Loads a posting's full text by job id, for the detail page; without it (the snapshot view) the page shows the facts and "Open posting" only. */
+  loadText?: TextLoader | undefined;
   /** Sends the test request of a key in the setup; without it keys are saved untested. */
   testKey?: KeyTester;
   /** The clock for the posting age filter and the application date; defaults to `Date.now`. */
@@ -75,7 +81,7 @@ function messageOf(error: unknown): string {
 }
 
 /** The radar: the sidebar (lists, sources, companies, settings), the top bar with the search and the filter card, the active filters and the job table. */
-export function App({ load, messages, language, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, plugins, testKey = untested, credits = [], now = Date.now, reach = "browser", banner }: AppProps) {
+export function App({ load, messages, language, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, plugins, loadText, testKey = untested, credits = [], now = Date.now, reach = "browser", banner }: AppProps) {
   const colorScheme = useColorScheme(storage);
   const [phase, setPhase] = useState<Phase>({ name: "loading" });
   // When the data on screen is from: for a live load, now less the age of its oldest cached page; for a snapshot, when it was taken.
@@ -239,6 +245,35 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   const filters = effectiveFilters(settings.filters, options);
   const listed = known ? postingsInView(known.view, known.marks, settings.markView) : [];
   const shown = refinePostings(listed, (rows) => sortJobs(filterJobs(rows, filters, { now: now() }), settings.sort, messages.locale));
+  // The posting whose detail page is open, by id. It is looked up among every posting, not among the listed ones, so
+  // that the page stays open when a mark takes the posting out of the current list.
+  const [openId, setOpenId] = useState<string | undefined>();
+  const detail = openId === undefined ? undefined : everything.find(({ row }) => row.id === openId);
+  const text = useFullText(loadText, detail?.row.id);
+  // Where the list was when the page opened, so that "Back" returns to it.
+  const listPlace = useRef<{ scrollY: number; id: string } | undefined>(undefined);
+  const restorePlace = useRef(false);
+  const openDetail = ({ row }: Posting) => {
+    listPlace.current = { scrollY: window.scrollY, id: row.id };
+    window.scrollTo(0, 0);
+    setOpenId(row.id);
+  };
+  const backToList = () => {
+    restorePlace.current = true;
+    setOpenId(undefined);
+  };
+  useEffect(() => {
+    if (detail || !restorePlace.current) return;
+    restorePlace.current = false;
+    const place = listPlace.current;
+    if (!place) return;
+    window.scrollTo(0, place.scrollY);
+    [...document.querySelectorAll<HTMLElement>("tr[data-posting]")].find((row) => row.dataset["posting"] === place.id)?.focus({ preventScroll: true });
+  }, [detail]);
+  // A posting that is not in the radar any more (and has no mark) leaves nothing to show: the list is back.
+  useEffect(() => {
+    if (openId !== undefined && known && !detail) setOpenId(undefined);
+  }, [openId, known !== undefined, detail]);
   const changeFilters = (next: JobFilters) => changeSettings((current) => ({ ...current, filters: next }));
   // How many jobs of the company a search found are loaded; they are not before the reload that its adding started has ended.
   const found = boardSearch.state.name === "found" ? boardSearch.state : undefined;
@@ -276,16 +311,25 @@ export function App({ load, messages, language, storage, markStore, starterCompa
     setSettingsSection(undefined);
     setup.reopenSetup();
   };
+  const marking: MarkActions | undefined = canMark
+    ? { onToggle: toggle, onAppliedOn: (id: string, date: string) => changeMarks((current) => setAppliedOn(current, id, date)) }
+    : undefined;
   return (
     <div class="shell">
       <Sidebar
         messages={messages}
         selected={settings.markView}
         counts={counts}
-        onSelect={(markView: MarkView) => changeSettings((current) => ({ ...current, markView }))}
+        onSelect={(markView: MarkView) => {
+          setOpenId(undefined);
+          changeSettings((current) => ({ ...current, markView }));
+        }}
         sources={view?.sources}
         selectedSources={filters.sources}
-        onToggleSource={(source) => changeSettings((current) => ({ ...current, filters: { ...current.filters, sources: toggleSource(current.filters.sources, source) } }))}
+        onToggleSource={(source) => {
+          setOpenId(undefined);
+          changeSettings((current) => ({ ...current, filters: { ...current.filters, sources: toggleSource(current.filters.sources, source) } }));
+        }}
         companyCount={companies.length}
         companiesOpen={settingsSection === "companies"}
         onToggleCompanies={() => openSettings("companies")}
@@ -293,34 +337,39 @@ export function App({ load, messages, language, storage, markStore, starterCompa
         onToggleSettings={plugins ? () => openSettings("appearance") : undefined}
       />
       <main class="radar">
-        <TopBar
-          messages={messages}
-          title={messages.marks.viewNames[settings.markView]}
-          search={filters.text}
-          onSearch={(text) => changeFilters({ ...filters, text })}
-          activeFilters={activeFilterCount(filters)}
-          filtersOpen={filtersOpen}
-          filtersId={filtersId}
-          onToggleFilters={() => setFiltersOpen((open) => !open)}
-          status={status}
-          age={dataAge === undefined ? undefined : messages.layout.updated(dataAge)}
-          loading={phase.name === "loading"}
-          onRefresh={refresh}
-          card={
-            filtersOpen && (
-              <FilterCard id={filtersId} filters={filters} options={options} rows={everything.map(({ row }) => row)} messages={messages} boards={boards} onChange={changeFilters} onReset={() => { boardSearch.cancel(); changeFilters(DEFAULT_VIEW.filters); }} />
-            )
-          }
-        />
-        {!filtersOpen && <ActiveFilters filters={filters} options={options} messages={messages} onChange={changeFilters} />}
+        {!detail && (
+          <>
+            <TopBar
+              messages={messages}
+              title={messages.marks.viewNames[settings.markView]}
+              search={filters.text}
+              onSearch={(text) => changeFilters({ ...filters, text })}
+              activeFilters={activeFilterCount(filters)}
+              filtersOpen={filtersOpen}
+              filtersId={filtersId}
+              onToggleFilters={() => setFiltersOpen((open) => !open)}
+              status={status}
+              age={dataAge === undefined ? undefined : messages.layout.updated(dataAge)}
+              loading={phase.name === "loading"}
+              onRefresh={refresh}
+              card={
+                filtersOpen && (
+                  <FilterCard id={filtersId} filters={filters} options={options} rows={everything.map(({ row }) => row)} messages={messages} boards={boards} onChange={changeFilters} onReset={() => { boardSearch.cancel(); changeFilters(DEFAULT_VIEW.filters); }} />
+                )
+              }
+            />
+            {!filtersOpen && <ActiveFilters filters={filters} options={options} messages={messages} onChange={changeFilters} />}
+          </>
+        )}
         {banner}
         {(unreadable ?? saveProblem) !== undefined && (
           <p class="problem" role="alert">
             {unreadable === undefined ? messages.marks.saveFailed(saveProblem ?? "") : messages.marks.loadFailed(unreadable)}
           </p>
         )}
-        {known && everything.length === 0 && <p class="empty">{messages.noJobs}</p>}
-        {known && everything.length > 0 && (
+        {detail && <JobDetail posting={detail} messages={messages} text={text} marking={marking} onBack={backToList} />}
+        {!detail && known && everything.length === 0 && <p class="empty">{messages.noJobs}</p>}
+        {!detail && known && everything.length > 0 && (
           shown.length === 0 ? (
             <p class="empty">{listed.length === 0 ? messages.marks.emptyList : messages.noJobsMatch}</p>
           ) : (
@@ -328,14 +377,8 @@ export function App({ load, messages, language, storage, markStore, starterCompa
               postings={shown}
               sort={settings.sort}
               messages={messages}
-              marking={
-                canMark
-                  ? {
-                      onToggle: toggle,
-                      onAppliedOn: (id: string, date: string) => changeMarks((current) => setAppliedOn(current, id, date)),
-                    }
-                  : undefined
-              }
+              marking={marking}
+              onOpen={openDetail}
               onSort={(key: SortKey) => changeSettings((current) => ({ ...current, sort: toggleSort(current.sort, key) }))}
             />
           )

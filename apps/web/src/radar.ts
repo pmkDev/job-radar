@@ -1,4 +1,5 @@
 import {
+  loadDescriptionWith,
   runSources,
   searchTermsFor,
   type CacheOptions,
@@ -78,6 +79,8 @@ export interface RadarView {
   region?: RegionDefinition;
   /** When the data was fetched, in milliseconds, where that is not when it was loaded (a snapshot); undefined for a live load. */
   fetchedAt?: number;
+  /** The summary of every job in `rows` by job id (board and change stamp included), which loading a job's full text needs. */
+  summaries?: ReadonlyMap<string, JobSummary>;
 }
 
 export interface LoadRadarOptions {
@@ -218,13 +221,34 @@ export function radarView(plugins: readonly SourcePlugin[], result: RunResult, r
       ...(note === undefined ? {} : { note }),
     };
   });
-  return { rows: result.jobs.map((job) => jobRow(job, labels, sites)), sources, ...(region ? { region } : {}) };
+  return { rows: result.jobs.map((job) => jobRow(job, labels, sites)), sources, ...(region ? { region } : {}), summaries: new Map(result.jobs.map((job) => [job.id, job])) };
+}
+
+/** The sources a load with `options` runs. */
+function runningSources({ plugins, enabled = isOfficial, reach = "browser" }: LoadRadarOptions): SourcePlugin[] {
+  return plugins.filter((plugin) => enabled(plugin) && reaches(plugin, reach));
+}
+
+/**
+ * Loads the full text of a job that a load with `options` returned, through the source of the job. The source is
+ * configured as in that load (settings, search terms and credentials), so a source that needs a key loads its texts too.
+ */
+export function loadJobText(job: JobSummary, options: LoadRadarOptions): Promise<string> {
+  const { companies, transport, cache, region, settings, credentials, searchSelection } = options;
+  const running = runningSources(options);
+  return loadDescriptionWith(job, {
+    plugins: running,
+    transport,
+    config: radarConfig(companies, settings, running, credentials, searchSelection),
+    ...(cache ? { cache } : {}),
+    ...(region ? { region } : {}),
+  });
 }
 
 /** Runs the enabled sources the transport can call for `companies` and returns what the radar shows. */
 export async function loadRadar(options: LoadRadarOptions): Promise<RadarView> {
-  const { plugins, companies, transport, cache, enabled = isOfficial, region, settings, now, credentials, searchSelection, reach = "browser" } = options;
-  const running = plugins.filter((plugin) => enabled(plugin) && reaches(plugin, reach));
+  const { plugins, companies, transport, cache, region, settings, now, credentials, searchSelection, reach = "browser" } = options;
+  const running = runningSources(options);
   const result = await runSources(running, radarConfig(companies, settings, running, credentials, searchSelection), transport, {
     ...(cache ? { cache } : {}),
     ...(region ? { region } : {}),

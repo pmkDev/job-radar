@@ -175,6 +175,21 @@ export const en = {
       "not-in-detail": "terms not checked in detail",
     },
   },
+  /** A posting's detail page. */
+  detail: {
+    back: "Back",
+    /** The accessible name of the page: the posting it shows. */
+    page: (title: string, company: string) => `Posting: ${title} at ${company}`,
+    text: "Full text",
+    loading: "Loading the full text …",
+    failed: (message: string) => `The full text could not be loaded: ${message}`,
+    /** Said where the app cannot load full texts (the snapshot view). */
+    unavailable: "The full text is not available in this view. Open the posting to read it on the source's site.",
+    gone: "This posting is no longer advertised by its source.",
+    card: "Posting facts",
+    facts: "Facts",
+    notStated: "Not stated",
+  },
   columns: {
     company: "Company",
     title: "Title",

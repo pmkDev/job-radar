@@ -573,6 +573,11 @@ button.plain {
   background: var(--chip);
 }
 
+/* A row opens the posting's detail page. */
+.jobs tbody tr[data-posting] {
+  cursor: pointer;
+}
+
 .jobs .title {
   font-weight: 600;
 }
@@ -696,6 +701,157 @@ button.mark[aria-pressed="true"][data-kind="interesting"] .icon {
 .jobs .applied-on input {
   margin-inline-start: 6px;
   font: inherit;
+}
+
+/* ───────── A posting's detail page ───────── */
+
+/* In place of the table: a sticky bar on top, the text on the left and a sticky card on the right. Below 1000px the card moves above the text. */
+
+.detail-bar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-block: 10px;
+  background: var(--page);
+  border-block-end: 1px solid var(--line);
+}
+
+.detail-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 32px;
+  align-items: start;
+  padding-block-start: 24px;
+}
+
+.detail-main {
+  min-inline-size: 0;
+}
+
+.detail-company {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.detail-title {
+  margin-block: 4px 16px;
+  font-size: 28px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.detail-gone {
+  margin-block: 0 16px;
+  padding: 8px 12px;
+  border-inline-start: 4px solid var(--orange-50);
+  background: var(--orange-20);
+  color: var(--orange-100);
+  font-weight: 600;
+}
+
+.detail-note {
+  color: var(--muted);
+}
+
+.posting-text {
+  max-inline-size: 70ch;
+  overflow-wrap: anywhere;
+}
+
+.posting-text h3 {
+  margin-block: 24px 8px;
+  font-size: 18px;
+}
+
+.posting-text p,
+.posting-text ul {
+  margin-block: 0 12px;
+}
+
+.posting-text ul {
+  padding-inline-start: 24px;
+}
+
+.posting-text a {
+  color: var(--accent);
+}
+
+.detail-card {
+  position: sticky;
+  inset-block-start: 72px;
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+}
+
+.detail-card h3 {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+a.open-posting {
+  display: block;
+  padding-block: 10px;
+  padding-inline: 16px;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+}
+
+.detail-marks {
+  display: grid;
+  gap: 8px;
+}
+
+.detail-marks .applied-on {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.detail-marks .applied-on input {
+  margin-inline-start: 6px;
+  font: inherit;
+}
+
+.facts {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1000px) {
+  .detail-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .detail-card {
+    position: static;
+    order: -1;
+  }
 }
 
 .empty {
