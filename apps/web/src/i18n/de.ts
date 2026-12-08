@@ -70,6 +70,14 @@ export const de: Messages = {
     source: "Quelle",
     anySource: "Alle Quellen",
     severalSources: (count: number) => `${formats.number(count)} Quellen gewählt`,
+    company: "Firma",
+    companyPlaceholder: "Firmen suchen",
+    /** The accessible name of the list of companies the loaded jobs offer while the user types. */
+    companySuggestions: "Firmen",
+    /** The accessible name of one suggestion: the company and how many loaded jobs it has. */
+    companySuggestion: (name: string, jobCount: string) => `${name}, ${jobCount}`,
+    /** Said when no loaded job has a company that matches what was typed. */
+    noCompany: (query: string) => `Keine geladenen Jobs von „${query}“.`,
     reset: "Filter zurücksetzen",
     active: "Aktive Filter",
     /** The accessible name of the button that removes one active filter; `label` is the chip's text. */

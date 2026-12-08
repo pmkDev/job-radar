@@ -54,6 +54,14 @@ export const en = {
     anySource: "All sources",
     /** Shown in the source dropdown while the sidebar selection holds several sources; choosing a single source replaces it. */
     severalSources: (count: number) => `${formats.number(count)} sources selected`,
+    company: "Company",
+    companyPlaceholder: "Search companies",
+    /** The accessible name of the list of companies the loaded jobs offer while the user types. */
+    companySuggestions: "Companies",
+    /** The accessible name of one suggestion: the company and how many loaded jobs it has. */
+    companySuggestion: (name: string, jobCount: string) => `${name}, ${jobCount}`,
+    /** Said when no loaded job has a company that matches what was typed. */
+    noCompany: (query: string) => `No loaded jobs from "${query}".`,
     reset: "Reset filters",
     active: "Active filters",
     /** The accessible name of the button that removes one active filter; `label` is the chip's text. */

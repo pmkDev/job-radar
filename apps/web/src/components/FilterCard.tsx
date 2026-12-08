@@ -2,6 +2,8 @@ import { useId } from "preact/hooks";
 import { REGIONS, ROLE_PRESETS, WORK_MODELS } from "@job-radar/core";
 import type { Messages } from "../i18n/en.js";
 import { AGE_WINDOWS, type FilterOptions, type JobFilters } from "../job-filters.js";
+import type { JobRow } from "../radar.js";
+import { CompanyField } from "./CompanyField.js";
 
 /** The dropdown value while the sidebar selection holds several sources; it cannot be chosen. */
 const SEVERAL = "\u0000several";
@@ -11,13 +13,15 @@ interface FilterCardProps {
   id: string;
   filters: JobFilters;
   options: FilterOptions;
+  /** The loaded jobs, for the company suggestions. */
+  rows: readonly JobRow[];
   messages: Messages;
   onChange: (filters: JobFilters) => void;
   onReset: () => void;
 }
 
-/** The card the filter icon opens: the role chips, then the detailed filters; every change hands the new filters to `onChange`. The text filter is the search field in the top bar. */
-export function FilterCard({ id, filters, options, messages, onChange, onReset }: FilterCardProps) {
+/** The card the filter icon opens: the company search, the role chips, then the detailed filters; every change hands the new filters to `onChange`. The text filter is the search field in the top bar. */
+export function FilterCard({ id, filters, options, rows, messages, onChange, onReset }: FilterCardProps) {
   const text = messages.filters;
   const ageHintId = useId();
   const change = (patch: Partial<JobFilters>) => onChange({ ...filters, ...patch });
@@ -25,6 +29,7 @@ export function FilterCard({ id, filters, options, messages, onChange, onReset }
     change({ roles: filters.roles.includes(roleId) ? filters.roles.filter((role) => role !== roleId) : [...filters.roles, roleId] });
   return (
     <section id={id} class="filters filter-card" aria-label={text.label}>
+      <CompanyField company={filters.company} rows={rows} messages={messages} onChange={(company) => change({ company })} />
       <div class="chips" role="group" aria-label={text.roles}>
         {ROLE_PRESETS.map((preset) => (
           <button

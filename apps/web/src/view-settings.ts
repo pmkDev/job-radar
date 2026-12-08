@@ -54,6 +54,7 @@ function filtersFrom(value: unknown): JobFilters {
     maxAgeDays: typeof maxAgeDays === "number" && Number.isInteger(maxAgeDays) && maxAgeDays >= 0 ? maxAgeDays : 0,
     salaryGiven: typeof salaryGiven === "boolean" ? salaryGiven : false,
     sources: sourcesFrom(value),
+    company: text(value["company"], ""),
   };
 }
 

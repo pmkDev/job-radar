@@ -845,3 +845,62 @@ button.mark[aria-pressed="true"][data-kind="interesting"] .icon {
     justify-content: flex-start;
   }
 }
+
+/* The company search at the top of the filter card; its suggestions take their place in the card instead of floating over it. */
+.company-field {
+  display: grid;
+  gap: 4px;
+}
+
+.company-field label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.company-field input {
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding-block: 8px;
+  padding-inline: 12px;
+  font: inherit;
+  font-size: 16px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--gray-70);
+  border-radius: var(--radius);
+}
+
+.suggestions {
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.suggestions[hidden] {
+  display: none;
+}
+
+.suggestions li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 8px;
+  padding-inline: 10px;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.suggestions li[aria-selected="true"],
+.suggestions li:hover {
+  background: var(--chip);
+}
+
+.suggestions .count {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}

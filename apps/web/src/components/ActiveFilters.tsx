@@ -27,6 +27,8 @@ export function ActiveFilters({ filters, options, messages, onChange }: ActiveFi
         return `${text.workModel}: ${filters.workModel === "" ? "" : messages.workModels[filters.workModel]}`;
       case "text":
         return `${text.text}: ${filters.text.trim()}`;
+      case "company":
+        return `${text.company}: ${filters.company.trim()}`;
       case "department":
         return `${text.department}: ${filters.department}`;
       case "employmentType":
