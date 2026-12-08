@@ -14,6 +14,7 @@ import { fakeBoard } from "./support/fake-plugins.js";
 import type { MarkStore } from "../src/marks-store.js";
 import { memoryMarkStore } from "./support/memory-mark-store.js";
 import { memoryStorage } from "./support/memory-storage.js";
+import { openSettings } from "./support/settings-dialog.js";
 
 const plugins = [fakeBoard("fakeboard", "Fake Board")];
 
@@ -120,10 +121,9 @@ describe("the language switch in the settings", () => {
   it("offers the browser's language and every dictionary, and reports the choice", async () => {
     const onChange = vi.fn<(choice: LanguageChoice) => void>();
     const root = mount(en, "auto", onChange);
-    button(root, "Settings").click();
-    await vi.waitFor(() => expect(root.querySelector("section.settings")).not.toBeNull());
+    await openSettings(root);
 
-    const select = root.querySelector<HTMLSelectElement>(".settings .language select");
+    const select = root.querySelector<HTMLSelectElement>(".settings-dialog select");
     expect(select?.value).toBe("auto");
     expect([...(select?.options ?? [])].map((option) => [option.value, option.textContent])).toEqual([
       ["auto", "Same as the browser"],
@@ -137,11 +137,11 @@ describe("the language switch in the settings", () => {
 
   it("shows the chosen language selected, with German texts", async () => {
     const root = mount(de, "de");
-    button(root, "Einstellungen").click();
-    await vi.waitFor(() => expect(root.querySelector("section.settings")).not.toBeNull());
+    await openSettings(root, "appearance", de);
 
-    expect(root.querySelector<HTMLSelectElement>(".settings .language select")?.value).toBe("de");
-    expect(root.querySelector(".settings .language")?.textContent).toContain("Sprache");
+    const select = root.querySelector<HTMLSelectElement>(".settings-dialog select");
+    expect(select?.value).toBe("de");
+    expect(root.querySelector(`[id="${select?.getAttribute("aria-labelledby")}"]`)?.textContent).toBe("Sprache");
   });
 });
 

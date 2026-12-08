@@ -352,40 +352,38 @@ describe("the mark buttons", () => {
   });
 });
 
-describe("the side panel", () => {
-  it("opens the company list from the sidebar beside the table, not above it, and closes it with Esc", async () => {
+describe("the settings dialog", () => {
+  it("opens from the sidebar over the table, not above it, and closes with Esc", async () => {
     const root = await ready();
-    expect(root.querySelector(".side-panel")).toBeNull();
+    expect(root.querySelector(".settings-dialog")).toBeNull();
 
     named(root.querySelector(".sidebar") as HTMLElement, "Companies").click();
 
-    await vi.waitFor(() => expect(root.querySelector(".side-panel .companies")).not.toBeNull());
+    await vi.waitFor(() => expect(root.querySelector(".settings-dialog .companies")).not.toBeNull());
     expect(root.querySelector("main .companies")).toBeNull();
-    expect(root.querySelector(".side-panel")?.getAttribute("role")).toBe("dialog");
     expect(titles(root)).toHaveLength(3);
 
     act(() => {
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     });
-    expect(root.querySelector(".side-panel")).toBeNull();
+    expect(root.querySelector(".settings-dialog")).toBeNull();
   });
 
-  it("opens the settings from the sidebar, shows one panel at a time and closes with its button", async () => {
+  it("opens on Companies from Companies and on Appearance from Settings, and closes with its button", async () => {
     const root = await ready();
     const sidebar = root.querySelector(".sidebar") as HTMLElement;
     named(sidebar, "Companies").click();
-    await vi.waitFor(() => expect(root.querySelector(".side-panel .companies")).not.toBeNull());
+    await vi.waitFor(() => expect(root.querySelector(".settings-dialog [data-section=companies]")).not.toBeNull());
+    expect(named(sidebar, "Companies").getAttribute("aria-pressed")).toBe("true");
+    named(root.querySelector(".settings-dialog") as HTMLElement, "Close settings").click();
+    await vi.waitFor(() => expect(root.querySelector(".settings-dialog")).toBeNull());
 
     named(sidebar, "Settings").click();
 
-    await vi.waitFor(() => expect(root.querySelector(".side-panel section.settings")).not.toBeNull());
-    expect(root.querySelector(".companies")).toBeNull();
-    expect(root.querySelectorAll(".side-panel")).toHaveLength(1);
+    await vi.waitFor(() => expect(root.querySelector(".settings-dialog [data-section=appearance]")).not.toBeNull());
+    expect(root.querySelectorAll(".settings-dialog")).toHaveLength(1);
     expect(named(sidebar, "Settings").getAttribute("aria-pressed")).toBe("true");
-
-    named(root.querySelector(".side-panel") as HTMLElement, "Close").click();
-
-    await vi.waitFor(() => expect(root.querySelector(".side-panel")).toBeNull());
+    expect(named(sidebar, "Companies").getAttribute("aria-pressed")).toBe("false");
   });
 });
 

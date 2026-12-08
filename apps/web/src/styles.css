@@ -735,7 +735,7 @@ button.mark[aria-pressed="true"][data-kind="interesting"] .icon {
   list-style: none;
 }
 
-/* ───────── Side panel: the companies and the settings ───────── */
+/* ───────── Side panel: the setup assistant; the company list is in the settings dialog ───────── */
 
 .side-panel {
   position: fixed;

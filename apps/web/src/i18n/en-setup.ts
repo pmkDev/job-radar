@@ -52,8 +52,6 @@ export const enSetup = {
   settings: {
     title: "Settings",
     sources: "Sources",
-    enabled: "On",
-    source: "Source",
     freshness: "Freshness window (hours)",
     maxAge: "Maximum age (days)",
     maxPages: "Page limit",
@@ -62,8 +60,6 @@ export const enSetup = {
       `${name} must be a whole number ${max === undefined ? `of at least ${formats.number(min)}` : `from ${formats.number(min)} to ${formats.number(max)}`}.`,
     keys: "API keys",
     keysHint: "Keys stay in this browser. They are never part of an export or the cache.",
-    keySet: "saved",
-    keyNotSet: "not saved",
     keyDesktopOnly: "Only in the desktop app or CLI",
     keyInput: (label: string, source: string) => `${label} (${source})`,
     keySave: "Save key",
@@ -83,7 +79,49 @@ export const enSetup = {
     close: "Close settings",
     language: "Language",
     languageAuto: "Same as the browser",
+  },
+  /** The settings dialog: its sections and the rows in them. */
+  dialog: {
+    searchLabel: "Search settings",
+    searchPlaceholder: "Search settings",
+    /** The accessible name of the list of sections. */
+    sectionsLabel: "Settings sections",
+    noMatch: "No settings match.",
+    sections: { appearance: "Appearance", sources: "Sources", keys: "API keys", companies: "Companies", data: "Data & setup" },
+    /** Words the search also finds a section by, besides its name and the names inside it. */
+    keywords: {
+      appearance: "colour color theme scheme light dark paper system language",
+      sources: "job boards job sites switch on off freshness reload maximum age page limit",
+      keys: "keys token password credentials",
+      companies: "company companies list find add remove import export",
+      data: "data setup assistant settings file export import",
+    },
     colorScheme: "Colour scheme",
-    colorSchemes: { light: "Light", dark: "Dark", paper: "Paper", system: "Same as the system" },
+    colorSchemeHint: "Light, dark, a warm paper look, or the same as your system.",
+    colorSchemes: { light: "Light", dark: "Dark", paper: "Paper", system: "System" },
+    languageHint: "The language of the app.",
+    boardsTitle: "Job boards",
+    boardsHint: "They ask the job boards of the companies on your list.",
+    sitesTitle: "Job sites",
+    sitesHint: "They search whole markets, not only your companies.",
+    badgeDesktopOnly: "desktop only",
+    badgeKeyNeeded: "key needed",
+    /** The limits a source runs with, in one line: "reloads after 6 h · max 30 days · 10 pages". Parts without a value are left out. */
+    limits: (limits: { reloadHours: number; maxAgeDays: number | undefined; maxPages: number | undefined }) =>
+      [
+        `reloads after ${formats.number(limits.reloadHours)} h`,
+        limits.maxAgeDays === undefined ? undefined : `max ${formats.counted(limits.maxAgeDays, { one: "day", other: "days" })}`,
+        limits.maxPages === undefined ? undefined : formats.counted(limits.maxPages, { one: "page", other: "pages" }),
+      ]
+        .filter((part) => part !== undefined)
+        .join(" · "),
+    adjust: "Adjust",
+    adjustSource: (source: string) => `Adjust: ${source}`,
+    keyStates: { saved: "saved", required: "required", optional: "optional" },
+    keyWhere: "Where to get it?",
+    keyWhereFor: (label: string, source: string) => `Where to get it?: ${label} (${source})`,
+    settingsFileTitle: "Settings file",
+    setupTitle: "Setup assistant",
+    setupHint: "Choose sources and keys again, step by step. This closes the settings.",
   },
 };

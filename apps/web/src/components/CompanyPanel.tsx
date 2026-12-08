@@ -27,7 +27,7 @@ function displayName({ name, slug }: CompanyEntry): string {
   return name ?? slug;
 }
 
-/** The company list with a form to find companies and add them, and the buttons to import and export the list. */
+/** The company list (inside the settings dialog, which names the section) with a form to find companies and add them, and the buttons to import and export the list. */
 export function CompanyPanel({ companies, systems, messages, notice, find, onAdd, onRemove, onExport, onImport, onImportUnreadable }: CompanyPanelProps) {
   const text = messages.companies;
   const [query, setQuery] = useState("");
@@ -53,7 +53,6 @@ export function CompanyPanel({ companies, systems, messages, notice, find, onAdd
     .map((id) => ({ id, label: systems.get(id) ?? id, entries: companies.filter(({ system }) => system === id) }));
   return (
     <section class="companies" aria-label={text.title}>
-      <h2>{text.title}</h2>
       <p>{text.count(companies.length)}</p>
       {notice && (
         <p class={notice.kind === "problem" ? "problem" : "notice"} role={notice.kind === "problem" ? "alert" : "status"}>
