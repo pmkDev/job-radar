@@ -16,7 +16,7 @@ Your browser queries the sources directly. The app:
 
 - A **sidebar** stays in place while the table scrolls. It holds the lists (open, interesting, applied, hidden, all, each with its count, the selected one highlighted), every source with a coloured state dot (ok, partly failed, failed, off or unavailable) and its job count, with its state in words as a tooltip, and at the bottom Companies and Settings, which open in a panel at the side of the page (Esc or its close button closes it).
 - The **top bar** names the selected list, has one search field in the centre (title, department, team), and shows the job count, how old the loaded data is ("updated 12 min ago", kept current while the page is open) and a refresh icon that spins while loading.
-- The **filter icon** in the search field, with a badge counting the active filters, opens a card with the role chips and the detailed filters (Esc closes it). While the card is closed, the active filters show as removable chips under the top bar.
+- The **filter icon** in the search field, with a badge counting the active filters, opens a card with the company search, the role chips and the detailed filters (Esc closes it). While the card is closed, the active filters show as removable chips under the top bar.
 - The marks are icon buttons; each keeps its name ("Mark interesting: title at company") as its accessible label.
 - The snapshot view and the artifact use the same layout, with the snapshot controls under the top bar; there the age is the snapshot's.
 
@@ -26,7 +26,8 @@ Results are kept in the browser's IndexedDB with the same freshness windows as t
 
 ## Filters and sorting
 
-- The table narrows by region (the generic regions, or anywhere), work model, role presets, free text in the title, department or team (all words must appear; the search field in the top bar), department, employment type, posting age (7, 30 or 90 days; jobs without a date stay, show "no date" and are explained by a hint next to the filter), only jobs that state a salary, and source.
+- The table narrows by region (the generic regions, or anywhere), work model, role presets, free text in the title, department or team (all words must appear; the search field in the top bar), department, employment type, posting age (7, 30 or 90 days; jobs without a date stay, show "no date" and are explained by a hint next to the filter), only jobs that state a salary, source and company.
+- The **company search** at the top of the filter card suggests, as you type, the companies of all loaded jobs (any list, any filter) with their job counts, most jobs first, at most 8. A click or Enter on a suggestion filters the list to that company, shown as a chip "Company: Acme"; emptying the field, the chip or "Reset filters" removes it. Matching is loose: case and accents are ignored, and "Acme" also finds "Acme Inc." but not "Acmesoft". The field only knows the loaded jobs (in the snapshot view, the snapshot) and says when none matches; it does not search the job boards.
 - Every column except the link sorts (newest first at the start; jobs without a value come last in both directions). The salary column sorts by the first number in the text, such as `70,000`, `60k`, `€60.000` or `55-65k`; a monthly or hourly figure is not converted.
 - The filters, the sort order and the chosen list are kept in the browser's `localStorage`.
 

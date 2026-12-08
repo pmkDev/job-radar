@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeFilters, clearFilter, DEFAULT_FILTERS, effectiveFilters, filterJobs, filterOptions, type JobFilters } from "../src/job-filters.js";
+import { activeFilters, clearFilter, DEFAULT_FILTERS, effectiveFilters, filterJobs, filterOptions, matchesCompany, suggestCompanies, type JobFilters } from "../src/job-filters.js";
 import { allJobs, jobRow, jobs, NOW } from "./support/job-rows.js";
 
 const everything: JobFilters = { ...DEFAULT_FILTERS, region: "" };
@@ -21,6 +21,7 @@ describe("DEFAULT_FILTERS", () => {
       maxAgeDays: 0,
       salaryGiven: false,
       sources: [],
+      company: "",
     });
     // Berlin, a remote job without a place, Vienna and Zurich; not the American remote job.
     expect(filterJobs(allJobs, DEFAULT_FILTERS, { now: NOW }).map(({ id }) => id)).toEqual(["1", "2", "3", "5"]);
@@ -166,6 +167,10 @@ describe("effectiveFilters", () => {
     expect(effectiveFilters(stored, options, mine)).toEqual(stored);
   });
 
+  it("keeps a company filter, so that the chip stays and removes it even when no loaded job has the company", () => {
+    expect(effectiveFilters({ ...DEFAULT_FILTERS, company: "Gone Corp" }, options).company).toBe("Gone Corp");
+  });
+
   it("keeps the values the jobs do offer", () => {
     const stored = { ...DEFAULT_FILTERS, department: "Design", employmentType: "Part-time", sources: ["otherboard"], text: "x" };
     expect(effectiveFilters(stored, options)).toEqual(stored);
@@ -192,9 +197,10 @@ describe("activeFilters and clearFilter", () => {
       maxAgeDays: 30,
       salaryGiven: true,
       sources: ["otherboard", "fakeboard"],
+      company: "Acme",
     };
-    expect(activeFilters(all)).toEqual(["text", "region", "workModel", "department", "employmentType", "maxAgeDays", "salaryGiven", "sources"]);
-    expect(activeFilters({ ...everything, text: "   ", roles: ["backend"] })).toEqual([]);
+    expect(activeFilters(all)).toEqual(["text", "company", "region", "workModel", "department", "employmentType", "maxAgeDays", "salaryGiven", "sources"]);
+    expect(activeFilters({ ...everything, text: "   ", company: "  ", roles: ["backend"] })).toEqual([]);
   });
 
   it("clears only the named filter, back to its open value", () => {
@@ -208,14 +214,109 @@ describe("activeFilters and clearFilter", () => {
       maxAgeDays: 30,
       salaryGiven: true,
       sources: ["otherboard", "fakeboard"],
+      company: "Acme",
     };
     expect(clearFilter(all, "region")).toEqual({ ...all, region: "" });
     expect(clearFilter(all, "workModel")).toEqual({ ...all, workModel: "" });
     expect(clearFilter(all, "text")).toEqual({ ...all, text: "" });
+    expect(clearFilter(all, "company")).toEqual({ ...all, company: "" });
     expect(clearFilter(all, "department")).toEqual({ ...all, department: "" });
     expect(clearFilter(all, "employmentType")).toEqual({ ...all, employmentType: "" });
     expect(clearFilter(all, "maxAgeDays")).toEqual({ ...all, maxAgeDays: 0 });
     expect(clearFilter(all, "salaryGiven")).toEqual({ ...all, salaryGiven: false });
     expect(clearFilter(all, "sources")).toEqual({ ...all, sources: [] });
+  });
+});
+
+describe("the company filter", () => {
+  const rows = [
+    jobRow({ id: "a", company: "Acme", title: "A" }),
+    jobRow({ id: "b", company: "Acme Inc.", title: "B" }),
+    jobRow({ id: "c", company: "Acmesoft", title: "C" }),
+    jobRow({ id: "d", company: "ACME", title: "D" }),
+    jobRow({ id: "e", company: "Café Müller GmbH", title: "E" }),
+    jobRow({ id: "f", company: "Müller", title: "F" }),
+    jobRow({ id: "g", company: "Globex", title: "G" }),
+  ];
+
+  it("keeps the jobs of one company", () => {
+    expect(ids({ company: "Globex" }, rows)).toEqual(["g"]);
+    expect(ids({ company: "Initech" }, allJobs)).toEqual(["5"]);
+    expect(ids({ company: "Acme Widgets" }, allJobs)).toEqual(["1", "2"]);
+  });
+
+  it("keeps every job without a company filter, also for a blank one", () => {
+    expect(ids({ company: "" }, rows)).toHaveLength(rows.length);
+    expect(ids({ company: "   " }, rows)).toHaveLength(rows.length);
+  });
+
+  it("ignores case and accents", () => {
+    expect(ids({ company: "acme" }, rows)).toEqual(["a", "b", "d"]);
+    expect(ids({ company: "cafe muller" }, rows)).toEqual(["e"]);
+    expect(ids({ company: "CAFÉ MÜLLER GMBH" }, rows)).toEqual(["e"]);
+  });
+
+  it("matches a name that starts with the other one followed by a space, in either direction", () => {
+    // "Acme" finds "Acme Inc." and the other way round, but not "Acmesoft".
+    expect(ids({ company: "Acme" }, rows)).toEqual(["a", "b", "d"]);
+    expect(ids({ company: "Acme Inc." }, rows)).toEqual(["a", "b", "d"]);
+    expect(ids({ company: "Acmesoft" }, rows)).toEqual(["c"]);
+  });
+
+  it("does not match a longer word or a name that only contains the other", () => {
+    expect(matchesCompany("Acmesoft", "Acme")).toBe(false);
+    expect(matchesCompany("Acme", "Acmesoft")).toBe(false);
+    expect(matchesCompany("Café Müller GmbH", "Müller")).toBe(false);
+    expect(matchesCompany("Big Acme", "Acme")).toBe(false);
+  });
+
+  it("combines with the other filters", () => {
+    expect(ids({ company: "Globex", workModel: "remote" })).toEqual(["4"]);
+    expect(ids({ company: "Globex", sources: ["otherboard"] })).toEqual([]);
+  });
+});
+
+describe("suggestCompanies", () => {
+  const rows = [
+    jobRow({ id: "1", company: "Acme Widgets", title: "A" }),
+    jobRow({ id: "2", company: "Acme Widgets", title: "B" }),
+    jobRow({ id: "3", company: "Globex", title: "C" }),
+    jobRow({ id: "4", company: "Globex", title: "D" }),
+    jobRow({ id: "5", company: "Globex", title: "E" }),
+    jobRow({ id: "6", company: "Acmesoft", title: "F" }),
+    jobRow({ id: "7", company: "Zürich Metall", title: "G" }),
+    jobRow({ id: "8", company: "ZÜRICH METALL", title: "H" }),
+    jobRow({ id: "9", company: "", title: "I" }),
+  ];
+
+  it("offers nothing before the user types", () => {
+    expect(suggestCompanies(rows, "")).toEqual([]);
+    expect(suggestCompanies(rows, "   ")).toEqual([]);
+  });
+
+  it("offers the matching companies with their job counts, most jobs first", () => {
+    expect(suggestCompanies(rows, "e")).toEqual([
+      { name: "Globex", jobs: 3 },
+      { name: "Acme Widgets", jobs: 2 },
+      { name: "Zürich Metall", jobs: 2 },
+      { name: "Acmesoft", jobs: 1 },
+    ]);
+    expect(suggestCompanies(rows, "acme")).toEqual([
+      { name: "Acme Widgets", jobs: 2 },
+      { name: "Acmesoft", jobs: 1 },
+    ]);
+  });
+
+  it("ignores case and accents, and counts spellings that differ only in those as one company", () => {
+    expect(suggestCompanies(rows, "zurich")).toEqual([{ name: "Zürich Metall", jobs: 2 }]);
+  });
+
+  it("offers nothing for a name no job has", () => {
+    expect(suggestCompanies(rows, "umbrella")).toEqual([]);
+  });
+
+  it("offers at most eight companies", () => {
+    const many = Array.from({ length: 12 }, (_, index) => jobRow({ id: String(index), company: `Firm ${String.fromCharCode(65 + index)}`, title: "T" }));
+    expect(suggestCompanies(many, "firm")).toHaveLength(8);
   });
 });

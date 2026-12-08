@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { memoryCacheStore } from "@job-radar/core";
 import { render } from "preact";
+import { act } from "preact/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ClaudeRuntime } from "../src/artifact-api.js";
 import { RuntimeApp } from "../src/components/RuntimeApp.js";
@@ -91,6 +92,28 @@ describe("the app where it runs", () => {
     expect(root.querySelector(".top-bar + .snapshot-bar")).not.toBeNull();
     root.querySelector<HTMLButtonElement>('button[aria-label="Mark interesting: Data Engineer at Globex"]')?.click();
     await vi.waitFor(() => expect([...db.documents.keys()]).toEqual([`data/users/${VIEWER}/job-radar/marks/closedagg:s2`]));
+  });
+
+  it("suggests companies from the snapshot only, and says when none matches", async () => {
+    const root = mount(fakeClaude({ desktop: {}, db: fakeDb(), user: fakeUser(VIEWER) }));
+    await vi.waitFor(() => expect(root.querySelector(".snapshot-bar")).not.toBeNull());
+    openFile(root, snapshotFileText());
+    await vi.waitFor(() => expect(titles(root)).toHaveLength(2));
+    act(() => root.querySelector<HTMLButtonElement>("button.filter-toggle")?.click());
+    const field = root.querySelector<HTMLInputElement>('.filter-card input[role="combobox"]');
+    if (!field) throw new Error("no company field");
+    const type = (text: string) =>
+      act(() => {
+        field.value = text;
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+
+    type("glo");
+    expect([...root.querySelectorAll('.filter-card [role="option"] .name')].map((name) => name.textContent)).toEqual(["Globex"]);
+
+    type("Umbrella");
+    expect(root.querySelectorAll('.filter-card [role="option"]')).toHaveLength(0);
+    expect(root.querySelector(".filter-card .company-field")?.textContent).toContain('No loaded jobs from "Umbrella".');
   });
 
   it("says why a snapshot file cannot be shown", async () => {

@@ -20,6 +20,7 @@ const chosen: ViewSettings = {
     maxAgeDays: 30,
     salaryGiven: true,
     sources: ["fakeboard", "otherboard"],
+    company: "Acme Widgets",
   },
   sort: { key: "compensation", direction: "desc" },
   markView: "applied",
@@ -80,6 +81,14 @@ describe("view settings", () => {
       sort: DEFAULT_SORT,
       markView: "open",
     });
+  });
+
+  it("keep the company filter after a reload and start without one for settings stored before it existed", () => {
+    const load = (filters: unknown) => loadViewSettings(memoryStorage({ [VIEW_STORAGE_KEY]: JSON.stringify({ filters }) })).filters.company;
+
+    expect(load({ company: "Acme Widgets" })).toBe("Acme Widgets");
+    expect(load({ region: "europe" })).toBe("");
+    expect(load({ company: 7 })).toBe("");
   });
 
   it("read a single source stored by an earlier version as a list of one", () => {

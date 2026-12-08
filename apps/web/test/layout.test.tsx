@@ -209,8 +209,9 @@ describe("the top bar", () => {
     const card = root.querySelector(".filter-card");
     expect(card).not.toBeNull();
     expect(icon().getAttribute("aria-controls")).toBe(card?.id);
-    // The role chips come first, the detailed filters below.
-    expect(card?.firstElementChild?.getAttribute("aria-label")).toBe("Role");
+    // The company search comes first, then the role chips, the detailed filters below.
+    expect(card?.firstElementChild?.textContent).toContain("Company");
+    expect(card?.children[1]?.getAttribute("aria-label")).toBe("Role");
     const labels = [...(card?.querySelectorAll(".controls label") ?? [])].map((label) => label.textContent?.trim());
     for (const name of ["Region", "Work model", "Department", "Employment type", "Posted", "Source", "Only with salary"]) {
       expect(labels.some((label) => label?.startsWith(name))).toBe(true);

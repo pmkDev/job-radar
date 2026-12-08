@@ -272,7 +272,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
           onRefresh={refresh}
           card={
             filtersOpen && (
-              <FilterCard id={filtersId} filters={filters} options={options} messages={messages} onChange={changeFilters} onReset={() => changeFilters(DEFAULT_VIEW.filters)} />
+              <FilterCard id={filtersId} filters={filters} options={options} rows={everything.map(({ row }) => row)} messages={messages} onChange={changeFilters} onReset={() => changeFilters(DEFAULT_VIEW.filters)} />
             )
           }
         />

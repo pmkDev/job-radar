@@ -18,6 +18,8 @@ export interface JobFilters {
   salaryGiven: boolean;
   /** The ids of the sources whose jobs stay; empty for every source. */
   sources: string[];
+  /** The company whose jobs stay, matched loosely (see `matchesCompany`); empty for every company. */
+  company: string;
 }
 
 /** DACH plus remote jobs open to Europe or worldwide, and nothing else restricted. */
@@ -31,6 +33,7 @@ export const DEFAULT_FILTERS: JobFilters = {
   maxAgeDays: 0,
   salaryGiven: false,
   sources: [],
+  company: "",
 };
 
 /** What a filter run needs besides the filters. */
@@ -51,12 +54,23 @@ function fold(text: string): string {
   return text.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "");
 }
 
+/**
+ * Whether a job's company is the chosen one, loosely: lower case without accents, and equal or one name starting
+ * with the other followed by a space ("Acme" matches "Acme Inc.", not "Acmesoft").
+ */
+export function matchesCompany(company: string, chosen: string): boolean {
+  const a = fold(company).trim();
+  const b = fold(chosen).trim();
+  return a === b || a.startsWith(`${b} `) || b.startsWith(`${a} `);
+}
+
 /** The rows that pass every filter, in their order. */
 export function filterJobs(rows: readonly JobRow[], filters: JobFilters, context: FilterContext): JobRow[] {
   const { now, regions = REGIONS, roles = ROLE_PRESETS } = context;
   const region = regions.find(({ id }) => id === filters.region);
   const presets = roles.filter(({ id }) => filters.roles.includes(id));
   const words = fold(filters.text).split(/\s+/).filter((word) => word !== "");
+  const company = filters.company.trim();
   const earliest = filters.maxAgeDays > 0 ? earliestDate(now, filters.maxAgeDays) : undefined;
   return rows.filter((row) => {
     if (region && !inRegion(row, region)) return false;
@@ -71,8 +85,33 @@ export function filterJobs(rows: readonly JobRow[], filters: JobFilters, context
     if (earliest !== undefined && row.postedOn !== undefined && row.postedOn < earliest) return false;
     if (filters.salaryGiven && row.compensation === undefined) return false;
     if (filters.sources.length > 0 && !filters.sources.includes(row.sourceId)) return false;
+    if (company !== "" && !matchesCompany(row.company, company)) return false;
     return true;
   });
+}
+
+/** A company of the loaded jobs and how many jobs it has. */
+export interface CompanyCount {
+  name: string;
+  jobs: number;
+}
+
+/** The most suggestions the company field shows. */
+export const MAX_COMPANY_SUGGESTIONS = 8;
+
+/** The companies of `rows` whose name contains `query` (case and accents ignored), most jobs first, at most `MAX_COMPANY_SUGGESTIONS`; none for a blank query. Spellings that differ only in case or accents count as one company. */
+export function suggestCompanies(rows: readonly JobRow[], query: string): CompanyCount[] {
+  const wanted = fold(query).trim();
+  if (wanted === "") return [];
+  const counts = new Map<string, CompanyCount>();
+  for (const { company } of rows) {
+    const key = fold(company).trim();
+    if (key === "" || !key.includes(wanted)) continue;
+    const known = counts.get(key);
+    if (known) known.jobs += 1;
+    else counts.set(key, { name: company.trim(), jobs: 1 });
+  }
+  return [...counts.values()].sort((a, b) => b.jobs - a.jobs || a.name.localeCompare(b.name, "en")).slice(0, MAX_COMPANY_SUGGESTIONS);
 }
 
 /** The values the choice-based filters offer for a list of jobs. */
@@ -112,7 +151,7 @@ export function effectiveFilters(filters: JobFilters, options: FilterOptions, re
 }
 
 /** A filter that narrows the list right now and that the user can remove on its own. */
-export type ActiveFilter = "region" | "workModel" | "text" | "department" | "employmentType" | "maxAgeDays" | "salaryGiven" | "sources";
+export type ActiveFilter = "region" | "workModel" | "text" | "department" | "employmentType" | "maxAgeDays" | "salaryGiven" | "sources" | "company";
 
 /**
  * The filters that narrow the list, in the order of the controls. Roles are not listed: each role button is
@@ -121,6 +160,7 @@ export type ActiveFilter = "region" | "workModel" | "text" | "department" | "emp
 export function activeFilters(filters: JobFilters): ActiveFilter[] {
   const active: ActiveFilter[] = [];
   if (filters.text.trim() !== "") active.push("text");
+  if (filters.company.trim() !== "") active.push("company");
   if (filters.region !== "") active.push("region");
   if (filters.workModel !== "") active.push("workModel");
   if (filters.department !== "") active.push("department");
