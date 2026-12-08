@@ -156,6 +156,8 @@ export const de: Messages = {
   },
   sourcesLabel: "Quellen",
   layout: {
+    /** The accessible name of the button in the top bar that opens the sidebar as a drawer on narrow screens. */
+    menu: "Menü",
     sidebar: "Hauptnavigation",
     lists: "Listen",
     searchLabel: "Jobs durchsuchen",

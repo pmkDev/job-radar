@@ -21,6 +21,7 @@ import { ActiveFilters, activeFilterCount } from "./ActiveFilters.js";
 import { FilterCard } from "./FilterCard.js";
 import { JobDetail } from "./JobDetail.js";
 import { JobTable } from "./JobTable.js";
+import { MenuButton } from "./MenuButton.js";
 import type { MarkActions } from "./MarkControls.js";
 import { SettingsDialog, type SettingsSection } from "./SettingsDialog.js";
 import { SetupPanels } from "./SetupPanels.js";
@@ -33,6 +34,7 @@ import { useCompanySearch } from "./use-company-search.js";
 import { useDataAge } from "./use-data-age.js";
 import { useDetailKeys } from "./use-detail-keys.js";
 import { useDetailRoute } from "./use-detail-route.js";
+import { useDrawer } from "./use-drawer.js";
 import { useFullText } from "./use-full-text.js";
 import { useSetup } from "./use-setup.js";
 
@@ -93,6 +95,9 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   // The section the settings dialog is open on; undefined while it is closed.
   const [settingsSection, setSettingsSection] = useState<SettingsSection | undefined>();
   const filtersId = useId();
+  const sidebarId = useId();
+  // The sidebar as a drawer on narrow screens.
+  const drawer = useDrawer();
   const [settings, setSettings] = useState<ViewSettings>(() => loadViewSettings(storage));
   // Changes made before the next render build on each other instead of on the same old settings.
   const latest = useRef(settings);
@@ -304,8 +309,8 @@ export function App({ load, messages, language, storage, markStore, starterCompa
     window.scrollTo(0, 0);
     route.step(target.row.id);
   };
-  // Esc and j / k belong to the page, not to the settings dialog or the setup assistant over it.
-  useDetailKeys({ active: detail !== undefined && settingsSection === undefined && setup.view === "closed", onClose: backToList, onStep: stepTo });
+  // Esc and j / k belong to the page, not to the settings dialog, the setup assistant or the drawer over it.
+  useDetailKeys({ active: detail !== undefined && settingsSection === undefined && setup.view === "closed" && !drawer.open, onClose: backToList, onStep: stepTo });
   const changeFilters = (next: JobFilters) => changeSettings((current) => ({ ...current, filters: next }));
   // How many jobs of the company a search found are loaded; they are not before the reload that its adding started has ended.
   const found = boardSearch.state.name === "found" ? boardSearch.state : undefined;
@@ -336,6 +341,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   // The settings dialog and the setup assistant never show together: opening the dialog puts the assistant aside,
   // and restarting the assistant closes the dialog.
   const openSettings = (section: SettingsSection) => {
+    drawer.close();
     setup.close();
     setSettingsSection(section);
   };
@@ -346,19 +352,26 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   const marking: MarkActions | undefined = canMark
     ? { onToggle: toggle, onAppliedOn: (id: string, date: string) => changeMarks((current) => setAppliedOn(current, id, date)) }
     : undefined;
+  const menu = <MenuButton messages={messages} open={drawer.open} controls={sidebarId} onToggle={drawer.toggle} />;
   return (
     <div class="shell">
       <Sidebar
         messages={messages}
+        id={sidebarId}
+        open={drawer.open}
+        drawerRef={drawer.ref}
+        onCloseDrawer={drawer.close}
         selected={settings.markView}
         counts={counts}
         onSelect={(markView: MarkView) => {
+          drawer.close();
           leaveForList();
           changeSettings((current) => ({ ...current, markView }));
         }}
         sources={view?.sources}
         selectedSources={filters.sources}
         onToggleSource={(source) => {
+          drawer.close();
           leaveForList();
           changeSettings((current) => ({ ...current, filters: { ...current.filters, sources: toggleSource(current.filters.sources, source) } }));
         }}
@@ -381,6 +394,8 @@ export function App({ load, messages, language, storage, markStore, starterCompa
               filtersId={filtersId}
               onToggleFilters={() => setFiltersOpen((open) => !open)}
               status={status}
+              statusIsCount={phase.name === "ready"}
+              menu={menu}
               age={dataAge === undefined ? undefined : messages.layout.updated(dataAge)}
               loading={phase.name === "loading"}
               onRefresh={refresh}
@@ -406,6 +421,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
             marking={marking}
             listName={messages.marks.viewNames[settings.markView]}
             stepper={{ position: position < 0 ? undefined : position + 1, total: shown.length, onStep: stepTo }}
+            menu={menu}
             onBack={backToList}
             onCompany={(company) => {
               setCompanyFilter(company);

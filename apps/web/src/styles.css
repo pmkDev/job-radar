@@ -260,7 +260,7 @@ button.nav-item[aria-pressed="true"] .icon {
   inset-block-start: 0;
   z-index: 10;
   display: grid;
-  grid-template-columns: minmax(7rem, 1fr) minmax(0, 560px) minmax(7rem, 1fr);
+  grid-template-columns: minmax(7rem, 1fr) minmax(0, 560px) minmax(max-content, 1fr);
   align-items: center;
   gap: 8px 16px;
   padding-block: 14px;
@@ -1038,24 +1038,120 @@ a.open-posting {
   margin-block: 4px;
 }
 
-/* Narrow screens get their own ticket; until then the sidebar stacks above the radar. */
+/* ───────── Narrow screens ───────── */
+
+/* The menu button is only there where the sidebar is a drawer, and so is the backdrop behind it. */
+button.icon-button.menu-button,
+.drawer-backdrop {
+  display: none;
+}
+
+/* Below 1100px the top bar drops the job count and the data's age (the refresh icon stays), so that it keeps one line. */
+@media (max-width: 1100px) {
+  .top-bar {
+    grid-template-columns: minmax(7rem, 1fr) minmax(0, 560px) minmax(auto, 1fr);
+  }
+
+  .top-bar .summary.count,
+  .top-bar .age {
+    display: none;
+  }
+}
+
+/* Below 800px the sidebar is a drawer: hidden beside the page, slid in over it by the menu button. */
 @media (max-width: 800px) {
   .shell {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .radar {
+    padding-inline: 16px;
   }
 
   .sidebar {
-    position: static;
-    block-size: auto;
+    position: fixed;
+    inset-block: 0;
+    inset-inline-start: 0;
+    z-index: 20;
+    inline-size: min(280px, 85vw);
+    block-size: 100dvh;
+    visibility: hidden;
+    transform: translateX(-100%);
+    transition:
+      transform 0.2s ease,
+      visibility 0.2s;
+    box-shadow: var(--shadow);
   }
 
+  .sidebar:focus-visible {
+    outline: none;
+  }
+
+  .sidebar.open {
+    visibility: visible;
+    transform: none;
+  }
+
+  .drawer-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 19;
+    background: var(--ink);
+    opacity: 0.4;
+  }
+
+  button.icon-button.menu-button {
+    display: inline-grid;
+    flex: none;
+  }
+
+  /* Row one: menu, title and the refresh icon; row two: the search; row three: a loading or load error note, if any. */
   .top-bar {
-    position: relative;
-    grid-template-columns: 1fr;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "menu title refresh"
+      "search search search"
+      "note note note";
+    gap: 0 8px;
+    padding-block: 10px;
+  }
+
+  .top-bar .menu-button {
+    grid-area: menu;
+  }
+
+  .top-bar h1 {
+    grid-area: title;
+    min-inline-size: 0;
+    overflow: hidden;
+    font-size: 20px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .top-bar .search-bar {
+    grid-area: search;
+    margin-block-start: 8px;
   }
 
   .top-bar .status {
-    justify-content: flex-start;
+    display: contents;
+  }
+
+  .top-bar .refresh {
+    grid-area: refresh;
+  }
+
+  .top-bar .summary:not(.count) {
+    grid-area: note;
+    margin-block-start: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar {
+    transition: none;
   }
 }
 

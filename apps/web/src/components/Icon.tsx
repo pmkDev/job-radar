@@ -20,6 +20,7 @@ const PATHS = {
   check: <path d="m5 12 5 5L20 7" />,
   hide: <path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.1A9.8 9.8 0 0 1 12 5c5 0 9 5 9 7a10 10 0 0 1-2.2 3.2M6.1 6.1C4.2 7.4 3 9.3 3 12c0 2 4 7 9 7a9.6 9.6 0 0 0 5-1.4" />,
   filter: <path d="M3 5h18M6 12h12M10 19h4" />,
+  menu: <path d="M4 6h16M4 12h16M4 18h16" />,
   up: <path d="m6 15 6-6 6 6" />,
   down: <path d="m6 9 6 6 6-6" />,
   close: <path d="M6 6l12 12M18 6 6 18" />,

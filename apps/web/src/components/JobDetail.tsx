@@ -1,3 +1,4 @@
+import type { ComponentChildren } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import type { Messages } from "../i18n/en.js";
 import type { Posting } from "../mark-views.js";
@@ -16,6 +17,8 @@ interface JobDetailProps {
   /** The name of the list the posting was opened from, for the breadcrumb. */
   listName: string;
   stepper: StepperProps;
+  /** The button that opens the sidebar on narrow screens. */
+  menu?: ComponentChildren;
   /** Returns to the list. */
   onBack: () => void;
   /** Shows the list filtered to the company. */
@@ -72,7 +75,7 @@ function TextBody({ text, messages }: { text: TextState; messages: Messages }) {
  * text on the left, and on the right a card with "Open posting", the marks, the application date and the facts (above
  * the text on narrow screens).
  */
-export function JobDetail({ posting, messages, text, marking, listName, stepper, onBack, onCompany }: JobDetailProps) {
+export function JobDetail({ posting, messages, text, marking, listName, stepper, menu, onBack, onCompany }: JobDetailProps) {
   const { row, status } = posting;
   const back = useRef<HTMLButtonElement>(null);
   // The page opens with the focus on "Back": the row that was clicked is gone.
@@ -80,6 +83,7 @@ export function JobDetail({ posting, messages, text, marking, listName, stepper,
   return (
     <div class="detail">
       <div class="detail-bar">
+        {menu}
         <button type="button" class="plain" ref={back} onClick={onBack}>
           ← {messages.detail.back}
         </button>

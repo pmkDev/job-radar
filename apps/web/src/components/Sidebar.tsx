@@ -6,6 +6,14 @@ import { SourceStatusList } from "./SourceStatusList.js";
 
 interface SidebarProps {
   messages: Messages;
+  /** The id the menu button points to. */
+  id: string;
+  /** Whether the sidebar is open as a drawer; on wide screens it is always visible. */
+  open: boolean;
+  /** Gets the focus when the drawer opens. */
+  drawerRef: { current: HTMLElement | null };
+  /** Closes the drawer; a click on the backdrop beside it calls it. */
+  onCloseDrawer: () => void;
   selected: MarkView;
   /** How many postings each list holds; undefined until the marks and jobs are known. */
   counts: Record<MarkView, number> | undefined;
@@ -24,45 +32,51 @@ interface SidebarProps {
 
 const VIEW_ICONS: Record<MarkView, IconName> = { open: "inbox", interesting: "star", applied: "check", hidden: "hide", all: "layers" };
 
-/** The navigation that stays in place while the table scrolls: the lists, every source with its state, then companies and settings. */
-export function Sidebar({ messages, selected, counts, onSelect, sources, selectedSources, onToggleSource, companyCount, companiesOpen, onToggleCompanies, settingsOpen = false, onToggleSettings }: SidebarProps) {
+/**
+ * The navigation that stays in place while the table scrolls: the lists, every source with its state, then companies and settings.
+ * On narrow screens it is hidden until the menu button opens it as a drawer over the page.
+ */
+export function Sidebar({ messages, id, open, drawerRef, onCloseDrawer, selected, counts, onSelect, sources, selectedSources, onToggleSource, companyCount, companiesOpen, onToggleCompanies, settingsOpen = false, onToggleSettings }: SidebarProps) {
   return (
-    <aside class="sidebar" aria-label={messages.layout.sidebar}>
-      <span class="brand">
-        <span class="logo">
-          <Icon name="radar" size={18} />
+    <>
+      {open && <div class="drawer-backdrop" aria-hidden="true" onClick={onCloseDrawer} />}
+      <aside class={open ? "sidebar open" : "sidebar"} id={id} aria-label={messages.layout.sidebar} tabIndex={-1} ref={drawerRef}>
+        <span class="brand">
+          <span class="logo">
+            <Icon name="radar" size={18} />
+          </span>
+          {messages.appTitle}
         </span>
-        {messages.appTitle}
-      </span>
-      <nav aria-label={messages.marks.views}>
-        <p class="group">{messages.layout.lists}</p>
-        {MARK_VIEWS.map((view) => (
-          <button type="button" class="nav-item" key={view} aria-pressed={view === selected} onClick={() => onSelect(view)}>
-            <Icon name={VIEW_ICONS[view]} size={16} />
-            <span class="label">{messages.marks.viewNames[view]}</span>
-            <span class="count">{counts?.[view]}</span>
-          </button>
-        ))}
-      </nav>
-      {sources && sources.length > 0 && (
-        <div>
-          <p class="group">{messages.sourcesLabel}</p>
-          <SourceStatusList sources={sources} messages={messages} selected={selectedSources} onToggle={onToggleSource} />
-        </div>
-      )}
-      <div class="bottom">
-        <button type="button" class="nav-item" aria-pressed={companiesOpen} onClick={onToggleCompanies}>
-          <Icon name="building" size={16} />
-          <span class="label">{messages.companies.open}</span>
-          <span class="count">{companyCount}</span>
-        </button>
-        {onToggleSettings && (
-          <button type="button" class="nav-item" aria-pressed={settingsOpen} onClick={onToggleSettings}>
-            <Icon name="settings" size={16} />
-            <span class="label">{messages.setup.settingsOpen}</span>
-          </button>
+        <nav aria-label={messages.marks.views}>
+          <p class="group">{messages.layout.lists}</p>
+          {MARK_VIEWS.map((view) => (
+            <button type="button" class="nav-item" key={view} aria-pressed={view === selected} onClick={() => onSelect(view)}>
+              <Icon name={VIEW_ICONS[view]} size={16} />
+              <span class="label">{messages.marks.viewNames[view]}</span>
+              <span class="count">{counts?.[view]}</span>
+            </button>
+          ))}
+        </nav>
+        {sources && sources.length > 0 && (
+          <div>
+            <p class="group">{messages.sourcesLabel}</p>
+            <SourceStatusList sources={sources} messages={messages} selected={selectedSources} onToggle={onToggleSource} />
+          </div>
         )}
-      </div>
-    </aside>
+        <div class="bottom">
+          <button type="button" class="nav-item" aria-pressed={companiesOpen} onClick={onToggleCompanies}>
+            <Icon name="building" size={16} />
+            <span class="label">{messages.companies.open}</span>
+            <span class="count">{companyCount}</span>
+          </button>
+          {onToggleSettings && (
+            <button type="button" class="nav-item" aria-pressed={settingsOpen} onClick={onToggleSettings}>
+              <Icon name="settings" size={16} />
+              <span class="label">{messages.setup.settingsOpen}</span>
+            </button>
+          )}
+        </div>
+      </aside>
+    </>
   );
 }

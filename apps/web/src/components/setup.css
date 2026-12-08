@@ -344,8 +344,28 @@ input.switch:checked::after {
     border-block-end: 1px solid var(--line);
   }
 
+  /* The sections in a row above the content: they keep their size and the row scrolls instead of wrapping the names. */
   .dialog-side nav {
     flex-direction: row;
     overflow-x: auto;
+  }
+
+  button.section-item {
+    flex: none;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 480px) {
+  .dialog-content {
+    padding-inline: 16px;
+  }
+
+  button.segment {
+    padding-inline: 12px;
+  }
+
+  .segmented {
+    max-inline-size: 100%;
   }
 }
