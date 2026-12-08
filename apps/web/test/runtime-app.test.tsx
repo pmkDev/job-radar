@@ -72,7 +72,7 @@ describe("the app where it runs", () => {
     await vi.waitFor(() => expect(titles(root)).toEqual(["Fetched Engineer"]));
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(root.querySelector(".snapshot-bar")).toBeNull();
-    expect(root.textContent).toContain("Closed Aggregator: not available in the browser");
+    expect(root.querySelector('.sidebar [data-source="closedagg"]')?.getAttribute("title")).toBe("Closed Aggregator: not available in the browser");
   });
 
   it("in the artifact's browser view shows a snapshot file the user opens, and keeps marks in the artifact's database", async () => {
@@ -85,6 +85,10 @@ describe("the app where it runs", () => {
 
     await vi.waitFor(() => expect(titles(root)).toEqual(["Site Reliability Engineer", "Data Engineer"]));
     expect(root.textContent).toContain("Snapshot taken 3 hours ago.");
+    // The snapshot shows in the sidebar layout: the snapshot controls sit under the top bar, and the data's age is the snapshot's.
+    expect(root.querySelector(".sidebar")).not.toBeNull();
+    expect(root.querySelector(".top-bar .age")?.textContent).toBe("updated 3 hours ago");
+    expect(root.querySelector(".top-bar + .snapshot-bar")).not.toBeNull();
     root.querySelector<HTMLButtonElement>('button[aria-label="Mark interesting: Data Engineer at Globex"]')?.click();
     await vi.waitFor(() => expect([...db.documents.keys()]).toEqual([`data/users/${VIEWER}/job-radar/marks/closedagg:s2`]));
   });

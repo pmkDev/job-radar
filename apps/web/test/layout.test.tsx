@@ -1,0 +1,419 @@
+// @vitest-environment happy-dom
+import { jobSummary, type RunResult, type SourceStatus } from "@job-radar/core";
+import { render } from "preact";
+import { act } from "preact/test-utils";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { App } from "../src/components/App.js";
+import { de } from "../src/i18n/de.js";
+import { en } from "../src/i18n/en.js";
+import { radarView, type RadarView } from "../src/radar.js";
+import { SETTINGS_STORAGE_KEY } from "../src/radar-settings.js";
+import { VIEW_STORAGE_KEY, type KeyValueStore } from "../src/view-settings.js";
+import { fakeBoard } from "./support/fake-plugins.js";
+import { memoryMarkStore } from "./support/memory-mark-store.js";
+import { memoryStorage } from "./support/memory-storage.js";
+
+const plugins = [
+  fakeBoard("fakeboard", "Fake Board"),
+  fakeBoard("brokenboard", "Broken Board"),
+  fakeBoard("partialboard", "Partial Board"),
+  fakeBoard("emptyboard", "Empty Board"),
+  fakeBoard("closedboard", "Closed Board", { cors: false }),
+];
+
+function status(fields: Partial<SourceStatus> & Pick<SourceStatus, "source" | "label" | "state">): SourceStatus {
+  return { kind: "board", jobs: 0, requests: 0, pages: { cache: 0, unchanged: 0, loaded: 0, old: 0 }, bytes: 0, dropped: 0, errors: [], ...fields };
+}
+
+/** Three invented jobs from the one source that worked; the other sources show every state a source can be in. */
+const result: RunResult = {
+  jobs: [
+    jobSummary({ source: "fakeboard", nativeId: "a1", company: "Acme Widgets", title: "Backend Engineer", url: "https://fakeboard.invalid/a1", locations: ["Berlin"], workModel: "Hybrid", postedAt: "2026-11-30" }),
+    jobSummary({ source: "fakeboard", nativeId: "b1", company: "Globex", title: "Data Analyst", url: "https://fakeboard.invalid/b1", locations: ["Vienna"], workModel: "OnSite", postedAt: "2026-12-03" }),
+    jobSummary({ source: "fakeboard", nativeId: "c1", company: "Initech", title: "Product Designer", url: "https://fakeboard.invalid/c1", locations: ["Zurich"], workModel: "Remote", postedAt: "2026-11-25" }),
+  ],
+  sources: [
+    status({ source: "fakeboard", label: "Fake Board", state: "ok", jobs: 3, pages: { cache: 0, unchanged: 0, loaded: 1, old: 0 } }),
+    status({ source: "brokenboard", label: "Broken Board", state: "error", errors: [{ target: "initech", code: "NETWORK", message: "Broken Board answered with HTTP 500" }] }),
+    status({ source: "partialboard", label: "Partial Board", state: "partial", jobs: 1, errors: [{ target: "globex", code: "NETWORK", message: "timed out" }] }),
+    status({ source: "emptyboard", label: "Empty Board", state: "skipped", note: "No companies or search terms configured" }),
+  ],
+};
+
+const NOW = Date.UTC(2026, 11, 6, 12);
+
+let container: HTMLElement | undefined;
+let clock = NOW;
+
+function anywhere(): KeyValueStore {
+  return memoryStorage({ [VIEW_STORAGE_KEY]: JSON.stringify({ filters: { region: "" } }), [SETTINGS_STORAGE_KEY]: JSON.stringify({ setupDone: true }) });
+}
+
+function mount(load: () => Promise<RadarView>, options: { messages?: typeof en; withSettings?: boolean } = {}): HTMLElement {
+  container = document.createElement("div");
+  document.body.append(container);
+  render(
+    <App
+      load={load}
+      messages={options.messages ?? en}
+      storage={anywhere()}
+      markStore={memoryMarkStore()}
+      now={() => clock}
+      {...(options.withSettings === false ? {} : { plugins })}
+    />,
+    container,
+  );
+  return container;
+}
+
+async function ready(options?: { messages?: typeof en; withSettings?: boolean }): Promise<HTMLElement> {
+  const root = mount(async () => radarView(plugins, result), options);
+  await vi.waitFor(() => expect(root.querySelectorAll("tbody tr")).toHaveLength(3));
+  return root;
+}
+
+beforeEach(() => {
+  clock = NOW;
+});
+
+afterEach(() => {
+  if (container) render(null, container);
+  container?.remove();
+  container = undefined;
+  vi.useRealTimers();
+});
+
+function titles(root: HTMLElement): string[] {
+  return [...root.querySelectorAll("tbody tr")].map((row) => row.querySelector(".title .name")?.textContent ?? "");
+}
+
+/** The button whose accessible label, else its label text, starts with `name`. */
+function named(root: ParentNode, name: string): HTMLButtonElement {
+  const found = [...root.querySelectorAll("button")].find((item) => (item.getAttribute("aria-label") ?? item.querySelector(".label")?.textContent ?? item.textContent ?? "").trim().startsWith(name));
+  if (!found) throw new Error(`No button ${name}`);
+  return found;
+}
+
+function listButton(root: HTMLElement, name: string): HTMLButtonElement {
+  const found = [...root.querySelectorAll<HTMLButtonElement>(".sidebar nav button")].find((item) => item.querySelector(".label")?.textContent === name);
+  if (!found) throw new Error(`No list ${name}`);
+  return found;
+}
+
+function search(root: HTMLElement, text: string): void {
+  const field = root.querySelector<HTMLInputElement>('.top-bar input[type="search"]');
+  if (!field) throw new Error("No search field");
+  field.value = text;
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+describe("the layout", () => {
+  it("has a sidebar, a slim top bar and the table, and none of the old header and inline panels", async () => {
+    const root = await ready();
+
+    expect(root.querySelector("aside.sidebar")).not.toBeNull();
+    expect(root.querySelector("header.top-bar")).not.toBeNull();
+    expect(root.querySelector("header.top")).toBeNull();
+    // Refresh is a small icon, not a button with a word; Companies and Settings live in the sidebar.
+    expect(root.querySelector("main button.refresh")?.textContent).toBe("");
+    expect(root.querySelector("main")?.textContent).not.toContain("Companies");
+    expect(root.querySelector(".sidebar .bottom")?.textContent).toContain("Companies");
+    expect(root.querySelector(".sidebar .bottom")?.textContent).toContain("Settings");
+  });
+
+  it("leaves out the settings button where there are no sources to set up", async () => {
+    const root = await ready({ withSettings: false });
+
+    expect(root.querySelector(".sidebar .bottom")?.textContent).toContain("Companies");
+    expect(root.querySelector(".sidebar .bottom")?.textContent).not.toContain("Settings");
+  });
+});
+
+describe("the sidebar lists", () => {
+  it("show how many postings each list holds, count marks, and switch the list", async () => {
+    const root = await ready();
+    const counts = () => ["Open", "Interesting", "Applied", "Hidden", "All"].map((name) => `${name} ${listButton(root, name).querySelector(".count")?.textContent}`);
+    expect(counts()).toEqual(["Open 3", "Interesting 0", "Applied 0", "Hidden 0", "All 3"]);
+
+    named(root.querySelector("tbody") as HTMLElement, "Mark interesting: Data Analyst at Globex").click();
+    await vi.waitFor(() => expect(counts()).toEqual(["Open 3", "Interesting 1", "Applied 0", "Hidden 0", "All 3"]));
+    named(root.querySelector("tbody") as HTMLElement, "Mark hidden: Product Designer at Initech").click();
+    await vi.waitFor(() => expect(counts()).toEqual(["Open 2", "Interesting 1", "Applied 0", "Hidden 1", "All 3"]));
+
+    listButton(root, "Hidden").click();
+    await vi.waitFor(() => expect(titles(root)).toEqual(["Product Designer"]));
+  });
+
+  it("highlight the selected list and name it in the top bar", async () => {
+    const root = await ready();
+    expect(listButton(root, "Open").getAttribute("aria-pressed")).toBe("true");
+    expect(root.querySelector(".top-bar h1")?.textContent).toBe("Open");
+
+    listButton(root, "All").click();
+
+    await vi.waitFor(() => expect(root.querySelector(".top-bar h1")?.textContent).toBe("All"));
+    expect(listButton(root, "All").getAttribute("aria-pressed")).toBe("true");
+    expect(listButton(root, "Open").getAttribute("aria-pressed")).toBe("false");
+  });
+});
+
+describe("the sidebar sources", () => {
+  function line(root: HTMLElement, source: string): HTMLElement {
+    const found = root.querySelector<HTMLElement>(`.sidebar [data-source="${source}"]`);
+    if (!found) throw new Error(`No source ${source}`);
+    return found;
+  }
+
+  it("lists every source with a state dot, its job count and its state in words", async () => {
+    const root = await ready();
+
+    expect(line(root, "fakeboard").getAttribute("data-state")).toBe("ok");
+    expect(line(root, "fakeboard").querySelector(".count")?.textContent).toBe("3");
+    expect(line(root, "fakeboard").getAttribute("title")).toBe("Fake Board: ok · 3 jobs · 1 loaded");
+    expect(line(root, "partialboard").getAttribute("data-state")).toBe("partial");
+    expect(line(root, "partialboard").querySelector(".count")?.textContent).toBe("1");
+    expect(line(root, "partialboard").getAttribute("title")).toBe("Partial Board: partly failed · 1 job · globex: timed out");
+    expect(line(root, "brokenboard").getAttribute("data-state")).toBe("error");
+    expect(line(root, "brokenboard").getAttribute("title")).toBe("Broken Board: failed · initech: Broken Board answered with HTTP 500");
+    // A source that did not run has no count and shows its state.
+    expect(line(root, "emptyboard").getAttribute("data-state")).toBe("skipped");
+    expect(line(root, "emptyboard").querySelector(".count")?.textContent).toBe("");
+    expect(line(root, "closedboard").getAttribute("data-state")).toBe("unavailable");
+    expect(line(root, "closedboard").getAttribute("title")).toBe("Closed Board: not available in the browser");
+    expect(root.querySelectorAll(".sidebar .sources > li")).toHaveLength(plugins.length);
+    // Every dot is decoration: the state is also text, so that it does not rest on colour alone.
+    expect(line(root, "brokenboard").querySelector(".dot")?.getAttribute("aria-hidden")).toBe("true");
+    expect(line(root, "brokenboard").querySelector(".sr-only")?.textContent).toContain("failed");
+  });
+});
+
+describe("the top bar", () => {
+  it("narrows the list as one types in the search field, and names it for screen readers", async () => {
+    const root = await ready();
+    expect(root.querySelector('.top-bar input[type="search"]')?.getAttribute("aria-label")).toBe("Search jobs");
+
+    search(root, "analyst");
+
+    await vi.waitFor(() => expect(titles(root)).toEqual(["Data Analyst"]));
+    expect(root.querySelector("[role=status]")?.textContent).toBe("1 of 3 jobs");
+  });
+
+  it("opens and closes the filter card from the filter icon", async () => {
+    const root = await ready();
+    const icon = () => root.querySelector<HTMLButtonElement>("button.filter-toggle") as HTMLButtonElement;
+    expect(root.querySelector(".filter-card")).toBeNull();
+    expect(icon().getAttribute("aria-expanded")).toBe("false");
+
+    act(() => icon().click());
+    expect(icon().getAttribute("aria-expanded")).toBe("true");
+    const card = root.querySelector(".filter-card");
+    expect(card).not.toBeNull();
+    expect(icon().getAttribute("aria-controls")).toBe(card?.id);
+    // The role chips come first, the detailed filters below.
+    expect(card?.firstElementChild?.getAttribute("aria-label")).toBe("Role");
+    const labels = [...(card?.querySelectorAll(".controls label") ?? [])].map((label) => label.textContent?.trim());
+    for (const name of ["Region", "Work model", "Department", "Employment type", "Posted", "Source", "Only with salary"]) {
+      expect(labels.some((label) => label?.startsWith(name))).toBe(true);
+    }
+    expect(card?.textContent).toContain("Reset filters");
+
+    act(() => icon().click());
+    expect(root.querySelector(".filter-card")).toBeNull();
+  });
+
+  it("closes the filter card with Esc and returns to the icon", async () => {
+    const root = await ready();
+    const icon = root.querySelector<HTMLButtonElement>("button.filter-toggle") as HTMLButtonElement;
+    act(() => icon.click());
+
+    act(() => {
+      root.querySelector(".filter-card select")?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+
+    expect(root.querySelector(".filter-card")).toBeNull();
+    expect(document.activeElement).toBe(icon);
+  });
+
+  it("counts the active filters in a badge on the filter icon", async () => {
+    const root = await ready();
+    const icon = () => root.querySelector<HTMLButtonElement>("button.filter-toggle") as HTMLButtonElement;
+    expect(icon().querySelector(".badge")).toBeNull();
+    expect(icon().getAttribute("aria-label")).toBe("Filters");
+
+    search(root, "analyst");
+    await vi.waitFor(() => expect(icon().querySelector(".badge")?.textContent).toBe("1"));
+    act(() => icon().click());
+    const role = [...root.querySelectorAll<HTMLButtonElement>(".filter-card .chips button")].find((chip) => chip.textContent === "Backend");
+    act(() => role?.click());
+
+    await vi.waitFor(() => expect(icon().querySelector(".badge")?.textContent).toBe("2"));
+    expect(icon().getAttribute("aria-label")).toBe("Filters, 2 active");
+  });
+
+  it("shows the active filters as removable chips while the card is closed", async () => {
+    const root = await ready();
+    search(root, "analyst");
+    await vi.waitFor(() => expect(root.querySelectorAll(".active-filters button")).toHaveLength(1));
+    const chips = () => [...root.querySelectorAll(".active-filters button")].map((chip) => chip.getAttribute("aria-label"));
+    expect(chips()).toEqual(["Remove filter: Title or team contains: analyst"]);
+    act(() => root.querySelector<HTMLButtonElement>("button.filter-toggle")?.click());
+    expect(root.querySelector(".active-filters")).toBeNull();
+    act(() => root.querySelector<HTMLButtonElement>("button.filter-toggle")?.click());
+
+    act(() => root.querySelector<HTMLButtonElement>(".active-filters button")?.click());
+
+    await vi.waitFor(() => expect(titles(root)).toHaveLength(3));
+    expect(root.querySelector(".active-filters")).toBeNull();
+    expect(root.querySelector<HTMLInputElement>('.top-bar input[type="search"]')?.value).toBe("");
+  });
+
+  it("shows a chosen role as a chip that removes the role", async () => {
+    const root = await ready();
+    act(() => root.querySelector<HTMLButtonElement>("button.filter-toggle")?.click());
+    const backend = [...root.querySelectorAll<HTMLButtonElement>(".filter-card .chips button")].find((chip) => chip.textContent === "Backend");
+    act(() => backend?.click());
+    await vi.waitFor(() => expect(titles(root)).toEqual(["Backend Engineer"]));
+    act(() => root.querySelector<HTMLButtonElement>("button.filter-toggle")?.click());
+    expect(root.querySelector(".active-filters button")?.getAttribute("aria-label")).toBe("Remove filter: Role: Backend");
+
+    act(() => root.querySelector<HTMLButtonElement>(".active-filters button")?.click());
+
+    await vi.waitFor(() => expect(titles(root)).toHaveLength(3));
+  });
+});
+
+describe("the data age and the refresh icon", () => {
+  it("shows how old the loaded data is and keeps it current while the page is open", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const root = await ready();
+    expect(root.querySelector(".top-bar .age")?.textContent).toBe("updated just now");
+
+    clock += 12 * 60_000;
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+
+    expect(root.querySelector(".top-bar .age")?.textContent).toBe("updated 12 minutes ago");
+  });
+
+  it("counts the age of the oldest cached page into the age of the data", async () => {
+    const aged: RunResult = { ...result, sources: [status({ source: "fakeboard", label: "Fake Board", state: "ok", jobs: 3, cacheAgeMs: 2 * 3_600_000 })] };
+    const root = mount(async () => radarView(plugins, aged));
+    await vi.waitFor(() => expect(root.querySelectorAll("tbody tr")).toHaveLength(3));
+
+    expect(root.querySelector(".top-bar .age")?.textContent).toBe("updated 2 hours ago");
+  });
+
+  it("reloads from the refresh icon, which spins and is disabled while loading", async () => {
+    let finish: (view: RadarView) => void = () => {};
+    const load = vi
+      .fn<() => Promise<RadarView>>()
+      .mockResolvedValueOnce(radarView(plugins, result))
+      .mockImplementationOnce(() => new Promise<RadarView>((resolve) => (finish = resolve)));
+    const root = mount(load);
+    await vi.waitFor(() => expect(root.querySelectorAll("tbody tr")).toHaveLength(3));
+    const refresh = () => root.querySelector<HTMLButtonElement>("button.refresh") as HTMLButtonElement;
+    expect(refresh().getAttribute("aria-label")).toBe("Refresh");
+    expect(refresh().querySelector(".spin")).toBeNull();
+
+    refresh().click();
+
+    await vi.waitFor(() => expect(refresh().querySelector(".spin")).not.toBeNull());
+    expect(refresh().disabled).toBe(true);
+    expect(load).toHaveBeenCalledTimes(2);
+    clock += 5 * 60_000;
+    finish(radarView(plugins, result));
+    await vi.waitFor(() => expect(refresh().querySelector(".spin")).toBeNull());
+    expect(refresh().disabled).toBe(false);
+    expect(root.querySelector(".top-bar .age")?.textContent).toBe("updated just now");
+  });
+});
+
+describe("the mark buttons", () => {
+  it("are icon buttons that keep their names as accessible labels and say whether they are set", async () => {
+    const root = await ready();
+    const row = [...root.querySelectorAll("tbody tr")].find((candidate) => candidate.querySelector(".name")?.textContent === "Data Analyst") as HTMLElement;
+    const marks = [...row.querySelectorAll<HTMLButtonElement>("button.mark")];
+
+    expect(marks.map((mark) => mark.getAttribute("aria-label"))).toEqual([
+      "Mark interesting: Data Analyst at Globex",
+      "Mark applied: Data Analyst at Globex",
+      "Mark hidden: Data Analyst at Globex",
+    ]);
+    // Only an icon on screen; the name is the label (and the tooltip).
+    expect(marks.map((mark) => mark.textContent)).toEqual(["", "", ""]);
+    expect(marks.every((mark) => mark.querySelector("svg[aria-hidden=true]") !== null)).toBe(true);
+    expect(marks.map((mark) => mark.getAttribute("title"))).toEqual(["Mark interesting", "Mark applied", "Mark hidden"]);
+
+    marks[1]?.click();
+
+    await vi.waitFor(() => expect(listButton(root, "Applied").querySelector(".count")?.textContent).toBe("1"));
+  });
+});
+
+describe("the side panel", () => {
+  it("opens the company list from the sidebar beside the table, not above it, and closes it with Esc", async () => {
+    const root = await ready();
+    expect(root.querySelector(".side-panel")).toBeNull();
+
+    named(root.querySelector(".sidebar") as HTMLElement, "Companies").click();
+
+    await vi.waitFor(() => expect(root.querySelector(".side-panel .companies")).not.toBeNull());
+    expect(root.querySelector("main .companies")).toBeNull();
+    expect(root.querySelector(".side-panel")?.getAttribute("role")).toBe("dialog");
+    expect(titles(root)).toHaveLength(3);
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    });
+    expect(root.querySelector(".side-panel")).toBeNull();
+  });
+
+  it("opens the settings from the sidebar, shows one panel at a time and closes with its button", async () => {
+    const root = await ready();
+    const sidebar = root.querySelector(".sidebar") as HTMLElement;
+    named(sidebar, "Companies").click();
+    await vi.waitFor(() => expect(root.querySelector(".side-panel .companies")).not.toBeNull());
+
+    named(sidebar, "Settings").click();
+
+    await vi.waitFor(() => expect(root.querySelector(".side-panel section.settings")).not.toBeNull());
+    expect(root.querySelector(".companies")).toBeNull();
+    expect(root.querySelectorAll(".side-panel")).toHaveLength(1);
+    expect(named(sidebar, "Settings").getAttribute("aria-pressed")).toBe("true");
+
+    named(root.querySelector(".side-panel") as HTMLElement, "Close").click();
+
+    await vi.waitFor(() => expect(root.querySelector(".side-panel")).toBeNull());
+  });
+});
+
+describe("keyboard and screen readers", () => {
+  it("names the sidebar, its lists and sources, the search field and the filter icon, and the controls are native elements", async () => {
+    const root = await ready();
+
+    expect(root.querySelector("aside.sidebar")?.getAttribute("aria-label")).toBe("Main navigation");
+    expect(root.querySelector(".sidebar nav")?.getAttribute("aria-label")).toBe("Postings");
+    expect(root.querySelector(".sidebar .sources")?.getAttribute("aria-label")).toBe("Sources");
+    expect(root.querySelector('.top-bar input[type="search"]')?.getAttribute("aria-label")).toBe("Search jobs");
+    expect(root.querySelector("button.filter-toggle")?.getAttribute("aria-label")).toBe("Filters");
+    expect(root.querySelector("button.refresh")?.getAttribute("aria-label")).toBe("Refresh");
+    // Buttons and the search field are native, so that Tab reaches them; nothing is a clickable div.
+    expect(root.querySelectorAll(".sidebar .nav-item")).toHaveLength(7);
+    expect([...root.querySelectorAll(".sidebar .nav-item")].every((item) => item.tagName === "BUTTON")).toBe(true);
+  });
+});
+
+describe("the layout in German", () => {
+  it("has German names and texts for the new controls", async () => {
+    const root = await ready({ messages: de });
+
+    expect(root.querySelector("aside.sidebar")?.getAttribute("aria-label")).toBe("Hauptnavigation");
+    expect(root.querySelector(".sidebar .group")?.textContent).toBe("Listen");
+    expect(root.querySelector('.top-bar input[type="search"]')?.getAttribute("aria-label")).toBe("Jobs durchsuchen");
+    expect(root.querySelector(".top-bar .age")?.textContent).toBe("gerade aktualisiert");
+    expect(root.querySelector("button.filter-toggle")?.getAttribute("aria-label")).toBe("Filter");
+    search(root, "analyst");
+    await vi.waitFor(() => expect(root.querySelector("button.filter-toggle")?.getAttribute("aria-label")).toBe("Filter, 1 aktiv"));
+  });
+});

@@ -1,14 +1,14 @@
 import { findRegion, type FindResult, type RegionDefinition, type SourcePlugin } from "@job-radar/core";
 import type { CompanyEntry } from "@job-radar/sources";
 import type { ComponentChildren } from "preact";
-import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
 import { addCompany, exportCompanies, importCompanies, removeCompany } from "../company-list.js";
 import { loadCompanies, saveCompanies } from "../company-store.js";
 import type { Messages } from "../i18n/en.js";
 import type { LanguageSwitch } from "../i18n/language.js";
 import { effectiveFilters, filterJobs, filterOptions, type JobFilters } from "../job-filters.js";
 import { sortJobs, toggleSort, type SortKey } from "../job-sort.js";
-import { postingsInView, refinePostings, type MarkView, type Posting } from "../mark-views.js";
+import { MARK_VIEWS, postingsInView, refinePostings, type MarkView, type Posting } from "../mark-views.js";
 import type { KeyTester } from "../key-tester.js";
 import type { MarkStore } from "../marks-store.js";
 import { markOf, markPosting, NO_MARKS, refreshPostings, setAppliedOn, today, unmarkPosting, type MarkKind, type Marks } from "../marks.js";
@@ -16,14 +16,17 @@ import type { RadarView, Reach } from "../radar.js";
 import type { SourceCredit } from "../source-credits.js";
 import type { RunSettings } from "../radar-settings.js";
 import { DEFAULT_VIEW, loadViewSettings, saveViewSettings, type KeyValueStore, type ViewSettings } from "../view-settings.js";
+import { ActiveFilters, activeFilterCount } from "./ActiveFilters.js";
 import { CompanyPanel } from "./CompanyPanel.js";
-import { FilterBar } from "./FilterBar.js";
+import { FilterCard } from "./FilterCard.js";
 import { JobTable } from "./JobTable.js";
-import { MarkViewBar } from "./MarkViewBar.js";
-import { SourceFooter } from "./SourceFooter.js";
 import { SetupPanels } from "./SetupPanels.js";
-import { SourceStatusList } from "./SourceStatusList.js";
+import { Sidebar } from "./Sidebar.js";
+import { SidePanel } from "./SidePanel.js";
+import { SourceFooter } from "./SourceFooter.js";
+import { TopBar } from "./TopBar.js";
 import { useColorScheme } from "./use-color-scheme.js";
+import { useDataAge } from "./use-data-age.js";
 import { useSetup } from "./use-setup.js";
 
 /** The view stays on screen while it reloads and when a reload fails. */
@@ -60,7 +63,7 @@ interface AppProps {
   now?: () => number;
   /** Which sources the app's transport can call (`browser`: only those with CORS); defaults to `browser`. */
   reach?: Reach;
-  /** Shown under the header, for example the snapshot controls. */
+  /** Shown under the top bar, for example the snapshot controls. */
   banner?: ComponentChildren;
 }
 
@@ -70,10 +73,15 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** The radar: a refresh button, the status of every source, the lists of postings, the filters and the job table. */
+/** The radar: the sidebar (lists, sources, companies, settings), the top bar with the search and the filter card, the active filters and the job table. */
 export function App({ load, messages, language, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, plugins, testKey = untested, credits = [], now = Date.now, reach = "browser", banner }: AppProps) {
   const colorScheme = useColorScheme(storage);
   const [phase, setPhase] = useState<Phase>({ name: "loading" });
+  // When the data on screen is from: for a live load, now less the age of its oldest cached page; for a snapshot, when it was taken.
+  const [dataFrom, setDataFrom] = useState<number | undefined>();
+  const dataAge = useDataAge(dataFrom, now);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersId = useId();
   const [settings, setSettings] = useState<ViewSettings>(() => loadViewSettings(storage));
   // Changes made before the next render build on each other instead of on the same old settings.
   const latest = useRef(settings);
@@ -187,7 +195,11 @@ export function App({ load, messages, language, storage, markStore, starterCompa
     const isCurrent = () => request === requests.current;
     setPhase(({ view }) => ({ name: "loading", ...(view ? { view } : {}) }));
     load(region, companies, setup.run).then(
-      (view) => isCurrent() && setPhase({ name: "ready", view }),
+      (view) => {
+        if (!isCurrent()) return;
+        setPhase({ name: "ready", view });
+        setDataFrom(view.fetchedAt ?? now() - Math.max(0, ...view.sources.map(({ cacheAgeMs }) => cacheAgeMs ?? 0)));
+      },
       (error: unknown) => {
         const message = error instanceof Error ? error.message : String(error);
         if (isCurrent()) setPhase(({ view }) => ({ name: "failed", message, ...(view ? { view } : {}) }));
@@ -209,69 +221,69 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   const listed = known ? postingsInView(known.view, known.marks, settings.markView) : [];
   const shown = refinePostings(listed, (rows) => sortJobs(filterJobs(rows, filters, { now: now() }), settings.sort, messages.locale));
   const changeFilters = (next: JobFilters) => changeSettings((current) => ({ ...current, filters: next }));
+  const counts = known ? (Object.fromEntries(MARK_VIEWS.map((markView) => [markView, postingsInView(known.view, known.marks, markView).length])) as Record<MarkView, number>) : undefined;
+  const status =
+    phase.name === "loading"
+      ? messages.loading
+      : phase.name === "failed"
+        ? messages.loadFailed(phase.message)
+        : shown.length === listed.length
+          ? messages.jobCount(shown.length)
+          : messages.jobCountOf(shown.length, listed.length);
+  // One side panel at a time: the setup assistant or the settings, else the companies.
+  const panel = setup.view !== "closed" ? setup.view : companiesOpen ? "companies" : undefined;
+  const toggleCompanies = () => {
+    if (setup.view === "settings") setup.close();
+    setCompaniesOpen((open) => !open);
+  };
+  const toggleSettings = () => {
+    setCompaniesOpen(false);
+    setup.toggleSettings();
+  };
   return (
-    <main class="radar">
-      <header class="top">
-        <h1>{messages.appTitle}</h1>
-        <p class="summary" role="status">
-          {phase.name === "loading" && messages.loading}
-          {phase.name === "failed" && messages.loadFailed(phase.message)}
-          {phase.name === "ready" &&
-            (shown.length === listed.length ? messages.jobCount(shown.length) : messages.jobCountOf(shown.length, listed.length))}
-        </p>
-        <button type="button" onClick={refresh} disabled={phase.name === "loading"}>
-          {messages.refresh}
-        </button>
-        <button type="button" aria-expanded={companiesOpen} onClick={() => setCompaniesOpen((open) => !open)}>
-          {messages.companies.open}
-        </button>
-        {plugins && (
-          <button type="button" aria-expanded={setup.view === "settings"} onClick={setup.toggleSettings}>
-            {messages.setup.settingsOpen}
-          </button>
-        )}
-      </header>
-      {banner}
-      {companiesOpen && (
-        <CompanyPanel
-          companies={companies}
-          systems={systems}
+    <div class="shell">
+      <Sidebar
+        messages={messages}
+        selected={settings.markView}
+        counts={counts}
+        onSelect={(markView: MarkView) => changeSettings((current) => ({ ...current, markView }))}
+        sources={view?.sources}
+        companyCount={companies.length}
+        companiesOpen={panel === "companies"}
+        onToggleCompanies={toggleCompanies}
+        settingsOpen={panel === "settings"}
+        onToggleSettings={plugins ? toggleSettings : undefined}
+      />
+      <main class="radar">
+        <TopBar
           messages={messages}
-          notice={companyNotice && { kind: companyNotice.kind, text: companyNotice.text(messages) }}
-          find={find}
-          onAdd={addFoundCompany}
-          onRemove={({ system, slug }) => changeCompanies((current) => removeCompany(current, system, slug))}
-          onExport={() => saveFile?.("companies.json", exportCompanies(latestCompanies.current))}
-          onImport={importFile}
-          onImportUnreadable={() => setCompanyNotice({ kind: "problem", text: (t) => t.companies.importFailed(t.companies.fileUnreadable) })}
+          title={messages.marks.viewNames[settings.markView]}
+          search={filters.text}
+          onSearch={(text) => changeFilters({ ...filters, text })}
+          activeFilters={activeFilterCount(filters)}
+          filtersOpen={filtersOpen}
+          filtersId={filtersId}
+          onToggleFilters={() => setFiltersOpen((open) => !open)}
+          status={status}
+          age={dataAge === undefined ? undefined : messages.layout.updated(dataAge)}
+          loading={phase.name === "loading"}
+          onRefresh={refresh}
+          card={
+            filtersOpen && (
+              <FilterCard id={filtersId} filters={filters} options={options} messages={messages} onChange={changeFilters} onReset={() => changeFilters(DEFAULT_VIEW.filters)} />
+            )
+          }
         />
-      )}
-      {plugins && <SetupPanels setup={setup} plugins={plugins} messages={messages} testKey={testKey} onImportCompanies={importCompaniesForSetup} language={language} colorScheme={colorScheme} reach={reach} />}
-      {(unreadable ?? saveProblem) !== undefined && (
-        <p class="problem" role="alert">
-          {unreadable === undefined ? messages.marks.saveFailed(saveProblem ?? "") : messages.marks.loadFailed(unreadable)}
-        </p>
-      )}
-      {view && <SourceStatusList sources={view.sources} messages={messages} />}
-      {known && everything.length === 0 && <p class="empty">{messages.noJobs}</p>}
-      {known && everything.length > 0 && (
-        <>
-          <MarkViewBar
-            selected={settings.markView}
-            messages={messages}
-            onSelect={(markView: MarkView) => changeSettings((current) => ({ ...current, markView }))}
-          />
-          <FilterBar
-            filters={filters}
-            options={options}
-            messages={messages}
-            onChange={changeFilters}
-            onReset={() => changeFilters(DEFAULT_VIEW.filters)}
-          />
-          <p class="table-count">
-            {messages.jobCountOf(shown.length, listed.length)}
+        {!filtersOpen && <ActiveFilters filters={filters} options={options} messages={messages} onChange={changeFilters} />}
+        {banner}
+        {(unreadable ?? saveProblem) !== undefined && (
+          <p class="problem" role="alert">
+            {unreadable === undefined ? messages.marks.saveFailed(saveProblem ?? "") : messages.marks.loadFailed(unreadable)}
           </p>
-          {shown.length === 0 ? (
+        )}
+        {known && everything.length === 0 && <p class="empty">{messages.noJobs}</p>}
+        {known && everything.length > 0 && (
+          shown.length === 0 ? (
             <p class="empty">{listed.length === 0 ? messages.marks.emptyList : messages.noJobsMatch}</p>
           ) : (
             <JobTable
@@ -288,10 +300,31 @@ export function App({ load, messages, language, storage, markStore, starterCompa
               }
               onSort={(key: SortKey) => changeSettings((current) => ({ ...current, sort: toggleSort(current.sort, key) }))}
             />
-          )}
-        </>
+          )
+        )}
+        {credits.length > 0 && <SourceFooter credits={credits} messages={messages} />}
+      </main>
+      {panel === "companies" && (
+        <SidePanel messages={messages} title={messages.companies.title} onClose={() => setCompaniesOpen(false)}>
+          <CompanyPanel
+            companies={companies}
+            systems={systems}
+            messages={messages}
+            notice={companyNotice && { kind: companyNotice.kind, text: companyNotice.text(messages) }}
+            find={find}
+            onAdd={addFoundCompany}
+            onRemove={({ system, slug }) => changeCompanies((current) => removeCompany(current, system, slug))}
+            onExport={() => saveFile?.("companies.json", exportCompanies(latestCompanies.current))}
+            onImport={importFile}
+            onImportUnreadable={() => setCompanyNotice({ kind: "problem", text: (t) => t.companies.importFailed(t.companies.fileUnreadable) })}
+          />
+        </SidePanel>
       )}
-      {credits.length > 0 && <SourceFooter credits={credits} messages={messages} />}
-    </main>
+      {plugins && (panel === "assistant" || panel === "settings") && (
+        <SidePanel messages={messages} title={messages.setup.settingsOpen} onClose={panel === "assistant" ? setup.cancelSetup : setup.close}>
+          <SetupPanels setup={setup} plugins={plugins} messages={messages} testKey={testKey} onImportCompanies={importCompaniesForSetup} language={language} colorScheme={colorScheme} reach={reach} />
+        </SidePanel>
+      )}
+    </div>
   );
 }

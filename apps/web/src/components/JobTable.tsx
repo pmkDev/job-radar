@@ -2,6 +2,7 @@ import type { Messages } from "../i18n/en.js";
 import type { SortKey, SortState } from "../job-sort.js";
 import type { Posting } from "../mark-views.js";
 import { isDay, type MarkKind } from "../marks.js";
+import { Icon, type IconName } from "./Icon.js";
 
 /** What the mark column does; a table without it only lists the postings. */
 export interface MarkActions {
@@ -24,7 +25,9 @@ const SORTABLE: readonly SortKey[] = ["company", "title", "locations", "workMode
 
 const MARK_KINDS: readonly MarkKind[] = ["interesting", "applied", "hidden"];
 
-/** The postings, one row each, with a link to the original posting; a click on a column header sorts by it. */
+const MARK_ICONS: Record<MarkKind, IconName> = { interesting: "star", applied: "check", hidden: "hide" };
+
+/** The postings, one row each, with a link to the original posting and the marks as icon buttons; a click on a column header sorts by it. */
 export function JobTable({ postings, sort, messages, onSort, marking }: JobTableProps) {
   const { columns } = messages;
   return (
@@ -89,12 +92,14 @@ export function JobTable({ postings, sort, messages, onSort, marking }: JobTable
                         <button
                           type="button"
                           class="mark"
+                          data-kind={kind}
                           key={kind}
                           aria-pressed={mark?.kind === kind}
                           aria-label={messages.marks.actionOn(kind, row)}
+                          title={messages.marks.actions[kind]}
                           onClick={() => marking.onToggle(posting, kind)}
                         >
-                          {messages.marks.actions[kind]}
+                          <Icon name={MARK_ICONS[kind]} size={16} />
                         </button>
                       ))}
                     </span>

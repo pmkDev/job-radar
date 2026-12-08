@@ -13,40 +13,12 @@ body {
   font: 16px/1.5 var(--font-body);
 }
 
-.radar {
-  max-inline-size: 1240px;
-  margin-inline: auto;
-  padding-block: 24px;
-  padding-inline: max(4vw, 16px);
-}
-
-.top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 8px 24px;
-  border-block-end: 3px solid var(--ink);
-  padding-block-end: 12px;
-}
-
 /* What people read: titles, and the posting text (class "reading"). The font comes from the scheme: a serif in paper. */
 h1,
 h2,
 h3,
 .reading {
   font-family: var(--font-reading);
-}
-
-h1 {
-  margin: 0;
-  font-size: clamp(28px, 5vw, 44px);
-  line-height: 1.1;
-}
-
-.summary {
-  margin: 0;
-  flex: 1 1 auto;
-  color: var(--muted);
 }
 
 button {
@@ -72,135 +44,351 @@ button:disabled {
   outline-offset: 2px;
 }
 
-.sources {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-block: 12px;
+.sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
   padding: 0;
-  list-style: none;
-  font-size: 14px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
-.sources > li {
-  padding-block: 2px;
+.icon {
+  display: block;
+  flex: none;
+}
+
+/* ───────── The layout: sidebar on the left, the radar beside it ───────── */
+
+.shell {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  min-block-size: 100vh;
+}
+
+.radar {
+  min-inline-size: 0;
+  padding-block: 0 48px;
+  padding-inline: 28px;
+}
+
+/* ───────── Sidebar ───────── */
+
+.sidebar {
+  position: sticky;
+  inset-block-start: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  block-size: 100vh;
+  overflow-y: auto;
+  padding: 18px 12px;
+  background: var(--surface);
+  border-inline-end: 1px solid var(--line);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px 12px;
+  font-weight: 700;
+  font-size: 17px;
+  white-space: nowrap;
+}
+
+.logo {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.group {
+  margin: 12px 8px 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.sidebar .bottom {
+  margin-block-start: auto;
+  display: grid;
+  gap: 2px;
+}
+
+button.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  inline-size: 100%;
+  min-block-size: 36px;
+  padding-block: 6px;
   padding-inline: 10px;
   border: 1px solid transparent;
-  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: start;
+}
+
+button.nav-item .label {
+  flex: 1;
+}
+
+button.nav-item:hover {
   background: var(--chip);
 }
 
-.sources > li[data-state="error"] {
-  border-color: var(--red-50);
-  background: var(--red-10);
-}
-
-.sources > li[data-state="partial"] {
-  border-color: var(--orange-50);
-  background: var(--orange-20);
-}
-
-.sources > li[data-state="off"],
-.sources > li[data-state="unavailable"],
-.sources > li[data-state="skipped"] {
-  background: transparent;
+button.nav-item[aria-pressed="true"] {
   border-color: var(--line);
-  color: var(--muted);
+  background: var(--page);
+  font-weight: 700;
 }
 
-.sources .error {
-  color: var(--red-100);
-}
-
-.credits {
-  margin-block-start: 32px;
-  padding-block-start: 12px;
-  border-block-start: 1px solid var(--line);
-  font-size: 14px;
-  color: var(--muted);
-}
-
-.credits h2 {
-  margin: 0 0 4px;
-  font-size: 16px;
-  color: var(--ink);
-}
-
-.credits p {
-  margin-block: 0 8px;
-}
-
-.credits ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 24px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.table-scroll {
-  max-inline-size: 100%;
-  overflow-x: auto;
-}
-
-.jobs {
-  inline-size: 100%;
-  border-collapse: collapse;
-  font-size: 15px;
-}
-
-.jobs th {
-  text-align: start;
-  font-size: 13px;
-  color: var(--muted);
-  border-block-end: 2px solid var(--ink);
-  padding-block: 8px 6px;
-  padding-inline: 0 12px;
-}
-
-.jobs td {
-  vertical-align: top;
-  border-block-end: 1px solid var(--line);
-  padding-block: 8px;
-  padding-inline: 0 12px;
-}
-
-.jobs .title {
-  font-weight: 600;
-}
-
-.jobs .via {
-  display: block;
-  font-weight: 400;
-  font-size: 13px;
-  color: var(--muted);
-  overflow-wrap: break-word;
-}
-
-.jobs .date {
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.jobs .no-date {
-  color: var(--muted);
-  font-style: italic;
-}
-
-.jobs a {
+button.nav-item[aria-pressed="true"] .icon {
   color: var(--accent);
 }
 
-.empty {
+.count {
   color: var(--muted);
-  padding-block: 32px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sources {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.sources > li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-block: 4px;
+  padding-inline: 10px;
+  border-radius: var(--radius);
+}
+
+.sources > li:hover {
+  background: var(--chip);
+}
+
+.sources .source-name {
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.sources .dot {
+  flex: none;
+  inline-size: 9px;
+  block-size: 9px;
+  border-radius: 50%;
+  background: var(--gray-60);
+}
+
+.sources > li[data-state="ok"] .dot {
+  background: var(--green-50);
+}
+
+.sources > li[data-state="partial"] .dot {
+  background: var(--orange-50);
+}
+
+.sources > li[data-state="error"] .dot {
+  background: var(--red-50);
+}
+
+/* A source that did not run has no jobs: greyed out, with an empty ring for a dot. */
+.sources > li[data-state="off"],
+.sources > li[data-state="unavailable"],
+.sources > li[data-state="skipped"] {
+  color: var(--muted);
+}
+
+.sources > li[data-state="off"] .dot,
+.sources > li[data-state="unavailable"] .dot,
+.sources > li[data-state="skipped"] .dot {
+  background: transparent;
+  border: 2px solid var(--gray-60);
+}
+
+/* ───────── Top bar ───────── */
+
+.top-bar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 10;
+  display: grid;
+  grid-template-columns: minmax(7rem, 1fr) minmax(0, 560px) minmax(7rem, 1fr);
+  align-items: center;
+  gap: 8px 16px;
+  padding-block: 14px;
+  background: var(--page);
+}
+
+.top-bar h1 {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+.search-bar {
+  display: flex;
+  align-items: stretch;
+}
+
+.search-field {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 0;
+  padding-inline: 14px;
+  border: 1px solid var(--gray-70);
+  border-inline-end: 0;
+  border-start-start-radius: 999px;
+  border-end-start-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.search-field:focus-within {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
+}
+
+.search-field input {
+  flex: 1;
+  min-inline-size: 0;
+  padding-block: 9px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+}
+
+.search-field input:focus-visible {
+  outline: none;
+}
+
+button.filter-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 0;
+  padding-block: 0;
+  padding-inline: 16px;
+  border: 1px solid var(--gray-70);
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+  border-start-end-radius: 999px;
+  border-end-end-radius: 999px;
+  background: var(--chip);
+  color: var(--ink);
+}
+
+button.filter-toggle[aria-expanded="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.badge {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 18px;
+  block-size: 18px;
+  padding-inline: 5px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.top-bar .status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 12px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.summary {
+  margin: 0;
+  color: var(--muted);
+}
+
+button.icon-button {
+  display: inline-grid;
+  place-items: center;
+  min-block-size: 0;
+  inline-size: 36px;
+  block-size: 36px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink);
+}
+
+button.icon-button:hover:not(:disabled) {
+  background: var(--chip);
+}
+
+.spin {
+  display: inline-block;
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation-duration: 3s;
+  }
+}
+
+/* The filter card opens under the search field, over the table. */
+.filter-card {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline: 0;
+  margin-inline: auto;
+  inline-size: min(780px, 100%);
+  max-block-size: 70vh;
+  overflow-y: auto;
+  margin-block: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  box-shadow: var(--shadow);
 }
 
 .filters {
   display: grid;
   gap: 12px;
-  margin-block: 16px;
 }
 
 .chips {
@@ -230,7 +418,7 @@ button.chip[aria-pressed="true"] {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin: 0;
+  margin-block: 0 12px;
   padding: 0;
   list-style: none;
 }
@@ -245,12 +433,6 @@ button.chip.removable {
   max-inline-size: 100%;
   text-align: start;
   overflow-wrap: break-word;
-}
-
-.table-count {
-  margin-block: 12px 4px;
-  color: var(--muted);
-  font-size: 14px;
 }
 
 .controls {
@@ -290,8 +472,7 @@ button.chip.removable {
   block-size: 20px;
 }
 
-.controls select,
-.controls input[type="search"] {
+.controls select {
   /* A long selection (many departments) truncates inside the cell instead of widening it over its neighbour. */
   inline-size: 100%;
   min-inline-size: 0;
@@ -308,11 +489,88 @@ button.chip.removable {
   padding-inline: 12px;
 }
 
+.filters .hint {
+  display: block;
+  max-inline-size: 22em;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
 button.plain {
   border-color: var(--gray-70);
   background: transparent;
   color: var(--ink);
   font-weight: 400;
+}
+
+/* ───────── Table ───────── */
+
+.table-scroll {
+  max-inline-size: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.jobs {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.jobs th {
+  text-align: start;
+  font-size: 12px;
+  color: var(--muted);
+  border-block-end: 1px solid var(--line);
+  background: var(--chip);
+  padding-block: 8px;
+  padding-inline: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.jobs td {
+  vertical-align: middle;
+  border-block-end: 1px solid var(--line);
+  padding-block: 10px;
+  padding-inline: 12px;
+}
+
+.jobs tbody tr:last-child td {
+  border-block-end: 0;
+}
+
+.jobs tbody tr:hover {
+  background: var(--chip);
+}
+
+.jobs .title {
+  font-weight: 600;
+}
+
+.jobs .via {
+  display: block;
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--muted);
+  overflow-wrap: break-word;
+}
+
+.jobs .date {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.jobs .no-date {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.jobs a {
+  color: var(--accent);
 }
 
 .jobs th button.sort {
@@ -340,40 +598,55 @@ button.plain {
   outline-offset: 2px;
 }
 
-.mark-views {
-  margin-block: 16px 0;
-}
-
 .jobs td.marks {
-  min-inline-size: 14rem;
+  min-inline-size: 9rem;
 }
 
 .mark-buttons {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
+  gap: 2px;
 }
 
+/* The marks are icon buttons; their names are the accessible labels. */
 button.mark {
-  padding: 2px 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-s);
+  display: inline-grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  min-block-size: 0;
+  padding: 0;
+  border-color: transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--muted);
+}
+
+button.mark:hover {
   background: var(--chip);
   color: var(--ink);
-  font: inherit;
-  font-size: 0.8125rem;
-  cursor: pointer;
 }
 
-button.mark[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--on-accent);
+button.mark[aria-pressed="true"][data-kind="interesting"] {
+  border-color: var(--orange-50);
+  background: var(--orange-20);
+  color: var(--orange-100);
 }
 
-button.mark:focus-visible {
-  outline: 3px solid var(--accent);
-  outline-offset: 2px;
+button.mark[aria-pressed="true"][data-kind="applied"] {
+  border-color: var(--green-50);
+  background: var(--green-20);
+  color: var(--green-100);
+}
+
+button.mark[aria-pressed="true"][data-kind="hidden"] {
+  border-color: var(--red-50);
+  background: var(--red-10);
+  color: var(--red-100);
+}
+
+/* A marked star is filled, so that the state does not rest on colour alone. */
+button.mark[aria-pressed="true"][data-kind="interesting"] .icon {
+  fill: currentColor;
 }
 
 .jobs tr.gone .title {
@@ -399,13 +672,75 @@ button.mark:focus-visible {
   font: inherit;
 }
 
+.empty {
+  color: var(--muted);
+  padding-block: 32px;
+}
+
 .problem {
   border-inline-start: 4px solid var(--red-50);
   padding-inline-start: 12px;
 }
 
+.credits {
+  margin-block-start: 32px;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--line);
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.credits h2 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  color: var(--ink);
+}
+
+.credits p {
+  margin-block: 0 8px;
+}
+
+.credits ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* ───────── Side panel: the companies and the settings ───────── */
+
+.side-panel {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-end: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  inline-size: min(560px, 100vw);
+  background: var(--page);
+  border-inline-start: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+
+.side-panel:focus-visible {
+  outline: none;
+}
+
+.side-panel-close {
+  align-self: flex-end;
+  margin: 8px 8px 0;
+}
+
+.side-panel-body {
+  flex: 1;
+  overflow-y: auto;
+  padding-block: 0 24px;
+  padding-inline: 20px;
+}
+
 .companies {
-  border-block-end: 1px solid var(--line);
   padding-block: 12px;
 }
 
@@ -452,17 +787,9 @@ button.mark:focus-visible {
   color: var(--muted);
 }
 
-.filters .hint {
-  display: block;
-  max-inline-size: 22em;
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--muted);
-}
-
-/* The snapshot view: open a file the CLI wrote; in the installed app, allow live queries. */
+/* The snapshot view: open a file the CLI wrote; in the installed app, allow live queries. Sits under the top bar. */
 .snapshot-bar {
-  margin-block: 12px;
+  margin-block: 0 12px;
   padding: 8px 12px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -470,4 +797,25 @@ button.mark:focus-visible {
 
 .snapshot-bar p {
   margin-block: 4px;
+}
+
+/* Narrow screens get their own ticket; until then the sidebar stacks above the radar. */
+@media (max-width: 800px) {
+  .shell {
+    grid-template-columns: 1fr;
+  }
+
+  .sidebar {
+    position: static;
+    block-size: auto;
+  }
+
+  .top-bar {
+    position: relative;
+    grid-template-columns: 1fr;
+  }
+
+  .top-bar .status {
+    justify-content: flex-start;
+  }
 }
