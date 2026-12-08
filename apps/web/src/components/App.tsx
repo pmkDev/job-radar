@@ -234,6 +234,14 @@ export function App({ load, messages, language, storage, markStore, starterCompa
     setCompany: setCompanyFilter,
     currentView: () => latestView.current,
   });
+  // The result of a search stays only while the company filter is the board it found: a removed chip, a reset or
+  // another company drops it, so that its status and Undo do not outlive the filter.
+  useEffect(() => {
+    const { state, cancel } = boardSearch;
+    if (state.name !== "found") return;
+    const chosen = settings.filters.company.trim();
+    if (chosen === "" || !matchesCompany(state.board.name, chosen)) cancel();
+  }, [boardSearch.state, settings.filters.company]);
   // A marked posting keeps a copy of what the source advertised; a new load brings the copies up to date.
   useEffect(() => {
     if (view && canMark) changeMarks((current) => refreshPostings(current, view.rows));

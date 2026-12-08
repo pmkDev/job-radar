@@ -41,12 +41,10 @@ export function CompanyField({ company, rows, messages, boards, onChange }: Comp
   const trimmed = query.trim();
   const onSearch = boards?.onSearch;
   const onCancel = boards?.onCancel;
+  // The pause before an unknown name is searched for. Leaving the field (blur or Esc) clears the timer and the search
+  // does not start: the user has stopped typing, not asked for a search. The "Search the job boards" entry and Enter do.
   useEffect(() => {
-    // Not typing: a search that is running (or its answer) stays, as the field shows the company it set.
-    if (typed === undefined) return;
-    // A newer query replaces the older result.
-    onCancel?.();
-    if (!searchPause || !onSearch) return;
+    if (typed === undefined || !searchPause || !onSearch) return;
     const timer = setTimeout(() => onSearch(trimmed), SEARCH_PAUSE_MS);
     return () => clearTimeout(timer);
   }, [typed, searchPause]);
@@ -86,7 +84,7 @@ export function CompanyField({ company, rows, messages, boards, onChange }: Comp
           role="combobox"
           autocomplete="off"
           placeholder={text.companyPlaceholder}
-          aria-expanded={searching && suggestions.length > 0}
+          aria-expanded={searching && optionCount > 0}
           aria-controls={listId}
           aria-autocomplete="list"
           aria-activedescendant={searching && optionCount > 0 ? optionId(current) : undefined}
@@ -95,11 +93,10 @@ export function CompanyField({ company, rows, messages, boards, onChange }: Comp
             const value = event.currentTarget.value;
             setTyped(value);
             setActive(0);
+            // A newer query replaces the older result.
+            onCancel?.();
             // An emptied field means no company filter, as in any search field.
-            if (value.trim() === "" && company !== "") {
-              onCancel?.();
-              onChange("");
-            }
+            if (value.trim() === "" && company !== "") onChange("");
           }}
           onKeyDown={onKeyDown}
           onBlur={() => setTyped(undefined)}
