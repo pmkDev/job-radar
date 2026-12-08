@@ -1,6 +1,7 @@
 import type { Messages } from "../i18n/en.js";
 import type { SortKey, SortState } from "../job-sort.js";
 import type { Posting } from "../mark-views.js";
+import { useNarrowScreen } from "../narrow-screen.js";
 import { MarkControls, type MarkActions } from "./MarkControls.js";
 
 interface JobTableProps {
@@ -22,14 +23,33 @@ const OWN_CLICK = "a, button, input, label, select, textarea";
 /**
  * The postings, one row each, with a link to the original posting and the marks as icon buttons; a click on a column
  * header sorts by it, a click on a row (or Enter on it) opens the posting. On narrow screens the same table is laid out
- * as cards by styles.css: the column headers become a row of sort buttons and every row a card.
+ * as cards by styles.css: the column headers give way to one select of the columns with a button for the direction, and
+ * every row is a card.
  */
 export function JobTable({ postings, sort, messages, onSort, marking, onOpen }: JobTableProps) {
   const { columns } = messages;
+  const narrow = useNarrowScreen();
   return (
     <div class="table-scroll" role="region" aria-label={messages.tableLabel} tabIndex={0}>
+      {narrow && (
+        <div class="sort-compact">
+          <label>
+            <span class="sr-only">{messages.sort.label}</span>
+            <select value={sort.key} onChange={(event) => onSort(event.currentTarget.value as SortKey)}>
+              {SORTABLE.map((key) => (
+                <option key={key} value={key}>
+                  {messages.sort.label}: {columns[key]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="button" class="sort-direction" aria-label={sort.direction === "asc" ? messages.sort.ascending : messages.sort.descending} onClick={() => onSort(sort.key)}>
+            <span aria-hidden="true">{sort.direction === "asc" ? "↑" : "↓"}</span>
+          </button>
+        </div>
+      )}
       <table class="jobs">
-        <thead>
+        {!narrow && <thead>
           <tr>
             {SORTABLE.map((key) => (
               <th scope="col" key={key} aria-sort={sort.key === key ? (sort.direction === "asc" ? "ascending" : "descending") : undefined}>
@@ -48,7 +68,7 @@ export function JobTable({ postings, sort, messages, onSort, marking, onOpen }: 
               </th>
             )}
           </tr>
-        </thead>
+        </thead>}
         <tbody>
           {postings.map((posting) => {
             const { row, mark, status } = posting;

@@ -212,6 +212,12 @@ export const en = {
     link: "Link",
     mark: "Mark",
   },
+  /** The compact sort control of narrow screens: a select of the columns and a button that reverses the direction. */
+  sort: {
+    label: "Sort by",
+    ascending: "Ascending, switch to descending",
+    descending: "Descending, switch to ascending",
+  },
   openPosting: "Open posting",
   tableLabel: "Jobs table (scrolls sideways on narrow screens)",
   /** The title of the link of an aggregator's name in the source column. */
