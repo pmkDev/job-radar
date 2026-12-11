@@ -230,7 +230,7 @@ describe("embeddings", () => {
 });
 
 describe("error mapping", () => {
-  const ask = (flavor: "openai" | "ollama", response: TransportResponse | JobRadarError | TypeError, model = "m") =>
+  const ask = async (flavor: "openai" | "ollama", response: TransportResponse | JobRadarError | TypeError, model = "m") =>
     openAiCompatibleProvider({ transport: scripted(response).transport, flavor, apiKey: KEY }).generateStructured?.({ model, prompt: "p", schema: PERSON });
 
   it.each([
@@ -268,6 +268,12 @@ describe("error mapping", () => {
   it("reports a failed connection to OpenAI as NETWORK without the Ollama hints", async () => {
     const error = await ask("openai", new JobRadarError("NETWORK", "timed out")).catch((caught: unknown) => caught);
     expect(error).toMatchObject({ code: "NETWORK" });
+    expect((error as Error).message).not.toContain("OLLAMA_ORIGINS");
+  });
+
+  it("keeps the code of a transport failure that is not a connection problem, without the Ollama hints", async () => {
+    const error = await ask("ollama", new JobRadarError("RESPONSE_TOO_LARGE", "Response is larger than 10 bytes")).catch((caught: unknown) => caught);
+    expect(error).toMatchObject({ code: "RESPONSE_TOO_LARGE" });
     expect((error as Error).message).not.toContain("OLLAMA_ORIGINS");
   });
 

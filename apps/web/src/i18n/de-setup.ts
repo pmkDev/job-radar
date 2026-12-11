@@ -130,7 +130,7 @@ export const deSetup: typeof enSetup = {
         useStandard: "Standard-Endpunkt verwenden",
         inUse: (endpoint: string) => `In Benutzung: ${endpoint}`,
         saved: "Der Endpunkt ist gespeichert.",
-        localHint: "In der lokalen Web-App kannst du einen anderen OpenAI-kompatiblen Endpunkt verwenden, zum Beispiel einen Server auf diesem Rechner oder in deinem Netzwerk. Nimm https://, außer er läuft auf diesem Rechner.",
+        localHint: "In der lokalen Web-App kannst du einen anderen OpenAI-kompatiblen Endpunkt verwenden, zum Beispiel einen Server auf diesem Rechner oder in deinem Netzwerk. Dein Schlüssel wird an diesen Endpunkt gesendet, nimm also nur eine Adresse, der du vertraust. Nimm https://, außer er läuft auf diesem Rechner.",
         hostedNotice:
           "Auf der veröffentlichten Seite ist der Endpunkt festgelegt. Ihre Sicherheitsrichtlinie erlaubt der Seite nur die Verbindung zu den festen Anbietern und zu localhost:11434 (Ollama), und eine Richtlinie, die beim Bauen der Seite feststeht, kann keine später gewählte Adresse zulassen. Ein frei gewählter Endpunkt funktioniert nur in der lokalen Web-App.",
         problems: {

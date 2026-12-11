@@ -147,6 +147,8 @@ export function SettingsAi({ messages, ai }: SettingsAiProps) {
           const value = draft.trim();
           if (value === "") return;
           setDrafts((current) => ({ ...current, [provider]: "" }));
+          // A result belongs to the key it tested.
+          setTests((current) => ({ ...current, [provider]: { name: "idle" } }));
           ai.saveKey(provider, value);
         };
         const runTest = async () => {
@@ -198,7 +200,15 @@ export function SettingsAi({ messages, ai }: SettingsAiProps) {
                   </button>
                 )}
                 {set && (
-                  <button type="button" class="plain" aria-label={`${text.remove}: ${name}`} onClick={() => ai.removeKey(provider)}>
+                  <button
+                    type="button"
+                    class="plain"
+                    aria-label={`${text.remove}: ${name}`}
+                    onClick={() => {
+                      setTests((current) => ({ ...current, [provider]: { name: "idle" } }));
+                      ai.removeKey(provider);
+                    }}
+                  >
                     {text.remove}
                   </button>
                 )}

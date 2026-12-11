@@ -102,6 +102,8 @@ export function openAiCompatibleProvider(options: OpenAiCompatibleProviderOption
         body: JSON.stringify(body),
       });
     } catch (error) {
+      // A failure of another kind (a response that is too large) keeps its code and gets no connection advice.
+      if (error instanceof JobRadarError && error.code !== "NETWORK") throw new JobRadarError(error.code, scrub(error.message));
       const detail = error instanceof JobRadarError ? error.message : String(error);
       throw unreachable(scrub(detail));
     }
