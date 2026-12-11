@@ -1,0 +1,263 @@
+import { describe, expect, it } from "vitest";
+import {
+  anthropicProvider,
+  embed,
+  generateStructured,
+  instrumentAiProvider,
+  JobRadarError,
+  searchWeb,
+  type AiCallRecord,
+  type JsonSchema,
+  type Transport,
+  type TransportRequest,
+  type TransportResponse,
+} from "@job-radar/core";
+
+// The key is invented; it only has to be recognisable in outputs.
+const KEY = "sk-ant-invented-key-0000";
+
+const PERSON: JsonSchema = {
+  type: "object",
+  required: ["name", "years"],
+  properties: { name: { type: "string" }, years: { type: "integer", minimum: 0 } },
+};
+
+interface Recording {
+  transport: Transport;
+  requests: TransportRequest[];
+}
+
+/** A transport that answers from a list, in order, and records what it was asked. */
+function scripted(...answers: (TransportResponse | JobRadarError)[]): Recording {
+  const requests: TransportRequest[] = [];
+  const queue = [...answers];
+  const transport: Transport = async (request) => {
+    requests.push(request);
+    const answer = queue.shift();
+    if (!answer) throw new Error("no scripted answer left");
+    if (answer instanceof JobRadarError) throw answer;
+    return answer;
+  };
+  return { transport, requests };
+}
+
+function ok(body: unknown): TransportResponse {
+  const text = JSON.stringify(body);
+  return { status: 200, text, headers: {}, bytes: text.length };
+}
+
+function failed(status: number): TransportResponse {
+  return { status, text: "", headers: {}, bytes: 0 };
+}
+
+function message(content: unknown[], usage = { input_tokens: 120, output_tokens: 30 }, stopReason = "end_turn") {
+  return { id: "msg_invented", type: "message", role: "assistant", model: "claude-sonnet-5-5", content, stop_reason: stopReason, usage };
+}
+
+function bodyOf(request: TransportRequest | undefined): Record<string, unknown> {
+  return JSON.parse(request?.body ?? "{}") as Record<string, unknown>;
+}
+
+describe("capabilities", () => {
+  it("declares structured output, PDF input and web search, and no embeddings", async () => {
+    const { transport, requests } = scripted();
+    const provider = anthropicProvider({ transport, apiKey: KEY });
+    expect(provider.capabilities).toEqual({ structuredOutput: true, pdfInput: true, embeddings: false, webSearch: true });
+    await expect(embed(provider, { model: "m", texts: ["a"] })).rejects.toMatchObject({ code: "UNSUPPORTED_CAPABILITY" });
+    expect(requests).toEqual([]);
+  });
+});
+
+describe("structured generation", () => {
+  it("sends the browser access header and the schema, and returns the validated answer with usage", async () => {
+    const { transport, requests } = scripted(ok(message([{ type: "text", text: '{"name":"Alex Example","years":7}' }])));
+    const provider = anthropicProvider({ transport, apiKey: KEY });
+
+    const result = await generateStructured(provider, { model: "claude-sonnet-5-5", prompt: "Extract the person", schema: PERSON });
+
+    expect(result).toEqual({ value: { name: "Alex Example", years: 7 }, repaired: false });
+    const [request] = requests;
+    expect(request).toMatchObject({
+      url: "https://api.anthropic.com/v1/messages",
+      method: "POST",
+      headers: {
+        "x-api-key": KEY,
+        "anthropic-version": "2023-06-01",
+        "anthropic-dangerous-direct-browser-access": "true",
+        "content-type": "application/json",
+      },
+    });
+    const body = bodyOf(request);
+    expect(body).toMatchObject({ model: "claude-sonnet-5-5", messages: [{ role: "user", content: [{ type: "text", text: "Extract the person" }] }] });
+    // Provider schema: objects are closed, bounds the provider rejects are left out.
+    expect(body.output_config).toEqual({
+      format: {
+        type: "json_schema",
+        schema: {
+          type: "object",
+          required: ["name", "years"],
+          additionalProperties: false,
+          properties: { name: { type: "string" }, years: { type: "integer" } },
+        },
+      },
+    });
+  });
+
+  it("reports the token usage of the answer", async () => {
+    const { transport } = scripted(ok(message([{ type: "text", text: "{}" }], { input_tokens: 1500, output_tokens: 42 })));
+    const answer = await anthropicProvider({ transport, apiKey: KEY }).generateStructured?.({ model: "m", prompt: "p", schema: { type: "object" } });
+    expect(answer).toEqual({ text: "{}", usage: { inputTokens: 1500, outputTokens: 42 } });
+  });
+
+  it("sends a PDF as a base64 document block ahead of the prompt", async () => {
+    const { transport, requests } = scripted(ok(message([{ type: "text", text: '{"name":"Alex Example","years":3}' }])));
+    const provider = anthropicProvider({ transport, apiKey: KEY });
+
+    await generateStructured(provider, {
+      model: "claude-sonnet-5-5",
+      prompt: "Extract the CV",
+      schema: PERSON,
+      document: { mediaType: "application/pdf", base64: "JVBERi0xLjQK" },
+    });
+
+    expect(bodyOf(requests[0]).messages).toEqual([
+      {
+        role: "user",
+        content: [
+          { type: "document", source: { type: "base64", media_type: "application/pdf", data: "JVBERi0xLjQK" } },
+          { type: "text", text: "Extract the CV" },
+        ],
+      },
+    ]);
+  });
+
+  it("repairs an answer that does not follow the schema with one more request", async () => {
+    const { transport, requests } = scripted(
+      ok(message([{ type: "text", text: '{"name":"Alex Example"}' }])),
+      ok(message([{ type: "text", text: '{"name":"Alex Example","years":2}' }])),
+    );
+    const result = await generateStructured(anthropicProvider({ transport, apiKey: KEY }), { model: "m", prompt: "p", schema: PERSON });
+    expect(result).toEqual({ value: { name: "Alex Example", years: 2 }, repaired: true });
+    expect(requests).toHaveLength(2);
+  });
+
+  it("fails with INVALID_MODEL_OUTPUT when the model refuses", async () => {
+    const { transport } = scripted(ok(message([], { input_tokens: 5, output_tokens: 0 }, "refusal")));
+    await expect(generateStructured(anthropicProvider({ transport, apiKey: KEY }), { model: "m", prompt: "p", schema: PERSON })).rejects.toMatchObject({
+      code: "INVALID_MODEL_OUTPUT",
+    });
+  });
+
+  it("fails with UNEXPECTED_RESPONSE when the answer is not a message", async () => {
+    const { transport } = scripted({ status: 200, text: "<html>", headers: {}, bytes: 6 }, ok({ content: "no list" }));
+    const provider = anthropicProvider({ transport, apiKey: KEY });
+    await expect(generateStructured(provider, { model: "m", prompt: "p", schema: PERSON })).rejects.toMatchObject({ code: "UNEXPECTED_RESPONSE" });
+    await expect(generateStructured(provider, { model: "m", prompt: "p", schema: PERSON })).rejects.toMatchObject({ code: "UNEXPECTED_RESPONSE" });
+  });
+});
+
+describe("web search", () => {
+  const answer = message(
+    [
+      { type: "text", text: "I will search." },
+      { type: "server_tool_use", id: "srvtoolu_invented", name: "web_search", input: { query: "example company hiring" } },
+      {
+        type: "web_search_tool_result",
+        tool_use_id: "srvtoolu_invented",
+        content: [{ type: "web_search_result", url: "https://example.test/about", title: "About Example Co", encrypted_content: "AAAA", page_age: "May 1, 2026" }],
+      },
+      {
+        type: "text",
+        text: "Example Co is hiring engineers.",
+        citations: [
+          { type: "web_search_result_location", url: "https://example.test/about", title: "About Example Co", encrypted_index: "BBBB", cited_text: "Example Co is growing its engineering team." },
+          { type: "web_search_result_location", url: "https://example.test/jobs", title: "Jobs at Example Co", encrypted_index: "CCCC", cited_text: "Open positions" },
+        ],
+      },
+      {
+        type: "text",
+        text: " It is based in Exampletown.",
+        citations: [{ type: "web_search_result_location", url: "https://example.test/about", title: "About Example Co", encrypted_index: "DDDD", cited_text: "Exampletown office" }],
+      },
+    ],
+    { input_tokens: 900, output_tokens: 210 },
+  );
+
+  it("offers the search tool and returns the text with deduplicated citations", async () => {
+    const { transport, requests } = scripted(ok(answer));
+    const provider = anthropicProvider({ transport, apiKey: KEY });
+
+    const result = await searchWeb(provider, { model: "claude-haiku-5-5", query: "Is Example Co hiring?" });
+
+    expect(result).toEqual({
+      text: "I will search.Example Co is hiring engineers. It is based in Exampletown.",
+      citations: [
+        { url: "https://example.test/about", title: "About Example Co", quote: "Example Co is growing its engineering team." },
+        { url: "https://example.test/jobs", title: "Jobs at Example Co", quote: "Open positions" },
+      ],
+      usage: { inputTokens: 900, outputTokens: 210 },
+    });
+    const body = bodyOf(requests[0]);
+    expect(body).toMatchObject({
+      model: "claude-haiku-5-5",
+      messages: [{ role: "user", content: "Is Example Co hiring?" }],
+      tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 5 }],
+      tool_choice: { type: "tool", name: "web_search" },
+    });
+    expect(requests[0]?.headers["anthropic-dangerous-direct-browser-access"]).toBe("true");
+  });
+
+  it("maps a rate limit inside the tool result, and any other search error, to typed errors", async () => {
+    const withError = (code: string) => ok(message([{ type: "web_search_tool_result", tool_use_id: "srvtoolu_invented", content: { type: "web_search_tool_result_error", error_code: code } }]));
+    const { transport } = scripted(withError("too_many_requests"), withError("unavailable"));
+    const provider = anthropicProvider({ transport, apiKey: KEY });
+    await expect(searchWeb(provider, { model: "m", query: "q" })).rejects.toMatchObject({ code: "RATE_LIMITED" });
+    await expect(searchWeb(provider, { model: "m", query: "q" })).rejects.toMatchObject({ code: "UNEXPECTED_RESPONSE" });
+  });
+});
+
+describe("errors", () => {
+  async function codeFor(response: TransportResponse | JobRadarError): Promise<{ code: string; message: string }> {
+    const provider = anthropicProvider({ transport: scripted(response).transport, apiKey: KEY });
+    try {
+      await generateStructured(provider, { model: "m", prompt: "p", schema: PERSON });
+    } catch (error) {
+      if (error instanceof JobRadarError) return { code: error.code, message: error.message };
+    }
+    throw new Error("expected a JobRadarError");
+  }
+
+  it("maps statuses to the typed errors", async () => {
+    expect((await codeFor(failed(401))).code).toBe("UNAUTHORIZED");
+    expect((await codeFor(failed(403))).code).toBe("UNAUTHORIZED");
+    expect((await codeFor(failed(429))).code).toBe("RATE_LIMITED");
+    expect((await codeFor(failed(529))).code).toBe("NETWORK");
+    expect((await codeFor(failed(500))).code).toBe("NETWORK");
+    expect((await codeFor(failed(400))).code).toBe("UNEXPECTED_RESPONSE");
+  });
+
+  it("passes a transport failure on as NETWORK and never shows the key in a message", async () => {
+    const failure = await codeFor(new JobRadarError("NETWORK", `Could not reach api.anthropic.com: TypeError ${KEY}`));
+    expect(failure.code).toBe("NETWORK");
+    expect(failure.message).not.toContain(KEY);
+    for (const status of [401, 429, 500, 400]) expect((await codeFor(failed(status))).message).not.toContain(KEY);
+  });
+});
+
+describe("telemetry", () => {
+  it("keeps the key, the prompt and the answer out of the call record", async () => {
+    const { transport } = scripted(ok(message([{ type: "text", text: '{"name":"Alex Example","years":7}' }])), failed(401));
+    const records: AiCallRecord[] = [];
+    const provider = instrumentAiProvider(anthropicProvider({ transport, apiKey: KEY }), { record: (call) => records.push(call) });
+
+    await generateStructured(provider, { model: "claude-sonnet-5-5", prompt: "Extract Alex Example", schema: PERSON });
+    await generateStructured(provider, { model: "claude-sonnet-5-5", prompt: "Extract Alex Example", schema: PERSON }).catch(() => undefined);
+
+    expect(records).toHaveLength(2);
+    expect(records[0]).toMatchObject({ provider: "anthropic", operation: "structured", model: "claude-sonnet-5-5", usage: { inputTokens: 120, outputTokens: 30 } });
+    expect(records[1]).toMatchObject({ failure: "UNAUTHORIZED" });
+    const serialized = JSON.stringify(records);
+    expect(serialized).not.toContain(KEY);
+    expect(serialized).not.toContain("Alex Example");
+  });
+});
