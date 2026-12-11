@@ -70,6 +70,12 @@ The source column links the name of an aggregator (a source of kind `aggregator`
 - API keys are stored only in one entry of the browser's `localStorage`, by the name of their environment variable, and are sent to their source in a request header only (Adzuna's go into the request URL, see its entry in the [source list](../../README.md#sources)). They are never part of an export, the IndexedDB cache, a source status or a message (tests check this).
 - A source without CORS (Bundesagentur, Himalayas) cannot be called from a browser, so its key is saved untested; the Bundesagentur's is tested through the proxy when one is configured. In the artifact installed as a desktop app (below) it is tested through curl.
 
+### AI providers
+
+- "Settings > AI providers" takes an Anthropic key, tests it with one request of a few tokens, and lists what the provider can do (structured output, PDF input, embeddings, web search) with the reason for what it cannot. Nothing in the app sends a prompt yet; this section only prepares the key.
+- The key is held in memory for the visit by default, so a reload forgets it. Only "Remember the key in this browser" writes it to the same `localStorage` entry as the source keys (`JOB_RADAR_ANTHROPIC_API_KEY`); turning it off removes the stored key. The key is never part of the settings file, the cache, a status or a message (tests check this).
+- A key in a browser can be read by any script on the page and by anyone using the browser profile. The section says so and recommends a dedicated key with a spending limit.
+
 ### Settings file
 
 "Export settings" and "Import settings" in the settings follow the CLI's `presets.json` for what the web app has an equivalent for:

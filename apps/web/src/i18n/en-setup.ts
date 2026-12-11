@@ -1,7 +1,10 @@
-import type { KeyOutcome } from "@job-radar/core";
+import type { AiCapabilities, KeyOutcome } from "@job-radar/core";
 import { formatsFor } from "./formats.js";
 
 const formats = formatsFor("en");
+
+/** Why a provider lacks a capability, by provider; a capability that is not listed has no specific reason. */
+export type CapabilityReasons = Record<"anthropic", Partial<Record<keyof AiCapabilities, string>>>;
 
 /** English texts of the setup assistant and the settings. */
 export const enSetup = {
@@ -87,14 +90,54 @@ export const enSetup = {
     /** The accessible name of the list of sections. */
     sectionsLabel: "Settings sections",
     noMatch: "No settings match.",
-    sections: { appearance: "Appearance", sources: "Sources", keys: "API keys", companies: "Companies", data: "Data & setup" },
+    sections: { appearance: "Appearance", sources: "Sources", keys: "API keys", ai: "AI providers", companies: "Companies", data: "Data & setup" },
     /** Words the search also finds a section by, besides its name and the names inside it. */
     keywords: {
       appearance: "colour color theme scheme light dark paper system language",
       sources: "job boards job sites switch on off freshness reload maximum age page limit",
       keys: "keys token password credentials",
+      ai: "ai providers anthropic claude key api model llm capabilities structured output pdf embeddings web search risk remember",
       companies: "company companies list find add remove import export",
       data: "data setup assistant settings file export import",
+    },
+    ai: {
+      intro: "AI providers do the work that needs a language model. You pay your provider directly; job-radar has no server and sees nothing.",
+      providers: { anthropic: "Anthropic" },
+      keyLabel: (provider: string) => `${provider} API key`,
+      keyHint: "The key stays in memory for this visit. A reload forgets it, unless you choose to remember it.",
+      keyStates: { saved: "key in use", missing: "no key" },
+      save: "Use key",
+      remove: "Remove key",
+      test: "Test key",
+      testing: "Testing the key ...",
+      testHint: "Sends one request of a few tokens to the provider.",
+      noTest: "The key cannot be tested here.",
+      testWorking: "The key works.",
+      testFailed: {
+        rejected: "The provider did not accept the key, or the account has no credit.",
+        "rate-limited": "The provider's rate limit is reached. Try again later.",
+        network: "The provider could not be reached. Check your connection.",
+        other: "The test failed.",
+      },
+      noKeyToTest: "Enter a key first.",
+      remember: "Remember the key in this browser",
+      rememberHint: "Off by default. When on, the key is stored in plain text in this browser's local storage until you turn this off or remove the key.",
+      where: "Where to get it?",
+      whereFor: (provider: string) => `Where to get it?: ${provider}`,
+      riskTitle: "A key in a browser carries a risk",
+      riskNotice:
+        "Any script that runs on this page, and anyone who uses this browser profile, can read a key that is stored here. job-radar never exports it, caches it or writes it to a message, but it cannot protect it from the browser itself.",
+      dedicatedKey: (provider: string) =>
+        `Use a dedicated ${provider} key with a spending limit, for example from a workspace with a limit, so that a leaked key costs little. Do not reuse a key you use elsewhere.`,
+      capabilitiesTitle: "What the provider can do",
+      capabilityNames: { structuredOutput: "Structured output", pdfInput: "PDF input", embeddings: "Embeddings", webSearch: "Web search" },
+      capabilityAvailable: "available",
+      capabilityUnavailable: "not available",
+      /** Why a provider lacks an option, by provider and capability. */
+      reasons: {
+        anthropic: { embeddings: "Anthropic offers no embeddings. Matching uses a model that runs in your browser instead." },
+      } as CapabilityReasons,
+      noReason: "The provider does not offer it.",
     },
     colorScheme: "Colour scheme",
     colorSchemeHint: "Light, dark, a warm paper look, or the same as your system.",

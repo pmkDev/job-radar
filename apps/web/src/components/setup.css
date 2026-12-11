@@ -369,3 +369,27 @@ input.switch:checked::after {
     max-inline-size: 100%;
   }
 }
+
+.ai-provider {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.ai-risk p {
+  margin: 0.25rem 0 0;
+}
+
+.ai-capabilities {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ai-capabilities li[data-available="false"] {
+  color: var(--muted, inherit);
+}
+
+.ai-test[data-state="failed"] {
+  color: var(--problem, inherit);
+}

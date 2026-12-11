@@ -1,5 +1,6 @@
 import type { SourcePlugin } from "@job-radar/core";
 import { useMemo, useRef, useState } from "preact/hooks";
+import { AI_KEY_PROVIDERS, splitStoredKeys, storedKeysOf, withRemembered, type AiKeys, type AiKeyProvider, type AiKeyTester, type AiKeyTestResult } from "../ai-keys.js";
 import { loadKeys, saveKeys } from "../key-store.js";
 import type { Messages } from "../i18n/en.js";
 import { isEnabled, loadRadarSettings, runSettingsOf, saveRadarSettings, type RadarSettings, type RunSettings } from "../radar-settings.js";
@@ -20,6 +21,8 @@ interface UseSetupOptions {
   saveFile?: ((name: string, text: string) => void) | undefined;
   /** Which sources the app's transport can call. */
   reach: Reach;
+  /** Sends the test request of an AI key; without it an AI key cannot be tested. */
+  testAiKey?: AiKeyTester | undefined;
 }
 
 function messageOf(error: unknown): string {
@@ -31,11 +34,14 @@ function messageOf(error: unknown): string {
  * The keys stay in this hook and the browser storage; the settings dialog gets the names of the keys that are
  * set, never their values.
  */
-export function useSetup({ plugins, storage, messages, roles, saveFile, reach }: UseSetupOptions) {
+export function useSetup({ plugins, storage, messages, roles, saveFile, reach, testAiKey }: UseSetupOptions) {
   const text = messages.setup;
   const [settings, setSettings] = useState<RadarSettings>(() => loadRadarSettings(storage));
-  const [keys, setKeys] = useState<Record<string, string>>(() => loadKeys(storage));
-  const latest = useRef({ settings, keys });
+  // The AI keys live apart from the source keys: they are in memory for the visit and reach the storage only when remembered.
+  const [{ sourceKeys: initialKeys, ai: initialAi }] = useState(() => splitStoredKeys(loadKeys(storage)));
+  const [keys, setKeys] = useState<Record<string, string>>(initialKeys);
+  const [aiKeys, setAiKeys] = useState<AiKeys>(initialAi);
+  const latest = useRef({ settings, keys, aiKeys });
   const [view, setView] = useState<SetupView>(() => (plugins && storage && !settings.setupDone ? "assistant" : "closed"));
   // `origin` says which action the notice is about, so that a later success clears only its own problem.
   const [notice, setNotice] = useState<{ kind: "info" | "problem"; text: (texts: Messages["setup"]) => string; origin: "settings" | "keys" | "file" } | undefined>();
@@ -53,8 +59,18 @@ export function useSetup({ plugins, storage, messages, roles, saveFile, reach }:
     const next = change(latest.current.keys);
     latest.current = { ...latest.current, keys: next };
     setKeys(next);
+    persistKeys();
+  };
+  const changeAiKeys = (change: (current: AiKeys) => AiKeys) => {
+    const next = change(latest.current.aiKeys);
+    latest.current = { ...latest.current, aiKeys: next };
+    setAiKeys(next);
+    // Nothing is written for a key that is not remembered, so that turning "remember" off removes the stored one.
+    persistKeys();
+  };
+  const persistKeys = () => {
     try {
-      saveKeys(storage, next);
+      saveKeys(storage, storedKeysOf(latest.current.keys, latest.current.aiKeys));
       clearNotice("keys");
     } catch (error) {
       // The keys stay in memory for this visit; the notice tells that a reload loses them.
@@ -68,6 +84,7 @@ export function useSetup({ plugins, storage, messages, roles, saveFile, reach }:
     [plugins, settings, keys, rolesKey, reach],
   );
   const keysSet = useMemo(() => new Set(Object.keys(keys)), [keys]);
+  const aiKeysSet = useMemo(() => new Set(AI_KEY_PROVIDERS.filter((provider) => aiKeys.keys[provider] !== undefined)), [aiKeys]);
 
   return {
     run,
@@ -75,6 +92,29 @@ export function useSetup({ plugins, storage, messages, roles, saveFile, reach }:
     settings,
     keys,
     keysSet,
+    /** What the AI keys section shows: which providers have a key and which are remembered, never the keys. */
+    ai: {
+      keysSet: aiKeysSet,
+      remembered: aiKeys.remembered,
+      canTest: testAiKey !== undefined,
+      /** Keeps the key for this visit, and in the browser too when the provider is remembered. */
+      saveKey: (provider: AiKeyProvider, value: string) => changeAiKeys((current) => ({ ...current, keys: { ...current.keys, [provider]: value } })),
+      /** Removes the key from memory and from the browser, and with it the wish to remember. */
+      removeKey: (provider: AiKeyProvider) =>
+        changeAiKeys((current) => {
+          const { [provider]: _removed, ...others } = current.keys;
+          return { keys: others, remembered: withRemembered(current.remembered, provider, false) };
+        }),
+      /** Turning it off removes the stored key and keeps the one in memory. */
+      remember: (provider: AiKeyProvider, on: boolean) =>
+        changeAiKeys((current) => ({ ...current, remembered: withRemembered(current.remembered, provider, on) })),
+      /** Tests the key of the provider, from this hook's memory. */
+      test: async (provider: AiKeyProvider): Promise<AiKeyTestResult> => {
+        const key = latest.current.aiKeys.keys[provider];
+        if (key === undefined || !testAiKey) return { result: "failed", reason: "other" };
+        return testAiKey(provider, key);
+      },
+    },
     notice: notice && { kind: notice.kind, text: notice.text(text) },
     chosen: new Set((plugins ?? []).filter((plugin) => isEnabled(settings, plugin)).map(({ id }) => id)),
     reopenSetup: () => setView("assistant"),
