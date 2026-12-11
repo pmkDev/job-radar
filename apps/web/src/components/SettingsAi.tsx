@@ -7,7 +7,10 @@ import type { useSetup } from "./use-setup.js";
 
 const CAPABILITIES = ["structuredOutput", "pdfInput", "embeddings", "webSearch"] as const satisfies readonly (keyof AiCapabilities)[];
 
-const KEY_URLS: Record<AiKeyProvider, string> = { anthropic: "https://console.anthropic.com/settings/keys" };
+const KEY_URLS: Record<AiKeyProvider, string> = {
+  anthropic: "https://console.anthropic.com/settings/keys",
+  gemini: "https://aistudio.google.com/app/apikey",
+};
 
 type TestState = { name: "idle" } | { name: "no-key" } | { name: "testing" } | { name: "done"; result: AiKeyTestResult };
 
