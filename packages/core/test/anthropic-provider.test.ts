@@ -14,7 +14,7 @@ import {
 } from "@job-radar/core";
 
 // The key is invented; it only has to be recognisable in outputs.
-const KEY = "sk-ant-invented-key-0000";
+const KEY = "invented-anthropic-test-key";
 
 const PERSON: JsonSchema = {
   type: "object",
