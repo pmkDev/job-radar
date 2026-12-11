@@ -1,10 +1,10 @@
-import { type AiSetupProviderSpec, type SourcePlugin } from "@job-radar/core";
+import { type AiSetupProviderId, type AiSetupProviderSpec, type SourcePlugin } from "@job-radar/core";
 import { useEffect, useState } from "preact/hooks";
 import type { Messages } from "../i18n/en.js";
 import type { KeyTester } from "../key-tester.js";
 import { reaches, type Reach } from "../radar.js";
 import { noticeOf } from "../source-notices.js";
-import type { AiKeyTester } from "../ai-keys.js";
+import type { AiKeyProvider, AiKeyTester } from "../ai-keys.js";
 import { assistantResult, stageOf, startAssistant, stepAssistant, withoutUnreachableKeys, type AssistantEvent, type AssistantResult, type AssistantState } from "../setup-assistant.js";
 import { SetupAiStep } from "./SetupAiStep.js";
 import "./setup.css";
@@ -30,6 +30,10 @@ interface SetupAssistantProps {
   aiProviders?: readonly AiSetupProviderSpec[] | undefined;
   /** Sends the test request of an AI key; without it a key counts as saved but untested. */
   testAiKey?: AiKeyTester | undefined;
+  /** The providers whose key is written to the browser; the summary says so. */
+  aiRemembered?: ReadonlySet<AiKeyProvider> | undefined;
+  /** The task settings differ from the defaults, so a preset asks before it replaces them. */
+  aiTasksChanged?: boolean | undefined;
 }
 
 function messageOf(error: unknown): string {
@@ -41,12 +45,26 @@ function summaryAiLine(ai: Extract<AssistantState["flow"], { step: "summary" }>[
   const text = messages.setup.assistant.ai;
   if (!ai) return text.summarySkipped;
   const names = messages.setup.dialog.ai.providers;
+  // A provider the user skipped is not set up and does not belong in the list.
+  const setUp = ai.providers.filter(({ key }) => key !== "skipped").map(({ id }) => names[id]);
+  if (ai.keepTasks) return text.summaryKept(setUp);
   const off = ai.result.disabled.length;
-  return text.summaryLine(ai.providers.map(({ id }) => names[id]), messages.setup.dialog.aiTasks.presets[ai.preset], Object.keys(ai.result.settings).length - off, off);
+  return text.summaryLine(setUp, messages.setup.dialog.aiTasks.presets[ai.preset], Object.keys(ai.result.settings).length - off, off);
+}
+
+/** Where the keys entered in the AI step end up: in the browser for the providers that are remembered, else for this visit only. No line when no key was entered. */
+function summaryKeysLine(ai: NonNullable<Extract<AssistantState["flow"], { step: "summary" }>["ai"]>, remembered: ReadonlySet<AiKeyProvider>, messages: Messages): string | undefined {
+  const names = messages.setup.dialog.ai.providers;
+  const entered = (Object.keys(ai.keys) as AiSetupProviderId[]).map((id) => ({ name: names[id], stored: remembered.has(id) }));
+  if (entered.length === 0) return undefined;
+  return messages.setup.assistant.ai.summaryKeys(
+    entered.filter(({ stored }) => stored).map(({ name }) => name),
+    entered.filter(({ stored }) => !stored).map(({ name }) => name),
+  );
 }
 
 /** The guided setup: choose sources, one card per key (explanation, link, input, test, skip), optional company import, summary. */
-export function SetupAssistant({ plugins, messages, present, keys, chosen, testKey, onImportCompanies, onFinish, onCancel, reach, aiProviders, testAiKey }: SetupAssistantProps) {
+export function SetupAssistant({ plugins, messages, present, keys, chosen, testKey, onImportCompanies, onFinish, onCancel, reach, aiProviders, testAiKey, aiRemembered = new Set(), aiTasksChanged = false }: SetupAssistantProps) {
   const text = messages.setup.assistant;
   const [state, setState] = useState<AssistantState>(() => startAssistant(withoutUnreachableKeys(plugins, reach), present, chosen, aiProviders));
   const [draft, setDraft] = useState("");
@@ -204,7 +222,14 @@ export function SetupAssistant({ plugins, messages, present, keys, chosen, testK
                 <input type="password" autocomplete="off" spellcheck={false} value={draft} onInput={(event) => setDraft((event.currentTarget as HTMLInputElement).value)} />
               </label>
               <button type="submit">{text.test}</button>
-              <button type="button" onClick={() => send({ type: "key", value: "" })}>
+              <button
+                type="button"
+                onClick={() => {
+                  // What was typed belongs to this source: skipping drops it instead of carrying it to the next key.
+                  setDraft("");
+                  send({ type: "key", value: "" });
+                }}
+              >
                 {flow.credential.alreadySet ? text.skipKeep : text.skip}
               </button>
             </>
@@ -225,7 +250,7 @@ export function SetupAssistant({ plugins, messages, present, keys, chosen, testK
         </form>
       )}
 
-      {flow.step === "ai" && <SetupAiStep flow={flow} messages={messages} send={send} />}
+      {flow.step === "ai" && <SetupAiStep flow={flow} messages={messages} send={send} tasksChanged={aiTasksChanged} />}
 
       {stage === "companies" && (
         <div>
@@ -250,7 +275,7 @@ export function SetupAssistant({ plugins, messages, present, keys, chosen, testK
               <li key={outcome.envVar}>{text.keyResult(outcome)}</li>
             ))}
             {aiProviders && <li>{summaryAiLine(flow.ai, messages)}</li>}
-            {flow.ai && <li>{text.ai.summaryKeys}</li>}
+            {flow.ai && summaryKeysLine(flow.ai, aiRemembered, messages) !== undefined && <li>{summaryKeysLine(flow.ai, aiRemembered, messages)}</li>}
             <li>{text.companiesResult(state.imported)}</li>
           </ul>
           <button type="button" onClick={() => result && onFinish(result)}>

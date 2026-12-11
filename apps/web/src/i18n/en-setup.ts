@@ -79,7 +79,16 @@ export const enSetup = {
       summaryLine: (providers: readonly string[], preset: string, on: number, off: number) =>
         `AI providers: ${providers.join(", ")}. Preset "${preset}": ${formats.counted(on, { one: "task", other: "tasks" })} on, ${off} off.`,
       summarySkipped: "AI providers: skipped.",
-      summaryKeys: "AI keys are kept for this visit only.",
+      summaryKept: (providers: readonly string[]) => `AI providers: ${providers.join(", ")}. Your task settings were kept.`,
+      summaryKeys: (stored: readonly string[], visitOnly: readonly string[]) =>
+        visitOnly.length === 0
+          ? `AI keys are stored in this browser (${stored.join(", ")}).`
+          : stored.length === 0
+            ? "AI keys are kept for this visit only."
+            : `AI keys stored in this browser: ${stored.join(", ")}. For this visit only: ${visitOnly.join(", ")}.`,
+      replaceAsk: "You changed some AI task settings. This preset would replace them.",
+      replaceTasks: "Replace my task settings",
+      keepTasks: "Keep my task settings",
     },
   },
   settings: {

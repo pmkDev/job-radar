@@ -32,6 +32,8 @@ export function SetupPanels({ setup, plugins, messages, testKey, onImportCompani
       reach={reach}
       aiProviders={setup.aiProviders}
       testAiKey={setup.testAiKey}
+      aiRemembered={setup.ai.remembered}
+      aiTasksChanged={setup.aiTasks.changed}
     />
   );
 }

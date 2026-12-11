@@ -10,16 +10,18 @@ interface SetupAiStepProps {
   flow: AiFlow;
   messages: Messages;
   send: (event: SetupEvent) => void;
+  /** The task settings differ from the defaults: a preset would overwrite the user's changes, so it asks first. */
+  tasksChanged: boolean;
 }
 
 /**
  * The optional AI providers step of the assistant: tick the providers, one key card per provider that needs one
  * (the key is tested and kept for this visit only), then the preset with what it switched off and why.
  */
-export function SetupAiStep({ flow, messages, send }: SetupAiStepProps) {
+export function SetupAiStep({ flow, messages, send, tasksChanged }: SetupAiStepProps) {
   const text = messages.setup.assistant.ai;
   const names = messages.setup.dialog.ai.providers;
-  const [draft, setDraft] = useState("");
+  const [asking, setAsking] = useState(false);
 
   if (flow.phase === "choose") {
     return (
@@ -60,22 +62,52 @@ export function SetupAiStep({ flow, messages, send }: SetupAiStepProps) {
         {flow.outcomes.some(({ id }) => id === "ollama") && <p class="muted">{text.ollama}</p>}
         <div role="group" aria-label={text.presetTitle} class="ai-presets">
           {AI_PRESET_IDS.map((preset: AiPresetId) => (
-            <button type="button" key={preset} aria-pressed={flow.preset === preset} onClick={() => send({ type: "choose-preset", preset })}>
+            <button type="button" key={preset} aria-pressed={flow.preset === preset} onClick={() => {
+                setAsking(false);
+                send({ type: "choose-preset", preset });
+              }}>
               {messages.setup.dialog.aiTasks.presets[preset]}
             </button>
           ))}
         </div>
         {flow.result && <AiPresetResult messages={messages} result={flow.result} inUse={inUse} />}
-        <button type="button" onClick={() => send({ type: "confirm-preset" })}>
-          {text.apply}
-        </button>
+        {asking && tasksChanged ? (
+          <div class="ai-replace-ask" role="alert">
+            <p class="notice">{text.replaceAsk}</p>
+            <button type="button" onClick={() => send({ type: "confirm-preset" })}>
+              {text.replaceTasks}
+            </button>{" "}
+            <button type="button" onClick={() => send({ type: "confirm-preset", keepTasks: true })}>
+              {text.keepTasks}
+            </button>
+          </div>
+        ) : (
+          <button type="button" onClick={() => (tasksChanged ? setAsking(true) : send({ type: "confirm-preset" }))}>
+            {text.apply}
+          </button>
+        )}
       </div>
     );
   }
 
   const { current } = flow;
   if (!current) return null;
-  const name = names[current.id];
+  // Keyed by provider: the typed key lives in the form of the provider it was typed for and is gone with it.
+  return <AiKeyForm key={current.id} flow={flow} current={current} messages={messages} send={send} />;
+}
+
+interface AiKeyFormProps {
+  flow: AiFlow;
+  current: NonNullable<AiFlow["current"]>;
+  messages: Messages;
+  send: (event: SetupEvent) => void;
+}
+
+/** The key card of one provider. Its draft is its own state, so a key typed here cannot show up for or be sent for another provider. */
+function AiKeyForm({ flow, current, messages, send }: AiKeyFormProps) {
+  const text = messages.setup.assistant.ai;
+  const name = messages.setup.dialog.ai.providers[current.id];
+  const [draft, setDraft] = useState("");
   const submit = (event: Event) => {
     event.preventDefault();
     const value = draft;
