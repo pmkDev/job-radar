@@ -90,7 +90,8 @@ export function SettingsProfile({ messages, store, tasks, newId = () => crypto.r
   const [draft, setDraft] = useState<ProfileDraft | undefined>();
   const [facts, setFacts] = useState<Reviewed | undefined>();
   const [stored, setStored] = useState<Stored>({ state: "loading" });
-  const [replace, setReplace] = useState(false);
+  // The version of the saved profile whose facts the user agreed to replace; a profile of another version needs a new yes.
+  const [replaceVersion, setReplaceVersion] = useState<number | undefined>();
   const [saveProblem, setSaveProblem] = useState<SaveProblem | undefined>();
   const [result, setResult] = useState<{ profile: Profile; droppedReferences: number } | undefined>();
   // The page may close while a request runs; its answer is then not shown.
@@ -107,11 +108,13 @@ export function SettingsProfile({ messages, store, tasks, newId = () => crypto.r
   useEffect(loadStored, [store]);
 
   const plan = cvExtractionPlan(tasks.settings, tasks.configured);
+  // A provider that is set up but has no key in memory (forgotten with a reload) cannot be called.
+  const callable = plan.ready && tasks.canCall(plan.provider);
   const providerName = messages.setup.dialog.aiTasks.providers[tasks.settings["cv-extraction"].provider];
 
   const send = async () => {
     const provider = plan.ready ? tasks.providerFor(plan.provider) : undefined;
-    if (!plan.ready || !provider) return setStage("paste");
+    if (!plan.ready || !provider) return setStage("paste"); // `callable` kept the button off; only a key removed in between gets here, and the page then says it is not set up.
     setFailure(undefined);
     setStage("extracting");
     try {
@@ -119,7 +122,7 @@ export function SettingsProfile({ messages, store, tasks, newId = () => crypto.r
       if (!alive.current) return;
       setDraft(extracted);
       setFacts(reviewed(extracted.master));
-      setReplace(false);
+      setReplaceVersion(undefined);
       setSaveProblem(undefined);
       setStage("review");
     } catch (error) {
@@ -144,9 +147,13 @@ export function SettingsProfile({ messages, store, tasks, newId = () => crypto.r
     } catch (error) {
       return stay({ kind: "failed", message: messageOf(error) });
     }
-    // Facts of a saved profile are replaced only after the user said so: a profile that appeared since the page was opened counts.
-    if (current && !replace) {
-      if (alive.current) setStored({ state: "profile", profile: current });
+    // Facts of a saved profile are replaced only after the user said so for this very version: a profile that appeared
+    // or was saved again (in another tab) since the page was opened needs a new yes.
+    if (current && current.profileVersion !== replaceVersion) {
+      if (alive.current) {
+        setStored({ state: "profile", profile: current });
+        setReplaceVersion(undefined);
+      }
       return stay({ kind: "changed" });
     }
     let reviewedProfile;
@@ -205,7 +212,17 @@ export function SettingsProfile({ messages, store, tasks, newId = () => crypto.r
           <input type="text" {...common} autocomplete="off" value={typeof value === "string" ? value : ""} onInput={(event) => change(list, index, spec, (event.currentTarget as HTMLInputElement).value)} />
         )}
         {spec.input === "number" && (
-          <input type="number" {...common} step="any" value={typeof value === "number" ? value : ""} onInput={(event) => change(list, index, spec, (event.currentTarget as HTMLInputElement).value)} />
+          <input
+            type="number"
+            {...common}
+            step="any"
+            value={typeof value === "number" ? value : ""}
+            onInput={(event) => {
+              const field = event.currentTarget as HTMLInputElement;
+              // Text the browser cannot read as a number yet (a lone "-") is left to be finished, not erased.
+              if (!field.validity.badInput) change(list, index, spec, field.value);
+            }}
+          />
         )}
         {spec.input === "lines" && (
           <textarea {...common} rows={3} value={Array.isArray(value) ? value.join("\n") : ""} onInput={(event) => change(list, index, spec, (event.currentTarget as HTMLTextAreaElement).value)} />
@@ -274,7 +291,12 @@ export function SettingsProfile({ messages, store, tasks, newId = () => crypto.r
         {existing && (
           <div class="notice" role="status">
             <label class="ai-task-switch">
-              <input type="checkbox" checked={replace} disabled={busy} onChange={(event) => setReplace((event.currentTarget as HTMLInputElement).checked)} />
+              <input
+                type="checkbox"
+                checked={replaceVersion === existing.profileVersion}
+                disabled={busy}
+                onChange={(event) => setReplaceVersion((event.currentTarget as HTMLInputElement).checked ? existing.profileVersion : undefined)}
+              />
               <span>{text.replaceConfirm(existing.profileVersion)}</span>
             </label>
             <p class="setting-hint">{text.replaceHint}</p>
@@ -311,7 +333,7 @@ export function SettingsProfile({ messages, store, tasks, newId = () => crypto.r
           </p>
         )}
         <div class="profile-actions">
-          <button type="button" disabled={busy || (existing !== undefined && !replace)} onClick={() => void save()}>
+          <button type="button" disabled={busy || (existing !== undefined && replaceVersion !== existing.profileVersion)} onClick={() => void save()}>
             {busy ? text.saving : text.save}
           </button>
           <button type="button" class="plain" disabled={busy} onClick={restart}>
@@ -350,7 +372,7 @@ export function SettingsProfile({ messages, store, tasks, newId = () => crypto.r
     );
   }
 
-  const cannotRun = plan.ready ? undefined : plan.reason === "off" ? text.cannotRun.off : plan.reason === "not-set-up" ? text.cannotRun.notSetUp(providerName) : text.cannotRun.missingCapability;
+  const cannotRun = plan.ready ? (callable ? undefined : text.cannotRun.notSetUp(providerName)) : plan.reason === "off" ? text.cannotRun.off : plan.reason === "not-set-up" ? text.cannotRun.notSetUp(providerName) : text.cannotRun.missingCapability;
   const existing = stored.state === "profile" ? stored.profile : undefined;
   const blocked = stored.state === "unreadable";
   return (
@@ -377,7 +399,7 @@ export function SettingsProfile({ messages, store, tasks, newId = () => crypto.r
         </p>
       )}
       <div class="profile-actions">
-        <button type="button" disabled={!plan.ready || blocked || cv.trim() === ""} onClick={() => setStage("confirm")}>
+        <button type="button" disabled={!callable || blocked || cv.trim() === ""} onClick={() => setStage("confirm")}>
           {text.extract}
         </button>
       </div>

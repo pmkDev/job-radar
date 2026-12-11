@@ -110,6 +110,9 @@ export function useSetup({ plugins, storage, messages, roles, saveFile, reach, t
     }
   };
 
+  /** The key of this visit for a provider, or the empty key of one that needs none; undefined when it has none. */
+  const keyOfProvider = (provider: AiKeyProvider): string | undefined => latest.current.aiKeys.keys[provider] ?? (isKeyOptional(provider) ? "" : undefined);
+
   const rolesKey = roles.join(",");
   const run: RunSettings | undefined = useMemo(
     () => (plugins ? runSettingsOf(plugins, settings, keys, rolesKey === "" ? [] : rolesKey.split(","), reach) : undefined),
@@ -172,8 +175,10 @@ export function useSetup({ plugins, storage, messages, roles, saveFile, reach, t
       configured: aiSetUp,
       change: changeAiTask,
       /** The provider adapter with the key of this visit, for a task to call; the key itself never leaves this hook. */
+      /** Whether `providerFor` can build the provider: it has a key in memory (an Ollama may have none) and the app can build adapters. */
+      canCall: (provider: AiKeyProvider) => createAiProvider !== undefined && keyOfProvider(provider) !== undefined,
       providerFor: (provider: AiKeyProvider) => {
-        const key = latest.current.aiKeys.keys[provider] ?? (isKeyOptional(provider) ? "" : undefined);
+        const key = keyOfProvider(provider);
         if (key === undefined || !createAiProvider) return undefined;
         return hasEndpoint(provider) ? createAiProvider(provider, key, endpointOf(latest.current.endpoints, provider)) : createAiProvider(provider, key);
       },

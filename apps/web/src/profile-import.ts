@@ -1,7 +1,5 @@
-import { parseProfile, PROFILE_SCHEMA_VERSION, type AiTaskSettings, type Profile, type ProfileMaster } from "@job-radar/core";
-import type { AiKeyProvider } from "./ai-keys.js";
+import { parseProfile, PROFILE_SCHEMA_VERSION, type AiProviderId, type AiTaskSettings, type Profile, type ProfileMaster } from "@job-radar/core";
 import { aiChoiceProblem } from "./ai-task-settings.js";
-import type { AiProviderId } from "@job-radar/core";
 
 /** The lists of facts of a profile, in the order the review shows them. */
 export const FACT_LISTS = ["positions", "skills", "languages", "education", "certifications", "contact"] as const satisfies readonly (keyof ProfileMaster)[];
@@ -9,7 +7,7 @@ export type FactList = (typeof FACT_LISTS)[number];
 
 /** What the CV import can run with: the provider and model of the CV extraction task, or why it cannot run. */
 export type CvExtractionPlan =
-  | { ready: true; provider: Exclude<AiKeyProvider, "openai">; model: string }
+  | { ready: true; provider: Exclude<AiProviderId, "browser">; model: string }
   | { ready: false; reason: "off" | "not-set-up" | "missing-capability" };
 
 /** Whether the CV extraction task, as the user set it up on the AI tasks page, can run now. */

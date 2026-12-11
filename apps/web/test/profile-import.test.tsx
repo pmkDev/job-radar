@@ -349,6 +349,48 @@ describe("the profile page: import a pasted CV", () => {
     await expect(store.load()).resolves.toEqual(other);
   });
 
+  it("needs a new yes when the saved profile changed after the user agreed to replace it", async () => {
+    const store = indexedDbProfileStore(new IDBFactory());
+    const before = await store.save(example());
+    const { dialog } = await mount({ store, factory: scripted().factory });
+    await vi.waitFor(() => expect(dialog.textContent).toContain(en.setup.dialog.profile.savedProfile(before.profileVersion, 1, 1)));
+    await pasteAndSend(dialog);
+    const confirm = dialog.querySelector<HTMLInputElement>('.notice input[type="checkbox"]')!;
+    confirm.checked = true;
+    confirm.dispatchEvent(new Event("change", { bubbles: true }));
+    await vi.waitFor(() => expect(button(dialog, en.setup.dialog.profile.save).disabled).toBe(false));
+    // Another tab saves a newer version, with a new fact, in the meantime.
+    const newer = await store.save({ ...before, master: { ...before.master, skills: [...before.master.skills, { id: "skill-go", name: "Go" }] } });
+
+    button(dialog, en.setup.dialog.profile.save).click();
+    await vi.waitFor(() => expect(dialog.querySelector('[role="alert"]')?.textContent).toBe(en.setup.dialog.profile.changedMeanwhile));
+    await expect(store.load()).resolves.toEqual(newer);
+    expect(button(dialog, en.setup.dialog.profile.save).disabled).toBe(true);
+  });
+
+  it("keeps the review while the user looks at another section of the settings", async () => {
+    const { dialog } = await mount({ factory: scripted().factory });
+    await pasteAndSend(dialog);
+    type(input(dialog, LEAD_ID, "company"), "Beispiel Software AG");
+    await vi.waitFor(() => expect(input(dialog, LEAD_ID, "company").value).toBe("Beispiel Software AG"));
+
+    [...dialog.querySelectorAll<HTMLButtonElement>("nav button")].find((item) => item.textContent === en.setup.dialog.sections.ai)!.click();
+    await vi.waitFor(() => expect(dialog.querySelector('[data-section="ai"]')).not.toBeNull());
+    expect(dialog.querySelector<HTMLElement>('[data-section="profile"]')?.hidden).toBe(true);
+    [...dialog.querySelectorAll<HTMLButtonElement>("nav button")].find((item) => item.textContent === en.setup.dialog.sections.profile)!.click();
+
+    await vi.waitFor(() => expect(dialog.querySelector<HTMLElement>('[data-section="profile"]')?.hidden).toBe(false));
+    expect(stage(dialog)).toBe("review");
+    expect(input(dialog, LEAD_ID, "company").value).toBe("Beispiel Software AG");
+  });
+
+  it("does not offer the import when the app cannot build the provider's adapter", async () => {
+    const { dialog } = await mount({});
+    type(dialog.querySelector<HTMLTextAreaElement>(".profile-cv textarea")!, CV_TEXT);
+    await vi.waitFor(() => expect(dialog.textContent).toContain(en.setup.dialog.profile.cannotRun.notSetUp("Anthropic")));
+    expect(button(dialog, en.setup.dialog.profile.extract).disabled).toBe(true);
+  });
+
   it("does not start while the saved profile cannot be read, and leaves it as it is", async () => {
     const damaged = new JobRadarError("INVALID_PROFILE", "The stored profile cannot be read and was left untouched.");
     const save = vi.fn();

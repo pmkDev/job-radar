@@ -55,6 +55,7 @@ export function SettingsDialog({ messages, initial, plugins, setup, language, co
   const text = messages.setup.dialog;
   const titleId = useId();
   const headingId = useId();
+  const profileHeadingId = useId();
   const dialog = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
@@ -166,11 +167,12 @@ export function SettingsDialog({ messages, initial, plugins, setup, language, co
           </nav>
         </div>
         <div class="dialog-content">
-          {shown === undefined ? (
+          {shown === undefined && (
             <p class="empty" role="status">
               {text.noMatch}
             </p>
-          ) : (
+          )}
+          {shown !== undefined && shown !== "profile" && (
             <section class="settings-section" data-section={shown} aria-labelledby={headingId}>
               <h3 id={headingId}>{text.sections[shown]}</h3>
               {notice && (
@@ -185,11 +187,22 @@ export function SettingsDialog({ messages, initial, plugins, setup, language, co
               )}
               {shown === "ai" && <SettingsAi messages={messages} ai={setup.ai} />}
               {shown === "aiTasks" && <SettingsAiTasks messages={messages} tasks={setup.aiTasks} />}
-              {shown === "profile" && profile && <SettingsProfile messages={messages} store={profile.store} tasks={setup.aiTasks} {...(profile.newId ? { newId: profile.newId } : {})} />}
               {shown === "companies" && <CompanyPanel messages={messages} {...companies} />}
               {shown === "data" && (
                 <SettingsData messages={messages} onExport={setup.exportFile} onImport={setup.importFile} onImportUnreadable={setup.importUnreadable} onReopenSetup={onReopenSetup} />
               )}
+            </section>
+          )}
+          {/* Stays mounted while another section is shown, so that a review in progress is not lost on the way to check a key. */}
+          {profile && plugins && (
+            <section class="settings-section" data-section="profile" aria-labelledby={profileHeadingId} hidden={shown !== "profile"}>
+              <h3 id={profileHeadingId}>{text.sections.profile}</h3>
+              {shown === "profile" && notice && (
+                <p class={notice.kind === "problem" ? "problem" : "notice"} role={notice.kind === "problem" ? "alert" : "status"}>
+                  {notice.text}
+                </p>
+              )}
+              <SettingsProfile messages={messages} store={profile.store} tasks={setup.aiTasks} {...(profile.newId ? { newId: profile.newId } : {})} />
             </section>
           )}
         </div>
