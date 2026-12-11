@@ -1,7 +1,7 @@
-import { CONTACT_KINDS, extractProfile, JobRadarError, type Profile, type ProfileDraft, type ProfileMaster, type ProfileStore } from "@job-radar/core";
+import { CONTACT_KINDS, extractFacts, extractProfile, JobRadarError, type AiPdfDocument, type FactsDraft, type Profile, type ProfileDraft, type ProfileMaster, type ProfileStore } from "@job-radar/core";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Messages } from "../i18n/en.js";
-import { cvExtractionPlan, FACT_LISTS, profileFromReview, type FactList } from "../profile-import.js";
+import { cvExtractionPlan, cvPdfAllowed, factCount, FACT_LISTS, MAX_CV_PDF_BYTES, profileFromReview, profileWithAddedFacts, readCvPdf, type CvFileProblem, type FactList } from "../profile-import.js";
 import type { useSetup } from "./use-setup.js";
 
 interface SettingsProfileProps {
@@ -61,6 +61,9 @@ const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2", "native"] as const;
 
 type Stored = { state: "loading" } | { state: "none" } | { state: "profile"; profile: Profile } | { state: "unreadable"; message: string };
 type SaveProblem = { kind: "invalid" | "failed"; message: string } | { kind: "changed" };
+type Mode = "cv" | "facts";
+type Source = "text" | "pdf";
+const NO_FACTS: ProfileMaster = { positions: [], skills: [], languages: [], education: [], certifications: [], contact: [] };
 type Stage = "paste" | "confirm" | "extracting" | "review" | "saving" | "saved";
 
 function messageOf(error: unknown): string {
@@ -78,14 +81,25 @@ function nameOf(fact: FactRecord, list: FactList): string {
 }
 
 /**
- * The profile page: the user pastes a CV, is told which provider the text goes to and confirms, sees every extracted
- * field for correction (the uncertain ones marked and first) and confirms again; only that saves the profile. The pasted
- * text stays when the extraction fails and is dropped once the profile is saved.
+ * The profile page: the user pastes a CV or chooses a PDF (where the provider reads PDFs), or writes facts the CV lacks.
+ * Either way the user is told which provider the input goes to and confirms, sees every extracted
+ * field for correction (the uncertain ones marked and first) and confirms again; only that saves the profile. New
+ * facts are added to the saved profile and change none of its facts. The input stays when the extraction fails and is
+ * dropped once the profile is saved.
  */
 export function SettingsProfile({ messages, store, tasks, newId = () => crypto.randomUUID() }: SettingsProfileProps) {
   const text = messages.setup.dialog.profile;
   const [stage, setStage] = useState<Stage>("paste");
+  const [mode, setMode] = useState<Mode>("cv");
+  const [source, setSource] = useState<Source>("text");
   const [cv, setCv] = useState("");
+  const [pdf, setPdf] = useState<{ name: string; document: AiPdfDocument } | undefined>();
+  const [fileProblem, setFileProblem] = useState<CvFileProblem | "unreadable" | undefined>();
+  const [factsText, setFactsText] = useState("");
+  // Set while the review shows new facts to add to the saved profile; unset for the review of a CV.
+  const [added, setAdded] = useState<FactsDraft | undefined>();
+  // The version of the saved profile (none: undefined) the new facts were extracted against; their ids are free in it only.
+  const [baseVersion, setBaseVersion] = useState<number | undefined>();
   const [failure, setFailure] = useState<string | undefined>();
   const [draft, setDraft] = useState<ProfileDraft | undefined>();
   const [facts, setFacts] = useState<Reviewed | undefined>();
@@ -93,7 +107,7 @@ export function SettingsProfile({ messages, store, tasks, newId = () => crypto.r
   // The version of the saved profile whose facts the user agreed to replace; a profile of another version needs a new yes.
   const [replaceVersion, setReplaceVersion] = useState<number | undefined>();
   const [saveProblem, setSaveProblem] = useState<SaveProblem | undefined>();
-  const [result, setResult] = useState<{ profile: Profile; droppedReferences: number } | undefined>();
+  const [result, setResult] = useState<{ profile: Profile; droppedReferences: number; addedFacts?: number | undefined } | undefined>();
   // The page may close while a request runs; its answer is then not shown.
   const alive = useRef(true);
   useEffect(() => () => void (alive.current = false), []);
@@ -111,6 +125,25 @@ export function SettingsProfile({ messages, store, tasks, newId = () => crypto.r
   // A provider that is set up but has no key in memory (forgotten with a reload) cannot be called.
   const callable = plan.ready && tasks.canCall(plan.provider);
   const providerName = messages.setup.dialog.aiTasks.providers[tasks.settings["cv-extraction"].provider];
+  const pdfAllowed = cvPdfAllowed(plan);
+  // A PDF chosen for a provider that cannot read it falls back to the pasted text.
+  const activeSource: Source = pdfAllowed ? source : "text";
+  const input = mode === "facts" ? "facts" : activeSource === "pdf" ? "pdf" : "text";
+  const hasInput = input === "facts" ? factsText.trim() !== "" : input === "pdf" ? pdf !== undefined : cv.trim() !== "";
+
+  const chooseFile = (file: File | undefined) => {
+    setPdf(undefined);
+    setFileProblem(undefined);
+    if (!file) return;
+    readCvPdf(file).then(
+      (read) => {
+        if (!alive.current) return;
+        if ("problem" in read) setFileProblem(read.problem);
+        else setPdf({ name: file.name, document: read.document });
+      },
+      () => alive.current && setFileProblem("unreadable"),
+    );
+  };
 
   const send = async () => {
     const provider = plan.ready ? tasks.providerFor(plan.provider) : undefined;
@@ -118,10 +151,21 @@ export function SettingsProfile({ messages, store, tasks, newId = () => crypto.r
     setFailure(undefined);
     setStage("extracting");
     try {
-      const extracted = await extractProfile(provider, { model: plan.model, cvText: cv, uiLanguage: messages.locale });
-      if (!alive.current) return;
-      setDraft(extracted);
-      setFacts(reviewed(extracted.master));
+      if (input === "facts") {
+        const saved = stored.state === "profile" ? stored.profile : undefined;
+        const extracted = await extractFacts(provider, { model: plan.model, text: factsText, uiLanguage: messages.locale, existing: saved?.master ?? NO_FACTS });
+        if (!alive.current) return;
+        setAdded(extracted);
+        setDraft(undefined);
+        setBaseVersion(saved?.profileVersion);
+        setFacts(reviewed(extracted.master));
+      } else {
+        const extracted = await extractProfile(provider, { model: plan.model, uiLanguage: messages.locale, ...(input === "pdf" && pdf ? { document: pdf.document } : { cvText: cv }) });
+        if (!alive.current) return;
+        setAdded(undefined);
+        setDraft(extracted);
+        setFacts(reviewed(extracted.master));
+      }
       setReplaceVersion(undefined);
       setSaveProblem(undefined);
       setStage("review");
@@ -147,9 +191,15 @@ export function SettingsProfile({ messages, store, tasks, newId = () => crypto.r
     } catch (error) {
       return stay({ kind: "failed", message: messageOf(error) });
     }
+    // New facts were extracted against one version of the saved profile; a profile that appeared or was saved again (in
+    // another tab) since then may use their ids, so the review is discarded.
+    if (added && current?.profileVersion !== baseVersion) {
+      if (alive.current) setStored(current ? { state: "profile", profile: current } : { state: "none" });
+      return stay({ kind: "changed" });
+    }
     // Facts of a saved profile are replaced only after the user said so for this very version: a profile that appeared
     // or was saved again (in another tab) since the page was opened needs a new yes.
-    if (current && current.profileVersion !== replaceVersion) {
+    if (!added && current && current.profileVersion !== replaceVersion) {
       if (alive.current) {
         setStored({ state: "profile", profile: current });
         setReplaceVersion(undefined);
@@ -158,18 +208,21 @@ export function SettingsProfile({ messages, store, tasks, newId = () => crypto.r
     }
     let reviewedProfile;
     try {
-      reviewedProfile = profileFromReview(current, asMaster(facts), newId());
+      reviewedProfile = added && current ? { profile: profileWithAddedFacts(current, asMaster(facts)), droppedReferences: 0 } : profileFromReview(added ? undefined : current, asMaster(facts), newId());
     } catch (error) {
       return stay({ kind: "invalid", message: error instanceof JobRadarError ? error.message : messageOf(error) });
     }
     try {
       const profile = await store.save(reviewedProfile.profile);
       if (!alive.current) return;
-      // The CV text is not needed any more and is not kept.
+      // The CV and the facts text are not needed any more and are not kept.
       setCv("");
+      setPdf(undefined);
+      setFactsText("");
       setDraft(undefined);
+      setAdded(undefined);
       setFacts(undefined);
-      setResult({ profile, droppedReferences: reviewedProfile.droppedReferences });
+      setResult({ profile, droppedReferences: reviewedProfile.droppedReferences, addedFacts: added ? factCount(asMaster(facts)) : undefined });
       setStage("saved");
     } catch (error) {
       stay({ kind: "failed", message: messageOf(error) });
@@ -179,6 +232,9 @@ export function SettingsProfile({ messages, store, tasks, newId = () => crypto.r
   const restart = () => {
     setResult(undefined);
     setFailure(undefined);
+    setAdded(undefined);
+    setDraft(undefined);
+    setFacts(undefined);
     setStage("paste");
     loadStored();
   };
@@ -267,28 +323,30 @@ export function SettingsProfile({ messages, store, tasks, newId = () => crypto.r
     return (
       <div class="profile-import" data-stage="saved">
         <p class="notice" role="status">
-          {text.saved(result.profile.profileVersion)}
+          {result.addedFacts === undefined ? text.saved(result.profile.profileVersion) : text.savedAdded(result.profile.profileVersion, result.addedFacts)}
         </p>
         {result.droppedReferences > 0 && <p class="setting-hint">{text.droppedReferences(result.droppedReferences)}</p>}
         <button type="button" onClick={restart}>
-          {text.importAnother}
+          {result.addedFacts === undefined ? text.importAnother : text.addMore}
         </button>
       </div>
     );
   }
 
-  if ((stage === "review" || stage === "saving") && facts && draft) {
+  if ((stage === "review" || stage === "saving") && facts && (draft || added)) {
     const busy = stage === "saving";
     const uncertain = FACT_LISTS.flatMap((list) => facts[list].flatMap((fact, index) => (fact.uncertain === true ? [{ list, index, fact }] : [])));
     const existing = stored.state === "profile" ? stored.profile : undefined;
     const estimates = [
-      draft.seniority && text.seniority(text.seniorityLevels[draft.seniority.value], draft.seniority.uncertain === true),
-      draft.yearsOfExperience && text.years(draft.yearsOfExperience.value, draft.yearsOfExperience.uncertain === true),
+      draft?.seniority && text.seniority(text.seniorityLevels[draft.seniority.value], draft.seniority.uncertain === true),
+      draft?.yearsOfExperience && text.years(draft.yearsOfExperience.value, draft.yearsOfExperience.uncertain === true),
     ].filter((line): line is string => typeof line === "string");
     return (
       <div class="profile-import" data-stage="review">
-        <p class="setting-hint">{text.reviewIntro}</p>
-        {existing && (
+        <p class="setting-hint">{added ? text.addedIntro : text.reviewIntro}</p>
+        {added && added.skippedDuplicates > 0 && <p class="setting-hint">{text.skippedDuplicates(added.skippedDuplicates)}</p>}
+        {added && factCount(asMaster(facts)) === 0 && <p class="setting-hint">{text.nothingNew}</p>}
+        {existing && !added && (
           <div class="notice" role="status">
             <label class="ai-task-switch">
               <input
@@ -329,11 +387,11 @@ export function SettingsProfile({ messages, store, tasks, newId = () => crypto.r
         )}
         {saveProblem && (
           <p class="problem" role="alert">
-            {saveProblem.kind === "changed" ? text.changedMeanwhile : saveProblem.kind === "invalid" ? text.invalid(saveProblem.message) : text.saveFailed(saveProblem.message)}
+            {saveProblem.kind === "changed" ? (added ? text.addedChangedMeanwhile : text.changedMeanwhile) : saveProblem.kind === "invalid" ? text.invalid(saveProblem.message) : text.saveFailed(saveProblem.message)}
           </p>
         )}
         <div class="profile-actions">
-          <button type="button" disabled={busy || (existing !== undefined && replaceVersion !== existing.profileVersion)} onClick={() => void save()}>
+          <button type="button" disabled={busy || (added ? saveProblem?.kind === "changed" || factCount(asMaster(facts)) === 0 : existing !== undefined && replaceVersion !== existing.profileVersion)} onClick={() => void save()}>
             {busy ? text.saving : text.save}
           </button>
           <button type="button" class="plain" disabled={busy} onClick={restart}>
@@ -348,11 +406,11 @@ export function SettingsProfile({ messages, store, tasks, newId = () => crypto.r
     return (
       <div class="profile-import" data-stage="confirm">
         <p class="notice" role="status" data-notice="send">
-          {text.notice(providerName, plan.model)}
+          {input === "facts" ? text.noticeFacts(providerName, plan.model) : input === "pdf" && pdf ? text.noticeFile(providerName, plan.model, pdf.name) : text.notice(providerName, plan.model)}
         </p>
         <div class="profile-actions">
           <button type="button" onClick={() => void send()}>
-            {text.confirmSend(providerName)}
+            {input === "facts" ? text.confirmSendFacts(providerName) : input === "pdf" ? text.confirmSendFile(providerName) : text.confirmSend(providerName)}
           </button>
           <button type="button" class="plain" onClick={() => setStage("paste")}>
             {text.back}
@@ -376,8 +434,15 @@ export function SettingsProfile({ messages, store, tasks, newId = () => crypto.r
   const existing = stored.state === "profile" ? stored.profile : undefined;
   const blocked = stored.state === "unreadable";
   return (
-    <div class="profile-import" data-stage="paste">
-      <p class="setting-hint">{text.intro}</p>
+    <div class="profile-import" data-stage="paste" data-mode={mode}>
+      <div class="profile-modes" role="group" aria-label={text.modesLabel}>
+        {(["cv", "facts"] as const).map((choice) => (
+          <button type="button" class={mode === choice ? undefined : "plain"} data-mode-button={choice} aria-pressed={mode === choice} key={choice} onClick={() => setMode(choice)}>
+            {text.modes[choice]}
+          </button>
+        ))}
+      </div>
+      <p class="setting-hint">{mode === "facts" ? text.factsIntro : text.intro}</p>
       {existing && <p class="setting-hint">{text.savedProfile(existing.profileVersion, existing.master.positions.length, existing.master.skills.length)}</p>}
       {stored.state === "unreadable" && (
         <p class="problem" role="alert">
@@ -389,18 +454,59 @@ export function SettingsProfile({ messages, store, tasks, newId = () => crypto.r
           {cannotRun}
         </p>
       )}
-      <label class="profile-cv">
-        <span>{text.cvLabel}</span>
-        <textarea rows={12} placeholder={text.cvPlaceholder} value={cv} spellcheck={false} onInput={(event) => setCv((event.currentTarget as HTMLTextAreaElement).value)} />
-      </label>
+      {mode === "cv" && (
+        <fieldset class="profile-source">
+          <legend>{text.sourceLabel}</legend>
+          <label>
+            <input type="radio" name="cv-source" value="text" checked={activeSource === "text"} onChange={() => setSource("text")} />
+            <span>{text.sourceText}</span>
+          </label>
+          <label>
+            <input type="radio" name="cv-source" value="pdf" checked={activeSource === "pdf"} disabled={!pdfAllowed} onChange={() => setSource("pdf")} />
+            <span>{text.sourcePdf}</span>
+          </label>
+          {plan.ready && !pdfAllowed && (
+            <p class="setting-hint" data-hint="pdf-unavailable">
+              {text.pdfUnavailable(providerName)}
+            </p>
+          )}
+        </fieldset>
+      )}
+      {input === "text" && (
+        <label class="profile-cv">
+          <span>{text.cvLabel}</span>
+          <textarea rows={12} placeholder={text.cvPlaceholder} value={cv} spellcheck={false} onInput={(event) => setCv((event.currentTarget as HTMLTextAreaElement).value)} />
+        </label>
+      )}
+      {input === "pdf" && (
+        <div class="profile-file">
+          <label>
+            <span>{text.pdfLabel}</span>
+            <input type="file" accept="application/pdf,.pdf" onChange={(event) => chooseFile((event.currentTarget as HTMLInputElement).files?.[0])} />
+          </label>
+          <p class="setting-hint">{text.pdfHint(MAX_CV_PDF_BYTES / (1024 * 1024))}</p>
+          {pdf && <p class="setting-hint" data-file-ready>{text.pdfReady(pdf.name)}</p>}
+          {fileProblem && (
+            <p class="problem" role="alert" data-file-problem={fileProblem}>
+              {text.fileProblems[fileProblem](MAX_CV_PDF_BYTES / (1024 * 1024))}
+            </p>
+          )}
+        </div>
+      )}
+      {input === "facts" && (
+        <label class="profile-facts">
+          <span>{text.factsLabel}</span>
+          <textarea rows={8} placeholder={text.factsPlaceholder} value={factsText} spellcheck={false} onInput={(event) => setFactsText((event.currentTarget as HTMLTextAreaElement).value)} />
+        </label>
+      )}
       {failure !== undefined && (
         <p class="problem" role="alert">
           {text.failed(failure)}
         </p>
       )}
       <div class="profile-actions">
-        <button type="button" disabled={!callable || blocked || cv.trim() === ""} onClick={() => setStage("confirm")}>
-          {text.extract}
+        <button type="button" disabled={!callable || blocked || !hasInput || (mode === "facts" && stored.state === "loading")} onClick={() => setStage("confirm")}>
+          {mode === "facts" ? text.extractFacts : text.extract}
         </button>
       </div>
     </div>

@@ -1,6 +1,6 @@
 import { defaultAiTaskSettings, parseProfile, PROFILE_SCHEMA_VERSION, type AiProviderId, type AiTaskSettings, type Profile, type ProfileMaster } from "@job-radar/core";
 import { describe, expect, it } from "vitest";
-import { confirmedMaster, cvExtractionPlan, profileFromReview } from "../src/profile-import.js";
+import { confirmedMaster, cvExtractionPlan, cvFileProblem, cvPdfAllowed, MAX_CV_PDF_BYTES, profileFromReview, profileWithAddedFacts, readCvPdf } from "../src/profile-import.js";
 
 const MASTER: ProfileMaster = {
   positions: [{ id: "pos-lead", uncertain: true, title: "Lead", company: "Beispiel Software GmbH", start: "2021-03", achievements: [] }],
@@ -61,5 +61,53 @@ describe("cvExtractionPlan", () => {
     expect(cvExtractionPlan(withTask({ enabled: false }), all)).toEqual({ ready: false, reason: "off" });
     expect(cvExtractionPlan(defaultAiTaskSettings(), new Set(["browser"]))).toEqual({ ready: false, reason: "not-set-up" });
     expect(cvExtractionPlan(withTask({ provider: "browser" }), all)).toEqual({ ready: false, reason: "missing-capability" });
+  });
+});
+
+describe("profileWithAddedFacts", () => {
+  const added: ProfileMaster = { ...MASTER, positions: [], contact: [], skills: [{ id: "skill-go", uncertain: true, name: "Go" }] };
+
+  it("appends the confirmed facts, raises the version and leaves facts, variants and id as they are", () => {
+    const before = stored();
+    const after = profileWithAddedFacts(before, added);
+    expect(after.master.skills).toEqual([...before.master.skills, { id: "skill-go", name: "Go" }]);
+    expect(after.profileVersion).toBe(before.profileVersion + 1);
+    expect(after.profileId).toBe(before.profileId);
+    expect(after.variants).toEqual(before.variants);
+    expect(before.master.skills).toHaveLength(2);
+  });
+
+  it("rejects an id that the profile uses already", () => {
+    expect(() => profileWithAddedFacts(stored(), { ...added, skills: [{ id: "skill-rust", name: "Other" }] })).toThrowError(/skill-rust|id/);
+  });
+});
+
+describe("cvPdfAllowed", () => {
+  it("is true for providers that read PDFs, false for the others and when the task cannot run", () => {
+    expect(cvPdfAllowed({ ready: true, provider: "anthropic", model: "m" })).toBe(true);
+    expect(cvPdfAllowed({ ready: true, provider: "gemini", model: "m" })).toBe(true);
+    expect(cvPdfAllowed({ ready: true, provider: "ollama", model: "m" })).toBe(false);
+    expect(cvPdfAllowed({ ready: false, reason: "off" })).toBe(false);
+  });
+});
+
+describe("cvFileProblem and readCvPdf", () => {
+  const bytes = new TextEncoder().encode("%PDF-1.4\ninvented\n%%EOF");
+
+  it("accepts a PDF by type, or by name when the browser gives no type", () => {
+    expect(cvFileProblem({ name: "a.pdf", type: "application/pdf", size: 10 })).toBeUndefined();
+    expect(cvFileProblem({ name: "a.PDF", type: "", size: 10 })).toBeUndefined();
+  });
+
+  it("names the problem of another type, an empty file and a large one", () => {
+    expect(cvFileProblem({ name: "a.txt", type: "text/plain", size: 10 })).toBe("not-pdf");
+    expect(cvFileProblem({ name: "a.pdf", type: "application/pdf", size: 0 })).toBe("empty");
+    expect(cvFileProblem({ name: "a.pdf", type: "application/pdf", size: MAX_CV_PDF_BYTES + 1 })).toBe("too-large");
+  });
+
+  it("returns the document as base64 for a PDF and rejects bytes that do not start like one", async () => {
+    const read = await readCvPdf(new File([bytes], "a.pdf", { type: "application/pdf" }));
+    expect("document" in read && atob(read.document.base64)).toBe("%PDF-1.4\ninvented\n%%EOF");
+    await expect(readCvPdf(new File(["plain text"], "a.pdf", { type: "application/pdf" }))).resolves.toEqual({ problem: "not-pdf" });
   });
 });
