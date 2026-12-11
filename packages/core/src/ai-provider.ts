@@ -78,7 +78,12 @@ function unsupported(provider: AiProvider, what: string): JobRadarError {
 /** Embeds texts. Fails with `UNSUPPORTED_CAPABILITY`, before any request, when the provider has no embeddings. */
 export async function embed(provider: AiProvider, request: EmbeddingRequest): Promise<EmbeddingResult> {
   if (!provider.capabilities.embeddings || !provider.embed) throw unsupported(provider, "embeddings");
-  return provider.embed(request);
+  const result = await provider.embed(request);
+  const [first] = result.vectors;
+  if (result.vectors.length !== request.texts.length || result.vectors.some((vector) => vector.length !== first?.length)) {
+    throw new JobRadarError("UNEXPECTED_RESPONSE", `The AI provider "${provider.id}" did not return one vector of equal length per text`);
+  }
+  return result;
 }
 
 /** Searches the web. Fails with `UNSUPPORTED_CAPABILITY`, before any request, when the provider cannot search. */

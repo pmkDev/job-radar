@@ -33,6 +33,11 @@ describe("capabilities", () => {
     expect(fake.requests).toEqual([]);
   });
 
+  it("rejects an embedding result that does not hold one vector per text", async () => {
+    const fake = fakeAiProvider({ embeddings: [{ vectors: [[0.1]] }] });
+    expect(await codeOf(embed(fake.provider, { model: "m", texts: ["x", "y"] }))).toBe("UNEXPECTED_RESPONSE");
+  });
+
   it("answers embeddings and web search from the script when the provider declares them", async () => {
     const fake = fakeAiProvider({
       capabilities: { structuredOutput: false, pdfInput: false, embeddings: true, webSearch: true },
@@ -88,11 +93,14 @@ describe("generateStructured", () => {
 
   it.each([
     ["an extra property", { name: "A", years: 1, extra: true }],
+    ["an extra property named like an inherited one", JSON.parse('{"name":"A","years":1,"toString":1}')],
+    ["a missing property named like an inherited one", { name: "A", years: 1 }],
     ["a nested array item of the wrong type", { name: "A", years: 1, tags: [1] }],
     ["an unknown enum value", { name: "A", years: 1, level: "wizard" }],
   ])("rejects %s", async (_label, answer) => {
     const schema: JsonSchema = {
       ...PERSON,
+      required: [...(PERSON.required ?? []), ...(_label.startsWith("a missing") ? ["constructor"] : [])],
       properties: {
         ...PERSON.properties,
         tags: { type: "array", items: { type: "string" } },

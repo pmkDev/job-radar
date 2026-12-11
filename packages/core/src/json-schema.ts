@@ -77,19 +77,20 @@ function collect(schema: JsonSchema, value: unknown, path: string, problems: str
   }
   if (isRecord(value)) {
     for (const name of schema.required ?? []) {
-      if (!(name in value)) problems.push(`${path}.${name}: missing`);
+      if (!Object.hasOwn(value, name)) problems.push(`${path}.${name}: missing`);
     }
     for (const [name, child] of Object.entries(value)) {
-      const childSchema = schema.properties?.[name];
+      const childSchema = schema.properties && Object.hasOwn(schema.properties, name) ? schema.properties[name] : undefined;
       if (childSchema) collect(childSchema, child, `${path}.${name}`, problems);
-      else if (schema.additionalProperties === false) problems.push(`${path}.${name}: not allowed`);
+      else if (schema.additionalProperties === false) problems.push(`${path}: has a property the schema does not list`);
     }
   }
 }
 
 /**
  * What is wrong with `value` against `schema`, one line per problem with its path (`$.positions[0].title`).
- * An empty list means the value is valid. The lines never contain the value itself, so they are safe to log.
+ * An empty list means the value is valid. The lines contain no values and no property names that the schema does
+ * not list, so text a model was steered into writing does not reach the repair prompt or a log.
  */
 export function schemaProblems(schema: JsonSchema, value: unknown): string[] {
   const problems: string[] = [];
