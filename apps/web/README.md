@@ -91,8 +91,23 @@ The "AI tasks" section of the settings lists every task of the task registry (CV
 ### Profile storage
 
 - The profile (master facts and role variants) is kept in the browser's IndexedDB, in the object store `profile` of the database `job-radar-data`. That database is separate from the cache database `job-radar-cache`, so clearing the cache never touches the profile; later stores of the user's own data (labels, applications) join it. `indexedDbProfileStore()` implements the core's `ProfileStore`.
-- Saving raises the profile version. Reading validates the stored value with the profile parser; a value that is damaged or was written by a newer schema version is reported (`INVALID_PROFILE`) and left as it is, and saving is refused until the user decides what to do with it. Nothing in the app reads or saves the profile yet; this is the storage layer for the profile import.
+- Saving raises the profile version. Reading validates the stored value with the profile parser; a value that is damaged or was written by a newer schema version is reported (`INVALID_PROFILE`) and left as it is, and saving is refused until the user decides what to do with it. The profile page (below) is the first part of the app that reads and saves it.
 - The profile store sends no request and does not read or write the `localStorage` entry of the API keys (tests check both). It is not part of the settings file.
+
+
+### Profile import
+
+The "Profile" section of the settings imports a CV pasted as text:
+
+1. The user pastes the CV text and presses "Extract profile". The provider and model are the ones of the "CV extraction" task on the AI tasks page; if the task is off, its provider is not set up or cannot produce structured output, the page says so and does not start. Text input needs no document capability, so every configured provider works.
+2. A notice names the provider (and model) the text goes to and says that nothing is saved before the result is confirmed. Only after the user confirms it is the text sent; until then no request leaves the page and nothing is stored.
+3. The review lists every extracted field for editing: positions, skills, languages, education, certifications and contact; a fact can also be removed. Facts the model was unsure about are marked ("Unsure: please check") and listed first. The estimated seniority and years of experience are shown but not stored, as the profile format has no field for them yet.
+4. "Save profile" runs the corrected facts through the profile parser (a field the format does not accept, such as a month that is not `YYYY-MM`, is reported and nothing is saved) and saves through the profile store, which raises `profileVersion`. Saving is the confirmation: the saved facts carry no `uncertain` marks. The pasted text is dropped from memory after the save.
+5. A failed extraction shows the error and keeps the pasted text. If the stored profile is unreadable (damaged or from a newer version), the import does not start.
+
+If a profile is already saved, a new import replaces its facts only after the user ticks "Replace the facts of the saved profile". The saved profile's `profileId` and role variants are kept; a variant's reference to a fact that the new import does not have is dropped, and the page says how many. Because the id never changes, the store's silent replacement of a profile with another id (issue #327) cannot happen through this page. The yes holds for the version it was given for: a profile that was saved in another tab while the review was open is not replaced without a fresh confirmation. The review stays while the user looks at another settings section, but is lost when the settings dialog closes.
+
+Tests (`profile-import.test.tsx`, `profile-import-logic.test.ts`) run the whole path with the fake provider, in English and German, and check that nothing is sent or saved before the notice and the review are confirmed.
 
 ### Settings file
 

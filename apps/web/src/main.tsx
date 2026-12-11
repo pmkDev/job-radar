@@ -3,6 +3,7 @@ import { render } from "preact";
 import { RuntimeApp } from "./components/RuntimeApp.js";
 import { applyColorScheme, loadColorSchemeChoice, resolveColorScheme, systemPrefersDark } from "./color-scheme.js";
 import { indexedDbCacheStore } from "./indexeddb-cache-store.js";
+import { indexedDbProfileStore } from "./indexeddb-profile-store.js";
 import { claudeRuntimeOf } from "./runtime.js";
 import "./styles.css";
 
@@ -60,6 +61,8 @@ if (root) {
       // Set at build time; unset, sources without CORS stay unavailable in the browser.
       proxyUrl={import.meta.env.VITE_JOB_RADAR_PROXY_URL}
       customEndpoints={isLocalPage()}
+      // The profile stays in IndexedDB, apart from the cache: clearing the cache never touches it.
+      profileStore={indexedDbProfileStore()}
     />,
     root,
   );

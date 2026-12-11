@@ -1,4 +1,4 @@
-import { findRegion, type FindResult, type FoundBoard, type RegionDefinition, type SourcePlugin } from "@job-radar/core";
+import { findRegion, type ProfileStore, type FindResult, type FoundBoard, type RegionDefinition, type SourcePlugin } from "@job-radar/core";
 import type { CompanyEntry } from "@job-radar/sources";
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
@@ -23,7 +23,7 @@ import { JobDetail } from "./JobDetail.js";
 import { JobTable } from "./JobTable.js";
 import { MenuButton } from "./MenuButton.js";
 import type { MarkActions } from "./MarkControls.js";
-import type { AiKeyTester } from "../ai-keys.js";
+import type { AiKeyTester, AiProviderFactory } from "../ai-keys.js";
 import { SettingsDialog, type SettingsSection } from "./SettingsDialog.js";
 import { SetupPanels } from "./SetupPanels.js";
 import { Sidebar } from "./Sidebar.js";
@@ -75,6 +75,12 @@ interface AppProps {
   testAiKey?: AiKeyTester;
   /** Whether an AI endpoint other than OpenAI's and `localhost:11434` may be chosen: only in the local web app. Defaults to off. */
   customEndpoints?: boolean;
+  /** Builds the adapter of an AI provider with the key of this visit; without it the profile import cannot run. */
+  createAiProvider?: AiProviderFactory;
+  /** Where the profile is kept; without it the settings have no profile section. */
+  profileStore?: ProfileStore;
+  /** The id of a profile that is saved for the first time; defaults to a random one. */
+  newProfileId?: () => string;
   /** The clock for the posting age filter and the application date; defaults to `Date.now`. */
   now?: () => number;
   /** Which sources the app's transport can call (`browser`: only those with CORS); defaults to `browser`. */
@@ -90,7 +96,7 @@ function messageOf(error: unknown): string {
 }
 
 /** The radar: the sidebar (lists, sources, companies, settings), the top bar with the search and the filter card, the active filters and the job table. */
-export function App({ load, messages, language, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, plugins, loadText, testKey = untested, testAiKey, customEndpoints = false, credits = [], now = Date.now, reach = "browser", banner }: AppProps) {
+export function App({ load, messages, language, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, plugins, loadText, testKey = untested, testAiKey, customEndpoints = false, createAiProvider, profileStore, newProfileId, credits = [], now = Date.now, reach = "browser", banner }: AppProps) {
   const colorScheme = useColorScheme(storage);
   const [phase, setPhase] = useState<Phase>({ name: "loading" });
   // When the data on screen is from: for a live load, now less the age of its oldest cached page; for a snapshot, when it was taken.
@@ -163,7 +169,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   };
 
   // The settings, the keys and the setup assistant. `setup.run` is undefined without `plugins`.
-  const setup = useSetup({ plugins, storage, messages, roles: settings.filters.roles, saveFile, reach, testAiKey, customEndpoints });
+  const setup = useSetup({ plugins, storage, messages, roles: settings.filters.roles, saveFile, reach, testAiKey, customEndpoints, createAiProvider });
   const importCompaniesForSetup = (text: string) => {
     const result = importCompanies(latestCompanies.current, text);
     changeCompanies(() => result.list);
@@ -470,6 +476,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
             onImport: importFile,
             onImportUnreadable: () => setCompanyNotice({ kind: "problem", text: (t) => t.companies.importFailed(t.companies.fileUnreadable) }),
           }}
+          profile={profileStore ? { store: profileStore, ...(newProfileId ? { newId: newProfileId } : {}) } : undefined}
           onReopenSetup={reopenSetup}
           onClose={() => setSettingsSection(undefined)}
         />

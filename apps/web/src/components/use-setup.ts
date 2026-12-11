@@ -1,7 +1,7 @@
 import type { SourcePlugin } from "@job-radar/core";
 import { useMemo, useRef, useState } from "preact/hooks";
 import { checkAiEndpoint, type AiEndpointCheck, type AiTaskId, type AiTaskSetting, type AiTaskSettings } from "@job-radar/core";
-import { AI_KEY_PROVIDERS, hasEndpoint, isKeyOptional, splitStoredKeys, storedKeysOf, withRemembered, type AiEndpointProvider, type AiKeys, type AiKeyProvider, type AiKeyTester, type AiKeyTestResult } from "../ai-keys.js";
+import { AI_KEY_PROVIDERS, hasEndpoint, isKeyOptional, splitStoredKeys, storedKeysOf, withRemembered, type AiEndpointProvider, type AiKeys, type AiKeyProvider, type AiKeyTester, type AiKeyTestResult, type AiProviderFactory } from "../ai-keys.js";
 import { DEFAULT_AI_ENDPOINTS, endpointOf, loadAiEndpoints, saveAiEndpoints, type AiEndpoints } from "../ai-endpoints.js";
 import { configuredAiProviders, loadAiTaskSettings, saveAiTaskSettings } from "../ai-task-settings.js";
 import { loadKeys, saveKeys } from "../key-store.js";
@@ -28,6 +28,8 @@ interface UseSetupOptions {
   testAiKey?: AiKeyTester | undefined;
   /** Whether an AI endpoint other than the fixed ones may be chosen: only in the local web app, not on the published page. */
   customEndpoints?: boolean | undefined;
+  /** Builds the adapter of a provider for real work, from the key kept in this hook; without it no AI task can run. */
+  createAiProvider?: AiProviderFactory | undefined;
 }
 
 function messageOf(error: unknown): string {
@@ -39,7 +41,7 @@ function messageOf(error: unknown): string {
  * The keys stay in this hook and the browser storage; the settings dialog gets the names of the keys that are
  * set, never their values.
  */
-export function useSetup({ plugins, storage, messages, roles, saveFile, reach, testAiKey, customEndpoints = false }: UseSetupOptions) {
+export function useSetup({ plugins, storage, messages, roles, saveFile, reach, testAiKey, customEndpoints = false, createAiProvider }: UseSetupOptions) {
   const text = messages.setup;
   const [settings, setSettings] = useState<RadarSettings>(() => loadRadarSettings(storage));
   // The AI keys live apart from the source keys: they are in memory for the visit and reach the storage only when remembered.
@@ -108,6 +110,9 @@ export function useSetup({ plugins, storage, messages, roles, saveFile, reach, t
     }
   };
 
+  /** The key of this visit for a provider, or the empty key of one that needs none; undefined when it has none. */
+  const keyOfProvider = (provider: AiKeyProvider): string | undefined => latest.current.aiKeys.keys[provider] ?? (isKeyOptional(provider) ? "" : undefined);
+
   const rolesKey = roles.join(",");
   const run: RunSettings | undefined = useMemo(
     () => (plugins ? runSettingsOf(plugins, settings, keys, rolesKey === "" ? [] : rolesKey.split(","), reach) : undefined),
@@ -169,6 +174,14 @@ export function useSetup({ plugins, storage, messages, roles, saveFile, reach, t
       settings: aiTasks,
       configured: aiSetUp,
       change: changeAiTask,
+      /** The provider adapter with the key of this visit, for a task to call; the key itself never leaves this hook. */
+      /** Whether `providerFor` can build the provider: it has a key in memory (an Ollama may have none) and the app can build adapters. */
+      canCall: (provider: AiKeyProvider) => createAiProvider !== undefined && keyOfProvider(provider) !== undefined,
+      providerFor: (provider: AiKeyProvider) => {
+        const key = keyOfProvider(provider);
+        if (key === undefined || !createAiProvider) return undefined;
+        return hasEndpoint(provider) ? createAiProvider(provider, key, endpointOf(latest.current.endpoints, provider)) : createAiProvider(provider, key);
+      },
     },
     notice: notice && { kind: notice.kind, text: notice.text(text) },
     chosen: new Set((plugins ?? []).filter((plugin) => isEnabled(settings, plugin)).map(({ id }) => id)),
