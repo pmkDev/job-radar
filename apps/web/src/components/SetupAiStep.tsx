@@ -68,9 +68,6 @@ export function SetupAiStep({ flow, messages, send }: SetupAiStepProps) {
         {flow.result && <AiPresetResult messages={messages} result={flow.result} inUse={inUse} />}
         <button type="button" onClick={() => send({ type: "confirm-preset" })}>
           {text.apply}
-        </button>{" "}
-        <button type="button" class="plain" onClick={() => send({ type: "skip-ai" })}>
-          {text.skipStep}
         </button>
       </div>
     );

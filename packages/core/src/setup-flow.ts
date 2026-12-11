@@ -145,7 +145,7 @@ export type SetupEvent =
   | { type: "skip" }
   /** In the AI step: go on with the ticked providers (`toggle` ticks one). */
   | { type: "confirm-providers" }
-  /** In the AI step: leave it without any change to the task settings. */
+  /** In the AI step, at the choice of providers: leave it without any change. */
   | { type: "skip-ai" }
   | { type: "choose-preset"; preset: AiPresetId }
   /** In the AI step: accept the preset shown. */
@@ -290,7 +290,8 @@ function aiOutcome(state: AiStepState): AiSetupOutcome | undefined {
 }
 
 function stepAi(state: AiStepState, event: SetupEvent): SetupState {
-  if (event.type === "skip-ai" && (state.phase === "choose" || state.phase === "preset")) return summary(state.progress);
+  // Only before any key is entered: once keys are entered, leaving would drop them, so the preset phase has no skip.
+  if (event.type === "skip-ai" && state.phase === "choose") return summary(state.progress);
   if (state.phase === "choose") {
     if (event.type === "toggle") {
       const { problem: _cleared, ...rest } = state;

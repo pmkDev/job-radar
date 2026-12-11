@@ -314,5 +314,7 @@ describe("setup flow: AI providers step", () => {
     const preset = play(toAiStep(), ...enable("ollama"), { type: "confirm-providers" });
     expect(play(preset, { type: "toggle", id: "ollama" })).toEqual(preset);
     expect(play(preset, { type: "key", value: KEY })).toEqual(preset);
+    // Leaving after keys were entered would drop them, so the preset phase cannot be skipped.
+    expect(play(preset, { type: "skip-ai" })).toEqual(preset);
   });
 });
