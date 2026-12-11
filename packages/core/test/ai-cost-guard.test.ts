@@ -56,3 +56,10 @@ describe("planBulkOperation", () => {
     expect(plan).toMatchObject({ status: "within-limit", estimate: { costUsd: 0 } });
   });
 });
+
+describe("planBulkOperation with an invalid number of calls", () => {
+  it("asks for confirmation instead of passing a NaN estimate", () => {
+    const plan = planBulkOperation(settings.reranking, { task: "reranking", calls: Number.NaN, inputCharsPerCall: 100, outputCharsPerCall: 10 });
+    expect(plan.status).toBe("needs-confirmation");
+  });
+});

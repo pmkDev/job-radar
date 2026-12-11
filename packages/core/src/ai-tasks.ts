@@ -102,7 +102,7 @@ export function modelFamily(model: string): string {
 export function unpinnedModelProblem(provider: AiProviderId, model: string): string | undefined {
   if (model.trim() === "") return "The model id is empty";
   if (/latest/i.test(model)) return `"${model}" is not a fixed version`;
-  if (provider === "ollama" && !model.includes(":")) return `"${model}" has no tag, which means "latest"`;
+  if (provider === "ollama" && !/:.+/.test(model)) return `"${model}" has no tag, which means "latest"`;
   return undefined;
 }
 
@@ -216,7 +216,7 @@ function severalPlan(available: AiAvailability): Plan {
 
   const explanationFamily = modelFamily(PROVIDER_MODELS[base].explanation);
   const judgeProvider = (["gemini", "anthropic"] as const).find(
-    (provider) => available[provider] !== undefined && modelFamily(PROVIDER_MODELS[provider].judge) !== explanationFamily,
+    (provider) => available[provider]?.structuredOutput === true && modelFamily(PROVIDER_MODELS[provider].judge) !== explanationFamily,
   );
   return { ...plan, judge: judgeProvider ? chosen(judgeProvider, "judge") : { offReason: "A judge needs a model from a second family, and only one family is set up" } };
 }
@@ -252,11 +252,11 @@ function providerProblem(task: AiTaskId, provider: AiProviderId, available: AiAv
 
 /**
  * Assigns a provider and model to every task. A task the chosen providers cannot do is switched off and gets a
- * reason; its setting keeps the provider and model it would have had. `available` says which providers the user
+ * reason; its setting keeps the provider and model the preset chose for it, or the registry default when the preset chose none. `available` says which providers the user
  * has and what each declares; the browser embedding model is always available.
  */
 export function applyAiPreset(preset: AiPresetId, available: AiAvailability): AiPresetResult {
-  const withBrowser: AiAvailability = { browser: BROWSER_CAPABILITIES, ...available };
+  const withBrowser: AiAvailability = { ...available, browser: BROWSER_CAPABILITIES };
   const plan = planFor(preset, withBrowser);
   const disabled: DisabledAiTask[] = [];
 

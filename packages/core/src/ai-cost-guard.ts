@@ -56,6 +56,9 @@ export function planBulkOperation(setting: AiTaskSetting, operation: BulkOperati
   if (!setting.enabled) {
     return { ...base, status: "disabled", reason: `${AI_TASKS[operation.task].label} is switched off` };
   }
+  if (!Number.isFinite(operation.calls)) {
+    return { ...base, status: "needs-confirmation", estimate: { ...estimateBulk(setting, { ...operation, calls: 0 }) }, reason: "The number of calls is not a finite number" };
+  }
   const estimate = estimateBulk(setting, operation);
   if (estimate.costUsd === undefined) {
     return { ...base, status: "needs-confirmation", estimate, reason: `The price of "${setting.model}" is unknown` };
