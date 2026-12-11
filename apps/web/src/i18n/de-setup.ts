@@ -211,7 +211,7 @@ export const deSetup: typeof enSetup = {
       modelHint: "Eine feste Modellversion, nie ein wandernder Name wie latest.",
       notSetUp: (provider: string) => `${provider} ist nicht eingerichtet. Trage den Schlüssel unter „KI-Anbieter“ ein.`,
       notSetUpOllama: "Ollama ist nicht eingerichtet. Trage unter „KI-Anbieter“ einen Schlüssel ein, wähle einen Endpunkt oder starte den Schlüsseltest.",
-      lacks: (provider: string, capability: string) => `${provider} hat kein ${capability}, das diese Aufgabe braucht`,
+      lacks: (provider: string, capability: string) => `${provider} unterstützt „${capability}“ nicht, was diese Aufgabe braucht`,
       unavailable: (provider: string, reason: string) => `${provider} (nicht verfügbar: ${reason})`,
       currentProblem: (reason: string) => `Diese Aufgabe kann so nicht laufen: ${reason}`,
       invalidLimit: "Das Kostenlimit muss eine Zahl ab 0 sein.",

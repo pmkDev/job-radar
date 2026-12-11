@@ -215,7 +215,7 @@ export const enSetup = {
       /** Why a provider cannot be chosen; shown next to its name. */
       notSetUp: (provider: string) => `${provider} is not set up. Add its key under "AI providers".`,
       notSetUpOllama: 'Ollama is not set up. Add a key, choose an endpoint, or run the key test under "AI providers".',
-      lacks: (provider: string, capability: string) => `${provider} has no ${capability}, which this task needs`,
+      lacks: (provider: string, capability: string) => `${provider} has no ${capability.toLowerCase()}, which this task needs`,
       unavailable: (provider: string, reason: string) => `${provider} (not available: ${reason})`,
       currentProblem: (reason: string) => `This task cannot run as set: ${reason}`,
       invalidLimit: "The cost limit must be a number of 0 or more.",

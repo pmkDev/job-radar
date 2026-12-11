@@ -1,4 +1,4 @@
-import { AI_PROVIDER_IDS, AI_TASK_IDS, AI_TASKS, BROWSER_CAPABILITIES, defaultAiTaskSettings, type AiCapabilities, type AiProviderId, type AiTaskId, type AiTaskSetting, type AiTaskSettings, unpinnedModelProblem } from "@job-radar/core";
+import { AI_PROVIDER_IDS, AI_TASK_IDS, AI_TASKS, BROWSER_CAPABILITIES, defaultAiTaskSettings, type AiCapabilities, type AiProviderId, type AiTaskId, type AiTaskSetting, type AiTaskSettings, suggestedAiModel, unpinnedModelProblem } from "@job-radar/core";
 import { aiCapabilitiesOf, type AiKeyProvider } from "./ai-keys.js";
 import type { KeyValueStore } from "./view-settings.js";
 
@@ -9,10 +9,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function settingFrom(value: unknown, fallback: AiTaskSetting): AiTaskSetting {
+function settingFrom(task: AiTaskId, value: unknown, fallback: AiTaskSetting): AiTaskSetting {
   if (!isRecord(value)) return fallback;
   const provider = AI_PROVIDER_IDS.find((id) => id === value.provider) ?? fallback.provider;
-  const model = typeof value.model === "string" && value.model.trim() !== "" ? value.model.trim() : fallback.model;
+  // A model belongs to its provider: after a provider that fell back, or a model that is not a fixed version, the default model is used.
+  const stored = provider === value.provider && typeof value.model === "string" ? value.model.trim() : "";
+  const model = stored !== "" && unpinnedModelProblem(provider, stored) === undefined ? stored : suggestedAiModel(task, provider) ?? fallback.model;
   const enabled = typeof value.enabled === "boolean" ? value.enabled : fallback.enabled;
   const limit = value.costLimitUsd;
   const costLimitUsd = typeof limit === "number" && Number.isFinite(limit) && limit >= 0 ? limit : fallback.costLimitUsd;
@@ -29,7 +31,7 @@ export function loadAiTaskSettings(storage: KeyValueStore | undefined): AiTaskSe
     return defaults;
   }
   if (!isRecord(parsed)) return defaults;
-  return Object.fromEntries(AI_TASK_IDS.map((task) => [task, settingFrom(parsed[task], defaults[task])])) as AiTaskSettings;
+  return Object.fromEntries(AI_TASK_IDS.map((task) => [task, settingFrom(task, parsed[task], defaults[task])])) as AiTaskSettings;
 }
 
 /** Saves the task settings; returns whether they were saved (a missing or full storage only means they are not kept). */

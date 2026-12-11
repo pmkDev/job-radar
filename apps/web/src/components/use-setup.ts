@@ -143,12 +143,13 @@ export function useSetup({ plugins, storage, messages, roles, saveFile, reach, t
       /** Keeps the key for this visit, and in the browser too when the provider is remembered. */
       saveKey: (provider: AiKeyProvider, value: string) => changeAiKeys((current) => ({ ...current, keys: { ...current.keys, [provider]: value } })),
       /** Removes the key from memory and from the browser, and with it the wish to remember. */
-      removeKey: (provider: AiKeyProvider) =>
+      removeKey: (provider: AiKeyProvider) => {
+        setVerified((now) => new Set([...now].filter((id) => id !== provider)));
         changeAiKeys((current) => {
-          setVerified((now) => new Set([...now].filter((id) => id !== provider)));
           const { [provider]: _removed, ...others } = current.keys;
           return { keys: others, remembered: withRemembered(current.remembered, provider, false) };
-        }),
+        });
+      },
       /** Turning it off removes the stored key and keeps the one in memory. */
       remember: (provider: AiKeyProvider, on: boolean) =>
         changeAiKeys((current) => ({ ...current, remembered: withRemembered(current.remembered, provider, on) })),
@@ -157,7 +158,9 @@ export function useSetup({ plugins, storage, messages, roles, saveFile, reach, t
         const key = latest.current.aiKeys.keys[provider] ?? (isKeyOptional(provider) ? "" : undefined);
         if (key === undefined || !testAiKey) return { result: "failed", reason: "other" };
         const result = hasEndpoint(provider) ? await testAiKey(provider, key, endpointOf(latest.current.endpoints, provider)) : await testAiKey(provider, key);
-        if (result.result === "working") setVerified((current) => new Set(current).add(provider));
+        // A key removed while the test ran no longer counts.
+        const still = (latest.current.aiKeys.keys[provider] ?? "") === key;
+        if (result.result === "working" && still) setVerified((current) => new Set(current).add(provider));
         return result;
       },
     },

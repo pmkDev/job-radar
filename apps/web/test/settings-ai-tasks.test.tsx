@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { render } from "preact";
-import { AI_TASK_IDS, defaultAiTaskSettings } from "@job-radar/core";
+import { AI_TASK_IDS, defaultAiTaskSettings, suggestedAiModel } from "@job-radar/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AI_KEY_VARS } from "../src/ai-keys.js";
 import { AI_TASKS_STORAGE_KEY, loadAiTaskSettings } from "../src/ai-task-settings.js";
@@ -147,9 +147,9 @@ describe("choices that are not available", () => {
     const ollamaResearch = optionOf(dialog, "research", "ollama");
 
     expect(anthropicEmbedding.disabled).toBe(true);
-    expect(anthropicEmbedding.textContent).toContain(en.setup.dialog.aiTasks.lacks("Anthropic", "embeddings"));
+    expect(anthropicEmbedding.textContent).toContain(en.setup.dialog.aiTasks.lacks("Anthropic", en.setup.dialog.ai.capabilityNames.embeddings));
     expect(ollamaResearch.disabled).toBe(true);
-    expect(ollamaResearch.textContent).toContain(en.setup.dialog.aiTasks.lacks("Ollama", "web search"));
+    expect(ollamaResearch.textContent).toContain(en.setup.dialog.aiTasks.lacks("Ollama", en.setup.dialog.ai.capabilityNames.webSearch));
     // The browser model embeds and does nothing else.
     expect(optionOf(dialog, "reranking", "browser").disabled).toBe(true);
     expect(optionOf(dialog, "embedding", "browser").disabled).toBe(false);
@@ -259,7 +259,7 @@ describe("the AI tasks page in German", () => {
 
     for (const task of AI_TASK_IDS) expect(row(dialog, task).textContent).toContain(de.setup.dialog.aiTasks.tasks[task]);
     expect(de.setup.dialog.aiTasks.tasks.judge).not.toBe(en.setup.dialog.aiTasks.tasks.judge);
-    expect(optionOf(dialog, "embedding", "anthropic").textContent).toContain(de.setup.dialog.aiTasks.lacks("Anthropic", "embeddings"));
+    expect(optionOf(dialog, "embedding", "anthropic").textContent).toContain(de.setup.dialog.aiTasks.lacks("Anthropic", de.setup.dialog.ai.capabilityNames.embeddings));
 
     await change(providerOf(dialog, "judge"), "anthropic");
     await toggle(switchOf(dialog, "judge"), true);
@@ -291,5 +291,22 @@ describe("loading the task settings", () => {
     expect(mixed.reranking).toEqual(defaults.reranking);
     expect(mixed.explanation).toEqual({ provider: "gemini", model: "gemini-3.5-flash", enabled: false, costLimitUsd: 0.75 });
     expect(mixed.judge).toEqual(defaults.judge);
+  });
+
+  it("does not take a model that is not a fixed version, or one of another provider, from the storage", () => {
+    const defaults = defaultAiTaskSettings();
+    const loaded = loadAiTaskSettings(
+      memoryStorage({
+        [AI_TASKS_STORAGE_KEY]: JSON.stringify({
+          judge: { provider: "bogus", model: "gpt-latest", enabled: true, costLimitUsd: 1 },
+          reranking: { provider: "ollama", model: "qwen3", enabled: true, costLimitUsd: 1 },
+          explanation: { provider: "bogus", model: "claude-opus-5-5", enabled: true, costLimitUsd: 1 },
+        }),
+      }),
+    );
+    expect(loaded.judge.model).toBe(defaults.judge.model);
+    expect(loaded.reranking.model).toBe(suggestedAiModel("reranking", "ollama"));
+    // The provider fell back, so the model of the other provider is not kept with it.
+    expect(loaded.explanation).toEqual({ ...defaults.explanation, enabled: true, costLimitUsd: 1 });
   });
 });

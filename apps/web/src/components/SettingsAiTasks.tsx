@@ -26,7 +26,7 @@ export function SettingsAiTasks({ messages, tasks }: SettingsAiTasksProps) {
 
   const reasonOf = (problem: AiChoiceProblem, provider: AiProviderId): string => {
     const name = text.providers[provider];
-    if (problem.reason === "missing-capability") return text.lacks(name, capabilityNames[problem.capability].toLowerCase());
+    if (problem.reason === "missing-capability") return text.lacks(name, capabilityNames[problem.capability]);
     return provider === "ollama" ? text.notSetUpOllama : text.notSetUp(name);
   };
 
@@ -77,8 +77,11 @@ export function SettingsAiTasks({ messages, tasks }: SettingsAiTasksProps) {
                 value={setting.provider}
                 onChange={(event) => {
                   const provider = (event.currentTarget as HTMLSelectElement).value as AiProviderId;
+                  const model = suggestedAiModel(task, provider);
+                  // A provider without a model for the task is not offered; if one slips through, the old provider's model is not kept under it.
+                  if (model === undefined) return;
                   setError(task, undefined);
-                  tasks.change(task, { provider, model: suggestedAiModel(task, provider) ?? setting.model });
+                  tasks.change(task, { provider, model });
                 }}
               >
                 {AI_PROVIDER_IDS.map((provider) => {
