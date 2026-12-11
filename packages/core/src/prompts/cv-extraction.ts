@@ -93,11 +93,20 @@ export interface CvExtractionPromptInput {
 
 const CV_OPEN = "<cv>";
 const CV_CLOSE = "</cv>";
+/** Any form of the tag, in any case and with spaces. */
+const CV_TAG = /<\/?\s*cv\s*>/gi;
+
+/** The text without the tags; repeats until nothing changes, so that a tag split by another tag does not reassemble. */
+function withoutCvTags(text: string): string {
+  let current = text;
+  for (let next = current.replace(CV_TAG, ""); next !== current; next = current.replace(CV_TAG, "")) current = next;
+  return current;
+}
 
 /** The prompt for one CV. The CV is data between tags: it cannot close the tag, and the model is told not to follow it. */
 export function buildCvExtractionPrompt({ cvText, uiLanguage, uiLanguageName }: CvExtractionPromptInput): string {
   const language = uiLanguageName ? `${uiLanguageName} (${uiLanguage})` : uiLanguage;
-  const data = cvText.replaceAll(CV_OPEN, "").replaceAll(CV_CLOSE, "");
+  const data = withoutCvTags(cvText);
   return [
     "You extract a structured profile from the text of a CV.",
     "",
@@ -109,7 +118,7 @@ export function buildCvExtractionPrompt({ cvText, uiLanguage, uiLanguageName }: 
     "- Dates are months as YYYY-MM. Leave `end` null for the current position.",
     "- Set `uncertain` to true on every value you had to guess or infer: unclear dates, skill years you estimated, a seniority level the CV does not state.",
     "- `seniority` is the level the CV as a whole supports. `yearsOfExperience` is the span of professional work in years.",
-    "- Use null where the CV gives no value, and empty lists where it has no entries.",
+    "- Use null where the CV gives no value (never an empty string), and empty lists where it has no entries.",
     "- Answer with only the JSON object that follows the schema.",
     "",
     CV_OPEN,

@@ -71,9 +71,10 @@ function flag(entry: Fields): { uncertain?: true } {
   return entry["uncertain"] === true ? { uncertain: true } : {};
 }
 
-/** A present value, or nothing for the `null` the schema allows. */
+/** A present value, or nothing for the `null` the schema allows (and for an empty text, which models write for "none"). */
 function present<K extends string, V>(key: K, value: V | null | undefined): { [P in K]?: V } {
-  return (value === null || value === undefined ? {} : { [key]: value }) as { [P in K]?: V };
+  const empty = value === null || value === undefined || (typeof value === "string" && value.trim() === "");
+  return (empty ? {} : { [key]: value }) as { [P in K]?: V };
 }
 
 function list(value: unknown): Fields[] {
@@ -129,30 +130,37 @@ function masterFrom(answer: Fields): ProfileMaster {
   };
 }
 
-/** The master part through the profile parser, so that a draft follows exactly the rules of a stored profile. */
-function checkedMaster(answer: unknown): ProfileMaster {
-  const { master } = parseProfile({
-    schemaVersion: PROFILE_SCHEMA_VERSION,
-    profileId: "draft",
-    profileVersion: 1,
-    master: masterFrom(fields(answer)),
-    variants: [],
-  });
-  return master;
+function profileWith(master: ProfileMaster) {
+  return parseProfile({ schemaVersion: PROFILE_SCHEMA_VERSION, profileId: "draft", profileVersion: 1, master, variants: [] });
 }
 
+/** The master part through the profile parser, so that a draft follows exactly the rules of a stored profile. */
+function checkedMaster(answer: unknown): ProfileMaster {
+  return profileWith(masterFrom(fields(answer))).master;
+}
+
+const NO_FACTS: ProfileMaster = { positions: [], skills: [], languages: [], education: [], certifications: [], contact: [] };
+const FACT_LISTS = Object.keys(NO_FACTS) as (keyof ProfileMaster)[];
+
 /**
- * The rules the schema cannot state (months, order of dates), one line per problem. The profile parser's messages name
+ * The rules the schema cannot state (months, order of dates), one line per bad fact, so that one repair can fix all of
+ * them. Each fact is checked alone, because the profile parser stops at the first problem. The parser's messages name
  * a field and a position in the list, never a value, so no CV text reaches the repair prompt or an error.
  */
 function masterProblems(answer: unknown): string[] {
-  try {
-    checkedMaster(answer);
-    return [];
-  } catch (error) {
-    if (error instanceof JobRadarError && error.code === "INVALID_PROFILE") return [error.message];
-    throw error;
+  const master = masterFrom(fields(answer));
+  const problems: string[] = [];
+  for (const list of FACT_LISTS) {
+    master[list].forEach((fact, index) => {
+      try {
+        profileWith({ ...NO_FACTS, [list]: [fact] });
+      } catch (error) {
+        if (!(error instanceof JobRadarError && error.code === "INVALID_PROFILE")) throw error;
+        problems.push(error.message.replace(`master.${list}[0]`, `master.${list}[${index}]`));
+      }
+    });
   }
+  return problems;
 }
 
 /** The English name of a language code, when the runtime knows it; helps the model. */
