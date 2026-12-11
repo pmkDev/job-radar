@@ -41,12 +41,12 @@ describe("applyAiPreset", () => {
     expect(result.warnings).toEqual([]);
   });
 
-  it("Gemini only: Flash for reranking, Pro for explanation, Gemini embeddings, search grounding, judge off", () => {
+  it("Gemini only: Flash only, no Pro, Gemini embeddings, search grounding, judge off", () => {
     const assigned = assignment("gemini-only", { gemini: GEMINI });
-    expect(assigned.reranking).toBe("gemini/gemini-2.5-flash");
-    expect(assigned.explanation).toBe("gemini/gemini-2.5-pro");
-    expect(assigned.embedding).toBe("gemini/gemini-embedding-001");
-    expect(assigned.research).toBe("gemini/gemini-2.5-flash");
+    expect(assigned.reranking).toBe("gemini/gemini-3.5-flash");
+    expect(assigned.explanation).toBe("gemini/gemini-3.5-flash");
+    expect(assigned.embedding).toBe("gemini/gemini-embedding-2");
+    expect(assigned.research).toBe("gemini/gemini-3.5-flash");
     expect(assigned.judge).toBe("off");
   });
 
@@ -75,7 +75,7 @@ describe("applyAiPreset", () => {
       embedding: "ollama/nomic-embed-text:v1.5",
       reranking: "anthropic/claude-haiku-5-5",
       explanation: "anthropic/claude-sonnet-5-5",
-      judge: "gemini/gemini-2.5-pro",
+      judge: "gemini/gemini-3.5-flash",
       research: "anthropic/claude-sonnet-5-5",
       "mail-classification": "anthropic/claude-haiku-5-5",
       "cv-generation": "anthropic/claude-sonnet-5-5",
@@ -91,11 +91,30 @@ describe("applyAiPreset", () => {
     expect(onlyAnthropic.disabled.map((entry) => entry.task)).toEqual(["judge"]);
   });
 
-  it("Several with Gemini and Ollama uses Gemini for the base tasks and has no second family for the judge", () => {
+  it("Several with Gemini and Ollama uses Gemini for the base tasks and gets a local judge", () => {
     const assigned = assignment("several", { gemini: GEMINI, ollama: OLLAMA });
-    expect(assigned.explanation).toBe("gemini/gemini-2.5-pro");
+    expect(assigned.explanation).toBe("gemini/gemini-3.5-flash");
     expect(assigned.embedding).toBe("ollama/nomic-embed-text:v1.5");
-    expect(assigned.judge).toBe("off");
+    expect(assigned.judge).toBe("ollama/qwen3:14b");
+  });
+
+  it("Several with Anthropic and Ollama gets a local judge", () => {
+    const result = applyAiPreset("several", { anthropic: ANTHROPIC, ollama: OLLAMA });
+    expect(result.settings.judge).toMatchObject({ provider: "ollama", model: "qwen3:14b", enabled: true });
+    expect(result.disabled).toEqual([]);
+  });
+
+  it("a switched-off judge keeps the provider of the preset, not the registry default", () => {
+    expect(applyAiPreset("anthropic-only", { anthropic: ANTHROPIC }).settings.judge).toMatchObject({ provider: "anthropic", enabled: false });
+    expect(applyAiPreset("gemini-only", { gemini: GEMINI }).settings.judge).toMatchObject({ provider: "gemini", model: "gemini-3.5-flash", enabled: false });
+    expect(applyAiPreset("ollama-only", { ollama: OLLAMA }).settings.judge).toMatchObject({ provider: "ollama", enabled: false });
+    expect(applyAiPreset("several", { anthropic: ANTHROPIC }).settings.judge).toMatchObject({ provider: "anthropic", enabled: false });
+  });
+
+  it("never pins a Pro model in a preset", () => {
+    for (const preset of AI_PRESET_IDS) {
+      for (const setting of Object.values(applyAiPreset(preset, ALL).settings)) expect(setting.model).not.toMatch(/pro/i);
+    }
   });
 
   it("switches a task off when the chosen provider lacks the capability, and says which", () => {
@@ -128,9 +147,10 @@ describe("pinned models", () => {
     }
   });
 
-  it("have a price in the table unless they run locally", () => {
+  it("have a price in the table unless they run in the browser, and local models are priced 0", () => {
     for (const [task, setting] of everySetting) {
-      if (AI_PROVIDERS[setting.provider].local) continue;
+      if (setting.provider === "browser") continue;
+      if (AI_PROVIDERS[setting.provider].local) expect(AI_PRICES[setting.model], `${task}: ${setting.model}`).toMatchObject({ inputPerMillion: 0, outputPerMillion: 0 });
       expect(Object.hasOwn(AI_PRICES, setting.model), `${task}: ${setting.model}`).toBe(true);
     }
   });

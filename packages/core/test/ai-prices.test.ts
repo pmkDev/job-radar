@@ -14,19 +14,23 @@ describe("estimateAiCost", () => {
   });
 
   it("is deterministic for the same inputs", () => {
-    const request = { model: "gemini-2.5-flash", inputChars: 12_345, outputChars: 678 };
+    const request = { model: "gemini-3.5-flash", inputChars: 12_345, outputChars: 678 };
     expect(estimateAiCost(request)).toEqual(estimateAiCost(request));
   });
 
   it("reports a model without a price as unknown, with tokens and the table version, never as zero", () => {
-    const estimate = estimateAiCost({ model: "qwen3:14b", inputChars: 350, outputChars: 35 });
+    const estimate = estimateAiCost({ model: "unlisted-model:1b", inputChars: 350, outputChars: 35 });
     expect(estimate).toEqual({
       status: "unknown-model",
-      model: "qwen3:14b",
+      model: "unlisted-model:1b",
       tokens: { inputTokens: 100, outputTokens: 10 },
       priceTableVersion: AI_PRICE_TABLE_VERSION,
     });
     expect(estimate).not.toHaveProperty("costUsd");
+  });
+
+  it("lists local Ollama models with price 0, as priced and not unknown", () => {
+    expect(estimateAiCost({ model: "qwen3:14b", inputChars: 3_500, outputChars: 350 })).toMatchObject({ status: "priced", costUsd: 0 });
   });
 
   it("does not mistake inherited object keys for models", () => {
