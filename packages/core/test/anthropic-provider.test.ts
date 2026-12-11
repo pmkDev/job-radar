@@ -216,6 +216,21 @@ describe("web search", () => {
   });
 });
 
+describe("web search with a failed search among successful ones", () => {
+  it("keeps the cited answer", async () => {
+    const { transport } = scripted(
+      ok(
+        message([
+          { type: "web_search_tool_result", tool_use_id: "srvtoolu_a", content: { type: "web_search_tool_result_error", error_code: "too_many_requests" } },
+          { type: "text", text: "Answer", citations: [{ type: "web_search_result_location", url: "https://example.test/a", title: "A", cited_text: "q" }] },
+        ]),
+      ),
+    );
+    const result = await searchWeb(anthropicProvider({ transport, apiKey: KEY }), { model: "m", query: "q" });
+    expect(result.citations).toEqual([{ url: "https://example.test/a", title: "A", quote: "q" }]);
+  });
+});
+
 describe("errors", () => {
   async function codeFor(response: TransportResponse | JobRadarError): Promise<{ code: string; message: string }> {
     const provider = anthropicProvider({ transport: scripted(response).transport, apiKey: KEY });

@@ -103,7 +103,7 @@ function citationsOf(blocks: readonly Json[]): Citation[] {
 /** A search that failed inside an answer with HTTP 200: the tool result holds an error object instead of results. */
 function searchFailure(blocks: readonly Json[]): JobRadarError | undefined {
   for (const block of blocks) {
-    if (block.type !== "web_search_tool_result" || !isRecord(block.content)) continue;
+    if (block.type !== "web_search_tool_result" || !isRecord(block.content) || block.content.type !== "web_search_tool_result_error") continue;
     const code = block.content.error_code;
     if (code === "too_many_requests") return new JobRadarError("RATE_LIMITED", "Anthropic's web search is rate limited, try again later");
     return new JobRadarError("UNEXPECTED_RESPONSE", `Anthropic's web search failed: ${typeof code === "string" ? code : "unknown error"}`);
@@ -188,10 +188,12 @@ export function anthropicProvider(options: AnthropicProviderOptions): AiProvider
         tool_choice: { type: "tool", name: WEB_SEARCH_TOOL.name },
       });
       const blocks = contentBlocks(body);
-      const failure = searchFailure(blocks);
+      const citations = citationsOf(blocks);
+      // One failed search does not discard an answer that a later search backed with citations.
+      const failure = citations.length === 0 ? searchFailure(blocks) : undefined;
       if (failure) throw failure;
       const usage = usageOf(body);
-      return { text: textOf(blocks), citations: citationsOf(blocks), ...(usage ? { usage } : {}) };
+      return { text: textOf(blocks), citations, ...(usage ? { usage } : {}) };
     },
   };
 }
