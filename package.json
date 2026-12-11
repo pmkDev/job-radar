@@ -23,6 +23,9 @@
     "build": "npm run build --workspaces --if-present",
     "dev": "npm run dev --workspace @job-radar/web",
     "mcp": "node --conditions=job-radar-source --import tsx apps/mcp/src/mcp.ts",
+    "privacy:check": "vitest run --project repository test/privacy-guard.test.ts test/repository-privacy.test.ts",
+    "hooks:install": "sh scripts/hooks/install.sh",
+    "hooks:remove": "sh scripts/hooks/install.sh --remove",
     "split:local": "node --conditions=job-radar-source --import tsx scripts/split-local.ts",
     "smoke:mcp": "node --conditions=job-radar-source --import tsx apps/mcp/scripts/smoke-mcp.ts"
   },

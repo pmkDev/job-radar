@@ -1,0 +1,10 @@
+#!/bin/sh
+# Optional pre-commit check: runs the repository's privacy guard tests and stops the commit on a finding.
+# Opt-in. Install with `npm run hooks:install`, remove with `npm run hooks:remove`.
+# Skip once with `git commit --no-verify`.
+root=$(git rev-parse --show-toplevel) || exit 1
+cd "$root" || exit 1
+if ! npm run --silent privacy:check; then
+  echo "pre-commit: the privacy guard found personal data or a secret (see above). Fix it or skip once with: git commit --no-verify" >&2
+  exit 1
+fi
