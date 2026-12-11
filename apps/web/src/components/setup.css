@@ -457,6 +457,8 @@ input.switch:checked::after {
 }
 
 .profile-cv,
+.profile-facts,
+.profile-file label,
 .profile-field {
   display: flex;
   flex-direction: column;
@@ -464,6 +466,7 @@ input.switch:checked::after {
 }
 
 .profile-cv textarea,
+.profile-facts textarea,
 .profile-field textarea {
   inline-size: 100%;
   box-sizing: border-box;
@@ -518,9 +521,36 @@ input.switch:checked::after {
   gap: 0.5rem;
 }
 
-.profile-actions {
+.profile-actions,
+.profile-modes {
   display: flex;
   gap: 0.5rem;
+}
+
+.profile-source {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.profile-source label {
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.profile-source .setting-hint {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.profile-file {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
 }
 
 .ai-presets {

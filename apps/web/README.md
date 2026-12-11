@@ -99,7 +99,7 @@ The "AI tasks" section of the settings lists every task of the task registry (CV
 
 ### Profile import
 
-The "Profile" section of the settings imports a CV pasted as text:
+The "Profile" section of the settings imports a CV pasted as text or chosen as a PDF file, and adds facts the CV lacks:
 
 1. The user pastes the CV text and presses "Extract profile". The provider and model are the ones of the "CV extraction" task on the AI tasks page; if the task is off, its provider is not set up or cannot produce structured output, the page says so and does not start. Text input needs no document capability, so every configured provider works.
 2. A notice names the provider (and model) the text goes to and says that nothing is saved before the result is confirmed. Only after the user confirms it is the text sent; until then no request leaves the page and nothing is stored.
@@ -108,6 +108,12 @@ The "Profile" section of the settings imports a CV pasted as text:
 5. A failed extraction shows the error and keeps the pasted text. If the stored profile is unreadable (damaged or from a newer version), the import does not start.
 
 If a profile is already saved, a new import replaces its facts only after the user ticks "Replace the facts of the saved profile". The saved profile's `profileId` and role variants are kept; a variant's reference to a fact that the new import does not have is dropped, and the page says how many. Because the id never changes, the store's silent replacement of a profile with another id (issue #327) cannot happen through this page. The yes holds for the version it was given for: a profile that was saved in another tab while the review was open is not replaced without a fresh confirmation. The review stays while the user looks at another settings section, but is lost when the settings dialog closes.
+
+#### PDF and free-text facts
+
+- **PDF.** Under "CV source" the user can choose "PDF file" instead of pasting text. The option is available only when the provider of the CV extraction task can read PDFs (Anthropic, Gemini); for Ollama and OpenAI-compatible endpoints it is disabled and the page says to paste the CV as text. The file is sent as document input of the structured request. Before anything is sent, a file that is not a PDF (by type or name, or because its bytes do not start with `%PDF-`), is empty or is larger than 10 MB is rejected with a message. The notice names the provider and model and says that the file is sent from this browser straight to the provider; the review and save are the same as for pasted text. The file is held in memory only and is dropped after the save.
+- **Free-text facts.** "Add facts" takes text the user writes or dictates (with the dictation of the phone or operating system) about things the CV lacks. The same provider and notice apply. The provider structures it into facts with new ids; facts the profile holds already are left out and counted, never changed. The review shows only the new facts; "Save profile" adds them to the saved profile (facts, variants and id stay) and raises `profileVersion`. Declining the review leaves the stored profile as it was. If the saved profile changed in another tab while the review was open, nothing is added and the user discards the review and adds the facts again, because the new ids were free only in the older version. Without a saved profile the facts start a new one.
+- Tests (`profile-import-pdf-facts.test.tsx`, `profile-import-logic.test.ts`) use a tiny PDF with invented content that the test generates, run in English and German, and check that nothing is sent before the notice is confirmed, that an unsuitable file never reaches the provider, and that existing facts are untouched.
 
 Tests (`profile-import.test.tsx`, `profile-import-logic.test.ts`) run the whole path with the fake provider, in English and German, and check that nothing is sent or saved before the notice and the review are confirmed.
 

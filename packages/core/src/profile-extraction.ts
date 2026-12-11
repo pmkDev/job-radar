@@ -1,7 +1,8 @@
-import { generateStructured, type AiProvider } from "./ai-provider.js";
+import { generateStructured, type AiPdfDocument, type AiProvider } from "./ai-provider.js";
 import { JobRadarError } from "./errors.js";
 import { parseProfile, PROFILE_SCHEMA_VERSION, SENIORITY_LEVELS, type ProfileMaster, type SeniorityLevel } from "./profile.js";
 import { buildCvExtractionPrompt, CV_EXTRACTION_PROMPT_VERSION, CV_EXTRACTION_SCHEMA } from "./prompts/cv-extraction.js";
+import { buildFreeTextFactsPrompt, FREE_TEXT_FACTS_PROMPT_VERSION, FREE_TEXT_FACTS_SCHEMA } from "./prompts/free-text-facts.js";
 
 /** A value the model estimated from the CV as a whole rather than read from one entry. */
 export interface EstimatedValue<T> {
@@ -25,8 +26,10 @@ export interface ProfileDraft {
 export interface ExtractProfileOptions {
   /** The pinned model id of the CV extraction task. */
   model: string;
-  /** The text of the CV. It goes to the provider and nowhere else: not into errors, logs or telemetry. */
-  cvText: string;
+  /** The text of the CV. It goes to the provider and nowhere else: not into errors, logs or telemetry. Give this or `document`. */
+  cvText?: string;
+  /** The CV as a PDF, for a provider with the `pdfInput` capability. Handled like `cvText`. Give this or `cvText`. */
+  document?: AiPdfDocument;
   /** The UI language as a code such as `en` or `de`: the language the model composes its own text in. */
   uiLanguage: string;
 }
@@ -54,9 +57,9 @@ function slug(...parts: readonly string[]): string {
     .replace(/-+$/, "");
 }
 
-/** Stable ids: the same CV entry yields the same id on every run. A repeated slug gets a numeric suffix in order of appearance. */
-function idMaker(prefix: string): (...parts: readonly string[]) => string {
-  const used = new Set<string>();
+/** Stable ids: the same CV entry yields the same id on every run. A repeated slug, or one in `taken`, gets a numeric suffix in order of appearance. */
+function idMaker(prefix: string, taken: ReadonlySet<string> = new Set()): (...parts: readonly string[]) => string {
+  const used = new Set<string>(taken);
   return (...parts) => {
     const base = `${prefix}-${slug(...parts) || "entry"}`;
     let id = base;
@@ -82,13 +85,13 @@ function list(value: unknown): Fields[] {
 }
 
 /** The master part of an answer that follows the schema: ids assigned, `null` left out. Not yet checked for the rules the schema cannot state. */
-function masterFrom(answer: Fields): ProfileMaster {
-  const positionId = idMaker("pos");
-  const skillId = idMaker("skill");
-  const languageId = idMaker("lang");
-  const educationId = idMaker("edu");
-  const certificationId = idMaker("cert");
-  const contactId = idMaker("contact");
+function masterFrom(answer: Fields, taken?: ReadonlySet<string>): ProfileMaster {
+  const positionId = idMaker("pos", taken);
+  const skillId = idMaker("skill", taken);
+  const languageId = idMaker("lang", taken);
+  const educationId = idMaker("edu", taken);
+  const certificationId = idMaker("cert", taken);
+  const contactId = idMaker("contact", taken);
   return {
     positions: list(answer["positions"]).map((p) => ({
       id: positionId(String(p["title"]), String(p["company"])),
@@ -130,13 +133,18 @@ function masterFrom(answer: Fields): ProfileMaster {
   };
 }
 
+/** The ids of all facts of a master part. */
+function idsOf(master: ProfileMaster): Set<string> {
+  return new Set(FACT_LISTS.flatMap((list) => master[list].map(({ id }) => id)));
+}
+
 function profileWith(master: ProfileMaster) {
   return parseProfile({ schemaVersion: PROFILE_SCHEMA_VERSION, profileId: "draft", profileVersion: 1, master, variants: [] });
 }
 
 /** The master part through the profile parser, so that a draft follows exactly the rules of a stored profile. */
-function checkedMaster(answer: unknown): ProfileMaster {
-  return profileWith(masterFrom(fields(answer))).master;
+function checkedMaster(answer: unknown, taken?: ReadonlySet<string>): ProfileMaster {
+  return profileWith(masterFrom(fields(answer), taken)).master;
 }
 
 const NO_FACTS: ProfileMaster = { positions: [], skills: [], languages: [], education: [], certifications: [], contact: [] };
@@ -186,18 +194,19 @@ function estimated<T>(raw: unknown, read: (value: unknown) => T | undefined): Es
  * fails with `INVALID_MODEL_OUTPUT`. Facts get stable ids from their content, values the model was unsure about carry
  * `uncertain`, and quotes keep the language of the CV while text the model composes follows `uiLanguage`.
  *
- * Nothing is saved. The CV text is sent to the provider and appears in no error message of this function.
- * Fails with `INVALID_OPTION` for an empty CV text or a malformed language code, and with `UNSUPPORTED_CAPABILITY`
- * when the provider cannot do structured output.
+ * Nothing is saved. The CV (text or PDF) is sent to the provider and appears in no error message of this function.
+ * Fails with `INVALID_OPTION` for an empty CV, both text and document, or a malformed language code, and with
+ * `UNSUPPORTED_CAPABILITY` when the provider cannot do structured output, or PDF input for a document.
  */
 export async function extractProfile(provider: AiProvider, options: ExtractProfileOptions): Promise<ProfileDraft> {
-  const { model, cvText, uiLanguage } = options;
-  if (cvText.trim() === "") throw new JobRadarError("INVALID_OPTION", "The CV text is empty");
+  const { model, cvText, document, uiLanguage } = options;
+  if (cvText !== undefined && document !== undefined) throw new JobRadarError("INVALID_OPTION", "Give the CV as text or as a document, not both");
+  if (document !== undefined ? document.base64 === "" : (cvText ?? "").trim() === "") throw new JobRadarError("INVALID_OPTION", "The CV is empty");
   if (!LANGUAGE_CODE.test(uiLanguage)) throw new JobRadarError("INVALID_OPTION", "The UI language must be a language code such as en or de");
 
   const uiLanguageName = languageName(uiLanguage);
-  const prompt = buildCvExtractionPrompt({ cvText, uiLanguage, ...(uiLanguageName ? { uiLanguageName } : {}) });
-  const { value, repaired } = await generateStructured(provider, { model, prompt, schema: CV_EXTRACTION_SCHEMA }, masterProblems);
+  const prompt = buildCvExtractionPrompt({ ...(cvText !== undefined ? { cvText } : {}), uiLanguage, ...(uiLanguageName ? { uiLanguageName } : {}) });
+  const { value, repaired } = await generateStructured(provider, { model, prompt, schema: CV_EXTRACTION_SCHEMA, ...(document ? { document } : {}) }, masterProblems);
 
   const answer = fields(value);
   const seniority = estimated(answer["seniority"], (level) => SENIORITY_LEVELS.find((known) => known === level));
@@ -209,4 +218,81 @@ export async function extractProfile(provider: AiProvider, options: ExtractProfi
     promptVersion: CV_EXTRACTION_PROMPT_VERSION,
     repaired,
   };
+}
+
+export interface ExtractFactsOptions {
+  /** The pinned model id of the CV extraction task, which also structures free text. */
+  model: string;
+  /** What the user wrote or dictated. It goes to the provider and nowhere else: not into errors, logs or telemetry. */
+  text: string;
+  /** The UI language as a code such as `en` or `de`: the language the model composes its own text in. */
+  uiLanguage: string;
+  /** The facts the profile already holds: new ids avoid theirs and a fact that repeats one of them is left out. */
+  existing: ProfileMaster;
+}
+
+/** What `extractFacts` returns: new facts for the review step. Nothing of it is saved by the function. */
+export interface FactsDraft {
+  /** Only facts the profile does not hold yet; their ids are not used in the profile. */
+  master: ProfileMaster;
+  /** How many facts the model returned that the profile already holds. They are left out, and the existing ones are not touched. */
+  skippedDuplicates: number;
+  promptVersion: string;
+  repaired: boolean;
+}
+
+/** A fact's identity for the comparison with existing facts: the fields that name it, without case, accents or spacing. */
+function sameness(list: keyof ProfileMaster, fact: Fields): string {
+  const names: Record<keyof ProfileMaster, readonly string[]> = {
+    positions: ["title", "company"],
+    skills: ["name"],
+    languages: ["name"],
+    education: ["degree", "institution"],
+    certifications: ["name"],
+    contact: ["kind", "value"],
+  };
+  return names[list].map((key) => comparable(String(fact[key] ?? ""))).join("|");
+}
+
+/** A text for comparison: no accents, case, spaces, hyphens or underscores; other characters stay, so "C++" is not "C", and there is no length limit. */
+function comparable(text: string): string {
+  const reduced = text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replaceAll("ß", "ss").replace(/[\s\-_]+/g, "");
+  return reduced || text.trim().toLowerCase();
+}
+
+/**
+ * Structures facts that the user wrote or dictated into new facts with the given provider, for the same review as a
+ * CV import. The answer follows the rules of `extractProfile`. Ids are new: none repeats an id of `existing`. A fact
+ * that the profile holds already (same title and company, same skill name, and so on) is left out and counted, so
+ * that existing facts are neither duplicated nor changed.
+ *
+ * Nothing is saved. The text appears in no error message of this function.
+ * Fails with `INVALID_OPTION` for an empty text or a malformed language code, and with `UNSUPPORTED_CAPABILITY`
+ * when the provider cannot do structured output.
+ */
+export async function extractFacts(provider: AiProvider, options: ExtractFactsOptions): Promise<FactsDraft> {
+  const { model, text, uiLanguage, existing } = options;
+  if (text.trim() === "") throw new JobRadarError("INVALID_OPTION", "The text is empty");
+  if (!LANGUAGE_CODE.test(uiLanguage)) throw new JobRadarError("INVALID_OPTION", "The UI language must be a language code such as en or de");
+
+  const uiLanguageName = languageName(uiLanguage);
+  const prompt = buildFreeTextFactsPrompt({ text, uiLanguage, ...(uiLanguageName ? { uiLanguageName } : {}) });
+  const { value, repaired } = await generateStructured(provider, { model, prompt, schema: FREE_TEXT_FACTS_SCHEMA }, masterProblems);
+
+  const known = new Set(FACT_LISTS.flatMap((kind) => existing[kind].map((fact) => `${kind}:${sameness(kind, fact as unknown as Fields)}`)));
+  const answer = fields(value);
+  let skippedDuplicates = 0;
+  const fresh: Fields = {};
+  for (const kind of FACT_LISTS) {
+    fresh[kind] = list(answer[kind]).filter((fact) => {
+      const key = `${kind}:${sameness(kind, fact)}`;
+      if (known.has(key)) {
+        skippedDuplicates += 1;
+        return false;
+      }
+      known.add(key);
+      return true;
+    });
+  }
+  return { master: checkedMaster(fresh, idsOf(existing)), skippedDuplicates, promptVersion: FREE_TEXT_FACTS_PROMPT_VERSION, repaired };
 }
