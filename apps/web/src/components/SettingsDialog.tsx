@@ -1,4 +1,4 @@
-import type { SourcePlugin } from "@job-radar/core";
+import type { ProfileStore, SourcePlugin } from "@job-radar/core";
 import type { CompanyEntry } from "@job-radar/sources";
 import { useEffect, useId, useRef, useState } from "preact/hooks";
 import type { ColorSchemeSwitch } from "../color-scheme.js";
@@ -12,11 +12,12 @@ import { SettingsAi } from "./SettingsAi.js";
 import { SettingsAiTasks } from "./SettingsAiTasks.js";
 import { SettingsAppearance } from "./SettingsAppearance.js";
 import { SettingsData } from "./SettingsData.js";
+import { SettingsProfile } from "./SettingsProfile.js";
 import { SettingsKeys } from "./SettingsKeys.js";
 import { SettingsSources } from "./SettingsSources.js";
 import type { useSetup } from "./use-setup.js";
 
-export const SETTINGS_SECTIONS = ["appearance", "sources", "keys", "ai", "aiTasks", "companies", "data"] as const;
+export const SETTINGS_SECTIONS = ["appearance", "sources", "keys", "ai", "aiTasks", "profile", "companies", "data"] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 interface SettingsDialogProps {
@@ -31,6 +32,8 @@ interface SettingsDialogProps {
   reach: Reach;
   /** What the company list needs: the props of the company panel, apart from the messages. */
   companies: Omit<Parameters<typeof CompanyPanel>[0], "messages">;
+  /** Where the profile is kept; without it the profile section is left out. */
+  profile?: { store: ProfileStore; newId?: () => string } | undefined;
   /** Starts the setup assistant, which replaces the dialog. */
   onReopenSetup: () => void;
   onClose: () => void;
@@ -48,7 +51,7 @@ function plain(text: string): string {
  * chosen section on the right. Focus moves into it when it opens, stays inside while it is open and goes back to where
  * it came from when it closes; Esc, the close button and a click beside the dialog close it.
  */
-export function SettingsDialog({ messages, initial, plugins, setup, language, colorScheme, reach, companies, onReopenSetup, onClose }: SettingsDialogProps) {
+export function SettingsDialog({ messages, initial, plugins, setup, language, colorScheme, reach, companies, profile, onReopenSetup, onClose }: SettingsDialogProps) {
   const text = messages.setup.dialog;
   const titleId = useId();
   const headingId = useId();
@@ -96,7 +99,7 @@ export function SettingsDialog({ messages, initial, plugins, setup, language, co
     }
   };
 
-  const available = SETTINGS_SECTIONS.filter((id) => plugins !== undefined || id === "appearance" || id === "companies");
+  const available = SETTINGS_SECTIONS.filter((id) => (id === "profile" ? plugins !== undefined && profile !== undefined : plugins !== undefined || id === "appearance" || id === "companies"));
   // What a section is found by: its name, its keywords and the names inside it.
   const searchable = (id: SettingsSection): string =>
     plain(
@@ -107,6 +110,7 @@ export function SettingsDialog({ messages, initial, plugins, setup, language, co
         ...(id === "keys" ? (plugins ?? []).flatMap((plugin) => plugin.credentials.map(({ label }) => `${label} ${plugin.label}`)) : []),
         ...(id === "ai" ? Object.values(text.ai.providers) : []),
         ...(id === "aiTasks" ? Object.values(text.aiTasks.tasks) : []),
+        ...(id === "profile" ? Object.values(text.profile.lists) : []),
         ...(id === "companies" ? companies.companies.map(({ name, slug }: CompanyEntry) => `${name ?? ""} ${slug}`) : []),
       ].join(" "),
     );
@@ -181,6 +185,7 @@ export function SettingsDialog({ messages, initial, plugins, setup, language, co
               )}
               {shown === "ai" && <SettingsAi messages={messages} ai={setup.ai} />}
               {shown === "aiTasks" && <SettingsAiTasks messages={messages} tasks={setup.aiTasks} />}
+              {shown === "profile" && profile && <SettingsProfile messages={messages} store={profile.store} tasks={setup.aiTasks} {...(profile.newId ? { newId: profile.newId } : {})} />}
               {shown === "companies" && <CompanyPanel messages={messages} {...companies} />}
               {shown === "data" && (
                 <SettingsData messages={messages} onExport={setup.exportFile} onImport={setup.importFile} onImportUnreadable={setup.importUnreadable} onReopenSetup={onReopenSetup} />

@@ -178,3 +178,21 @@ export function aiCapabilitiesOf(provider: AiKeyProvider): AiCapabilities {
 export function aiTestModelOf(provider: AiKeyProvider): string {
   return PROVIDERS[provider].testModel;
 }
+
+/** Builds the adapter of a provider for real work (not the few tokens of a key test); `key` is empty for an Ollama without a key. */
+export type AiProviderFactory = (provider: AiKeyProvider, key: string, endpoint?: string) => AiProvider;
+
+/** The provider factory of the web app: the adapters send their requests through `transport`. */
+export function aiProviderFactory(transport: Transport, customEndpoint = false): AiProviderFactory {
+  return (provider, apiKey, endpoint) => {
+    switch (provider) {
+      case "anthropic":
+        return anthropicProvider({ transport, apiKey });
+      case "gemini":
+        return geminiProvider({ transport, apiKey });
+      case "openai":
+      case "ollama":
+        return openAiCompatibleProvider({ transport, flavor: provider, apiKey, customEndpoint, ...(endpoint ? { endpoint } : {}) });
+    }
+  };
+}

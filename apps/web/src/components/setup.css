@@ -449,3 +449,76 @@ input.switch:checked::after {
 .ai-task-problem {
   color: var(--problem, inherit);
 }
+
+.profile-import {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.profile-cv,
+.profile-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.profile-cv textarea,
+.profile-field textarea {
+  inline-size: 100%;
+  box-sizing: border-box;
+  font: inherit;
+}
+
+.profile-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.profile-group h4 {
+  margin: 0.5rem 0 0;
+}
+
+.profile-fact {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border, transparent);
+  border-radius: 0.5rem;
+}
+
+.profile-fact[data-uncertain="true"] {
+  border-color: var(--problem, currentcolor);
+}
+
+.profile-fact-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.profile-fact-head button {
+  margin-inline-start: auto;
+}
+
+.profile-fact-kind {
+  font-weight: 600;
+}
+
+.profile-uncertain {
+  color: var(--problem, inherit);
+  font-weight: 600;
+}
+
+.profile-fact-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.5rem;
+}
+
+.profile-actions {
+  display: flex;
+  gap: 0.5rem;
+}

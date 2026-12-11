@@ -1,8 +1,8 @@
-import { findCompany, type CacheStore, type RegionDefinition, type SourcePlugin } from "@job-radar/core";
+import { findCompany, type CacheStore, type ProfileStore, type RegionDefinition, type SourcePlugin } from "@job-radar/core";
 import type { CompanyEntry } from "@job-radar/sources";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { ClaudeRuntime } from "../artifact-api.js";
-import { aiKeyTester } from "../ai-keys.js";
+import { aiKeyTester, aiProviderFactory } from "../ai-keys.js";
 import { languageFor, loadLanguageChoice, messagesFor, saveLanguageChoice, type LanguageChoice } from "../i18n/language.js";
 import { keyTester } from "../key-tester.js";
 import { jobTexts } from "../full-text.js";
@@ -39,6 +39,8 @@ interface RuntimeAppProps {
    * app: the published page's Content Security Policy is static and cannot admit an address chosen later.
    */
   customEndpoints?: boolean;
+  /** Where the profile is kept; without it the settings have no profile section. */
+  profileStore?: ProfileStore;
   /** The clock for filters, marks and the snapshot's age; defaults to `Date.now`. */
   now?: () => number;
 }
@@ -62,14 +64,14 @@ function liveServices({ transport, reach }: LiveQueries, plugins: readonly Sourc
     );
   // A company search asks every board system the transport can call.
   const find = (query: string) => findCompany(query, { plugins: plugins.filter((plugin) => reaches(plugin, reach)), transport });
-  return { load, loadText: texts.text, find, testKey: keyTester(transport, reach), testAiKey: aiKeyTester(transport, customEndpoints) };
+  return { load, loadText: texts.text, find, testKey: keyTester(transport, reach), testAiKey: aiKeyTester(transport, customEndpoints), createAiProvider: aiProviderFactory(transport, customEndpoints) };
 }
 
 /**
  * The app where it runs (see `detectRuntime`): live queries where the transport allows them, else the snapshot view.
  * In the language the user chose in the settings, or else the one the browser prefers.
  */
-export function RuntimeApp({ claude, storage, plugins, starterCompanies, cacheStore, languages, saveFile, fetch, proxyUrl, customEndpoints = false, now = Date.now }: RuntimeAppProps) {
+export function RuntimeApp({ claude, storage, plugins, starterCompanies, cacheStore, languages, saveFile, fetch, proxyUrl, customEndpoints = false, profileStore, now = Date.now }: RuntimeAppProps) {
   const [choice, setChoice] = useState<LanguageChoice>(() => loadLanguageChoice(storage));
   const messages = messagesFor(languageFor(choice, languages));
   // Set during the render, not in an effect, so that the first paint already has the right `lang`; setting it twice is harmless.
@@ -107,7 +109,7 @@ export function RuntimeApp({ claude, storage, plugins, starterCompanies, cacheSt
   if (!runtime) return <p class="summary">{messages.runtime.starting}</p>;
   const shared = { messages, storage, markStore: runtime.markStore, starterCompanies, systems, credits, now, ...(saveFile ? { saveFile } : {}) };
   if (live && runtime.live) {
-    return <App {...shared} load={live.load} loadText={live.loadText} language={languageSwitch} find={live.find} plugins={plugins} testKey={live.testKey} testAiKey={live.testAiKey} customEndpoints={customEndpoints} reach={runtime.live.reach} />;
+    return <App {...shared} load={live.load} loadText={live.loadText} language={languageSwitch} find={live.find} plugins={plugins} testKey={live.testKey} testAiKey={live.testAiKey} createAiProvider={live.createAiProvider} {...(profileStore ? { profileStore } : {})} customEndpoints={customEndpoints} reach={runtime.live.reach} />;
   }
   // Without live queries there is nothing to set up: no keys, no sources to switch.
   return (
