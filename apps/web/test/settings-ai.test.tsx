@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { render } from "preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { AI_ENDPOINTS_STORAGE_KEY } from "../src/ai-endpoints.js";
 import { AI_KEY_VARS, type AiKeyTester } from "../src/ai-keys.js";
 import { App } from "../src/components/App.js";
 import { de } from "../src/i18n/de.js";
@@ -28,7 +29,7 @@ function storage(extra: Record<string, string> = {}): KeyValueStore & { values: 
 const storedKeys = (store: { values: Map<string, string> }): Record<string, string> => JSON.parse(store.values.get(KEYS_STORAGE_KEY) ?? "{}");
 
 /** Mounts the app, like opening the page; mounting again with the same storage is a reload. */
-async function mount(options: { storage: KeyValueStore; messages?: Messages; testAiKey?: AiKeyTester; saveFile?: (name: string, text: string) => void }): Promise<HTMLElement> {
+async function mount(options: { storage: KeyValueStore; messages?: Messages; testAiKey?: AiKeyTester; customEndpoints?: boolean; saveFile?: (name: string, text: string) => void }): Promise<HTMLElement> {
   if (container) render(null, container);
   container?.remove();
   container = document.createElement("div");
@@ -41,6 +42,7 @@ async function mount(options: { storage: KeyValueStore; messages?: Messages; tes
       markStore={memoryMarkStore()}
       plugins={plugins}
       {...(options.testAiKey ? { testAiKey: options.testAiKey } : {})}
+      {...(options.customEndpoints ? { customEndpoints: true } : {})}
       {...(options.saveFile ? { saveFile: options.saveFile } : {})}
     />,
     container,
@@ -267,7 +269,7 @@ describe("the Gemini provider", () => {
     const dialog = await aiSection(await mount({ storage: storage() }));
     const box = providerBox(dialog, "gemini");
 
-    expect([...dialog.querySelectorAll(".ai-provider")].map((item) => item.getAttribute("data-provider"))).toEqual(["anthropic", "gemini"]);
+    expect([...dialog.querySelectorAll(".ai-provider")].map((item) => item.getAttribute("data-provider"))).toEqual(["anthropic", "gemini", "openai", "ollama"]);
     expect(box.querySelector("[data-capability]")).not.toBeNull();
     const available = [...box.querySelectorAll("[data-capability]")].map((item) => [item.getAttribute("data-capability"), item.getAttribute("data-available")]);
     expect(available).toEqual([
@@ -349,5 +351,251 @@ describe("the Gemini provider", () => {
 
     await vi.waitFor(() => expect(storedKeys(store)).toEqual({ [AI_VAR]: AI_KEY }));
     expect(tagOf(dialog, "anthropic")).toBe(en.setup.dialog.ai.keyStates.saved);
+  });
+});
+
+describe("the OpenAI and Ollama providers", () => {
+  const providerBox = (dialog: HTMLElement, provider: string) => dialog.querySelector<HTMLElement>(`.ai-provider[data-provider="${provider}"]`)!;
+  const tagOf = (dialog: HTMLElement, provider: string) => providerBox(dialog, provider).querySelector(".tag")?.textContent;
+  const testText = (dialog: HTMLElement, provider: string) => providerBox(dialog, provider).querySelector(".ai-test")?.textContent;
+  const endpointField = (dialog: HTMLElement, provider: string) => providerBox(dialog, provider).querySelector<HTMLInputElement>('.ai-endpoint input[type="text"]');
+  const capability = (dialog: HTMLElement, provider: string, name: string) => providerBox(dialog, provider).querySelector(`[data-capability="${name}"]`)!;
+
+  async function typeInto(field: HTMLInputElement, value: string): Promise<void> {
+    field.value = value;
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    await vi.waitFor(() => expect(field.value).toBe(value));
+  }
+
+  async function useEndpoint(dialog: HTMLElement, provider: string, value: string): Promise<void> {
+    await typeInto(endpointField(dialog, provider)!, value);
+    providerBox(dialog, provider).querySelector(".ai-endpoint")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  }
+
+  const endpointStatus = (dialog: HTMLElement, provider: string) => providerBox(dialog, provider).querySelector(".ai-endpoint-status");
+
+  it.each([
+    ["openai", en],
+    ["ollama", en],
+    ["openai", de],
+    ["ollama", de],
+  ] as const)("lists %s with structured output and embeddings, and says why PDF input and web search are missing (%s)", async (provider, messages) => {
+    const dialog = await aiSection(await mount({ storage: storage(), messages }), messages);
+    const text = messages.setup.dialog.ai;
+
+    expect(["structuredOutput", "embeddings"].map((name) => capability(dialog, provider, name).getAttribute("data-available"))).toEqual(["true", "true"]);
+    expect(["pdfInput", "webSearch"].map((name) => capability(dialog, provider, name).getAttribute("data-available"))).toEqual(["false", "false"]);
+    expect(capability(dialog, provider, "pdfInput").textContent).toContain(text.reasons[provider].pdfInput ?? "");
+    expect(capability(dialog, provider, "webSearch").textContent).toContain(text.reasons[provider].webSearch ?? "");
+    expect(providerBox(dialog, provider).querySelector(`input[aria-label="${text.keyLabel(text.providers[provider])}"]`)).not.toBeNull();
+  });
+
+  describe("the key", () => {
+    it("is optional for Ollama: it can be tested without one", async () => {
+      const testAiKey = vi.fn<AiKeyTester>(async () => ({ result: "working" }));
+      const dialog = await aiSection(await mount({ storage: storage(), testAiKey }));
+      expect(tagOf(dialog, "ollama")).toBe(en.setup.dialog.ai.keyStates.optional);
+
+      buttonOf(providerBox(dialog, "ollama"), en.setup.dialog.ai.test).click();
+
+      await vi.waitFor(() => expect(testText(dialog, "ollama")).toBe(en.setup.dialog.ai.testWorking));
+      expect(testAiKey).toHaveBeenCalledWith("ollama", "", "http://localhost:11434/v1");
+    });
+
+    it("is required for OpenAI: without one no request is sent", async () => {
+      const testAiKey = vi.fn<AiKeyTester>(async () => ({ result: "working" }));
+      const dialog = await aiSection(await mount({ storage: storage(), testAiKey }));
+      expect(tagOf(dialog, "openai")).toBe(en.setup.dialog.ai.keyStates.missing);
+
+      buttonOf(providerBox(dialog, "openai"), en.setup.dialog.ai.test).click();
+
+      await vi.waitFor(() => expect(testText(dialog, "openai")).toBe(en.setup.dialog.ai.noKeyToTest));
+      expect(testAiKey).not.toHaveBeenCalled();
+    });
+
+    it("is tested with the endpoint of OpenAI, and never echoed", async () => {
+      const testAiKey = vi.fn<AiKeyTester>(async () => ({ result: "working" }));
+      const dialog = await aiSection(await mount({ storage: storage(), testAiKey }));
+      const box = providerBox(dialog, "openai");
+
+      await type(box, AI_KEY);
+      buttonOf(box, en.setup.dialog.ai.test).click();
+
+      await vi.waitFor(() => expect(testText(dialog, "openai")).toBe(en.setup.dialog.ai.testWorking));
+      expect(testAiKey).toHaveBeenCalledWith("openai", AI_KEY, "https://api.openai.com/v1");
+      expect(dialog.innerHTML).not.toContain(AI_KEY);
+    });
+
+    it("is kept for the visit by default and remembered under its own name only when asked", async () => {
+      const store = storage();
+      const dialog = await aiSection(await mount({ storage: store }));
+      for (const [provider, variable] of [["openai", AI_KEY_VARS.openai], ["ollama", AI_KEY_VARS.ollama]] as const) {
+        const box = providerBox(dialog, provider);
+        await type(box, `${AI_KEY}-${provider}`);
+        buttonOf(box, en.setup.dialog.ai.save).click();
+        await vi.waitFor(() => expect(tagOf(dialog, provider)).toBe(en.setup.dialog.ai.keyStates.saved));
+        expect(storedKeys(store)[variable]).toBeUndefined();
+        const remember = box.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+        remember.checked = true;
+        remember.dispatchEvent(new Event("change", { bubbles: true }));
+        await vi.waitFor(() => expect(storedKeys(store)[variable]).toBe(`${AI_KEY}-${provider}`));
+      }
+
+      const afterReload = await aiSection(await mount({ storage: store }));
+      expect(tagOf(afterReload, "openai")).toBe(en.setup.dialog.ai.keyStates.saved);
+      expect(tagOf(afterReload, "ollama")).toBe(en.setup.dialog.ai.keyStates.saved);
+      expect(tagOf(afterReload, "anthropic")).toBe(en.setup.dialog.ai.keyStates.missing);
+      expect(afterReload.innerHTML).not.toContain(AI_KEY);
+      expect(store.values.get(AI_ENDPOINTS_STORAGE_KEY) ?? "").not.toContain(AI_KEY);
+    });
+
+    it.each([
+      ["English", en],
+      ["German", de],
+    ])("explains in %s that Ollama needs no key", async (_name, messages) => {
+      const dialog = await aiSection(await mount({ storage: storage(), messages }), messages);
+      expect(providerBox(dialog, "ollama").querySelector(".ai-risk")?.textContent).toContain(messages.setup.dialog.ai.ollamaKey);
+      expect(providerBox(dialog, "openai").querySelector(".ai-risk")?.textContent).toContain(messages.setup.dialog.ai.dedicatedKey("OpenAI"));
+    });
+  });
+
+  describe("on the published page", () => {
+    it.each([
+      ["English", en],
+      ["German", de],
+    ])("fixes the endpoint and explains why in %s", async (_name, messages) => {
+      const dialog = await aiSection(await mount({ storage: storage(), messages }), messages);
+      const text = messages.setup.dialog.ai.endpoint;
+
+      for (const [provider, endpoint] of [["openai", "https://api.openai.com/v1"], ["ollama", "http://localhost:11434/v1"]] as const) {
+        expect(endpointField(dialog, provider)).toBeNull();
+        expect(providerBox(dialog, provider).querySelector(".ai-endpoint")?.textContent).toContain(text.inUse(endpoint));
+        expect(providerBox(dialog, provider).querySelector(".ai-endpoint")?.textContent).toContain(text.hostedNotice);
+      }
+    });
+
+    it("ignores a custom endpoint left in the storage and tests with the fixed one", async () => {
+      const store = storage({ [AI_ENDPOINTS_STORAGE_KEY]: JSON.stringify({ ollama: "http://localhost:1234/v1" }) });
+      const testAiKey = vi.fn<AiKeyTester>(async () => ({ result: "working" }));
+      const dialog = await aiSection(await mount({ storage: store, testAiKey }));
+
+      buttonOf(providerBox(dialog, "ollama"), en.setup.dialog.ai.test).click();
+
+      await vi.waitFor(() => expect(testAiKey).toHaveBeenCalled());
+      expect(testAiKey).toHaveBeenCalledWith("ollama", "", "http://localhost:11434/v1");
+    });
+  });
+
+  describe("in the local web app", () => {
+    it("offers an endpoint field with the standard endpoint filled in", async () => {
+      const dialog = await aiSection(await mount({ storage: storage(), customEndpoints: true }));
+      expect(endpointField(dialog, "ollama")?.value).toBe("http://localhost:11434/v1");
+      expect(endpointField(dialog, "openai")?.value).toBe("https://api.openai.com/v1");
+      expect(providerBox(dialog, "ollama").querySelector(".ai-endpoint")?.textContent).toContain(en.setup.dialog.ai.endpoint.localHint);
+      expect(providerBox(dialog, "ollama").textContent).not.toContain(en.setup.dialog.ai.endpoint.hostedNotice);
+    });
+
+    it.each([
+      ["", "empty"],
+      ["not an address", "not-a-url"],
+      ["ftp://localhost/v1", "scheme"],
+      ["http://llm.example.test/v1", "insecure"],
+      ["https://user:secret@llm.example.test/v1", "credentials"],
+      ["https://llm.example.test/v1?token=abc", "query"],
+    ] as const)("rejects %j with a message and keeps the endpoint in use", async (value, problem) => {
+      const testAiKey = vi.fn<AiKeyTester>(async () => ({ result: "working" }));
+      const store = storage();
+      const dialog = await aiSection(await mount({ storage: store, testAiKey, customEndpoints: true }));
+
+      await useEndpoint(dialog, "ollama", value);
+
+      await vi.waitFor(() => expect(endpointStatus(dialog, "ollama")?.textContent).toBe(en.setup.dialog.ai.endpoint.problems[problem]));
+      expect(endpointStatus(dialog, "ollama")?.getAttribute("role")).toBe("alert");
+      expect(store.values.has(AI_ENDPOINTS_STORAGE_KEY)).toBe(false);
+      expect(dialog.innerHTML).not.toContain("secret");
+      buttonOf(providerBox(dialog, "ollama"), en.setup.dialog.ai.test).click();
+      await vi.waitFor(() => expect(testAiKey).toHaveBeenCalledWith("ollama", "", "http://localhost:11434/v1"));
+    });
+
+    it("rejects the message in German too", async () => {
+      const dialog = await aiSection(await mount({ storage: storage(), messages: de, customEndpoints: true }), de);
+      await useEndpoint(dialog, "openai", "http://llm.example.test/v1");
+      await vi.waitFor(() => expect(endpointStatus(dialog, "openai")?.textContent).toBe(de.setup.dialog.ai.endpoint.problems.insecure));
+    });
+
+    it("keeps a valid custom endpoint over a reload and tests with it", async () => {
+      const store = storage();
+      const testAiKey = vi.fn<AiKeyTester>(async () => ({ result: "working" }));
+      const dialog = await aiSection(await mount({ storage: store, testAiKey, customEndpoints: true }));
+
+      await useEndpoint(dialog, "ollama", "http://localhost:1234");
+      await vi.waitFor(() => expect(endpointStatus(dialog, "ollama")?.textContent).toBe(en.setup.dialog.ai.endpoint.saved));
+      expect(JSON.parse(store.values.get(AI_ENDPOINTS_STORAGE_KEY) ?? "{}")).toEqual({ ollama: "http://localhost:1234/v1" });
+
+      const afterReload = await aiSection(await mount({ storage: store, testAiKey, customEndpoints: true }));
+      expect(endpointField(afterReload, "ollama")?.value).toBe("http://localhost:1234/v1");
+      expect(endpointField(afterReload, "openai")?.value).toBe("https://api.openai.com/v1");
+      buttonOf(providerBox(afterReload, "ollama"), en.setup.dialog.ai.test).click();
+      await vi.waitFor(() => expect(testAiKey).toHaveBeenCalledWith("ollama", "", "http://localhost:1234/v1"));
+    });
+
+    it("goes back to the standard endpoint and stores nothing for it", async () => {
+      const store = storage({ [AI_ENDPOINTS_STORAGE_KEY]: JSON.stringify({ ollama: "http://localhost:1234/v1" }) });
+      const dialog = await aiSection(await mount({ storage: store, customEndpoints: true }));
+
+      buttonOf(providerBox(dialog, "ollama"), en.setup.dialog.ai.endpoint.useStandard).click();
+
+      await vi.waitFor(() => expect(endpointField(dialog, "ollama")?.value).toBe("http://localhost:11434/v1"));
+      expect(JSON.parse(store.values.get(AI_ENDPOINTS_STORAGE_KEY) ?? "{}")).toEqual({});
+      expect(buttonOf(providerBox(dialog, "ollama"), en.setup.dialog.ai.endpoint.useStandard)).toBeUndefined();
+    });
+
+    it("drops a stored endpoint that is no longer valid", async () => {
+      const store = storage({ [AI_ENDPOINTS_STORAGE_KEY]: JSON.stringify({ ollama: "http://llm.example.test/v1", openai: 5 }) });
+      const dialog = await aiSection(await mount({ storage: store, customEndpoints: true }));
+      expect(endpointField(dialog, "ollama")?.value).toBe("http://localhost:11434/v1");
+      expect(endpointField(dialog, "openai")?.value).toBe("https://api.openai.com/v1");
+    });
+  });
+
+  describe("the Ollama setup help", () => {
+    it.each([
+      ["English", en],
+      ["German", de],
+    ])("names the origin setting for each operating system, the permission prompt and Safari in %s", async (_name, messages) => {
+      const dialog = await aiSection(await mount({ storage: storage(), messages }), messages);
+      const help = providerBox(dialog, "ollama").querySelector<HTMLElement>(".ai-ollama-help")!;
+      const text = messages.setup.dialog.ai.ollama;
+
+      for (const system of ["macos", "linux", "windows"] as const) {
+        const item = help.querySelector(`[data-system="${system}"]`)!;
+        expect(item.textContent).toContain(text.systems[system].name);
+        expect(item.textContent).toContain("OLLAMA_ORIGINS");
+        expect(item.textContent).toContain("https://pmkdev.github.io");
+        expect(item.textContent).toContain(text.systems[system].note);
+      }
+      expect(help.querySelector('[data-system="macos"]')?.textContent).toContain("launchctl setenv");
+      expect(help.querySelector('[data-system="linux"]')?.textContent).toContain("systemctl");
+      expect(help.querySelector('[data-system="windows"]')?.textContent).toContain("setx");
+      expect(help.textContent).toContain(text.originSetting("https://pmkdev.github.io"));
+      expect(help.textContent).toContain(text.permission);
+      expect(help.textContent).toContain(text.safari);
+      expect(help.textContent).toContain(text.model("qwen3:14b"));
+      expect(providerBox(dialog, "openai").querySelector(".ai-ollama-help")).toBeNull();
+    });
+
+    it("is shown with the endpoint field in the local web app too", async () => {
+      const dialog = await aiSection(await mount({ storage: storage(), customEndpoints: true }));
+      expect(providerBox(dialog, "ollama").querySelector(".ai-ollama-help")).not.toBeNull();
+    });
+
+    it("answers a failed connection to Ollama with the origin and permission hint", async () => {
+      const dialog = await aiSection(await mount({ storage: storage(), testAiKey: async () => ({ result: "failed", reason: "ollama-unreachable" }) }));
+
+      buttonOf(providerBox(dialog, "ollama"), en.setup.dialog.ai.test).click();
+
+      await vi.waitFor(() => expect(testText(dialog, "ollama")).toBe(en.setup.dialog.ai.testFailed["ollama-unreachable"]));
+      expect(testText(dialog, "ollama")).toContain("origin");
+    });
   });
 });

@@ -68,6 +68,16 @@ export {
 export { planBulkOperation, type BulkCostEstimate, type BulkOperation, type BulkOperationPlan } from "./ai-cost-guard.js";
 export { anthropicProvider, ANTHROPIC_VERSION, type AnthropicProviderOptions } from "./anthropic-provider.js";
 export { geminiProvider, type GeminiProviderOptions } from "./gemini-provider.js";
+export { openAiCompatibleProvider, type OpenAiCompatibleFlavor, type OpenAiCompatibleProviderOptions } from "./openai-compatible-provider.js";
+export {
+  checkAiEndpoint,
+  FIXED_AI_ENDPOINTS,
+  OLLAMA_ENDPOINT,
+  OPENAI_ENDPOINT,
+  type AiEndpointCheck,
+  type AiEndpointOptions,
+  type AiEndpointProblem,
+} from "./ai-endpoint.js";
 export { fakeAiProvider, type FakeAiProvider, type FakeAiScript } from "./fake-ai-provider.js";
 export { schemaProblems, type JsonSchema, type JsonSchemaType } from "./json-schema.js";
 export {

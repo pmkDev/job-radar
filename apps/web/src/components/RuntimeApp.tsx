@@ -34,12 +34,17 @@ interface RuntimeAppProps {
   fetch?: typeof fetch;
   /** The job-radar proxy's base URL, for the sources without CORS it forwards; unset: off. */
   proxyUrl?: string | undefined;
+  /**
+   * Whether the page may call an AI endpoint other than OpenAI's and `localhost:11434`. True only in the local web
+   * app: the published page's Content Security Policy is static and cannot admit an address chosen later.
+   */
+  customEndpoints?: boolean;
   /** The clock for filters, marks and the snapshot's age; defaults to `Date.now`. */
   now?: () => number;
 }
 
 /** The radar's loader, full-text loader, company search and key test for live queries through `live`. */
-function liveServices({ transport, reach }: LiveQueries, plugins: readonly SourcePlugin[], cacheStore: CacheStore) {
+function liveServices({ transport, reach }: LiveQueries, plugins: readonly SourcePlugin[], cacheStore: CacheStore, customEndpoints: boolean) {
   // The full texts load with the transport, cache and credentials of the load that returned the job.
   const texts = jobTexts();
   const load = (region: RegionDefinition | undefined, companies: readonly CompanyEntry[], run?: RunSettings) =>
@@ -57,14 +62,14 @@ function liveServices({ transport, reach }: LiveQueries, plugins: readonly Sourc
     );
   // A company search asks every board system the transport can call.
   const find = (query: string) => findCompany(query, { plugins: plugins.filter((plugin) => reaches(plugin, reach)), transport });
-  return { load, loadText: texts.text, find, testKey: keyTester(transport, reach), testAiKey: aiKeyTester(transport) };
+  return { load, loadText: texts.text, find, testKey: keyTester(transport, reach), testAiKey: aiKeyTester(transport, customEndpoints) };
 }
 
 /**
  * The app where it runs (see `detectRuntime`): live queries where the transport allows them, else the snapshot view.
  * In the language the user chose in the settings, or else the one the browser prefers.
  */
-export function RuntimeApp({ claude, storage, plugins, starterCompanies, cacheStore, languages, saveFile, fetch, proxyUrl, now = Date.now }: RuntimeAppProps) {
+export function RuntimeApp({ claude, storage, plugins, starterCompanies, cacheStore, languages, saveFile, fetch, proxyUrl, customEndpoints = false, now = Date.now }: RuntimeAppProps) {
   const [choice, setChoice] = useState<LanguageChoice>(() => loadLanguageChoice(storage));
   const messages = messagesFor(languageFor(choice, languages));
   // Set during the render, not in an effect, so that the first paint already has the right `lang`; setting it twice is harmless.
@@ -90,7 +95,7 @@ export function RuntimeApp({ claude, storage, plugins, starterCompanies, cacheSt
       current = false;
     };
   }, [detections]);
-  const live = useMemo(() => (runtime?.live ? liveServices(runtime.live, plugins, cacheStore) : undefined), [runtime]);
+  const live = useMemo(() => (runtime?.live ? liveServices(runtime.live, plugins, cacheStore, customEndpoints) : undefined), [runtime]);
   const [snapshot, setSnapshot] = useState<Snapshot | undefined>();
   const showSnapshot = useMemo(
     () => async () => (snapshot ? snapshotView(plugins, snapshot) : radarView(plugins, NO_RESULT, undefined, "any")),
@@ -102,7 +107,7 @@ export function RuntimeApp({ claude, storage, plugins, starterCompanies, cacheSt
   if (!runtime) return <p class="summary">{messages.runtime.starting}</p>;
   const shared = { messages, storage, markStore: runtime.markStore, starterCompanies, systems, credits, now, ...(saveFile ? { saveFile } : {}) };
   if (live && runtime.live) {
-    return <App {...shared} load={live.load} loadText={live.loadText} language={languageSwitch} find={live.find} plugins={plugins} testKey={live.testKey} testAiKey={live.testAiKey} reach={runtime.live.reach} />;
+    return <App {...shared} load={live.load} loadText={live.loadText} language={languageSwitch} find={live.find} plugins={plugins} testKey={live.testKey} testAiKey={live.testAiKey} customEndpoints={customEndpoints} reach={runtime.live.reach} />;
   }
   // Without live queries there is nothing to set up: no keys, no sources to switch.
   return (

@@ -1,6 +1,8 @@
 import type { AiCapabilities } from "@job-radar/core";
 import { useState } from "preact/hooks";
-import { aiCapabilitiesOf, AI_KEY_PROVIDERS, type AiKeyProvider, type AiKeyTestResult } from "../ai-keys.js";
+import { aiCapabilitiesOf, aiTestModelOf, AI_KEY_PROVIDERS, hasEndpoint, isKeyOptional, type AiEndpointProvider, type AiKeyProvider, type AiKeyTestResult } from "../ai-keys.js";
+import { DEFAULT_AI_ENDPOINTS } from "../ai-endpoints.js";
+import { OLLAMA_ORIGIN_COMMANDS, OLLAMA_SYSTEMS, PAGES_ORIGIN } from "../ollama-setup.js";
 import type { Messages } from "../i18n/en.js";
 import { SettingRow } from "./SettingRow.js";
 import type { useSetup } from "./use-setup.js";
@@ -10,9 +12,111 @@ const CAPABILITIES = ["structuredOutput", "pdfInput", "embeddings", "webSearch"]
 const KEY_URLS: Record<AiKeyProvider, string> = {
   anthropic: "https://console.anthropic.com/settings/keys",
   gemini: "https://aistudio.google.com/app/apikey",
+  openai: "https://platform.openai.com/api-keys",
+  ollama: "https://ollama.com/download",
 };
 
 type TestState = { name: "idle" } | { name: "no-key" } | { name: "testing" } | { name: "done"; result: AiKeyTestResult };
+
+type EndpointState = { name: "idle" } | { name: "saved" } | { name: "rejected"; message: string };
+
+interface EndpointFieldProps {
+  messages: Messages;
+  provider: AiEndpointProvider;
+  ai: ReturnType<typeof useSetup>["ai"];
+}
+
+/**
+ * The endpoint of OpenAI or Ollama. In the local web app it can be changed and is checked before it is kept; on
+ * the published page it is fixed, and the section says why.
+ */
+function EndpointField({ messages, provider, ai }: EndpointFieldProps) {
+  const text = messages.setup.dialog.ai;
+  const name = text.providers[provider];
+  const current = ai.endpoint(provider);
+  const [draft, setDraft] = useState<string | undefined>();
+  const [state, setState] = useState<EndpointState>({ name: "idle" });
+  const apply = (value: string) => {
+    const check = ai.setEndpoint(provider, value);
+    if (check.ok) {
+      setDraft(undefined);
+      setState({ name: "saved" });
+    } else {
+      setState({ name: "rejected", message: text.endpoint.problems[check.problem] });
+    }
+  };
+  if (!ai.customEndpoints) {
+    return (
+      <div class="ai-endpoint" data-fixed="true">
+        <h4>{text.endpoint.title}</h4>
+        <p class="setting-hint">{text.endpoint.inUse(current)}</p>
+        <p class="setting-hint ai-endpoint-notice">{text.endpoint.hostedNotice}</p>
+      </div>
+    );
+  }
+  const label = text.endpoint.label(name);
+  return (
+    <form
+      class="ai-endpoint"
+      data-fixed="false"
+      onSubmit={(event) => {
+        event.preventDefault();
+        apply(draft ?? current);
+      }}
+    >
+      <SettingRow title={text.endpoint.title} hint={text.endpoint.hint(DEFAULT_AI_ENDPOINTS[provider])} detail={<p class="setting-hint">{text.endpoint.localHint}</p>}>
+        <input
+          type="text"
+          aria-label={label}
+          autocomplete="off"
+          spellcheck={false}
+          value={draft ?? current}
+          onInput={(event) => {
+            setDraft((event.currentTarget as HTMLInputElement).value);
+            setState({ name: "idle" });
+          }}
+        />
+        <button type="submit">{text.endpoint.use}</button>
+        {current !== DEFAULT_AI_ENDPOINTS[provider] && (
+          <button type="button" class="plain" onClick={() => apply(DEFAULT_AI_ENDPOINTS[provider])}>
+            {text.endpoint.useStandard}
+          </button>
+        )}
+      </SettingRow>
+      <p class="setting-hint ai-endpoint-status" role={state.name === "rejected" ? "alert" : "status"} aria-live="polite" data-state={state.name}>
+        {state.name === "saved" && text.endpoint.saved}
+        {state.name === "rejected" && state.message}
+        {state.name === "idle" && text.endpoint.inUse(current)}
+      </p>
+    </form>
+  );
+}
+
+/** How to allow this page in Ollama, per operating system, and what the browser asks. */
+function OllamaHelp({ messages }: { messages: Messages }) {
+  const text = messages.setup.dialog.ai.ollama;
+  return (
+    <div class="ai-ollama-help" role="note">
+      <h4>{text.title}</h4>
+      <p>{text.intro}</p>
+      <p>{text.originSetting(PAGES_ORIGIN)}</p>
+      <ul>
+        {OLLAMA_SYSTEMS.map((system) => (
+          <li key={system} data-system={system}>
+            <strong>{text.systems[system].name}</strong>
+            <pre>
+              <code>{OLLAMA_ORIGIN_COMMANDS[system]}</code>
+            </pre>
+            <span class="setting-hint">{text.systems[system].note}</span>
+          </li>
+        ))}
+      </ul>
+      <p>{text.permission}</p>
+      <p>{text.safari}</p>
+      <p>{text.model(aiTestModelOf("ollama"))}</p>
+    </div>
+  );
+}
 
 interface SettingsAiProps {
   messages: Messages;
@@ -37,6 +141,7 @@ export function SettingsAi({ messages, ai }: SettingsAiProps) {
         const fieldName = text.keyLabel(name);
         const draft = drafts[provider] ?? "";
         const set = ai.keysSet.has(provider);
+        const keyOptional = isKeyOptional(provider);
         const test = tests[provider] ?? { name: "idle" };
         const use = () => {
           const value = draft.trim();
@@ -46,7 +151,7 @@ export function SettingsAi({ messages, ai }: SettingsAiProps) {
         };
         const runTest = async () => {
           use();
-          if (draft.trim() === "" && !set) return setTests((current) => ({ ...current, [provider]: { name: "no-key" } }));
+          if (draft.trim() === "" && !set && !keyOptional) return setTests((current) => ({ ...current, [provider]: { name: "no-key" } }));
           setTests((current) => ({ ...current, [provider]: { name: "testing" } }));
           const result = await ai.test(provider);
           setTests((current) => ({ ...current, [provider]: { name: "done", result } }));
@@ -57,8 +162,9 @@ export function SettingsAi({ messages, ai }: SettingsAiProps) {
             <div class="notice ai-risk" role="note">
               <strong>{text.riskTitle}</strong>
               <p>{text.riskNotice}</p>
-              <p>{text.dedicatedKey(name)}</p>
+              <p>{keyOptional ? text.ollamaKey : text.dedicatedKey(name)}</p>
             </div>
+            {hasEndpoint(provider) && <EndpointField messages={messages} provider={provider} ai={ai} />}
             <form
               class="key-row"
               onSubmit={(event) => {
@@ -72,7 +178,7 @@ export function SettingsAi({ messages, ai }: SettingsAiProps) {
                 detail={
                   <p class="setting-hint">
                     <span class="tag" data-state={set ? "saved" : "optional"}>
-                      {set ? text.keyStates.saved : text.keyStates.missing}
+                      {set ? text.keyStates.saved : keyOptional ? text.keyStates.optional : text.keyStates.missing}
                     </span>
                   </p>
                 }
@@ -115,6 +221,7 @@ export function SettingsAi({ messages, ai }: SettingsAiProps) {
                 onChange={(event) => ai.remember(provider, (event.currentTarget as HTMLInputElement).checked)}
               />
             </SettingRow>
+            {provider === "ollama" && <OllamaHelp messages={messages} />}
             <h4>{text.capabilitiesTitle}</h4>
             <ul class="ai-capabilities">
               {CAPABILITIES.map((capability) => {

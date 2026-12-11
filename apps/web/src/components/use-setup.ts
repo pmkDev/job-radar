@@ -1,6 +1,8 @@
 import type { SourcePlugin } from "@job-radar/core";
 import { useMemo, useRef, useState } from "preact/hooks";
-import { AI_KEY_PROVIDERS, splitStoredKeys, storedKeysOf, withRemembered, type AiKeys, type AiKeyProvider, type AiKeyTester, type AiKeyTestResult } from "../ai-keys.js";
+import { checkAiEndpoint, type AiEndpointCheck } from "@job-radar/core";
+import { AI_KEY_PROVIDERS, hasEndpoint, isKeyOptional, splitStoredKeys, storedKeysOf, withRemembered, type AiEndpointProvider, type AiKeys, type AiKeyProvider, type AiKeyTester, type AiKeyTestResult } from "../ai-keys.js";
+import { DEFAULT_AI_ENDPOINTS, endpointOf, loadAiEndpoints, saveAiEndpoints, type AiEndpoints } from "../ai-endpoints.js";
 import { loadKeys, saveKeys } from "../key-store.js";
 import type { Messages } from "../i18n/en.js";
 import { isEnabled, loadRadarSettings, runSettingsOf, saveRadarSettings, type RadarSettings, type RunSettings } from "../radar-settings.js";
@@ -23,6 +25,8 @@ interface UseSetupOptions {
   reach: Reach;
   /** Sends the test request of an AI key; without it an AI key cannot be tested. */
   testAiKey?: AiKeyTester | undefined;
+  /** Whether an AI endpoint other than the fixed ones may be chosen: only in the local web app, not on the published page. */
+  customEndpoints?: boolean | undefined;
 }
 
 function messageOf(error: unknown): string {
@@ -34,14 +38,15 @@ function messageOf(error: unknown): string {
  * The keys stay in this hook and the browser storage; the settings dialog gets the names of the keys that are
  * set, never their values.
  */
-export function useSetup({ plugins, storage, messages, roles, saveFile, reach, testAiKey }: UseSetupOptions) {
+export function useSetup({ plugins, storage, messages, roles, saveFile, reach, testAiKey, customEndpoints = false }: UseSetupOptions) {
   const text = messages.setup;
   const [settings, setSettings] = useState<RadarSettings>(() => loadRadarSettings(storage));
   // The AI keys live apart from the source keys: they are in memory for the visit and reach the storage only when remembered.
   const [{ sourceKeys: initialKeys, ai: initialAi }] = useState(() => splitStoredKeys(loadKeys(storage)));
   const [keys, setKeys] = useState<Record<string, string>>(initialKeys);
   const [aiKeys, setAiKeys] = useState<AiKeys>(initialAi);
-  const latest = useRef({ settings, keys, aiKeys });
+  const [endpoints, setEndpoints] = useState<AiEndpoints>(() => loadAiEndpoints(storage, customEndpoints));
+  const latest = useRef({ settings, keys, aiKeys, endpoints });
   const [view, setView] = useState<SetupView>(() => (plugins && storage && !settings.setupDone ? "assistant" : "closed"));
   // `origin` says which action the notice is about, so that a later success clears only its own problem.
   const [notice, setNotice] = useState<{ kind: "info" | "problem"; text: (texts: Messages["setup"]) => string; origin: "settings" | "keys" | "file" } | undefined>();
@@ -69,6 +74,17 @@ export function useSetup({ plugins, storage, messages, roles, saveFile, reach, t
     // A key that is not remembered is not written, so that turning "remember" off removes the stored one; and
     // when the entry would not change (a key for this visit only), it is not touched, so that it cannot fail either.
     if (JSON.stringify(storedKeysOf(latest.current.keys, next)) !== JSON.stringify(before)) persistKeys();
+  };
+  /** Checks an endpoint and, when it is usable, keeps it (only a custom one is stored) and returns the check. */
+  const changeEndpoint = (provider: AiEndpointProvider, value: string): AiEndpointCheck => {
+    const check = checkAiEndpoint(value, { custom: customEndpoints });
+    if (!check.ok) return check;
+    const { [provider]: _previous, ...others } = latest.current.endpoints;
+    const next: AiEndpoints = check.endpoint === DEFAULT_AI_ENDPOINTS[provider] ? others : { ...others, [provider]: check.endpoint };
+    latest.current = { ...latest.current, endpoints: next };
+    setEndpoints(next);
+    saveAiEndpoints(storage, next);
+    return check;
   };
   const persistKeys = () => {
     try {
@@ -99,6 +115,12 @@ export function useSetup({ plugins, storage, messages, roles, saveFile, reach, t
       keysSet: aiKeysSet,
       remembered: aiKeys.remembered,
       canTest: testAiKey !== undefined,
+      /** Whether an endpoint other than OpenAI's own or `localhost:11434` may be chosen. */
+      customEndpoints,
+      /** The endpoint OpenAI or Ollama is used at. */
+      endpoint: (provider: AiEndpointProvider) => endpointOf(endpoints, provider),
+      /** Checks and keeps the endpoint of OpenAI or Ollama; a rejected one is not kept and the check says why. */
+      setEndpoint: changeEndpoint,
       /** Keeps the key for this visit, and in the browser too when the provider is remembered. */
       saveKey: (provider: AiKeyProvider, value: string) => changeAiKeys((current) => ({ ...current, keys: { ...current.keys, [provider]: value } })),
       /** Removes the key from memory and from the browser, and with it the wish to remember. */
@@ -112,9 +134,9 @@ export function useSetup({ plugins, storage, messages, roles, saveFile, reach, t
         changeAiKeys((current) => ({ ...current, remembered: withRemembered(current.remembered, provider, on) })),
       /** Tests the key of the provider, from this hook's memory. */
       test: async (provider: AiKeyProvider): Promise<AiKeyTestResult> => {
-        const key = latest.current.aiKeys.keys[provider];
+        const key = latest.current.aiKeys.keys[provider] ?? (isKeyOptional(provider) ? "" : undefined);
         if (key === undefined || !testAiKey) return { result: "failed", reason: "other" };
-        return testAiKey(provider, key);
+        return hasEndpoint(provider) ? testAiKey(provider, key, endpointOf(latest.current.endpoints, provider)) : testAiKey(provider, key);
       },
     },
     notice: notice && { kind: notice.kind, text: notice.text(text) },

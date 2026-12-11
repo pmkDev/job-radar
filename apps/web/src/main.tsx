@@ -28,6 +28,15 @@ function browserStorage() {
   }
 }
 
+/**
+ * Whether the page is the local web app: served from this machine, where a freely chosen AI endpoint can be
+ * reached. The published page has a static Content Security Policy that admits only the fixed endpoints.
+ */
+function isLocalPage(): boolean {
+  const { hostname } = window.location;
+  return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]";
+}
+
 /** The languages the browser prefers, most preferred first. */
 function browserLanguages(): readonly string[] {
   return navigator.languages.length > 0 ? navigator.languages : [navigator.language];
@@ -50,6 +59,7 @@ if (root) {
       saveFile={saveFile}
       // Set at build time; unset, sources without CORS stay unavailable in the browser.
       proxyUrl={import.meta.env.VITE_JOB_RADAR_PROXY_URL}
+      customEndpoints={isLocalPage()}
     />,
     root,
   );

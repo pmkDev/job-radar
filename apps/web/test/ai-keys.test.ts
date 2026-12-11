@@ -119,3 +119,68 @@ describe("AI capabilities", () => {
     expect(aiCapabilitiesOf("anthropic")).toEqual({ structuredOutput: true, pdfInput: true, embeddings: false, webSearch: true });
   });
 });
+
+describe("AI key test for OpenAI and Ollama", () => {
+  const CHAT_BODY = JSON.stringify({ choices: [{ message: { role: "assistant", content: '{"ok":true}' }, finish_reason: "stop" }], usage: { prompt_tokens: 10, completion_tokens: 4 } });
+
+  it("tests OpenAI with the key as bearer token, one small request to its own endpoint", async () => {
+    const { transport, requests } = answering(200, CHAT_BODY);
+    expect(await aiKeyTester(transport)("openai", AI_KEY)).toEqual({ result: "working" });
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.url).toBe("https://api.openai.com/v1/chat/completions");
+    expect(requests[0]?.headers.authorization).toBe(`Bearer ${AI_KEY}`);
+    expect(requests[0]?.body).not.toContain(AI_KEY);
+    expect(JSON.parse(requests[0]?.body ?? "{}").max_completion_tokens).toBeLessThanOrEqual(512);
+  });
+
+  it("tests Ollama without a key, with the model of its own preset", async () => {
+    const { transport, requests } = answering(200, CHAT_BODY);
+    expect(await aiKeyTester(transport)("ollama", "")).toEqual({ result: "working" });
+    expect(requests[0]?.url).toBe("http://localhost:11434/v1/chat/completions");
+    expect(requests[0]?.headers).not.toHaveProperty("authorization");
+    expect(JSON.parse(requests[0]?.body ?? "{}").model).toBe("qwen3:14b");
+  });
+
+  it("does not pass OpenAI without a key, and sends nothing", async () => {
+    const { transport, requests } = answering(200, CHAT_BODY);
+    expect(await aiKeyTester(transport)("openai", "")).toEqual({ result: "failed", reason: "rejected" });
+    expect(requests).toHaveLength(0);
+  });
+
+  it("reports a rejected key and a reached rate limit", async () => {
+    expect(await aiKeyTester(answering(401).transport)("openai", AI_KEY)).toEqual({ result: "failed", reason: "rejected" });
+    expect(await aiKeyTester(answering(429).transport)("openai", AI_KEY)).toEqual({ result: "failed", reason: "rate-limited" });
+  });
+
+  it("reports a failed connection to Ollama, and Ollama's 403, as an origin or permission problem", async () => {
+    const refused: Transport = async () => {
+      throw new JobRadarError("NETWORK", "Failed to fetch");
+    };
+    expect(await aiKeyTester(refused)("ollama", "")).toEqual({ result: "failed", reason: "ollama-unreachable" });
+    expect(await aiKeyTester(answering(403).transport)("ollama", "")).toEqual({ result: "failed", reason: "ollama-unreachable" });
+    expect(await aiKeyTester(refused)("openai", AI_KEY)).toEqual({ result: "failed", reason: "network" });
+  });
+
+  it("uses a custom endpoint only where it is allowed", async () => {
+    const hosted = answering(200, CHAT_BODY);
+    expect(await aiKeyTester(hosted.transport)("ollama", "", "http://localhost:1234/v1")).toEqual({ result: "failed", reason: "other" });
+    expect(hosted.requests).toHaveLength(0);
+
+    const local = answering(200, CHAT_BODY);
+    expect(await aiKeyTester(local.transport, true)("ollama", "", "http://localhost:1234/v1")).toEqual({ result: "working" });
+    expect(local.requests[0]?.url).toBe("http://localhost:1234/v1/chat/completions");
+  });
+
+  it("declares what the adapters declare: no PDF input, no web search", () => {
+    for (const provider of ["openai", "ollama"] as const) {
+      expect(aiCapabilitiesOf(provider)).toEqual({ structuredOutput: true, pdfInput: false, embeddings: true, webSearch: false });
+    }
+  });
+
+  it("keeps the keys of all four providers apart in the key entry", () => {
+    const stored = { [AI_KEY_VARS.openai]: AI_KEY, [AI_KEY_VARS.ollama]: `${AI_KEY}-2` };
+    const { sourceKeys, ai } = splitStoredKeys(stored);
+    expect(sourceKeys).toEqual({});
+    expect(ai.keys).toEqual({ openai: AI_KEY, ollama: `${AI_KEY}-2` });
+  });
+});
