@@ -69,6 +69,35 @@ export { planBulkOperation, type BulkCostEstimate, type BulkOperation, type Bulk
 export { anthropicProvider, ANTHROPIC_VERSION, type AnthropicProviderOptions } from "./anthropic-provider.js";
 export { fakeAiProvider, type FakeAiProvider, type FakeAiScript } from "./fake-ai-provider.js";
 export { schemaProblems, type JsonSchema, type JsonSchemaType } from "./json-schema.js";
+export {
+  changeProfile,
+  changeVariant,
+  CONTACT_KINDS,
+  EMPLOYMENT_TYPES,
+  parseProfile,
+  parseProfileText,
+  PROFILE_SCHEMA_VERSION,
+  SALARY_PERIODS,
+  SENIORITY_LEVELS,
+  type CertificationFact,
+  type ContactFact,
+  type ContactKind,
+  type EducationFact,
+  type EmploymentType,
+  type HardConditions,
+  type HoursWish,
+  type LanguageFact,
+  type MinimumSalary,
+  type PositionFact,
+  type Profile,
+  type ProfileChange,
+  type ProfileMaster,
+  type ProfileVariant,
+  type SalaryPeriod,
+  type SeniorityLevel,
+  type SkillFact,
+  type SkillWeight,
+} from "./profile.js";
 export { redactingStore, withoutSecrets } from "./secrets.js";
 export { testCredential, type CredentialTestResult } from "./credential-test.js";
 export { dedupeJobs } from "./dedupe.js";

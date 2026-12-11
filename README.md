@@ -281,6 +281,15 @@ For jobs a run returned, `loadDescription(job, { transport, cache, config, regio
 - For an aggregator whose text is only in its listing, a text without a cache entry reloads that listing once; pass the run's `region` (and the source's `config`) so the reload asks like the run did.
 - A source whose `skip` rejects the configuration (for example a missing key) makes no request and fails with `INVALID_CONFIG` and the skip reason. A job whose source has no plugin fails with `UNKNOWN_SOURCE`.
 
+### Profile file
+
+`@job-radar/core` defines the profile format that the local profile file (`profile.local.json`, never committed) uses; [`profile.example.json`](profile.example.json) shows it with invented values. Nothing in the CLI or the MCP server reads the file yet.
+
+- A profile has `schemaVersion` (1), `profileId`, `profileVersion` (raised on every change, so cached AI results for an older version are not reused), a `master` part and a list of `variants`.
+- `master` holds the facts in six lists (`positions`, `skills`, `languages`, `education`, `certifications`, `contact`). Every fact has a stable `id` that is unique across all lists and may carry `"uncertain": true` until the user has confirmed it.
+- A variant holds goals only: `targetRole`, `rolePresets`, `skillWeights` (1 to 5), `conditions` (`regions`, `workModels`, `minimumSalary` with `amount`, `currency` and `period`, `hours` with `partTime` and `hoursPerWeek`, `employmentTypes`, `languagesOfWork`), an optional `seniority` wish (a list of `junior`, `mid`, `senior`, `lead`, `principal`) and `factIds` that refer to facts. A variant that carries facts or refers to a missing fact is invalid.
+- `parseProfile(unknown)` and `parseProfileText(text)` return a `Profile` or throw a `JobRadarError` with the code `INVALID_PROFILE` and a message that names the field. `changeProfile` and `changeVariant` return a new profile with the version raised and never change their input.
+
 ## Sources
 
 Ashby, Lever, Greenhouse, SmartRecruiters, Personio, Recruitee, Workable, Arbeitnow, Jobicy, Remotive, Adzuna, Himalayas and the Bundesagentur für Arbeit are implemented. Unofficial sources are off by default (select them with `JOB_RADAR_SOURCES` in the CLI, or in the settings of the web app). Companies, filters and environment variables: [apps/cli/README.md](apps/cli/README.md); the web app: [apps/web/README.md](apps/web/README.md).

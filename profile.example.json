@@ -1,15 +1,92 @@
 {
-  "_comment": "Invented example. Copy to profile.local.json (ignored by git) and fill in your own values. Nothing reads this file yet; later features (rating, cheat sheets) will.",
-  "name": "Alex Example",
-  "headline": "Engineering lead for developer tooling and integrations",
-  "experienceYears": 10,
-  "skills": ["TypeScript", "Node.js", "API design", "Workflow automation", "Team leadership"],
-  "languages": ["English", "German"],
-  "preferences": {
-    "workplace": ["remote", "hybrid"],
-    "locations": ["Remote - European Union"],
-    "employmentType": "FullTime"
+  "schemaVersion": 1,
+  "profileId": "example-profile",
+  "profileVersion": 1,
+  "master": {
+    "positions": [
+      {
+        "id": "pos-lead-platform",
+        "title": "Engineering Lead, Developer Platform",
+        "company": "Example Software GmbH",
+        "start": "2021-03",
+        "summary": "Led a team of eight building internal developer tooling and integrations.",
+        "achievements": ["Cut release time from two weeks to two days", "Introduced a shared API design review"]
+      },
+      {
+        "id": "pos-senior-integrations",
+        "title": "Senior Software Engineer, Integrations",
+        "company": "Sample Systems AG",
+        "start": "2016-09",
+        "end": "2021-02",
+        "achievements": ["Built a workflow automation service used by 40 teams"]
+      },
+      {
+        "id": "pos-ml-prototype",
+        "title": "Software Engineer",
+        "company": "Placeholder Labs",
+        "start": "2014-07",
+        "end": "2016-08",
+        "summary": "Prototyped text classification features.",
+        "achievements": [],
+        "uncertain": true
+      }
+    ],
+    "skills": [
+      { "id": "skill-typescript", "name": "TypeScript", "years": 9, "lastUsedYear": 2026 },
+      { "id": "skill-nodejs", "name": "Node.js", "years": 10, "lastUsedYear": 2026 },
+      { "id": "skill-api-design", "name": "API design", "years": 8, "lastUsedYear": 2026 },
+      { "id": "skill-team-leadership", "name": "Team leadership", "years": 5, "lastUsedYear": 2026 },
+      { "id": "skill-llm-applications", "name": "LLM applications", "years": 2, "lastUsedYear": 2026, "uncertain": true }
+    ],
+    "languages": [
+      { "id": "lang-en", "name": "English", "level": "C1" },
+      { "id": "lang-de", "name": "German", "level": "native" }
+    ],
+    "education": [{ "id": "edu-msc", "degree": "MSc Computer Science", "institution": "Example University", "year": 2014 }],
+    "certifications": [{ "id": "cert-cloud", "name": "Example Cloud Practitioner", "year": 2022 }],
+    "contact": [
+      { "id": "contact-name", "kind": "name", "value": "Alex Example" },
+      { "id": "contact-email", "kind": "email", "value": "alex@example.com" },
+      { "id": "contact-location", "kind": "location", "value": "Example City" }
+    ]
   },
-  "mustHaves": ["Ownership of a product area", "Remote-friendly team"],
-  "dealBreakers": ["On-call without rotation"]
+  "variants": [
+    {
+      "id": "engineering-management",
+      "label": "Engineering management",
+      "targetRole": "Engineering Manager, developer tooling",
+      "rolePresets": ["engineering-management"],
+      "skillWeights": [
+        { "skill": "Team leadership", "weight": 5 },
+        { "skill": "API design", "weight": 3 }
+      ],
+      "conditions": {
+        "regions": ["eu"],
+        "workModels": ["remote", "hybrid"],
+        "minimumSalary": { "amount": 90000, "currency": "EUR", "period": "year" },
+        "employmentTypes": ["full-time"],
+        "languagesOfWork": ["en", "de"]
+      },
+      "seniority": ["lead", "principal"],
+      "factIds": ["pos-lead-platform", "pos-senior-integrations", "skill-team-leadership", "skill-api-design", "lang-en", "lang-de"]
+    },
+    {
+      "id": "applied-ai",
+      "label": "Applied AI engineering",
+      "targetRole": "Applied AI Engineer",
+      "rolePresets": ["ml-ai", "backend"],
+      "skillWeights": [
+        { "skill": "TypeScript", "weight": 4 },
+        { "skill": "LLM applications", "weight": 5 }
+      ],
+      "conditions": {
+        "workModels": ["remote"],
+        "minimumSalary": { "amount": 80, "currency": "EUR", "period": "hour" },
+        "hours": { "partTime": true, "hoursPerWeek": 30 },
+        "employmentTypes": ["contract", "part-time"],
+        "languagesOfWork": ["en"]
+      },
+      "factIds": ["pos-ml-prototype", "skill-typescript", "skill-nodejs", "skill-llm-applications", "lang-en"]
+    }
+  ]
 }
