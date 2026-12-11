@@ -1,6 +1,9 @@
 import { AI_PRICE_TABLE_VERSION, estimateAiCost, type TokenEstimate } from "./ai-prices.js";
 import { AI_PROVIDERS, AI_TASKS, type AiTaskId, type AiTaskSetting } from "./ai-tasks.js";
 
+/** Slack for float rounding: an estimate equal to the limit up to rounding is within it. */
+const COST_EPSILON_USD = 1e-9;
+
 /**
  * The cost guard: before a bulk operation, estimate what it costs and decide whether the user must confirm.
  * It decides; the caller asks the user and runs the calls.
@@ -49,7 +52,7 @@ function estimateBulk(setting: AiTaskSetting, operation: BulkOperation): BulkCos
 /**
  * Plans a bulk operation of one task. A task switched off cannot run. Otherwise the cost is estimated from the
  * price table; an estimate above the task's limit, or a cost that cannot be priced, needs confirmation.
- * An estimate equal to the limit does not.
+ * An estimate equal to the limit, up to a tiny epsilon for float rounding, does not.
  */
 export function planBulkOperation(setting: AiTaskSetting, operation: BulkOperation): BulkOperationPlan {
   const base = { task: operation.task, limitUsd: setting.costLimitUsd };
@@ -63,7 +66,7 @@ export function planBulkOperation(setting: AiTaskSetting, operation: BulkOperati
   if (estimate.costUsd === undefined) {
     return { ...base, status: "needs-confirmation", estimate, reason: `The price of "${setting.model}" is unknown` };
   }
-  if (estimate.costUsd > setting.costLimitUsd) {
+  if (estimate.costUsd > setting.costLimitUsd + COST_EPSILON_USD) {
     return { ...base, status: "needs-confirmation", estimate, reason: "The estimated cost is above the limit of this task" };
   }
   return { ...base, status: "within-limit", estimate };

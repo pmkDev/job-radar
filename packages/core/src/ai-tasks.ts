@@ -56,15 +56,15 @@ export interface AiTaskDefinition {
   label: string;
   /** Capabilities the provider of this task must declare. */
   requires: readonly (keyof AiCapabilities)[];
-  /** The setting before any preset is applied: Anthropic models, the judge off. */
+  /** The setting before any preset is applied: Anthropic models, the judge off. A preset replaces the provider and model of the judge. */
   defaults: AiTaskSetting;
 }
 
 const SONNET = "claude-sonnet-5-5";
 const HAIKU = "claude-haiku-5-5";
-const GEMINI_PRO = "gemini-2.5-pro";
-const GEMINI_FLASH = "gemini-2.5-flash";
-const GEMINI_EMBEDDING = "gemini-embedding-001";
+/** Cheap models only: where a newer model of the same price class exists, it is pinned. No Pro model in the presets. */
+const GEMINI_FLASH = "gemini-3.5-flash";
+const GEMINI_EMBEDDING = "gemini-embedding-2";
 const OLLAMA_CHAT = "qwen3:14b";
 const OLLAMA_EMBEDDING = "nomic-embed-text:v1.5";
 /** The browser model is chosen by the matching spec's eval; this is the candidate until then. */
@@ -79,7 +79,7 @@ export const AI_TASKS: Readonly<Record<AiTaskId, AiTaskDefinition>> = {
   embedding: { id: "embedding", label: "Embeddings", requires: ["embeddings"], defaults: defaults("browser", BROWSER_EMBEDDING, 0.25) },
   reranking: { id: "reranking", label: "Reranking", requires: ["structuredOutput"], defaults: defaults("anthropic", HAIKU, 1) },
   explanation: { id: "explanation", label: "Explanation", requires: ["structuredOutput"], defaults: defaults("anthropic", SONNET, 0.25) },
-  judge: { id: "judge", label: "Judge", requires: ["structuredOutput"], defaults: defaults("gemini", GEMINI_PRO, 0.5, false) },
+  judge: { id: "judge", label: "Judge", requires: ["structuredOutput"], defaults: defaults("gemini", GEMINI_FLASH, 0.5, false) },
   research: { id: "research", label: "Employer research", requires: ["webSearch"], defaults: defaults("anthropic", SONNET, 1) },
   "mail-classification": { id: "mail-classification", label: "Mail classification", requires: ["structuredOutput"], defaults: defaults("anthropic", HAIKU, 0.1) },
   "cv-generation": { id: "cv-generation", label: "CV generation", requires: ["structuredOutput"], defaults: defaults("anthropic", SONNET, 0.5) },
@@ -160,13 +160,13 @@ const PROVIDER_MODELS: Readonly<Record<Exclude<AiProviderId, "browser">, Readonl
     "cv-generation": SONNET,
   },
   gemini: {
-    "cv-extraction": GEMINI_PRO,
+    "cv-extraction": GEMINI_FLASH,
     reranking: GEMINI_FLASH,
-    explanation: GEMINI_PRO,
-    judge: GEMINI_PRO,
+    explanation: GEMINI_FLASH,
+    judge: GEMINI_FLASH,
     research: GEMINI_FLASH,
     "mail-classification": GEMINI_FLASH,
-    "cv-generation": GEMINI_PRO,
+    "cv-generation": GEMINI_FLASH,
     embedding: GEMINI_EMBEDDING,
   },
   ollama: {
@@ -194,7 +194,7 @@ function embeddingChoice(provider: Exclude<AiProviderId, "browser">): Choice {
 }
 
 function singleProviderPlan(provider: Exclude<AiProviderId, "browser">, embedding: Choice): Plan {
-  const judge = { offReason: `A judge needs a model from a second family, and ${AI_PROVIDERS[provider].label} alone is one` };
+  const judge = { ...chosen(provider, "judge"), offReason: `A judge needs a model from a second family, and ${AI_PROVIDERS[provider].label} alone is one` };
   const chatTasks = AI_TASK_IDS.filter((task): task is Exclude<AiTaskId, "embedding"> => task !== "embedding");
   const plan = Object.fromEntries(chatTasks.map((task) => [task, chosen(provider, task)])) as Plan;
   return { ...plan, embedding, judge };
@@ -209,16 +209,19 @@ function severalPlan(available: AiAvailability): Plan {
   const base = firstAvailable(["anthropic", "gemini", "ollama"], available);
   if (!base) {
     const none = { offReason: "No AI provider is set up" };
-    return { ...singleProviderPlan("anthropic", BROWSER_CHOICE), "cv-extraction": none, reranking: none, explanation: none, judge: none, research: none, "mail-classification": none, "cv-generation": none };
+    return { ...singleProviderPlan("anthropic", BROWSER_CHOICE), "cv-extraction": none, reranking: none, explanation: none, judge: { ...chosen("anthropic", "judge"), ...none }, research: none, "mail-classification": none, "cv-generation": none };
   }
   const embedding = available.ollama?.embeddings === true ? embeddingChoice("ollama") : embeddingChoice(base);
   const plan = singleProviderPlan(base, embedding);
 
   const explanationFamily = modelFamily(PROVIDER_MODELS[base].explanation);
-  const judgeProvider = (["gemini", "anthropic"] as const).find(
+  const judgeProvider = (["gemini", "anthropic", "ollama"] as const).find(
     (provider) => available[provider]?.structuredOutput === true && modelFamily(PROVIDER_MODELS[provider].judge) !== explanationFamily,
   );
-  return { ...plan, judge: judgeProvider ? chosen(judgeProvider, "judge") : { offReason: "A judge needs a model from a second family, and only one family is set up" } };
+  const judge: Choice = judgeProvider
+    ? chosen(judgeProvider, "judge")
+    : { ...chosen(base, "judge"), offReason: "A judge needs a model from a second family, and only one family is set up" };
+  return { ...plan, judge };
 }
 
 function planFor(preset: AiPresetId, available: AiAvailability): Plan {
@@ -252,7 +255,7 @@ function providerProblem(task: AiTaskId, provider: AiProviderId, available: AiAv
 
 /**
  * Assigns a provider and model to every task. A task the chosen providers cannot do is switched off and gets a
- * reason; its setting keeps the provider and model the preset chose for it, or the registry default when the preset chose none. `available` says which providers the user
+ * reason; its setting keeps the provider and model the preset chose for it, or the registry default when the preset chose none (for the judge, the preset's own provider, so the default follows the preset). `available` says which providers the user
  * has and what each declares; the browser embedding model is always available.
  */
 export function applyAiPreset(preset: AiPresetId, available: AiAvailability): AiPresetResult {

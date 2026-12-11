@@ -16,7 +16,7 @@ export interface ModelPrice {
   longPrompt?: { aboveTokens: number; inputPerMillion: number; outputPerMillion: number };
 }
 
-/** Models by their pinned id. A model that is not here has no known price; local models are not listed. */
+/** Models by their pinned id. A model that is not here has no known price. Local (Ollama) models are listed with price 0: they run on the user's machine. */
 export const AI_PRICES: Readonly<Record<string, ModelPrice>> = {
   "claude-fable-5-2": { inputPerMillion: 8, outputPerMillion: 40 },
   "claude-opus-5-5": { inputPerMillion: 4, outputPerMillion: 20 },
@@ -43,6 +43,8 @@ export const AI_PRICES: Readonly<Record<string, ModelPrice>> = {
   "gemini-2.5-flash-lite": { inputPerMillion: 0.1, outputPerMillion: 0.4 },
   "gemini-embedding-2": { inputPerMillion: 0.2, outputPerMillion: 0 },
   "gemini-embedding-001": { inputPerMillion: 0.15, outputPerMillion: 0 },
+  "qwen3:14b": { inputPerMillion: 0, outputPerMillion: 0 },
+  "nomic-embed-text:v1.5": { inputPerMillion: 0, outputPerMillion: 0 },
 };
 
 /** A rough average for mixed English and German text; the estimate is a planning figure, not a bill. */

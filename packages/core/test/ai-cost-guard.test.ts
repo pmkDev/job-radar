@@ -41,6 +41,13 @@ describe("planBulkOperation", () => {
     if (plan.status !== "disabled") expect(plan.estimate.costUsd).toBe(0);
   });
 
+  it("tolerates float rounding at the limit", () => {
+    const rounded: AiTaskSetting = { ...settings.reranking, costLimitUsd: perCall - 1e-12 };
+    expect(planBulkOperation(rounded, { ...rerank, calls: 1 }).status).toBe("within-limit");
+    const clearlyOver: AiTaskSetting = { ...settings.reranking, costLimitUsd: perCall - 1e-6 };
+    expect(planBulkOperation(clearlyOver, { ...rerank, calls: 1 }).status).toBe("needs-confirmation");
+  });
+
   it("asks for confirmation when a remote model has no price, instead of assuming it is free", () => {
     const unknown: AiTaskSetting = { provider: "anthropic", model: "claude-unlisted-1", enabled: true, costLimitUsd: 100 };
     const plan = planBulkOperation(unknown, { ...rerank, calls: 1 });
