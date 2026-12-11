@@ -72,8 +72,9 @@ The source column links the name of an aggregator (a source of kind `aggregator`
 
 ### AI providers
 
-- "Settings > AI providers" takes an Anthropic key, tests it with one request of a few tokens, and lists what the provider can do (structured output, PDF input, embeddings, web search) with the reason for what it cannot. Nothing in the app sends a prompt yet; this section only prepares the key.
-- The key is held in memory for the visit by default, so a reload forgets it. Only "Remember the key in this browser" writes it to the same `localStorage` entry as the source keys (`JOB_RADAR_ANTHROPIC_API_KEY`); turning it off removes the stored key. The key is never part of the settings file, the cache, a status or a message (tests check this).
+- "Settings > AI providers" takes an Anthropic key and a Gemini key, tests each with one small request (a few tokens for Anthropic, at most 512 for Gemini, whose thinking counts too), and lists what the provider can do (structured output, PDF input, embeddings, web search) with the reason for what it cannot. Nothing in the app sends a prompt yet; this section only prepares the keys.
+- Gemini is called with plain requests, not Google's JS SDK, and with only the headers `x-goog-api-key` and `content-type` (an extra header can fail the browser's CORS preflight). Its API would also take the key as a `key=` query parameter; job-radar never does, so the key stays out of URLs, browser history and error messages (tests check the URL and the messages). A wrong Gemini key is answered with HTTP 400, which the key test reports as "not accepted". The request shapes follow Google's current `generateContent` documentation but have not been tried against the live API yet.
+- A key is held in memory for the visit by default, so a reload forgets it. Only "Remember the key in this browser" writes it to the same `localStorage` entry as the source keys (`JOB_RADAR_ANTHROPIC_API_KEY`, `JOB_RADAR_GEMINI_API_KEY`); turning it off removes the stored key. A key is never part of the settings file, the cache, a status or a message (tests check this).
 - A key in a browser can be read by any script on the page and by anyone using the browser profile. The section says so and recommends a dedicated key with a spending limit.
 
 ### Settings file

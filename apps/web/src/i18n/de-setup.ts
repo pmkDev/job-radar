@@ -95,13 +95,13 @@ export const deSetup: typeof enSetup = {
       appearance: "farbe farbschema design thema hell dunkel papier system sprache",
       sources: "jobbörsen jobseiten stellenbörsen schalter an aus aktualität neu laden höchstalter seitenlimit",
       keys: "schlüssel token passwort zugangsdaten",
-      ai: "ki anbieter anthropic claude schlüssel api modell sprachmodell fähigkeiten strukturierte ausgabe pdf embeddings websuche risiko merken",
+      ai: "ki anbieter anthropic claude gemini google schlüssel api modell sprachmodell fähigkeiten strukturierte ausgabe pdf embeddings websuche risiko merken",
       companies: "firma firmen unternehmen liste suchen hinzufügen entfernen import export",
       data: "daten einrichtung assistent einstellungen datei export import",
     },
     ai: {
       intro: "KI-Anbieter übernehmen die Arbeit, die ein Sprachmodell braucht. Du bezahlst deinen Anbieter direkt; job-radar hat keinen Server und sieht nichts.",
-      providers: { anthropic: "Anthropic" },
+      providers: { anthropic: "Anthropic", gemini: "Gemini" },
       keyLabel: (provider: string) => `${provider}-API-Schlüssel`,
       keyHint: "Der Schlüssel bleibt für diesen Besuch im Speicher. Ein Neuladen vergisst ihn, es sei denn, du entscheidest dich, ihn zu merken.",
       keyStates: { saved: "Schlüssel aktiv", missing: "kein Schlüssel" },
@@ -134,6 +134,7 @@ export const deSetup: typeof enSetup = {
       capabilityUnavailable: "nicht verfügbar",
       reasons: {
         anthropic: { embeddings: "Anthropic bietet keine Embeddings. Das Matching nutzt stattdessen ein Modell, das in deinem Browser läuft." },
+        gemini: {},
       } as CapabilityReasons,
       noReason: "Der Anbieter bietet es nicht an.",
     },

@@ -1,0 +1,207 @@
+import type {
+  AiCapabilities,
+  AiProvider,
+  AiUsage,
+  Citation,
+  EmbeddingRequest,
+  EmbeddingResult,
+  StructuredAnswer,
+  StructuredRequest,
+  WebSearchRequest,
+  WebSearchResult,
+} from "./ai-provider.js";
+import { JobRadarError } from "./errors.js";
+import type { Transport, TransportResponse } from "./transport.js";
+
+const API_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
+const DEFAULT_MAX_TOKENS = 8192;
+/** The most texts one `batchEmbedContents` call takes. */
+const EMBED_BATCH_SIZE = 100;
+
+export interface GeminiProviderOptions {
+  /** Every request goes through it; the adapter never touches the network itself. */
+  transport: Transport;
+  /** Sent only in the `x-goog-api-key` header, never in the URL; never put into an error message or a record. */
+  apiKey: string;
+  /** Upper limit for the answer's tokens per request, thinking included. Defaults to 8192. */
+  maxTokens?: number;
+}
+
+const CAPABILITIES: AiCapabilities = { structuredOutput: true, pdfInput: true, embeddings: true, webSearch: true };
+
+/** Reasons after which the model gave no usable answer, because it was blocked or stopped for content. */
+const BLOCKED_FINISH_REASONS = new Set(["SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "LANGUAGE", "IMAGE_SAFETY"]);
+
+type Json = Record<string, unknown>;
+
+function isRecord(value: unknown): value is Json {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function unexpected(what: string): JobRadarError {
+  return new JobRadarError("UNEXPECTED_RESPONSE", `Gemini's answer was not in the expected shape: ${what}`);
+}
+
+/**
+ * Gemini answers an invalid key with HTTP 400 (`API_KEY_INVALID`), the same status as a malformed request, and the
+ * transport does not hand over the body of a failed request. So 400 is reported as a rejected key or request.
+ */
+function statusError(status: number): JobRadarError {
+  if (status === 400 || status === 401 || status === 403) {
+    return new JobRadarError("UNAUTHORIZED", `Gemini answered with HTTP ${status}: the API key is missing or not accepted, or the request was refused`);
+  }
+  if (status === 429) return new JobRadarError("RATE_LIMITED", "Gemini answered with HTTP 429: quota or rate limit reached, try again later");
+  if (status >= 500) return new JobRadarError("NETWORK", `Gemini answered with HTTP ${status}: the service is unavailable or overloaded`);
+  return new JobRadarError("UNEXPECTED_RESPONSE", `Gemini answered with HTTP ${status}`);
+}
+
+function usageOf(body: Json): AiUsage | undefined {
+  const { usageMetadata: usage } = body;
+  if (!isRecord(usage)) return undefined;
+  const { promptTokenCount: prompt, candidatesTokenCount: candidates, thoughtsTokenCount: thoughts, toolUsePromptTokenCount: toolUse } = usage;
+  if (typeof prompt !== "number") return undefined;
+  const count = (value: unknown) => (typeof value === "number" ? value : 0);
+  // Thinking tokens are billed as output; the search results the model read are billed as input.
+  return { inputTokens: prompt + count(toolUse), outputTokens: count(candidates) + count(thoughts) };
+}
+
+/** The first candidate of an answer; fails with `INVALID_MODEL_OUTPUT` when the request or the answer was blocked. */
+function candidateOf(body: Json): Json {
+  const candidate = Array.isArray(body.candidates) ? body.candidates.find(isRecord) : undefined;
+  if (!candidate) {
+    const reason = isRecord(body.promptFeedback) ? body.promptFeedback.blockReason : undefined;
+    if (typeof reason === "string") throw new JobRadarError("INVALID_MODEL_OUTPUT", `Gemini blocked the request: ${reason}`);
+    throw unexpected("no candidate");
+  }
+  return candidate;
+}
+
+function textOf(candidate: Json): string {
+  const { content } = candidate;
+  if (!isRecord(content) || !Array.isArray(content.parts)) return "";
+  return content.parts
+    .flatMap((part) => (isRecord(part) && part.thought !== true && typeof part.text === "string" ? [part.text] : []))
+    .join("");
+}
+
+/** The text of a candidate, which must not be empty. */
+function answerText(candidate: Json): string {
+  const text = textOf(candidate);
+  if (text) return text;
+  const reason = candidate.finishReason;
+  if (typeof reason === "string" && BLOCKED_FINISH_REASONS.has(reason)) {
+    throw new JobRadarError("INVALID_MODEL_OUTPUT", `Gemini gave no answer: ${reason}`);
+  }
+  throw unexpected(typeof reason === "string" ? `no text part (finish reason ${reason})` : "no text part");
+}
+
+function citationsOf(candidate: Json): Citation[] {
+  const { groundingMetadata: metadata } = candidate;
+  if (!isRecord(metadata) || !Array.isArray(metadata.groundingChunks)) return [];
+  const byUrl = new Map<string, Citation>();
+  for (const chunk of metadata.groundingChunks) {
+    if (!isRecord(chunk) || !isRecord(chunk.web)) continue;
+    const { uri, title } = chunk.web;
+    if (typeof uri !== "string" || byUrl.has(uri)) continue;
+    // Gemini gives the source's domain as title and a redirect link as uri; the cited span is part of the
+    // answer, not a quote from the source, so no quote is set.
+    byUrl.set(uri, { url: uri, title: typeof title === "string" && title ? title : uri });
+  }
+  return [...byUrl.values()];
+}
+
+function vectorOf(value: unknown): number[] {
+  if (!isRecord(value) || !Array.isArray(value.values) || !value.values.every((item) => typeof item === "number")) throw unexpected("an embedding without values");
+  return value.values as number[];
+}
+
+/**
+ * The Gemini adapter: structured generation (optionally over a PDF), embeddings and Google Search grounding with
+ * citations. It builds `generateContent` and `batchEmbedContents` requests with raw `fetch`-style requests, not
+ * the JS SDK: the SDK once added a header that failed the browser's CORS preflight, so only `x-goog-api-key` and
+ * `content-type` are sent. The key goes in the header and never in the URL (Gemini also accepts a `key` query
+ * parameter, which would end up in logs, history and error messages).
+ *
+ * Grounded search is a call of its own: Gemini does not document Google Search together with structured output,
+ * so `searchWeb` returns text and citations and no JSON. The model id comes from the caller and is used as given:
+ * pin a versioned id, never an alias.
+ */
+export function geminiProvider(options: GeminiProviderOptions): AiProvider {
+  const { transport, apiKey } = options;
+  const maxTokens = options.maxTokens ?? DEFAULT_MAX_TOKENS;
+
+  function scrub(message: string): string {
+    if (!apiKey) return message;
+    return message.split(apiKey).join("[key]").split(encodeURIComponent(apiKey)).join("[key]");
+  }
+
+  async function send(model: string, method: "generateContent" | "batchEmbedContents", body: Json): Promise<Json> {
+    let response: TransportResponse;
+    try {
+      response = await transport({
+        url: `${API_BASE}/${encodeURIComponent(model)}:${method}`,
+        method: "POST",
+        headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
+        body: JSON.stringify(body),
+      });
+    } catch (error) {
+      if (error instanceof JobRadarError) throw new JobRadarError(error.code, scrub(error.message));
+      throw new JobRadarError("NETWORK", scrub(`Could not reach Gemini: ${String(error)}`));
+    }
+    if (response.status < 200 || response.status >= 300) throw statusError(response.status);
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(response.text);
+    } catch {
+      throw unexpected("not JSON");
+    }
+    if (!isRecord(parsed)) throw unexpected("not an object");
+    return parsed;
+  }
+
+  return {
+    id: "gemini",
+    capabilities: CAPABILITIES,
+
+    async generateStructured(request: StructuredRequest): Promise<StructuredAnswer> {
+      const parts: Json[] = [];
+      if (request.document) parts.push({ inline_data: { mime_type: request.document.mediaType, data: request.document.base64 } });
+      parts.push({ text: request.prompt });
+      const body = await send(request.model, "generateContent", {
+        contents: [{ role: "user", parts }],
+        generationConfig: { responseMimeType: "application/json", responseJsonSchema: request.schema, maxOutputTokens: maxTokens },
+      });
+      const text = answerText(candidateOf(body));
+      const usage = usageOf(body);
+      return { text, ...(usage ? { usage } : {}) };
+    },
+
+    async embed(request: EmbeddingRequest): Promise<EmbeddingResult> {
+      const vectors: number[][] = [];
+      let usage: AiUsage | undefined;
+      for (let start = 0; start < request.texts.length; start += EMBED_BATCH_SIZE) {
+        const batch = request.texts.slice(start, start + EMBED_BATCH_SIZE);
+        const body = await send(request.model, "batchEmbedContents", {
+          requests: batch.map((text) => ({ model: `models/${request.model}`, content: { parts: [{ text }] } })),
+        });
+        if (!Array.isArray(body.embeddings) || body.embeddings.length !== batch.length) throw unexpected("not one embedding per text");
+        vectors.push(...body.embeddings.map(vectorOf));
+        const batchUsage = usageOf(body);
+        if (batchUsage) usage = { inputTokens: (usage?.inputTokens ?? 0) + batchUsage.inputTokens, outputTokens: 0 };
+      }
+      return { vectors, ...(usage ? { usage } : {}) };
+    },
+
+    async searchWeb(request: WebSearchRequest): Promise<WebSearchResult> {
+      const body = await send(request.model, "generateContent", {
+        contents: [{ role: "user", parts: [{ text: request.query }] }],
+        tools: [{ google_search: {} }],
+        generationConfig: { maxOutputTokens: maxTokens },
+      });
+      const candidate = candidateOf(body);
+      const text = answerText(candidate);
+      const usage = usageOf(body);
+      return { text, citations: citationsOf(candidate), ...(usage ? { usage } : {}) };
+    },
+  };
+}

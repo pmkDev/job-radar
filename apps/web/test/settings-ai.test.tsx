@@ -250,3 +250,104 @@ describe("capabilities and the risk notice", () => {
     expect(de.setup.dialog.sections.ai).toBe("KI-Anbieter");
   });
 });
+
+describe("the Gemini provider", () => {
+  const GEMINI_VAR = AI_KEY_VARS.gemini;
+  const providerBox = (dialog: HTMLElement, provider: string) => dialog.querySelector<HTMLElement>(`.ai-provider[data-provider="${provider}"]`)!;
+  const tagOf = (dialog: HTMLElement, provider: string) => providerBox(dialog, provider).querySelector(".tag")?.textContent;
+
+  async function useGeminiKey(dialog: HTMLElement, value = AI_KEY): Promise<void> {
+    const box = providerBox(dialog, "gemini");
+    await type(box, value);
+    buttonOf(box, en.setup.dialog.ai.save).click();
+    await vi.waitFor(() => expect(tagOf(dialog, "gemini")).toBe(en.setup.dialog.ai.keyStates.saved));
+  }
+
+  it("is listed next to Anthropic with every capability and no missing reason", async () => {
+    const dialog = await aiSection(await mount({ storage: storage() }));
+    const box = providerBox(dialog, "gemini");
+
+    expect([...dialog.querySelectorAll(".ai-provider")].map((item) => item.getAttribute("data-provider"))).toEqual(["anthropic", "gemini"]);
+    expect(box.querySelector("[data-capability]")).not.toBeNull();
+    const available = [...box.querySelectorAll("[data-capability]")].map((item) => [item.getAttribute("data-capability"), item.getAttribute("data-available")]);
+    expect(available).toEqual([
+      ["structuredOutput", "true"],
+      ["pdfInput", "true"],
+      ["embeddings", "true"],
+      ["webSearch", "true"],
+    ]);
+    expect(box.textContent).not.toContain(en.setup.dialog.ai.noReason);
+    expect(box.textContent).toContain(en.setup.dialog.ai.dedicatedKey("Gemini"));
+  });
+
+  it.each([
+    ["English", en],
+    ["German", de],
+  ])("names the provider and its key field in %s", async (_name, messages) => {
+    const dialog = await aiSection(await mount({ storage: storage(), messages }), messages);
+    const text = messages.setup.dialog.ai;
+    expect(providerBox(dialog, "gemini").querySelector(`input[aria-label="${text.keyLabel(text.providers.gemini)}"]`)).not.toBeNull();
+    expect(providerBox(dialog, "gemini").textContent).toContain(text.dedicatedKey(text.providers.gemini));
+  });
+
+  it("uses a key for Gemini without touching Anthropic, and tests it as Gemini's", async () => {
+    const testAiKey = vi.fn<AiKeyTester>(async () => ({ result: "working" }));
+    const dialog = await aiSection(await mount({ storage: storage(), testAiKey }));
+
+    await useGeminiKey(dialog);
+    expect(tagOf(dialog, "anthropic")).toBe(en.setup.dialog.ai.keyStates.missing);
+    buttonOf(providerBox(dialog, "gemini"), en.setup.dialog.ai.test).click();
+
+    await vi.waitFor(() => expect(providerBox(dialog, "gemini").querySelector(".ai-test")?.textContent).toBe(en.setup.dialog.ai.testWorking));
+    expect(testAiKey).toHaveBeenCalledWith("gemini", AI_KEY);
+    expect(providerBox(dialog, "anthropic").querySelector(".ai-test")?.textContent).toBe(en.setup.dialog.ai.testHint);
+    expect(dialog.innerHTML).not.toContain(AI_KEY);
+  });
+
+  it("shows a failed test without echoing the key", async () => {
+    const root = await mount({ storage: storage(), testAiKey: async () => ({ result: "failed", reason: "rejected" }) });
+    const dialog = await aiSection(root);
+
+    await useGeminiKey(dialog);
+    buttonOf(providerBox(dialog, "gemini"), en.setup.dialog.ai.test).click();
+
+    await vi.waitFor(() => expect(providerBox(dialog, "gemini").querySelector(".ai-test")?.textContent).toBe(en.setup.dialog.ai.testFailed.rejected));
+    expect(root.innerHTML).not.toContain(AI_KEY);
+  });
+
+  it("forgets the key on a reload by default and remembers it only when asked, under its own name", async () => {
+    const store = storage();
+    const dialog = await aiSection(await mount({ storage: store }));
+    await useGeminiKey(dialog);
+    expect([...store.values.values()].join("")).not.toContain(AI_KEY);
+    expect((await aiSection(await mount({ storage: store }))).querySelector(".tag")?.textContent).toBe(en.setup.dialog.ai.keyStates.missing);
+
+    const again = await aiSection(await mount({ storage: store }));
+    await useGeminiKey(again);
+    const box = providerBox(again, "gemini").querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    box.checked = true;
+    box.dispatchEvent(new Event("change", { bubbles: true }));
+    await vi.waitFor(() => expect(storedKeys(store)).toEqual({ [GEMINI_VAR]: AI_KEY }));
+
+    const afterReload = await aiSection(await mount({ storage: store }));
+    expect(tagOf(afterReload, "gemini")).toBe(en.setup.dialog.ai.keyStates.saved);
+    expect(tagOf(afterReload, "anthropic")).toBe(en.setup.dialog.ai.keyStates.missing);
+    expect(providerBox(afterReload, "gemini").querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked).toBe(true);
+    expect(afterReload.innerHTML).not.toContain(AI_KEY);
+
+    buttonOf(providerBox(afterReload, "gemini"), en.setup.dialog.ai.remove).click();
+    await vi.waitFor(() => expect(storedKeys(store)).toEqual({}));
+  });
+
+  it("keeps both providers' remembered keys apart", async () => {
+    const store = storage({ [KEYS_STORAGE_KEY]: JSON.stringify({ [AI_VAR]: AI_KEY, [GEMINI_VAR]: `${AI_KEY}-gemini` }) });
+    const dialog = await aiSection(await mount({ storage: store }));
+    expect(tagOf(dialog, "anthropic")).toBe(en.setup.dialog.ai.keyStates.saved);
+    expect(tagOf(dialog, "gemini")).toBe(en.setup.dialog.ai.keyStates.saved);
+
+    buttonOf(providerBox(dialog, "gemini"), en.setup.dialog.ai.remove).click();
+
+    await vi.waitFor(() => expect(storedKeys(store)).toEqual({ [AI_VAR]: AI_KEY }));
+    expect(tagOf(dialog, "anthropic")).toBe(en.setup.dialog.ai.keyStates.saved);
+  });
+});

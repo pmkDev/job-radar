@@ -4,7 +4,7 @@ import { formatsFor } from "./formats.js";
 const formats = formatsFor("en");
 
 /** Why a provider lacks a capability, by provider; a capability that is not listed has no specific reason. */
-export type CapabilityReasons = Record<"anthropic", Partial<Record<keyof AiCapabilities, string>>>;
+export type CapabilityReasons = Record<"anthropic" | "gemini", Partial<Record<keyof AiCapabilities, string>>>;
 
 /** English texts of the setup assistant and the settings. */
 export const enSetup = {
@@ -96,13 +96,13 @@ export const enSetup = {
       appearance: "colour color theme scheme light dark paper system language",
       sources: "job boards job sites switch on off freshness reload maximum age page limit",
       keys: "keys token password credentials",
-      ai: "ai providers anthropic claude key api model llm capabilities structured output pdf embeddings web search risk remember",
+      ai: "ai providers anthropic claude gemini google key api model llm capabilities structured output pdf embeddings web search risk remember",
       companies: "company companies list find add remove import export",
       data: "data setup assistant settings file export import",
     },
     ai: {
       intro: "AI providers do the work that needs a language model. You pay your provider directly; job-radar has no server and sees nothing.",
-      providers: { anthropic: "Anthropic" },
+      providers: { anthropic: "Anthropic", gemini: "Gemini" },
       keyLabel: (provider: string) => `${provider} API key`,
       keyHint: "The key stays in memory for this visit. A reload forgets it, unless you choose to remember it.",
       keyStates: { saved: "key in use", missing: "no key" },
@@ -136,6 +136,7 @@ export const enSetup = {
       /** Why a provider lacks an option, by provider and capability. */
       reasons: {
         anthropic: { embeddings: "Anthropic offers no embeddings. Matching uses a model that runs in your browser instead." },
+        gemini: {},
       } as CapabilityReasons,
       noReason: "The provider does not offer it.",
     },
