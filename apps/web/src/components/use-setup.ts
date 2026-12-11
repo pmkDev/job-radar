@@ -1,8 +1,9 @@
 import type { SourcePlugin } from "@job-radar/core";
 import { useMemo, useRef, useState } from "preact/hooks";
-import { checkAiEndpoint, type AiEndpointCheck } from "@job-radar/core";
+import { checkAiEndpoint, type AiEndpointCheck, type AiTaskId, type AiTaskSetting, type AiTaskSettings } from "@job-radar/core";
 import { AI_KEY_PROVIDERS, hasEndpoint, isKeyOptional, splitStoredKeys, storedKeysOf, withRemembered, type AiEndpointProvider, type AiKeys, type AiKeyProvider, type AiKeyTester, type AiKeyTestResult } from "../ai-keys.js";
 import { DEFAULT_AI_ENDPOINTS, endpointOf, loadAiEndpoints, saveAiEndpoints, type AiEndpoints } from "../ai-endpoints.js";
+import { configuredAiProviders, loadAiTaskSettings, saveAiTaskSettings } from "../ai-task-settings.js";
 import { loadKeys, saveKeys } from "../key-store.js";
 import type { Messages } from "../i18n/en.js";
 import { isEnabled, loadRadarSettings, runSettingsOf, saveRadarSettings, type RadarSettings, type RunSettings } from "../radar-settings.js";
@@ -46,7 +47,10 @@ export function useSetup({ plugins, storage, messages, roles, saveFile, reach, t
   const [keys, setKeys] = useState<Record<string, string>>(initialKeys);
   const [aiKeys, setAiKeys] = useState<AiKeys>(initialAi);
   const [endpoints, setEndpoints] = useState<AiEndpoints>(() => loadAiEndpoints(storage, customEndpoints));
-  const latest = useRef({ settings, keys, aiKeys, endpoints });
+  const [aiTasks, setAiTasks] = useState<AiTaskSettings>(() => loadAiTaskSettings(storage));
+  // Providers whose key test worked in this visit: for Ollama, which needs no key, the proof that it is set up.
+  const [verified, setVerified] = useState<ReadonlySet<AiKeyProvider>>(new Set());
+  const latest = useRef({ settings, keys, aiKeys, endpoints, aiTasks });
   const [view, setView] = useState<SetupView>(() => (plugins && storage && !settings.setupDone ? "assistant" : "closed"));
   // `origin` says which action the notice is about, so that a later success clears only its own problem.
   const [notice, setNotice] = useState<{ kind: "info" | "problem"; text: (texts: Messages["setup"]) => string; origin: "settings" | "keys" | "file" } | undefined>();
@@ -86,6 +90,14 @@ export function useSetup({ plugins, storage, messages, roles, saveFile, reach, t
     saveAiEndpoints(storage, next);
     return check;
   };
+  /** Changes some fields of one task and keeps the result in the browser. */
+  const changeAiTask = (task: AiTaskId, change: Partial<AiTaskSetting>) => {
+    const next: AiTaskSettings = { ...latest.current.aiTasks, [task]: { ...latest.current.aiTasks[task], ...change } };
+    latest.current = { ...latest.current, aiTasks: next };
+    setAiTasks(next);
+    if (saveAiTaskSettings(storage, next)) clearNotice("settings");
+    else setNotice({ kind: "problem", text: (t) => t.settings.notSaved("browser storage is not available or full"), origin: "settings" });
+  };
   const persistKeys = () => {
     try {
       saveKeys(storage, storedKeysOf(latest.current.keys, latest.current.aiKeys));
@@ -103,6 +115,13 @@ export function useSetup({ plugins, storage, messages, roles, saveFile, reach, t
   );
   const keysSet = useMemo(() => new Set(Object.keys(keys)), [keys]);
   const aiKeysSet = useMemo(() => new Set(AI_KEY_PROVIDERS.filter((provider) => aiKeys.keys[provider] !== undefined)), [aiKeys]);
+
+  // Ollama needs no key, so a key, a chosen endpoint or a key test that worked says that the user uses it.
+  const aiSetUp = useMemo(() => {
+    const setUp = new Set<AiKeyProvider>([...aiKeysSet, ...verified]);
+    if (endpoints.ollama !== undefined) setUp.add("ollama");
+    return configuredAiProviders(setUp);
+  }, [aiKeysSet, verified, endpoints]);
 
   return {
     run,
@@ -124,11 +143,13 @@ export function useSetup({ plugins, storage, messages, roles, saveFile, reach, t
       /** Keeps the key for this visit, and in the browser too when the provider is remembered. */
       saveKey: (provider: AiKeyProvider, value: string) => changeAiKeys((current) => ({ ...current, keys: { ...current.keys, [provider]: value } })),
       /** Removes the key from memory and from the browser, and with it the wish to remember. */
-      removeKey: (provider: AiKeyProvider) =>
+      removeKey: (provider: AiKeyProvider) => {
+        setVerified((now) => new Set([...now].filter((id) => id !== provider)));
         changeAiKeys((current) => {
           const { [provider]: _removed, ...others } = current.keys;
           return { keys: others, remembered: withRemembered(current.remembered, provider, false) };
-        }),
+        });
+      },
       /** Turning it off removes the stored key and keeps the one in memory. */
       remember: (provider: AiKeyProvider, on: boolean) =>
         changeAiKeys((current) => ({ ...current, remembered: withRemembered(current.remembered, provider, on) })),
@@ -136,8 +157,18 @@ export function useSetup({ plugins, storage, messages, roles, saveFile, reach, t
       test: async (provider: AiKeyProvider): Promise<AiKeyTestResult> => {
         const key = latest.current.aiKeys.keys[provider] ?? (isKeyOptional(provider) ? "" : undefined);
         if (key === undefined || !testAiKey) return { result: "failed", reason: "other" };
-        return hasEndpoint(provider) ? testAiKey(provider, key, endpointOf(latest.current.endpoints, provider)) : testAiKey(provider, key);
+        const result = hasEndpoint(provider) ? await testAiKey(provider, key, endpointOf(latest.current.endpoints, provider)) : await testAiKey(provider, key);
+        // A key removed while the test ran no longer counts.
+        const still = (latest.current.aiKeys.keys[provider] ?? "") === key;
+        if (result.result === "working" && still) setVerified((current) => new Set(current).add(provider));
+        return result;
       },
+    },
+    /** The AI tasks page: the settings of every task, which providers can be chosen, and how to change a task. */
+    aiTasks: {
+      settings: aiTasks,
+      configured: aiSetUp,
+      change: changeAiTask,
     },
     notice: notice && { kind: notice.kind, text: notice.text(text) },
     chosen: new Set((plugins ?? []).filter((plugin) => isEnabled(settings, plugin)).map(({ id }) => id)),

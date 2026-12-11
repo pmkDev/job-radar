@@ -1,0 +1,78 @@
+import { AI_PROVIDER_IDS, AI_TASK_IDS, AI_TASKS, BROWSER_CAPABILITIES, defaultAiTaskSettings, type AiCapabilities, type AiProviderId, type AiTaskId, type AiTaskSetting, type AiTaskSettings, suggestedAiModel, unpinnedModelProblem } from "@job-radar/core";
+import { aiCapabilitiesOf, type AiKeyProvider } from "./ai-keys.js";
+import type { KeyValueStore } from "./view-settings.js";
+
+/** Where the AI task settings live in the browser: provider, model, on/off and cost limit per task. Holds no key. */
+export const AI_TASKS_STORAGE_KEY = "job-radar.web.ai-tasks";
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function settingFrom(task: AiTaskId, value: unknown, fallback: AiTaskSetting): AiTaskSetting {
+  if (!isRecord(value)) return fallback;
+  const provider = AI_PROVIDER_IDS.find((id) => id === value.provider) ?? fallback.provider;
+  // A model belongs to its provider: after a provider that fell back, or a model that is not a fixed version, the default model is used.
+  const stored = provider === value.provider && typeof value.model === "string" ? value.model.trim() : "";
+  const model = stored !== "" && unpinnedModelProblem(provider, stored) === undefined ? stored : suggestedAiModel(task, provider) ?? fallback.model;
+  const enabled = typeof value.enabled === "boolean" ? value.enabled : fallback.enabled;
+  const limit = value.costLimitUsd;
+  const costLimitUsd = typeof limit === "number" && Number.isFinite(limit) && limit >= 0 ? limit : fallback.costLimitUsd;
+  return { provider, model, enabled, costLimitUsd };
+}
+
+/** The saved task settings; the registry's defaults for every task or field that is missing, unreadable or invalid. Never throws. */
+export function loadAiTaskSettings(storage: KeyValueStore | undefined): AiTaskSettings {
+  const defaults = defaultAiTaskSettings();
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(storage?.getItem(AI_TASKS_STORAGE_KEY) ?? "null");
+  } catch {
+    return defaults;
+  }
+  if (!isRecord(parsed)) return defaults;
+  return Object.fromEntries(AI_TASK_IDS.map((task) => [task, settingFrom(task, parsed[task], defaults[task])])) as AiTaskSettings;
+}
+
+/** Saves the task settings; returns whether they were saved (a missing or full storage only means they are not kept). */
+export function saveAiTaskSettings(storage: KeyValueStore | undefined, settings: AiTaskSettings): boolean {
+  try {
+    if (!storage) return false;
+    storage.setItem(AI_TASKS_STORAGE_KEY, JSON.stringify(settings));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The providers a task can be given to: the ones the user set up, and the embedding model in the page, which needs no setup. */
+export function configuredAiProviders(setUp: ReadonlySet<AiKeyProvider>): ReadonlySet<AiProviderId> {
+  const configured = new Set<AiProviderId>(["browser"]);
+  for (const provider of ["anthropic", "gemini", "ollama"] as const) if (setUp.has(provider)) configured.add(provider);
+  return configured;
+}
+
+/** What a provider declares it can do. */
+export function capabilitiesOfProvider(provider: AiProviderId): AiCapabilities {
+  return provider === "browser" ? BROWSER_CAPABILITIES : aiCapabilitiesOf(provider);
+}
+
+/** Why a provider cannot be chosen for a task: a capability it lacks (which no setup fixes), or that the user has not set it up. */
+export type AiChoiceProblem = { reason: "missing-capability"; capability: keyof AiCapabilities } | { reason: "not-set-up" };
+
+/** Why `provider` cannot serve `task`, or undefined when it can. A missing capability comes first, as setup would not help. */
+export function aiChoiceProblem(task: AiTaskId, provider: AiProviderId, configured: ReadonlySet<AiProviderId>): AiChoiceProblem | undefined {
+  const capabilities = capabilitiesOfProvider(provider);
+  const capability = AI_TASKS[task].requires.find((needed) => !capabilities[needed]);
+  if (capability) return { reason: "missing-capability", capability };
+  return configured.has(provider) ? undefined : { reason: "not-set-up" };
+}
+
+export type AiModelProblem = "empty" | "latest" | "tag";
+
+/** Why a model id is not accepted for a task (it must be a fixed version), or undefined when it is. */
+export function aiModelProblem(provider: AiProviderId, model: string): AiModelProblem | undefined {
+  if (unpinnedModelProblem(provider, model) === undefined) return undefined;
+  if (model.trim() === "") return "empty";
+  return /latest/i.test(model) ? "latest" : "tag";
+}

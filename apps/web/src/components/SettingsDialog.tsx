@@ -9,13 +9,14 @@ import { CompanyPanel } from "./CompanyPanel.js";
 import { Icon } from "./Icon.js";
 import "./setup.css";
 import { SettingsAi } from "./SettingsAi.js";
+import { SettingsAiTasks } from "./SettingsAiTasks.js";
 import { SettingsAppearance } from "./SettingsAppearance.js";
 import { SettingsData } from "./SettingsData.js";
 import { SettingsKeys } from "./SettingsKeys.js";
 import { SettingsSources } from "./SettingsSources.js";
 import type { useSetup } from "./use-setup.js";
 
-export const SETTINGS_SECTIONS = ["appearance", "sources", "keys", "ai", "companies", "data"] as const;
+export const SETTINGS_SECTIONS = ["appearance", "sources", "keys", "ai", "aiTasks", "companies", "data"] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 interface SettingsDialogProps {
@@ -105,6 +106,7 @@ export function SettingsDialog({ messages, initial, plugins, setup, language, co
         ...(id === "sources" ? (plugins ?? []).map(({ label }) => label) : []),
         ...(id === "keys" ? (plugins ?? []).flatMap((plugin) => plugin.credentials.map(({ label }) => `${label} ${plugin.label}`)) : []),
         ...(id === "ai" ? Object.values(text.ai.providers) : []),
+        ...(id === "aiTasks" ? Object.values(text.aiTasks.tasks) : []),
         ...(id === "companies" ? companies.companies.map(({ name, slug }: CompanyEntry) => `${name ?? ""} ${slug}`) : []),
       ].join(" "),
     );
@@ -178,6 +180,7 @@ export function SettingsDialog({ messages, initial, plugins, setup, language, co
                 <SettingsKeys plugins={plugins} messages={messages} keysSet={setup.keysSet} onSave={setup.saveKey} onRemove={setup.removeKey} reach={reach} />
               )}
               {shown === "ai" && <SettingsAi messages={messages} ai={setup.ai} />}
+              {shown === "aiTasks" && <SettingsAiTasks messages={messages} tasks={setup.aiTasks} />}
               {shown === "companies" && <CompanyPanel messages={messages} {...companies} />}
               {shown === "data" && (
                 <SettingsData messages={messages} onExport={setup.exportFile} onImport={setup.importFile} onImportUnreadable={setup.importUnreadable} onReopenSetup={onReopenSetup} />

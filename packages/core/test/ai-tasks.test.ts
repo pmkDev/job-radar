@@ -8,6 +8,7 @@ import {
   defaultAiTaskSettings,
   modelFamily,
   sameFamilyWarning,
+  suggestedAiModel,
   unpinnedModelProblem,
   type AiAvailability,
   type AiPresetId,
@@ -185,5 +186,20 @@ describe("sameFamilyWarning", () => {
     expect(modelFamily("claude-sonnet-5-5")).toBe("claude");
     expect(modelFamily("gemini-2.5-pro")).toBe("gemini");
     expect(modelFamily("qwen3:14b")).toBe("qwen");
+  });
+});
+
+describe("suggestedAiModel", () => {
+  it("gives the model a preset would give, so that moving a task keeps it pinned", () => {
+    for (const provider of ["anthropic", "gemini", "ollama"] as const) {
+      const { settings } = applyAiPreset(`${provider}-only`, { [provider]: { structuredOutput: true, pdfInput: true, embeddings: true, webSearch: true } });
+      expect(suggestedAiModel("reranking", provider)).toBe(settings.reranking.model);
+    }
+  });
+
+  it("has no model where a provider cannot do the task", () => {
+    expect(suggestedAiModel("embedding", "anthropic")).toBeUndefined();
+    expect(suggestedAiModel("reranking", "browser")).toBeUndefined();
+    expect(suggestedAiModel("embedding", "browser")).toMatch(/e5/);
   });
 });
