@@ -26,7 +26,9 @@ export function documentStoreIn(database: IndexedDbDatabase, storeName: string):
         return () => request.result as unknown;
       }),
     put: (id, document) =>
-      run("readwrite", (store) => {
+      document === undefined
+        ? Promise.reject(new JobRadarError("INVALID_CONFIG", "A document store cannot hold undefined; remove the document instead"))
+        : run("readwrite", (store) => {
         store.put(document, id);
         return () => undefined;
       }),

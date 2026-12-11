@@ -13,7 +13,7 @@ export interface ProfileStore {
    * Stores `profile` and returns it as stored, with `profileVersion` raised: one above the higher of the stored
    * version and the given one, so the version never goes back and results cached for an older version are not reused.
    * Rejects with `INVALID_PROFILE` and writes nothing when the stored value cannot be read, so a damaged or newer value
-   * is not overwritten by accident.
+   * is not overwritten by accident. Saves through one store run one after another; two browser tabs are not coordinated.
    */
   save(profile: Profile): Promise<Profile>;
 }
@@ -45,14 +45,21 @@ export function profileStoreOn(documents: DocumentStore): ProfileStore {
     const stored = await documents.get(PROFILE_DOCUMENT_ID);
     return stored === undefined ? undefined : readStored(stored);
   };
+  const saveOne = async (profile: Profile): Promise<Profile> => {
+    const stored = await load();
+    const profileVersion = Math.max(stored?.profileVersion ?? 0, profile.profileVersion) + 1;
+    const saved = parseProfile({ ...structuredClone(profile), profileVersion });
+    await documents.put(PROFILE_DOCUMENT_ID, saved);
+    return saved;
+  };
+  // Saves of this store run one after another, so two overlapping saves never write the same version.
+  let queue: Promise<unknown> = Promise.resolve();
   return {
     load,
-    async save(profile) {
-      const stored = await load();
-      const profileVersion = Math.max(stored?.profileVersion ?? 0, profile.profileVersion) + 1;
-      const saved = parseProfile({ ...structuredClone(profile), profileVersion });
-      await documents.put(PROFILE_DOCUMENT_ID, saved);
-      return saved;
+    save(profile) {
+      const result = queue.then(() => saveOne(profile));
+      queue = result.catch(() => undefined);
+      return result;
     },
   };
 }

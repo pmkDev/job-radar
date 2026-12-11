@@ -71,6 +71,16 @@ describe("indexedDbProfileStore", () => {
     await expect(store.put(PROFILE_DOCUMENT_ID, {})).rejects.toMatchObject({ code: "INVALID_CONFIG" });
   });
 
+  it("lists ids in ascending order and refuses undefined, like the memory store", async () => {
+    const documents = documentStoreIn(userDataDatabase(new IDBFactory()), profileStoreDeclaration.name);
+    await documents.put("b", 1);
+    await documents.put("a", 2);
+
+    await expect(documents.ids()).resolves.toEqual(["a", "b"]);
+    await expect(documents.put("c", undefined)).rejects.toMatchObject({ code: "INVALID_CONFIG" });
+    await expect(documents.ids()).resolves.toEqual(["a", "b"]);
+  });
+
   it("is separate from the cache database, so a cache that is cleared or full does not touch the profile", async () => {
     const factory = new IDBFactory();
     const saved = await indexedDbProfileStore(factory).save(example());

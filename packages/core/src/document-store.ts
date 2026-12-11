@@ -10,11 +10,11 @@ import { JobRadarError } from "./errors.js";
 export interface DocumentStore {
   /** The document stored under `id`; undefined when there is none. */
   get(id: string): Promise<unknown>;
-  /** Stores `document` in place of any earlier one under `id`. The document must be JSON-like (no functions, no cycles). */
+  /** Stores `document` in place of any earlier one under `id`. The document must be JSON-like (no functions, no cycles) and not undefined. */
   put(id: string, document: unknown): Promise<void>;
   /** Removes the document under `id`; does nothing when there is none. */
   remove(id: string): Promise<void>;
-  /** The ids of all stored documents, in the order they were first stored. */
+  /** The ids of all stored documents, in ascending order. */
   ids(): Promise<string[]>;
 }
 
@@ -34,7 +34,7 @@ export function memoryDocumentStore(): DocumentStore {
       documents.delete(id);
     },
     async ids() {
-      return [...documents.keys()];
+      return [...documents.keys()].sort();
     },
   };
 }

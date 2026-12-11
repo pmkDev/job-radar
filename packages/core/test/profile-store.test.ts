@@ -59,6 +59,16 @@ describe("a profile store on a simple in-memory document store", () => {
     expect(saved.profileVersion).toBeGreaterThan(newest.profileVersion);
   });
 
+  it("gives overlapping saves different versions and keeps the last one", async () => {
+    const store = profileStoreOn(memoryDocumentStore());
+    const base = example();
+    const saves = await Promise.all([store.save(base), store.save(base), store.save(base)]);
+    const versions = saves.map(({ profileVersion }) => profileVersion);
+
+    expect(new Set(versions).size).toBe(3);
+    expect((await store.load())?.profileVersion).toBe(Math.max(...versions));
+  });
+
   it("keeps a variant change made with changeVariant", async () => {
     const store = profileStoreOn(simpleStore());
     const profile = await store.save(example());
@@ -122,10 +132,11 @@ describe("memoryDocumentStore", () => {
     const documents = memoryDocumentStore();
     await documents.put("one", 1);
     await documents.put("two", 2);
+    await documents.put("a-first", 0);
     await documents.remove("one");
     await documents.remove("never-stored");
 
-    await expect(documents.ids()).resolves.toEqual(["two"]);
+    await expect(documents.ids()).resolves.toEqual(["a-first", "two"]);
     await expect(documents.get("one")).resolves.toBeUndefined();
   });
 
