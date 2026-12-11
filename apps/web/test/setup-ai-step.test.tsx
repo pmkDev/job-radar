@@ -95,7 +95,7 @@ describe("the AI providers step of the setup assistant", () => {
     button(root, en.setup.assistant.ai.apply).click();
     await vi.waitFor(() => expect(root.textContent).toContain(en.setup.assistant.companiesTitle));
     button(root, en.setup.assistant.companiesSkip).click();
-    await vi.waitFor(() => expect(root.textContent).toContain(en.setup.assistant.ai.summaryKeys));
+    await vi.waitFor(() => expect(root.textContent).toContain(en.setup.assistant.ai.summaryKeys([], ["Anthropic"])));
     expect(root.querySelector(".setup-summary")?.textContent).toContain('Preset "Anthropic only": 7 tasks on, 1 off.');
     button(root, en.setup.assistant.done).click();
     await vi.waitFor(() => expect(root.querySelector("section.setup")).toBeNull());
@@ -162,6 +162,117 @@ describe("the AI providers step of the setup assistant", () => {
     expect(root.textContent).not.toContain(PLACEHOLDER);
     button(root, en.setup.assistant.ai.keepAnyway).click();
     await vi.waitFor(() => expect(root.querySelector('.setup-ai[data-phase="preset"]')).not.toBeNull());
+  });
+
+  it("never shows or sends a key typed for one provider to the next provider", async () => {
+    const testAiKey = vi.fn<AiKeyTester>(async () => ({ result: "working" }));
+    const root = await mount(freshStorage(), { testAiKey });
+    await toAiStep(root);
+    tick(root, "anthropic");
+    tick(root, "gemini");
+    button(root, en.setup.assistant.ai.next).click();
+    await vi.waitFor(() => expect(root.querySelector('.setup-ai[data-phase="key"]')).not.toBeNull());
+    expect(root.querySelector(".setup-ai h3")?.textContent).toContain("Anthropic");
+
+    // A key is typed for the first provider, then the provider is skipped without testing it.
+    const input = root.querySelector<HTMLInputElement>('.setup-ai input[type="password"]')!;
+    input.value = PLACEHOLDER;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await vi.waitFor(() => expect(root.querySelector<HTMLInputElement>('.setup-ai input[type="password"]')?.value).toBe(PLACEHOLDER));
+    button(root, en.setup.assistant.ai.skip).click();
+    await vi.waitFor(() => expect(root.querySelector(".setup-ai h3")?.textContent).toContain("Gemini"));
+
+    expect(root.querySelector<HTMLInputElement>('.setup-ai input[type="password"]')?.value).toBe("");
+    root.querySelector(".setup-ai")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(root.querySelector('.setup-ai[data-phase="key"]')).not.toBeNull());
+    expect(testAiKey).not.toHaveBeenCalled();
+  });
+
+  it("lists only the providers that are set up in the summary", async () => {
+    const root = await mount(freshStorage());
+    await toAiStep(root);
+    tick(root, "anthropic");
+    tick(root, "gemini");
+    button(root, en.setup.assistant.ai.next).click();
+    await vi.waitFor(() => expect(root.querySelector('.setup-ai[data-phase="key"]')).not.toBeNull());
+    await enterKey(root, PLACEHOLDER);
+    await vi.waitFor(() => expect(root.querySelector(".setup-ai h3")?.textContent).toContain("Gemini"));
+    button(root, en.setup.assistant.ai.skip).click();
+    await vi.waitFor(() => expect(root.querySelector('.setup-ai[data-phase="preset"]')).not.toBeNull());
+    button(root, en.setup.assistant.ai.apply).click();
+    await vi.waitFor(() => expect(root.textContent).toContain(en.setup.assistant.companiesTitle));
+    button(root, en.setup.assistant.companiesSkip).click();
+    await vi.waitFor(() => expect(root.querySelector(".setup-summary")).not.toBeNull());
+    const summary = root.querySelector(".setup-summary")?.textContent ?? "";
+    expect(summary).toContain("AI providers: Anthropic.");
+    expect(summary).not.toContain("Gemini");
+  });
+
+  it("says that a remembered key is stored in this browser", async () => {
+    const storage = freshStorage();
+    storage.setItem(KEYS_STORAGE_KEY, JSON.stringify({ JOB_RADAR_ANTHROPIC_API_KEY: "placeholder-old-key" }));
+    const root = await mount(storage);
+    await toAiStep(root);
+    button(root, en.setup.assistant.ai.next).click();
+    await vi.waitFor(() => expect(root.querySelector('.setup-ai[data-phase="key"]')).not.toBeNull());
+    await enterKey(root, PLACEHOLDER);
+    await vi.waitFor(() => expect(root.querySelector('.setup-ai[data-phase="preset"]')).not.toBeNull());
+    button(root, en.setup.assistant.ai.apply).click();
+    await vi.waitFor(() => expect(root.textContent).toContain(en.setup.assistant.companiesTitle));
+    button(root, en.setup.assistant.companiesSkip).click();
+    await vi.waitFor(() => expect(root.querySelector(".setup-summary")).not.toBeNull());
+    const summary = root.querySelector(".setup-summary")?.textContent ?? "";
+    expect(summary).toContain(en.setup.assistant.ai.summaryKeys([en.setup.dialog.ai.providers.anthropic], []));
+    expect(summary).not.toContain("this visit only");
+    button(root, en.setup.assistant.done).click();
+    await vi.waitFor(() => expect(root.querySelector("section.setup")).toBeNull());
+    expect(storage.values.get(KEYS_STORAGE_KEY)).toContain(PLACEHOLDER);
+  });
+
+  it("asks before a preset replaces task settings the user changed", async () => {
+    const storage = freshStorage();
+    const tuned = loadAiTaskSettings(storage);
+    storage.setItem(AI_TASKS_STORAGE_KEY, JSON.stringify({ ...tuned, explanation: { ...tuned.explanation, costLimitUsd: 7 } }));
+    const root = await mount(storage);
+    await toAiStep(root);
+    tick(root, "anthropic");
+    button(root, en.setup.assistant.ai.next).click();
+    await vi.waitFor(() => expect(root.querySelector('.setup-ai[data-phase="key"]')).not.toBeNull());
+    await enterKey(root, PLACEHOLDER);
+    await vi.waitFor(() => expect(root.querySelector('.setup-ai[data-phase="preset"]')).not.toBeNull());
+
+    button(root, en.setup.assistant.ai.apply).click();
+    await vi.waitFor(() => expect(root.querySelector(".setup-ai .ai-replace-ask")).not.toBeNull());
+    expect(root.querySelector('.setup-ai[data-phase="preset"]')).not.toBeNull();
+    button(root, en.setup.assistant.ai.keepTasks).click();
+    await vi.waitFor(() => expect(root.textContent).toContain(en.setup.assistant.companiesTitle));
+    button(root, en.setup.assistant.companiesSkip).click();
+    await vi.waitFor(() => expect(root.querySelector(".setup-summary")?.textContent).toContain(en.setup.assistant.ai.summaryKept(["Anthropic"])));
+    button(root, en.setup.assistant.done).click();
+    await vi.waitFor(() => expect(root.querySelector("section.setup")).toBeNull());
+    expect(loadAiTaskSettings(storage).explanation.costLimitUsd).toBe(7);
+  });
+
+  it("replaces changed task settings when the user agrees, and does not ask when they are the defaults", async () => {
+    const storage = freshStorage();
+    const tuned = loadAiTaskSettings(storage);
+    storage.setItem(AI_TASKS_STORAGE_KEY, JSON.stringify({ ...tuned, explanation: { ...tuned.explanation, costLimitUsd: 7 } }));
+    const root = await mount(storage);
+    await toAiStep(root);
+    tick(root, "anthropic");
+    button(root, en.setup.assistant.ai.next).click();
+    await vi.waitFor(() => expect(root.querySelector('.setup-ai[data-phase="key"]')).not.toBeNull());
+    await enterKey(root, PLACEHOLDER);
+    await vi.waitFor(() => expect(root.querySelector('.setup-ai[data-phase="preset"]')).not.toBeNull());
+    button(root, en.setup.assistant.ai.apply).click();
+    await vi.waitFor(() => expect(root.querySelector(".setup-ai .ai-replace-ask")).not.toBeNull());
+    button(root, en.setup.assistant.ai.replaceTasks).click();
+    await vi.waitFor(() => expect(root.textContent).toContain(en.setup.assistant.companiesTitle));
+    button(root, en.setup.assistant.companiesSkip).click();
+    await vi.waitFor(() => expect(root.querySelector(".setup-summary")).not.toBeNull());
+    button(root, en.setup.assistant.done).click();
+    await vi.waitFor(() => expect(root.querySelector("section.setup")).toBeNull());
+    expect(loadAiTaskSettings(storage).explanation.costLimitUsd).not.toBe(7);
   });
 
   it("offers Ollama without a key and switches off what it cannot do", async () => {

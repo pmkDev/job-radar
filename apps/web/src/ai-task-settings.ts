@@ -34,6 +34,15 @@ export function loadAiTaskSettings(storage: KeyValueStore | undefined): AiTaskSe
   return Object.fromEntries(AI_TASK_IDS.map((task) => [task, settingFrom(task, parsed[task], defaults[task])])) as AiTaskSettings;
 }
 
+/** Whether the settings differ from the registry's defaults in any task or field. */
+export function aiTasksChanged(settings: AiTaskSettings): boolean {
+  const defaults = defaultAiTaskSettings();
+  return AI_TASK_IDS.some((task) => {
+    const [a, b] = [settings[task], defaults[task]];
+    return a.provider !== b.provider || a.model !== b.model || a.enabled !== b.enabled || a.costLimitUsd !== b.costLimitUsd;
+  });
+}
+
 /** Saves the task settings; returns whether they were saved (a missing or full storage only means they are not kept). */
 export function saveAiTaskSettings(storage: KeyValueStore | undefined, settings: AiTaskSettings): boolean {
   try {

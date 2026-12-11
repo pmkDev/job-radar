@@ -3,7 +3,7 @@ import { useMemo, useRef, useState } from "preact/hooks";
 import { checkAiEndpoint, type AiEndpointCheck, type AiTaskId, type AiTaskSetting, type AiTaskSettings } from "@job-radar/core";
 import { aiCapabilitiesOf, AI_KEY_PROVIDERS, hasEndpoint, isKeyOptional, splitStoredKeys, storedKeysOf, withRemembered, type AiEndpointProvider, type AiKeys, type AiKeyProvider, type AiKeyTester, type AiKeyTestResult, type AiProviderFactory } from "../ai-keys.js";
 import { DEFAULT_AI_ENDPOINTS, endpointOf, loadAiEndpoints, saveAiEndpoints, type AiEndpoints } from "../ai-endpoints.js";
-import { aiAvailability, configuredAiProviders, loadAiTaskSettings, saveAiTaskSettings } from "../ai-task-settings.js";
+import { aiAvailability, aiTasksChanged, configuredAiProviders, loadAiTaskSettings, saveAiTaskSettings } from "../ai-task-settings.js";
 import { loadKeys, saveKeys } from "../key-store.js";
 import type { Messages } from "../i18n/en.js";
 import { isEnabled, loadRadarSettings, runSettingsOf, saveRadarSettings, type RadarSettings, type RunSettings } from "../radar-settings.js";
@@ -192,6 +192,8 @@ export function useSetup({ plugins, storage, messages, roles, saveFile, reach, t
     /** The AI tasks page: the settings of every task, which providers can be chosen, and how to change a task. */
     aiTasks: {
       settings: aiTasks,
+      /** The settings differ from the defaults: the user changed something a preset would overwrite. */
+      changed: aiTasksChanged(aiTasks),
       configured: aiSetUp,
       change: changeAiTask,
       /** Gives every task the provider and model of a preset, using the providers that are set up, and returns what it switched off and why. */
@@ -229,7 +231,8 @@ export function useSetup({ plugins, storage, messages, roles, saveFile, reach, t
         // A provider without a key (Ollama) counts as set up for this visit once the user chose it.
         const keyless = ai.providers.filter(({ key }) => key === "none-needed").map(({ id }) => id);
         if (keyless.length > 0) setVerified((current) => new Set([...current, ...keyless]));
-        replaceAiTasks(ai.result.settings);
+        // A preset the user declined to apply (their own task settings were kept) leaves the settings alone.
+        if (!ai.keepTasks) replaceAiTasks(ai.result.settings);
       }
       setView("closed");
     },

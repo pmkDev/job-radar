@@ -268,6 +268,12 @@ describe("setup flow: AI providers step", () => {
     expect(summary.ai?.preset).toBe("anthropic-only");
   });
 
+  it("confirming the preset with keepTasks marks the outcome so the owner leaves the task settings alone", () => {
+    const state = play(toAiStep(), ...enable("anthropic"), { type: "confirm-providers" }, { type: "key", value: KEY }, { type: "test-result", result: "works" });
+    expect(expectStep(play(state, { type: "confirm-preset" }), "summary").ai?.keepTasks).toBeUndefined();
+    expect(expectStep(play(state, { type: "confirm-preset", keepTasks: true }), "summary").ai?.keepTasks).toBe(true);
+  });
+
   it("a skipped key leaves the provider out; a kept key counts", () => {
     const set = providers.map((provider) => (provider.id === "gemini" ? { ...provider, alreadySet: true } : provider));
     const state = expectStep(

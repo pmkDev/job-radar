@@ -80,7 +80,16 @@ export const deSetup: typeof enSetup = {
       summaryLine: (providers: readonly string[], preset: string, on: number, off: number) =>
         `KI-Anbieter: ${providers.join(", ")}. Voreinstellung \"${preset}\": ${formats.counted(on, { one: "Aufgabe", other: "Aufgaben" })} an, ${off} aus.`,
       summarySkipped: "KI-Anbieter: übersprungen.",
-      summaryKeys: "KI-Schlüssel bleiben nur für diesen Besuch erhalten.",
+      summaryKept: (providers: readonly string[]) => `KI-Anbieter: ${providers.join(", ")}. Deine Aufgabeneinstellungen blieben unverändert.`,
+      summaryKeys: (stored: readonly string[], visitOnly: readonly string[]) =>
+        visitOnly.length === 0
+          ? `KI-Schlüssel sind in diesem Browser gespeichert (${stored.join(", ")}).`
+          : stored.length === 0
+            ? "KI-Schlüssel bleiben nur für diesen Besuch erhalten."
+            : `KI-Schlüssel in diesem Browser gespeichert: ${stored.join(", ")}. Nur für diesen Besuch: ${visitOnly.join(", ")}.`,
+      replaceAsk: "Du hast einige KI-Aufgabeneinstellungen geändert. Diese Voreinstellung würde sie ersetzen.",
+      replaceTasks: "Meine Aufgabeneinstellungen ersetzen",
+      keepTasks: "Meine Aufgabeneinstellungen behalten",
     },
   },
   settings: {

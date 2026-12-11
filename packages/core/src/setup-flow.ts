@@ -58,6 +58,8 @@ export interface AiSetupOutcome {
   providers: readonly AiProviderOutcome[];
   /** Keys entered by provider; secret. */
   keys: Readonly<Partial<Record<AiSetupProviderId, string>>>;
+  /** The user chose to keep their own task settings: the preset is not applied, the providers and keys are. */
+  keepTasks?: true;
 }
 
 export type TestOutcome = "works" | "unverified";
@@ -148,8 +150,8 @@ export type SetupEvent =
   /** In the AI step, at the choice of providers: leave it without any change. */
   | { type: "skip-ai" }
   | { type: "choose-preset"; preset: AiPresetId }
-  /** In the AI step: accept the preset shown. */
-  | { type: "confirm-preset" };
+  /** In the AI step: accept the preset shown; with `keepTasks` only the providers and keys, not the task settings. */
+  | { type: "confirm-preset"; keepTasks?: boolean };
 
 /**
  * The first state. The sources in `chosen` (an earlier choice) are on; without it the official ones
@@ -284,9 +286,9 @@ function stepAiKey(state: AiStepState, event: SetupEvent): AiStepState {
   return state;
 }
 
-function aiOutcome(state: AiStepState): AiSetupOutcome | undefined {
+function aiOutcome(state: AiStepState, keepTasks: boolean): AiSetupOutcome | undefined {
   const { preset, result } = state;
-  return preset && result ? { preset, result, providers: state.outcomes, keys: state.keys } : undefined;
+  return preset && result ? { preset, result, providers: state.outcomes, keys: state.keys, ...(keepTasks ? { keepTasks: true as const } : {}) } : undefined;
 }
 
 function stepAi(state: AiStepState, event: SetupEvent): SetupState {
@@ -308,7 +310,7 @@ function stepAi(state: AiStepState, event: SetupEvent): SetupState {
       return presetPhase(state, event.preset, ready);
     }
     if (event.type === "confirm-preset") {
-      const ai = aiOutcome(state);
+      const ai = aiOutcome(state, event.keepTasks === true);
       return summary(ai ? { ...state.progress, ai } : state.progress);
     }
     return state;
