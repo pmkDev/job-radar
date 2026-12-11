@@ -42,6 +42,30 @@ export {
   type ModelPrice,
   type TokenEstimate,
 } from "./ai-prices.js";
+export {
+  AI_PRESET_IDS,
+  AI_PRESET_LABELS,
+  AI_PROVIDER_IDS,
+  AI_PROVIDERS,
+  AI_TASK_IDS,
+  AI_TASKS,
+  applyAiPreset,
+  defaultAiTaskSettings,
+  modelFamily,
+  sameFamilyWarning,
+  unpinnedModelProblem,
+  type AiAvailability,
+  type AiPresetId,
+  type AiPresetResult,
+  type AiProviderId,
+  type AiProviderInfo,
+  type AiTaskDefinition,
+  type AiTaskId,
+  type AiTaskSetting,
+  type AiTaskSettings,
+  type DisabledAiTask,
+} from "./ai-tasks.js";
+export { planBulkOperation, type BulkCostEstimate, type BulkOperation, type BulkOperationPlan } from "./ai-cost-guard.js";
 export { anthropicProvider, ANTHROPIC_VERSION, type AnthropicProviderOptions } from "./anthropic-provider.js";
 export { fakeAiProvider, type FakeAiProvider, type FakeAiScript } from "./fake-ai-provider.js";
 export { schemaProblems, type JsonSchema, type JsonSchemaType } from "./json-schema.js";
