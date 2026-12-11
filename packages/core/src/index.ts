@@ -42,6 +42,7 @@ export {
   type ModelPrice,
   type TokenEstimate,
 } from "./ai-prices.js";
+export { anthropicProvider, ANTHROPIC_VERSION, type AnthropicProviderOptions } from "./anthropic-provider.js";
 export { fakeAiProvider, type FakeAiProvider, type FakeAiScript } from "./fake-ai-provider.js";
 export { schemaProblems, type JsonSchema, type JsonSchemaType } from "./json-schema.js";
 export { redactingStore, withoutSecrets } from "./secrets.js";
