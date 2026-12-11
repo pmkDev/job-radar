@@ -62,11 +62,13 @@ export function useSetup({ plugins, storage, messages, roles, saveFile, reach, t
     persistKeys();
   };
   const changeAiKeys = (change: (current: AiKeys) => AiKeys) => {
+    const before = storedKeysOf(latest.current.keys, latest.current.aiKeys);
     const next = change(latest.current.aiKeys);
     latest.current = { ...latest.current, aiKeys: next };
     setAiKeys(next);
-    // Nothing is written for a key that is not remembered, so that turning "remember" off removes the stored one.
-    persistKeys();
+    // A key that is not remembered is not written, so that turning "remember" off removes the stored one; and
+    // when the entry would not change (a key for this visit only), it is not touched, so that it cannot fail either.
+    if (JSON.stringify(storedKeysOf(latest.current.keys, next)) !== JSON.stringify(before)) persistKeys();
   };
   const persistKeys = () => {
     try {

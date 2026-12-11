@@ -76,7 +76,10 @@ function failureOf(error: unknown): AiKeyFailure {
 export function aiKeyTester(transport: Transport): AiKeyTester {
   return async (providerId, key) => {
     try {
-      await ADAPTERS[providerId](transport, key).generateStructured?.({ model: AI_TASKS.reranking.defaults.model, prompt: 'Answer with {"ok": true}.', schema: KEY_TEST_SCHEMA });
+      const { generateStructured } = ADAPTERS[providerId](transport, key);
+      // An adapter that cannot send the request must not pass the test.
+      if (!generateStructured) return { result: "failed", reason: "other" };
+      await generateStructured({ model: AI_TASKS.reranking.defaults.model, prompt: 'Answer with {"ok": true}.', schema: KEY_TEST_SCHEMA });
       return { result: "working" };
     } catch (error) {
       return { result: "failed", reason: failureOf(error) };
