@@ -415,3 +415,37 @@ input.switch:checked::after {
 .ai-endpoint-status[data-state="rejected"] {
   color: var(--problem, inherit);
 }
+
+.ai-task {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-block: 0.5rem;
+  border-bottom: 1px solid var(--border, transparent);
+}
+
+.ai-task-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.ai-task-fields input[type="text"] {
+  flex: 1 1 14rem;
+  min-inline-size: 0;
+}
+
+.ai-task-fields input[type="number"] {
+  inline-size: 7rem;
+}
+
+.ai-task-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.ai-task-error,
+.ai-task-problem {
+  color: var(--problem, inherit);
+}

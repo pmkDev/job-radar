@@ -146,7 +146,8 @@ interface Choice {
 
 type Plan = Record<AiTaskId, Choice | { offReason: string }>;
 
-const BROWSER_CAPABILITIES: AiCapabilities = { structuredOutput: false, pdfInput: false, embeddings: true, webSearch: false };
+/** What the embedding model in the page can do: embeddings, nothing else. */
+export const BROWSER_CAPABILITIES: AiCapabilities = { structuredOutput: false, pdfInput: false, embeddings: true, webSearch: false };
 
 /** The models one provider gets for the tasks it can serve. Embeddings and research depend on its capabilities. */
 const PROVIDER_MODELS: Readonly<Record<Exclude<AiProviderId, "browser">, Readonly<Record<Exclude<AiTaskId, "embedding">, string>> & { embedding?: string }>> = {
@@ -180,6 +181,15 @@ const PROVIDER_MODELS: Readonly<Record<Exclude<AiProviderId, "browser">, Readonl
     embedding: OLLAMA_EMBEDDING,
   },
 };
+
+/**
+ * The pinned model the presets give a provider for a task, or undefined when the provider has none for it
+ * (Anthropic has no embedding model, the browser model does embeddings only). Used when a task is moved to another provider.
+ */
+export function suggestedAiModel(task: AiTaskId, provider: AiProviderId): string | undefined {
+  if (provider === "browser") return task === "embedding" ? BROWSER_EMBEDDING : undefined;
+  return PROVIDER_MODELS[provider][task];
+}
 
 const BROWSER_CHOICE: Choice = { provider: "browser", model: BROWSER_EMBEDDING };
 
