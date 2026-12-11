@@ -109,6 +109,8 @@ export {
   type SkillFact,
   type SkillWeight,
 } from "./profile.js";
+export { memoryDocumentStore, type DocumentStore } from "./document-store.js";
+export { PROFILE_DOCUMENT_ID, profileStoreOn, type ProfileStore } from "./profile-store.js";
 export { redactingStore, withoutSecrets } from "./secrets.js";
 export { testCredential, type CredentialTestResult } from "./credential-test.js";
 export { dedupeJobs } from "./dedupe.js";

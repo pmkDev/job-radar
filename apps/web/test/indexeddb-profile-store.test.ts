@@ -1,0 +1,98 @@
+import { PROFILE_DOCUMENT_ID, PROFILE_SCHEMA_VERSION, parseProfileText, type Profile } from "@job-radar/core";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { IDBFactory } from "fake-indexeddb";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { indexedDbCacheStore } from "../src/indexeddb-cache-store.js";
+import { documentStoreIn } from "../src/indexeddb-document-store.js";
+import { indexedDbProfileStore, profileStoreDeclaration, userDataDatabase } from "../src/indexeddb-profile-store.js";
+import { indexedDbDatabase } from "../src/indexeddb-database.js";
+
+const exampleText = readFileSync(fileURLToPath(new URL("../../../profile.example.json", import.meta.url)), "utf8");
+const example = (): Profile => parseProfileText(exampleText);
+
+/** The raw document under `id`, read behind the profile store's back. */
+const rawDocuments = (factory: IDBFactory) => documentStoreIn(userDataDatabase(factory), profileStoreDeclaration.name);
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("indexedDbProfileStore", () => {
+  it("holds nothing in a new browser", async () => {
+    await expect(indexedDbProfileStore(new IDBFactory()).load()).resolves.toBeUndefined();
+  });
+
+  it("keeps a saved profile for a store opened later on the same database, as after a reload", async () => {
+    const factory = new IDBFactory();
+    const saved = await indexedDbProfileStore(factory).save(example());
+
+    const reopened = await indexedDbProfileStore(factory).load();
+    expect(reopened).toEqual(saved);
+    expect(reopened?.master.positions.length).toBeGreaterThan(0);
+  });
+
+  it("raises the version on every save, also across reopened stores", async () => {
+    const factory = new IDBFactory();
+    const first = await indexedDbProfileStore(factory).save(example());
+    const second = await indexedDbProfileStore(factory).save(first);
+    const third = await indexedDbProfileStore(factory).save(second);
+
+    expect(first.profileVersion).toBeGreaterThan(example().profileVersion);
+    expect(second.profileVersion).toBeGreaterThan(first.profileVersion);
+    expect((await indexedDbProfileStore(factory).load())?.profileVersion).toBe(third.profileVersion);
+    expect(third.profileVersion).toBeGreaterThan(second.profileVersion);
+  });
+
+  it("reports a damaged stored value and leaves it untouched, also when saving", async () => {
+    const factory = new IDBFactory();
+    const damaged = { ...JSON.parse(exampleText), profileVersion: "three" };
+    await rawDocuments(factory).put(PROFILE_DOCUMENT_ID, damaged);
+    const store = indexedDbProfileStore(factory);
+
+    await expect(store.load()).rejects.toMatchObject({ code: "INVALID_PROFILE" });
+    await expect(store.save(example())).rejects.toMatchObject({ code: "INVALID_PROFILE" });
+    await expect(rawDocuments(factory).get(PROFILE_DOCUMENT_ID)).resolves.toEqual(damaged);
+  });
+
+  it("reports a profile of a newer schema version and leaves it untouched, also when saving", async () => {
+    const factory = new IDBFactory();
+    const newer = { ...JSON.parse(exampleText), schemaVersion: PROFILE_SCHEMA_VERSION + 1, addedLater: { kept: true } };
+    await rawDocuments(factory).put(PROFILE_DOCUMENT_ID, newer);
+    const store = indexedDbProfileStore(factory);
+
+    await expect(store.load()).rejects.toMatchObject({ code: "INVALID_PROFILE", message: expect.stringContaining("newer") });
+    await expect(store.save(example())).rejects.toMatchObject({ code: "INVALID_PROFILE" });
+    await expect(rawDocuments(factory).get(PROFILE_DOCUMENT_ID)).resolves.toEqual(newer);
+  });
+
+  it("fails with a JobRadarError where IndexedDB is missing", async () => {
+    const store = documentStoreIn(indexedDbDatabase("radar-test", [profileStoreDeclaration], undefined), profileStoreDeclaration.name);
+
+    await expect(store.get(PROFILE_DOCUMENT_ID)).rejects.toMatchObject({ code: "INVALID_CONFIG" });
+    await expect(store.put(PROFILE_DOCUMENT_ID, {})).rejects.toMatchObject({ code: "INVALID_CONFIG" });
+  });
+
+  it("is separate from the cache database, so a cache that is cleared or full does not touch the profile", async () => {
+    const factory = new IDBFactory();
+    const saved = await indexedDbProfileStore(factory).save(example());
+    await indexedDbCacheStore("job-radar-cache", factory).set("entry", "value");
+    await factory.deleteDatabase("job-radar-cache");
+
+    await expect(indexedDbProfileStore(factory).load()).resolves.toEqual(saved);
+  });
+
+  it("never sends a request and never reads or writes the browser's local storage, where the keys are", async () => {
+    const fetch = vi.fn();
+    const storage = { getItem: vi.fn(), setItem: vi.fn(), removeItem: vi.fn(), clear: vi.fn(), key: vi.fn(), length: 0 };
+    vi.stubGlobal("fetch", fetch);
+    vi.stubGlobal("localStorage", storage);
+    vi.stubGlobal("XMLHttpRequest", fetch);
+    const factory = new IDBFactory();
+
+    await indexedDbProfileStore(factory).save(await indexedDbProfileStore(factory).save(example()));
+    await indexedDbProfileStore(factory).load();
+
+    expect(fetch).not.toHaveBeenCalled();
+    expect(storage.getItem).not.toHaveBeenCalled();
+    expect(storage.setItem).not.toHaveBeenCalled();
+  });
+});
