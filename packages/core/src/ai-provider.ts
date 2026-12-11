@@ -111,15 +111,22 @@ export interface StructuredResult {
 
 const MAX_PROBLEMS_SHOWN = 10;
 
-/** What is wrong with an answer's text: it is not JSON, or the JSON does not follow the schema. Empty when valid. */
-function checkAnswer(text: string, schema: JsonSchema): { value: unknown; problems: string[] } {
+/**
+ * An extra check of a caller on top of the schema, for rules the schema cannot express. Returns one line per problem,
+ * without values from the answer (the lines reach the repair prompt and the error message); empty when valid.
+ */
+export type AnswerCheck = (value: unknown) => readonly string[];
+
+/** What is wrong with an answer's text: it is not JSON, or the JSON does not follow the schema or the extra check. Empty when valid. */
+function checkAnswer(text: string, schema: JsonSchema, check?: AnswerCheck): { value: unknown; problems: string[] } {
   let value: unknown;
   try {
     value = JSON.parse(text);
   } catch {
     return { value: undefined, problems: ["The answer is not valid JSON"] };
   }
-  return { value, problems: schemaProblems(schema, value) };
+  const problems = schemaProblems(schema, value);
+  return { value, problems: problems.length > 0 || !check ? problems : [...check(value)] };
 }
 
 function repairPrompt(prompt: string, problems: readonly string[]): string {
@@ -139,18 +146,19 @@ export async function generateStructuredObserved(
   provider: AiProvider,
   request: StructuredRequest,
   onAttempt: (attempt: StructuredAttempt) => void,
+  check?: AnswerCheck,
 ): Promise<StructuredResult> {
   if (!provider.capabilities.structuredOutput || !provider.generateStructured) throw unsupported(provider, "structured output");
   if (request.document && !provider.capabilities.pdfInput) throw unsupported(provider, "PDF input");
 
   const firstAnswer = await provider.generateStructured(request);
-  const first = checkAnswer(firstAnswer.text, request.schema);
+  const first = checkAnswer(firstAnswer.text, request.schema, check);
   onAttempt({ answer: firstAnswer, valid: first.problems.length === 0 });
   if (first.problems.length === 0) return { value: first.value, repaired: false };
 
   const retry = { ...request, prompt: repairPrompt(request.prompt, first.problems) };
   const secondAnswer = await provider.generateStructured(retry);
-  const second = checkAnswer(secondAnswer.text, request.schema);
+  const second = checkAnswer(secondAnswer.text, request.schema, check);
   onAttempt({ answer: secondAnswer, valid: second.problems.length === 0 });
   if (second.problems.length === 0) return { value: second.value, repaired: true };
 
@@ -162,8 +170,9 @@ export async function generateStructuredObserved(
  * Asks for structured output and validates it against the request's schema. An invalid answer gets exactly one
  * repair attempt that names the problems; a second invalid answer fails with `INVALID_MODEL_OUTPUT`.
  * Fails with `UNSUPPORTED_CAPABILITY`, before any request, when the provider cannot do structured output
- * (or PDF input, if the request carries a document).
+ * (or PDF input, if the request carries a document). An optional `check` adds rules the schema cannot express;
+ * its problems count like schema problems.
  */
-export function generateStructured(provider: AiProvider, request: StructuredRequest): Promise<StructuredResult> {
-  return generateStructuredObserved(provider, request, () => undefined);
+export function generateStructured(provider: AiProvider, request: StructuredRequest, check?: AnswerCheck): Promise<StructuredResult> {
+  return generateStructuredObserved(provider, request, () => undefined, check);
 }

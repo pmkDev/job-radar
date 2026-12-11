@@ -68,6 +68,18 @@ describe("generateStructured", () => {
     expect(retry && "prompt" in retry ? retry.prompt : "").toContain("$.years: expected integer, got string");
   });
 
+  it("treats the problems of an extra check like schema problems: one repair, then INVALID_MODEL_OUTPUT", async () => {
+    const check = (value: unknown): string[] => ((value as { years: number }).years > 10 ? ["$.years: more than a career"] : []);
+    const fake = fakeAiProvider({ structured: [JSON.stringify({ name: "Alex Example", years: 70 }), valid] });
+    const result = await generateStructured(fake.provider, { model: "m", prompt: "Extract the person", schema: PERSON }, check);
+    expect(result.repaired).toBe(true);
+    const retry = fake.requests[1];
+    expect(retry && "prompt" in retry ? retry.prompt : "").toContain("$.years: more than a career");
+
+    const failing = fakeAiProvider({ structured: [JSON.stringify({ name: "A", years: 70 }), JSON.stringify({ name: "A", years: 80 })] });
+    expect(await codeOf(generateStructured(failing.provider, { model: "m", prompt: "p", schema: PERSON }, check))).toBe("INVALID_MODEL_OUTPUT");
+  });
+
   it("repairs an answer that is not JSON", async () => {
     const fake = fakeAiProvider({ structured: ["Sure! Here is the person.", valid] });
     const result = await generateStructured(fake.provider, { model: "m", prompt: "p", schema: PERSON });

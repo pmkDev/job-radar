@@ -13,6 +13,7 @@ export {
   generateStructured,
   searchWeb,
   type AiCapabilities,
+  type AnswerCheck,
   type AiPdfDocument,
   type AiProvider,
   type AiUsage,
@@ -109,6 +110,8 @@ export {
   type SkillFact,
   type SkillWeight,
 } from "./profile.js";
+export { extractProfile, type EstimatedValue, type ExtractProfileOptions, type ProfileDraft } from "./profile-extraction.js";
+export { CV_EXTRACTION_PROMPT_VERSION } from "./prompts/cv-extraction.js";
 export { memoryDocumentStore, type DocumentStore } from "./document-store.js";
 export { PROFILE_DOCUMENT_ID, profileStoreOn, type ProfileStore } from "./profile-store.js";
 export { redactingStore, withoutSecrets } from "./secrets.js";
