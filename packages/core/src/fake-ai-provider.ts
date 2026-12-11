@@ -13,8 +13,8 @@ import type {
 export interface FakeAiScript {
   /** Defaults to everything. */
   capabilities?: AiCapabilities;
-  /** Answers to structured requests, in order: the raw text the model would return. */
-  structured?: readonly string[];
+  /** Answers to structured requests, in order: the raw text the model would return, or text with usage. */
+  structured?: readonly (string | StructuredAnswer)[];
   embeddings?: readonly EmbeddingResult[];
   searches?: readonly WebSearchResult[];
 }
@@ -46,7 +46,8 @@ export function fakeAiProvider(script: FakeAiScript = {}): FakeAiProvider {
     capabilities: script.capabilities ?? EVERYTHING,
     async generateStructured(request): Promise<StructuredAnswer> {
       requests.push(request);
-      return { text: next(queues.structured, "structured answer") };
+      const answer = next(queues.structured, "structured answer");
+      return typeof answer === "string" ? { text: answer } : answer;
     },
     async embed(request) {
       requests.push(request);

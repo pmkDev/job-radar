@@ -1,0 +1,81 @@
+/**
+ * The versioned price table and the cost estimate. Prices are list prices in USD per million tokens, taken from
+ * the providers' pricing pages. Change the prices only together with `AI_PRICE_TABLE_VERSION`, so that an
+ * estimate says which table it came from.
+ */
+
+/** The date the prices were last checked against the providers' pricing pages. */
+export const AI_PRICE_TABLE_VERSION = "2026-12-11";
+
+export interface ModelPrice {
+  /** USD per million input tokens. */
+  inputPerMillion: number;
+  /** USD per million output tokens; 0 for embedding models, which produce none. */
+  outputPerMillion: number;
+  /** Replaces the prices for the whole call when its prompt has more tokens than this. */
+  longPrompt?: { aboveTokens: number; inputPerMillion: number; outputPerMillion: number };
+}
+
+/** Models by their pinned id. A model that is not here has no known price; local models are not listed. */
+export const AI_PRICES: Readonly<Record<string, ModelPrice>> = {
+  "claude-fable-5-2": { inputPerMillion: 8, outputPerMillion: 40 },
+  "claude-opus-5-5": { inputPerMillion: 4, outputPerMillion: 20 },
+  "claude-sonnet-5-5": { inputPerMillion: 2, outputPerMillion: 10 },
+  "claude-haiku-5-5": {
+    inputPerMillion: 0.1,
+    outputPerMillion: 0.5,
+    longPrompt: { aboveTokens: 100_000, inputPerMillion: 0.5, outputPerMillion: 2.5 },
+  },
+  "gemini-3.5-flash": { inputPerMillion: 1.5, outputPerMillion: 9 },
+  "gemini-3.1-flash-lite": { inputPerMillion: 0.25, outputPerMillion: 1.5 },
+  "gemini-3-flash-preview": { inputPerMillion: 0.5, outputPerMillion: 3 },
+  "gemini-3.1-pro-preview": {
+    inputPerMillion: 2,
+    outputPerMillion: 12,
+    longPrompt: { aboveTokens: 200_000, inputPerMillion: 4, outputPerMillion: 18 },
+  },
+  "gemini-2.5-pro": {
+    inputPerMillion: 1.25,
+    outputPerMillion: 10,
+    longPrompt: { aboveTokens: 200_000, inputPerMillion: 2.5, outputPerMillion: 15 },
+  },
+  "gemini-2.5-flash": { inputPerMillion: 0.3, outputPerMillion: 2.5 },
+  "gemini-2.5-flash-lite": { inputPerMillion: 0.1, outputPerMillion: 0.4 },
+  "gemini-embedding-2": { inputPerMillion: 0.2, outputPerMillion: 0 },
+  "gemini-embedding-001": { inputPerMillion: 0.15, outputPerMillion: 0 },
+};
+
+/** A rough average for mixed English and German text; the estimate is a planning figure, not a bill. */
+const CHARS_PER_TOKEN = 3.5;
+
+export interface CostEstimateRequest {
+  model: string;
+  /** Characters sent: prompt, schema and any text the call carries. */
+  inputChars: number;
+  /** Characters expected back; 0 for embeddings. */
+  outputChars: number;
+}
+
+export interface TokenEstimate {
+  inputTokens: number;
+  outputTokens: number;
+}
+
+export type CostEstimate =
+  | { status: "priced"; model: string; tokens: TokenEstimate; costUsd: number; priceTableVersion: string }
+  /** No price in the table: the cost is unknown, which is not the same as free. */
+  | { status: "unknown-model"; model: string; tokens: TokenEstimate; priceTableVersion: string };
+
+function tokensFor(chars: number): number {
+  return Number.isFinite(chars) ? Math.ceil(Math.max(0, chars) / CHARS_PER_TOKEN) : 0;
+}
+
+/** Estimates tokens and cost from text lengths. Deterministic: the same inputs and table give the same result. */
+export function estimateAiCost(request: CostEstimateRequest): CostEstimate {
+  const tokens: TokenEstimate = { inputTokens: tokensFor(request.inputChars), outputTokens: tokensFor(request.outputChars) };
+  const price = Object.hasOwn(AI_PRICES, request.model) ? AI_PRICES[request.model] : undefined;
+  if (!price) return { status: "unknown-model", model: request.model, tokens, priceTableVersion: AI_PRICE_TABLE_VERSION };
+  const rates = price.longPrompt && tokens.inputTokens > price.longPrompt.aboveTokens ? price.longPrompt : price;
+  const costUsd = (tokens.inputTokens * rates.inputPerMillion + tokens.outputTokens * rates.outputPerMillion) / 1_000_000;
+  return { status: "priced", model: request.model, tokens, costUsd, priceTableVersion: AI_PRICE_TABLE_VERSION };
+}

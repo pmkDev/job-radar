@@ -12,6 +12,12 @@ export interface AiCapabilities {
   webSearch: boolean;
 }
 
+/** Tokens a call used, as the provider reports them. */
+export interface AiUsage {
+  inputTokens: number;
+  outputTokens: number;
+}
+
 /** A PDF handed to a structured request. */
 export interface AiPdfDocument {
   mediaType: "application/pdf";
@@ -29,6 +35,8 @@ export interface StructuredRequest {
 /** The raw answer to a structured request: text that should hold JSON. The core parses and validates it. */
 export interface StructuredAnswer {
   text: string;
+  /** Token usage as the provider reports it, when it does. */
+  usage?: AiUsage;
 }
 
 export interface EmbeddingRequest {
@@ -39,6 +47,7 @@ export interface EmbeddingRequest {
 export interface EmbeddingResult {
   /** One vector per text, in the order of the texts. */
   vectors: number[][];
+  usage?: AiUsage;
 }
 
 export interface WebSearchRequest {
@@ -56,6 +65,7 @@ export interface Citation {
 export interface WebSearchResult {
   text: string;
   citations: Citation[];
+  usage?: AiUsage;
 }
 
 /**
@@ -117,23 +127,43 @@ function repairPrompt(prompt: string, problems: readonly string[]): string {
   return `${prompt}\n\nYour previous answer was rejected:\n${listed}\n\nAnswer again with only the JSON, corrected to follow the schema.`;
 }
 
+/** What happened to one answer of a structured request. */
+export interface StructuredAttempt {
+  answer: StructuredAnswer;
+  /** False when the answer was not JSON or did not follow the schema. */
+  valid: boolean;
+}
+
+/** Like `generateStructured`, and reports every answer that reached the provider to `onAttempt`. */
+export async function generateStructuredObserved(
+  provider: AiProvider,
+  request: StructuredRequest,
+  onAttempt: (attempt: StructuredAttempt) => void,
+): Promise<StructuredResult> {
+  if (!provider.capabilities.structuredOutput || !provider.generateStructured) throw unsupported(provider, "structured output");
+  if (request.document && !provider.capabilities.pdfInput) throw unsupported(provider, "PDF input");
+
+  const firstAnswer = await provider.generateStructured(request);
+  const first = checkAnswer(firstAnswer.text, request.schema);
+  onAttempt({ answer: firstAnswer, valid: first.problems.length === 0 });
+  if (first.problems.length === 0) return { value: first.value, repaired: false };
+
+  const retry = { ...request, prompt: repairPrompt(request.prompt, first.problems) };
+  const secondAnswer = await provider.generateStructured(retry);
+  const second = checkAnswer(secondAnswer.text, request.schema);
+  onAttempt({ answer: secondAnswer, valid: second.problems.length === 0 });
+  if (second.problems.length === 0) return { value: second.value, repaired: true };
+
+  const shown = second.problems.slice(0, MAX_PROBLEMS_SHOWN).join("; ");
+  throw new JobRadarError("INVALID_MODEL_OUTPUT", `The model's answer did not follow the schema after one repair attempt: ${shown}`);
+}
+
 /**
  * Asks for structured output and validates it against the request's schema. An invalid answer gets exactly one
  * repair attempt that names the problems; a second invalid answer fails with `INVALID_MODEL_OUTPUT`.
  * Fails with `UNSUPPORTED_CAPABILITY`, before any request, when the provider cannot do structured output
  * (or PDF input, if the request carries a document).
  */
-export async function generateStructured(provider: AiProvider, request: StructuredRequest): Promise<StructuredResult> {
-  if (!provider.capabilities.structuredOutput || !provider.generateStructured) throw unsupported(provider, "structured output");
-  if (request.document && !provider.capabilities.pdfInput) throw unsupported(provider, "PDF input");
-
-  const first = checkAnswer((await provider.generateStructured(request)).text, request.schema);
-  if (first.problems.length === 0) return { value: first.value, repaired: false };
-
-  const retry = { ...request, prompt: repairPrompt(request.prompt, first.problems) };
-  const second = checkAnswer((await provider.generateStructured(retry)).text, request.schema);
-  if (second.problems.length === 0) return { value: second.value, repaired: true };
-
-  const shown = second.problems.slice(0, MAX_PROBLEMS_SHOWN).join("; ");
-  throw new JobRadarError("INVALID_MODEL_OUTPUT", `The model's answer did not follow the schema after one repair attempt: ${shown}`);
+export function generateStructured(provider: AiProvider, request: StructuredRequest): Promise<StructuredResult> {
+  return generateStructuredObserved(provider, request, () => undefined);
 }

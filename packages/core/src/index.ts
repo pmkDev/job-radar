@@ -15,6 +15,7 @@ export {
   type AiCapabilities,
   type AiPdfDocument,
   type AiProvider,
+  type AiUsage,
   type Citation,
   type EmbeddingRequest,
   type EmbeddingResult,
@@ -24,6 +25,23 @@ export {
   type WebSearchRequest,
   type WebSearchResult,
 } from "./ai-provider.js";
+export {
+  instrumentAiProvider,
+  noopTelemetrySink,
+  type AiCallRecord,
+  type AiOperation,
+  type AiTelemetrySink,
+  type InstrumentOptions,
+} from "./ai-telemetry.js";
+export {
+  AI_PRICES,
+  AI_PRICE_TABLE_VERSION,
+  estimateAiCost,
+  type CostEstimate,
+  type CostEstimateRequest,
+  type ModelPrice,
+  type TokenEstimate,
+} from "./ai-prices.js";
 export { fakeAiProvider, type FakeAiProvider, type FakeAiScript } from "./fake-ai-provider.js";
 export { schemaProblems, type JsonSchema, type JsonSchemaType } from "./json-schema.js";
 export { redactingStore, withoutSecrets } from "./secrets.js";
