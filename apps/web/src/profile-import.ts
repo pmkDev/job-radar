@@ -69,7 +69,9 @@ const PDF_MAGIC = "%PDF-";
 
 /** What is known about a chosen file before it is read: a PDF by media type or by name, and not too large. */
 export function cvFileProblem(file: { name: string; type: string; size: number }): CvFileProblem | undefined {
-  if (file.type !== "application/pdf" && !(file.type === "" && /\.pdf$/i.test(file.name))) return "not-pdf";
+  // Some systems report a PDF with another type; the bytes are checked after reading.
+  const pdfTypes = ["application/pdf", "application/x-pdf", "application/octet-stream", ""];
+  if (!(pdfTypes.includes(file.type) && (file.type.endsWith("pdf") || /\.pdf$/i.test(file.name)))) return "not-pdf";
   if (file.size === 0) return "empty";
   return file.size > MAX_CV_PDF_BYTES ? "too-large" : undefined;
 }

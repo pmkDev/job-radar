@@ -58,6 +58,29 @@ describe("extractFacts", () => {
     expect(draft.master.skills.map(({ id }) => id)).toEqual(["skill-type-script-2", "skill-rust-lang"]);
   });
 
+  it("compares names of any script and of any length: nothing new is dropped as a repeat", async () => {
+    const long = "Senior Staff Software Engineer, Platform and Infrastructure";
+    const known = {
+      ...existing,
+      skills: [...existing.skills, { id: "skill-nihongo", name: "日本語" }],
+      positions: [...existing.positions, { id: "pos-long", title: long, company: "Beispiel Software GmbH", start: "2018-01", achievements: [] }],
+    };
+    const answer = {
+      ...ANSWER,
+      positions: [{ title: long, company: "Muster Systeme AG", start: "2016-01", end: "2017-12", summary: null, achievements: [], uncertain: false }],
+      skills: [
+        { name: "日本語", years: null, lastUsedYear: null, uncertain: false },
+        { name: "Русский", years: null, lastUsedYear: null, uncertain: false },
+        { name: "Ελληνικά", years: null, lastUsedYear: null, uncertain: false },
+      ],
+      languages: [],
+    };
+    const draft = await extractFacts(fakeAiProvider({ structured: [JSON.stringify(answer)] }).provider, { ...options, existing: known });
+    expect(draft.master.skills.map(({ name }) => name)).toEqual(["Русский", "Ελληνικά"]);
+    expect(draft.master.positions).toHaveLength(1);
+    expect(draft.skippedDuplicates).toBe(1);
+  });
+
   it("does not change the facts it was given", async () => {
     const before = structuredClone(existing);
     await extractFacts(fakeAiProvider({ structured: [JSON.stringify(ANSWER)] }).provider, options);

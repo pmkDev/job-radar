@@ -131,17 +131,20 @@ export function SettingsProfile({ messages, store, tasks, newId = () => crypto.r
   const input = mode === "facts" ? "facts" : activeSource === "pdf" ? "pdf" : "text";
   const hasInput = input === "facts" ? factsText.trim() !== "" : input === "pdf" ? pdf !== undefined : cv.trim() !== "";
 
+  // Only the read of the latest chosen file counts; a slower read of an earlier one is dropped.
+  const latestFile = useRef(0);
   const chooseFile = (file: File | undefined) => {
+    const mine = (latestFile.current += 1);
     setPdf(undefined);
     setFileProblem(undefined);
     if (!file) return;
     readCvPdf(file).then(
       (read) => {
-        if (!alive.current) return;
+        if (!alive.current || mine !== latestFile.current) return;
         if ("problem" in read) setFileProblem(read.problem);
         else setPdf({ name: file.name, document: read.document });
       },
-      () => alive.current && setFileProblem("unreadable"),
+      () => alive.current && mine === latestFile.current && setFileProblem("unreadable"),
     );
   };
 

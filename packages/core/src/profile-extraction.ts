@@ -251,7 +251,13 @@ function sameness(list: keyof ProfileMaster, fact: Fields): string {
     certifications: ["name"],
     contact: ["kind", "value"],
   };
-  return slug(...names[list].map((key) => String(fact[key] ?? "")));
+  return names[list].map((key) => comparable(String(fact[key] ?? ""))).join("|");
+}
+
+/** A text for comparison: no accents, case or punctuation, but every letter and digit of any script, and no length limit. */
+function comparable(text: string): string {
+  const letters = text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replaceAll("ß", "ss").replace(/[^\p{L}\p{N}]+/gu, "");
+  return letters || text.trim().toLowerCase();
 }
 
 /**

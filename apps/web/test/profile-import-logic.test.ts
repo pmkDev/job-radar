@@ -97,6 +97,9 @@ describe("cvFileProblem and readCvPdf", () => {
   it("accepts a PDF by type, or by name when the browser gives no type", () => {
     expect(cvFileProblem({ name: "a.pdf", type: "application/pdf", size: 10 })).toBeUndefined();
     expect(cvFileProblem({ name: "a.PDF", type: "", size: 10 })).toBeUndefined();
+    expect(cvFileProblem({ name: "a.pdf", type: "application/x-pdf", size: 10 })).toBeUndefined();
+    expect(cvFileProblem({ name: "a.pdf", type: "application/octet-stream", size: 10 })).toBeUndefined();
+    expect(cvFileProblem({ name: "a.png", type: "application/octet-stream", size: 10 })).toBe("not-pdf");
   });
 
   it("names the problem of another type, an empty file and a large one", () => {
