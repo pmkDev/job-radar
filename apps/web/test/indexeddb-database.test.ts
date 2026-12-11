@@ -105,3 +105,14 @@ describe("indexedDbDatabase", () => {
     expect(await read(database, "profile", "me")).toBe("after");
   });
 });
+
+describe("indexedDbDatabase with a store added without a higher version", () => {
+  it("fails with a clear error instead of leaving the store missing", async () => {
+    const factory = new IDBFactory();
+    await put(indexedDbDatabase("radar-test", [cacheStoreDeclaration], factory), "entries", "a", "one");
+    const database = indexedDbDatabase("radar-test", [cacheStoreDeclaration, { name: "profile", since: 1 }], factory);
+
+    await expect(database.transaction("profile", "readonly")).rejects.toMatchObject({ code: "INVALID_CONFIG" });
+    expect(await read(indexedDbDatabase("radar-test", [cacheStoreDeclaration], factory), "entries", "a")).toBe("one");
+  });
+});

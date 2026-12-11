@@ -3,7 +3,7 @@ import { JobRadarError } from "@job-radar/core";
 /** An object store of a database: its name and the database version that first has it. */
 export interface StoreDeclaration {
   readonly name: string;
-  /** The database version that introduces the store; a positive whole number. */
+  /** The database version that introduces the store; a positive whole number. A store added later needs a version above every earlier one. */
   readonly since: number;
 }
 
@@ -23,7 +23,7 @@ export interface IndexedDbDatabase {
 export type IndexedDbFactory = Pick<IDBFactory, "open">;
 
 /** The browser's IndexedDB, or undefined where it has none. */
-export function browserIndexedDb(): IndexedDbFactory | undefined {
+function browserIndexedDb(): IndexedDbFactory | undefined {
   return typeof indexedDB === "undefined" ? undefined : indexedDB;
 }
 
@@ -78,6 +78,12 @@ function openDatabase(
         return;
       }
       // Another tab that opens a newer version must not wait for this one.
+      const missing = stores.find(({ name: store }) => !database.objectStoreNames.contains(store));
+      if (missing) {
+        database.close();
+        reject(new JobRadarError("INVALID_CONFIG", `Store ${missing.name} is missing in database ${name}: declare it with a version above ${database.version}`));
+        return;
+      }
       database.onversionchange = () => {
         database.close();
         onClosed();
@@ -93,7 +99,9 @@ function openDatabase(
 }
 
 /**
- * A browser database `name` with the declared stores, opened on first use. It fails where IndexedDB
+ * A browser database `name` with the declared stores, opened on first use. One database name has one
+ * list of declarations that holds every store of the database: opening it with fewer or older ones
+ * than are on disk fails with a version error. It fails where IndexedDB
  * is missing or blocked (private mode, blocked site data). After a failed or closed connection, the
  * next call opens the database again.
  */
