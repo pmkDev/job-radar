@@ -7,6 +7,13 @@ import { afterEach, describe, expect, it } from "vitest";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const created: string[] = [];
+const IDENTITY = ["-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false"];
+
+/** Environment without the developer's git configuration or any repository variables of a running hook. */
+function isolatedEnv(): NodeJS.ProcessEnv {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")));
+  return { ...env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
+}
 
 /** A scratch clone with the hook scripts and a stand-in `privacy:check` script that exits with `checkExit`. */
 function scratchRepo(checkExit: number): string {
@@ -22,17 +29,18 @@ function scratchRepo(checkExit: number): string {
 }
 
 function git(cwd: string, ...args: string[]): void {
-  execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", ...args], { cwd, stdio: "ignore" });
+  execFileSync("git", [...IDENTITY, ...args], { cwd, stdio: "ignore", env: isolatedEnv() });
 }
 
-function commit(cwd: string): number | null {
+function commit(cwd: string): { status: number | null; stderr: string } {
   writeFileSync(join(cwd, "note.txt"), String(Math.random()));
   git(cwd, "add", "note.txt");
-  return spawnSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "x"], { cwd }).status;
+  const result = spawnSync("git", [...IDENTITY, "commit", "-q", "-m", "x"], { cwd, encoding: "utf8", env: isolatedEnv() });
+  return { status: result.status, stderr: result.stderr };
 }
 
 function installScript(cwd: string, ...args: string[]) {
-  return spawnSync("sh", ["scripts/hooks/install.sh", ...args], { cwd, encoding: "utf8" });
+  return spawnSync("sh", ["scripts/hooks/install.sh", ...args], { cwd, encoding: "utf8", env: isolatedEnv() });
 }
 
 afterEach(() => {
@@ -43,19 +51,21 @@ describe("optional pre-commit hook", () => {
   it("changes nothing for a clone that did not install it", () => {
     const dir = scratchRepo(1);
     expect(existsSync(join(dir, ".git/hooks/pre-commit"))).toBe(false);
-    expect(commit(dir)).toBe(0);
+    expect(commit(dir).status).toBe(0);
   });
 
   it("blocks a commit when the privacy guard reports a finding", () => {
     const dir = scratchRepo(1);
     expect(installScript(dir).status).toBe(0);
-    expect(commit(dir)).not.toBe(0);
+    const result = commit(dir);
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("the privacy guard found");
   });
 
   it("lets a commit through when the privacy guard passes", () => {
     const dir = scratchRepo(0);
     installScript(dir);
-    expect(commit(dir)).toBe(0);
+    expect(commit(dir).status).toBe(0);
   });
 
   it("is removed again by the remove option", () => {
@@ -63,7 +73,21 @@ describe("optional pre-commit hook", () => {
     installScript(dir);
     expect(installScript(dir, "--remove").status).toBe(0);
     expect(existsSync(join(dir, ".git/hooks/pre-commit"))).toBe(false);
-    expect(commit(dir)).toBe(0);
+    expect(commit(dir).status).toBe(0);
+  });
+
+  it("lets commits through on a checkout that does not have the hook script", () => {
+    const dir = scratchRepo(1);
+    installScript(dir);
+    rmSync(join(dir, "scripts/hooks/pre-commit"));
+    expect(commit(dir).status).toBe(0);
+  });
+
+  it("refuses to install into a shared hooks directory", () => {
+    const dir = scratchRepo(0);
+    git(dir, "config", "core.hooksPath", join(dir, "shared-hooks"));
+    expect(installScript(dir).status).not.toBe(0);
+    expect(existsSync(join(dir, "shared-hooks"))).toBe(false);
   });
 
   it("never overwrites or removes a hook it did not install", () => {
