@@ -1,13 +1,41 @@
-import { anthropicProvider, applyAiPreset, geminiProvider, JobRadarError, type AiCapabilities, type AiProvider, type Transport } from "@job-radar/core";
+import {
+  anthropicProvider,
+  applyAiPreset,
+  geminiProvider,
+  JobRadarError,
+  openAiCompatibleProvider,
+  type AiCapabilities,
+  type AiPresetId,
+  type AiProvider,
+  type Transport,
+} from "@job-radar/core";
 
 /**
  * The AI providers that take a key, with the name of the variable their key has in the key entry of the
  * browser's `localStorage` (see `key-store.ts`), named like the CLI names its keys.
  */
-export const AI_KEY_VARS = { anthropic: "JOB_RADAR_ANTHROPIC_API_KEY", gemini: "JOB_RADAR_GEMINI_API_KEY" } as const;
+export const AI_KEY_VARS = {
+  anthropic: "JOB_RADAR_ANTHROPIC_API_KEY",
+  gemini: "JOB_RADAR_GEMINI_API_KEY",
+  openai: "JOB_RADAR_OPENAI_API_KEY",
+  ollama: "JOB_RADAR_OLLAMA_API_KEY",
+} as const;
 
 export type AiKeyProvider = keyof typeof AI_KEY_VARS;
 export const AI_KEY_PROVIDERS = Object.keys(AI_KEY_VARS) as AiKeyProvider[];
+
+/** The providers whose address is part of their setup: OpenAI and Ollama share one adapter, with an endpoint. */
+export type AiEndpointProvider = "openai" | "ollama";
+export const AI_ENDPOINT_PROVIDERS: readonly AiEndpointProvider[] = ["openai", "ollama"];
+
+export function hasEndpoint(provider: AiKeyProvider): provider is AiEndpointProvider {
+  return provider === "openai" || provider === "ollama";
+}
+
+/** Whether the provider works without a key: a local Ollama needs none (a proxy in front of it may). */
+export function isKeyOptional(provider: AiKeyProvider): boolean {
+  return provider === "ollama";
+}
 
 /** The AI keys of one visit. `remembered` holds the providers whose key is written to the browser's key entry. */
 export interface AiKeys {
@@ -46,48 +74,76 @@ export function withRemembered(remembered: ReadonlySet<AiKeyProvider>, provider:
 }
 
 /** Why a key test failed, in words that never hold the key. */
-export type AiKeyFailure = "rejected" | "rate-limited" | "network" | "other";
+export type AiKeyFailure = "rejected" | "rate-limited" | "network" | "ollama-unreachable" | "other";
 
 export type AiKeyTestResult = { result: "working" } | { result: "failed"; reason: AiKeyFailure };
 
-/** Sends one cheap request with a key and says how it went. */
-export type AiKeyTester = (provider: AiKeyProvider, key: string) => Promise<AiKeyTestResult>;
+/**
+ * Sends one cheap request with a key and says how it went. `endpoint` is given for the providers that have one
+ * (OpenAI, Ollama); `key` is empty for an Ollama without a key.
+ */
+export type AiKeyTester = (provider: AiKeyProvider, key: string, endpoint?: string) => Promise<AiKeyTestResult>;
 
 const KEY_TEST_MAX_TOKENS = 32;
 
+/** Which endpoint the adapters with an endpoint use, and whether a custom one is allowed (only in the local web app). */
+interface EndpointUse {
+  endpoint?: string | undefined;
+  customEndpoint: boolean;
+}
+
 /** What the key test of a provider needs besides its adapter. */
 interface KeyedProvider {
-  adapter: (transport: Transport, apiKey: string) => AiProvider;
+  adapter: (transport: Transport, apiKey: string, endpoint: EndpointUse) => AiProvider;
   /** The model the provider's own preset assigns to the reranking task, the one with the smallest answers. */
   testModel: string;
 }
 
 /** The reranking model of a provider's own preset, read from the task registry and not repeated here. */
-function rerankingModelOf(preset: "anthropic-only" | "gemini-only"): string {
-  const capabilities = { structuredOutput: true, pdfInput: true, embeddings: false, webSearch: true };
-  return applyAiPreset(preset, { [preset === "gemini-only" ? "gemini" : "anthropic"]: capabilities }).settings.reranking.model;
+function rerankingModelOf(provider: "anthropic" | "gemini" | "ollama"): string {
+  const capabilities = { structuredOutput: true, pdfInput: true, embeddings: true, webSearch: true };
+  const preset: AiPresetId = `${provider}-only`;
+  return applyAiPreset(preset, { [provider]: capabilities }).settings.reranking.model;
 }
+
+/**
+ * The model of the OpenAI key test. OpenAI is not in the task registry yet, so its pinned id is named here; it is a
+ * small non-reasoning model, so the few tokens of the test are enough. Not tried against the live API.
+ */
+const OPENAI_TEST_MODEL = "gpt-4.1-nano-2025-04-14";
 
 /** The adapter of each provider that takes a key. */
 const PROVIDERS: Record<AiKeyProvider, KeyedProvider> = {
   anthropic: {
     adapter: (transport, apiKey) => anthropicProvider({ transport, apiKey, maxTokens: KEY_TEST_MAX_TOKENS }),
-    testModel: rerankingModelOf("anthropic-only"),
+    testModel: rerankingModelOf("anthropic"),
   },
   gemini: {
     // A Gemini model spends part of the limit on thinking; with too little room it answers without any text and a working key would fail the test. 512 tokens cost under a cent.
     adapter: (transport, apiKey) => geminiProvider({ transport, apiKey, maxTokens: KEY_TEST_MAX_TOKENS * 16 }),
-    testModel: rerankingModelOf("gemini-only"),
+    testModel: rerankingModelOf("gemini"),
+  },
+  openai: {
+    adapter: (transport, apiKey, { endpoint, customEndpoint }) =>
+      openAiCompatibleProvider({ transport, flavor: "openai", apiKey, customEndpoint, maxTokens: KEY_TEST_MAX_TOKENS * 16, ...(endpoint ? { endpoint } : {}) }),
+    testModel: OPENAI_TEST_MODEL,
+  },
+  ollama: {
+    // The model the preset assigns thinks before it answers, and the thinking counts against the limit.
+    adapter: (transport, apiKey, { endpoint, customEndpoint }) =>
+      openAiCompatibleProvider({ transport, flavor: "ollama", apiKey, customEndpoint, maxTokens: KEY_TEST_MAX_TOKENS * 16, ...(endpoint ? { endpoint } : {}) }),
+    testModel: rerankingModelOf("ollama"),
   },
 };
 
 const KEY_TEST_SCHEMA = { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"] } as const;
 
-function failureOf(error: unknown): AiKeyFailure {
+function failureOf(provider: AiKeyProvider, error: unknown): AiKeyFailure {
   if (!(error instanceof JobRadarError)) return "other";
   if (error.code === "UNAUTHORIZED") return "rejected";
   if (error.code === "RATE_LIMITED") return "rate-limited";
-  if (error.code === "NETWORK") return "network";
+  // A failed connection to Ollama most often means that its origin setting does not allow this page.
+  if (error.code === "NETWORK") return provider === "ollama" ? "ollama-unreachable" : "network";
   return "other";
 }
 
@@ -95,16 +151,16 @@ function failureOf(error: unknown): AiKeyFailure {
  * The key test of the web app: one request of at most a few tokens to the cheapest model of the reranking task.
  * Any answer that is a success counts as a working key; the answer's content is not looked at.
  */
-export function aiKeyTester(transport: Transport): AiKeyTester {
-  return async (providerId, key) => {
+export function aiKeyTester(transport: Transport, customEndpoint = false): AiKeyTester {
+  return async (providerId, key, endpoint) => {
     try {
-      const { generateStructured } = PROVIDERS[providerId].adapter(transport, key);
+      const { generateStructured } = PROVIDERS[providerId].adapter(transport, key, { endpoint, customEndpoint });
       // An adapter that cannot send the request must not pass the test.
       if (!generateStructured) return { result: "failed", reason: "other" };
       await generateStructured({ model: PROVIDERS[providerId].testModel, prompt: 'Answer with {"ok": true}.', schema: KEY_TEST_SCHEMA });
       return { result: "working" };
     } catch (error) {
-      return { result: "failed", reason: failureOf(error) };
+      return { result: "failed", reason: failureOf(providerId, error) };
     }
   };
 }
@@ -115,5 +171,10 @@ const NO_TRANSPORT: Transport = async () => {
 
 /** What the provider's adapter declares it can do; it is read from the adapter, not repeated here. */
 export function aiCapabilitiesOf(provider: AiKeyProvider): AiCapabilities {
-  return PROVIDERS[provider].adapter(NO_TRANSPORT, "").capabilities;
+  return PROVIDERS[provider].adapter(NO_TRANSPORT, "", { customEndpoint: false }).capabilities;
+}
+
+/** The pinned model the provider's key test uses; for Ollama, the model that has to be installed. */
+export function aiTestModelOf(provider: AiKeyProvider): string {
+  return PROVIDERS[provider].testModel;
 }

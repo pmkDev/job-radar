@@ -393,3 +393,25 @@ input.switch:checked::after {
 .ai-test[data-state="failed"] {
   color: var(--problem, inherit);
 }
+
+.ai-ollama-help ul {
+  list-style: none;
+  margin: 0.5rem 0;
+  padding: 0;
+}
+
+.ai-ollama-help li {
+  margin-bottom: 0.5rem;
+}
+
+.ai-ollama-help pre {
+  margin: 0.25rem 0;
+  padding: 0.5rem;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ai-endpoint-status[data-state="rejected"] {
+  color: var(--problem, inherit);
+}

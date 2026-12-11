@@ -1,10 +1,10 @@
-import type { AiCapabilities, KeyOutcome } from "@job-radar/core";
+import type { AiCapabilities, AiEndpointProblem, KeyOutcome } from "@job-radar/core";
 import { formatsFor } from "./formats.js";
 
 const formats = formatsFor("en");
 
 /** Why a provider lacks a capability, by provider; a capability that is not listed has no specific reason. */
-export type CapabilityReasons = Record<"anthropic" | "gemini", Partial<Record<keyof AiCapabilities, string>>>;
+export type CapabilityReasons = Record<"anthropic" | "gemini" | "openai" | "ollama", Partial<Record<keyof AiCapabilities, string>>>;
 
 /** English texts of the setup assistant and the settings. */
 export const enSetup = {
@@ -96,16 +96,16 @@ export const enSetup = {
       appearance: "colour color theme scheme light dark paper system language",
       sources: "job boards job sites switch on off freshness reload maximum age page limit",
       keys: "keys token password credentials",
-      ai: "ai providers anthropic claude gemini google key api model llm capabilities structured output pdf embeddings web search risk remember",
+      ai: "ai providers anthropic claude gemini google openai ollama gpt local endpoint origin key api model llm capabilities structured output pdf embeddings web search risk remember",
       companies: "company companies list find add remove import export",
       data: "data setup assistant settings file export import",
     },
     ai: {
       intro: "AI providers do the work that needs a language model. You pay your provider directly; job-radar has no server and sees nothing.",
-      providers: { anthropic: "Anthropic", gemini: "Gemini" },
+      providers: { anthropic: "Anthropic", gemini: "Gemini", openai: "OpenAI", ollama: "Ollama" },
       keyLabel: (provider: string) => `${provider} API key`,
       keyHint: "The key stays in memory for this visit. A reload forgets it, unless you choose to remember it.",
-      keyStates: { saved: "key in use", missing: "no key" },
+      keyStates: { saved: "key in use", missing: "no key", optional: "no key (optional)" },
       save: "Use key",
       remove: "Remove key",
       test: "Test key",
@@ -117,9 +117,51 @@ export const enSetup = {
         rejected: "The provider did not accept the key, or the account has no credit.",
         "rate-limited": "The provider's rate limit is reached. Try again later.",
         network: "The provider could not be reached. Check your connection.",
+        "ollama-unreachable":
+          "Ollama could not be reached, or it did not allow this page. Check that Ollama is running, that this page's origin is allowed (see the setup help below) and that Ollama was restarted afterwards, and that you allowed local network access when the browser asked.",
         other: "The test failed.",
       },
       noKeyToTest: "Enter a key first.",
+      /** Ollama needs no key; a proxy in front of it may. */
+      ollamaKey: "Ollama itself needs no key, and a local Ollama is not reachable from outside your machine. Enter a key only if a proxy in front of it asks for one; it is then kept like every other key.",
+      endpoint: {
+        title: "Endpoint",
+        label: (provider: string) => `${provider} endpoint`,
+        hint: (standard: string) => `The address the requests go to. Standard: ${standard}`,
+        use: "Use endpoint",
+        useStandard: "Use the standard endpoint",
+        inUse: (endpoint: string) => `In use: ${endpoint}`,
+        saved: "The endpoint is saved.",
+        localHint: "In the local web app you can use another OpenAI-compatible endpoint, for example a server on this machine or in your network. Your key is sent to this endpoint, so use only an address you trust. Use https:// unless it runs on this machine.",
+        hostedNotice:
+          "On the published page the endpoint is fixed. Its security policy lets the page connect only to the fixed providers and to localhost:11434 (Ollama), and a policy that is set when the page is built cannot admit an address chosen later. A freely chosen endpoint works only in the local web app.",
+        problems: {
+          empty: "Enter an address.",
+          "not-a-url": "This is not a valid address. Example: http://localhost:11434",
+          scheme: "The address must start with http:// or https://.",
+          insecure: "An endpoint that is not on this machine must use https://, so that your key and prompts are not sent unencrypted.",
+          credentials: "Leave the user name and password out of the address. Use the key field instead.",
+          query: "Leave the query and the fragment out of the address.",
+          "not-fixed": "Only the standard endpoint works on the published page. Another endpoint works only in the local web app.",
+        } satisfies Record<AiEndpointProblem, string>,
+      },
+      ollama: {
+        title: "Use Ollama from this page",
+        intro: "Ollama runs on your own computer. This page can talk to it once Ollama allows the page's origin and your browser lets the page reach your local network.",
+        originSetting: (origin: string) =>
+          `Allow the origin ${origin} in Ollama's setting OLLAMA_ORIGINS and restart Ollama completely. In the local web app, allow its own address instead, for example http://localhost:5173. Without it Ollama answers 403, which the browser shows as a failed connection (a CORS error).`,
+        systems: {
+          macos: { name: "macOS", note: "Run this in Terminal, then quit Ollama from the menu bar and start it again." },
+          linux: { name: "Linux (systemd)", note: "Run this in a terminal; the service restarts with the new setting." },
+          windows: {
+            name: "Windows",
+            note: "Run this in a terminal. setx only affects programs started afterwards, so end the running Ollama process (the one on port 11434, for example in Task Manager); the tray app starts it again.",
+          },
+        },
+        permission: "Chrome and Firefox ask once for permission to access devices on your local network when this page first calls Ollama. Allow it. If you refused, allow it in the site settings of this page.",
+        safari: "Safari is not supported for Ollama.",
+        model: (model: string) => `The model must be installed on your computer: ollama pull ${model}`,
+      },
       remember: "Remember the key in this browser",
       rememberHint: "Off by default. When on, the key is stored in plain text in this browser's local storage until you turn this off or remove the key.",
       where: "Where to get it?",
@@ -137,6 +179,14 @@ export const enSetup = {
       reasons: {
         anthropic: { embeddings: "Anthropic offers no embeddings. Matching uses a model that runs in your browser instead." },
         gemini: {},
+        openai: {
+          pdfInput: "job-radar sends only text to an OpenAI-compatible endpoint. Paste the CV as text.",
+          webSearch: "The API OpenAI and Ollama share has no web search. Employer research needs Anthropic or Gemini.",
+        },
+        ollama: {
+          pdfInput: "job-radar sends only text to an OpenAI-compatible endpoint. Paste the CV as text.",
+          webSearch: "Ollama has no web search. Employer research stays off when Ollama is the only provider.",
+        },
       } as CapabilityReasons,
       noReason: "The provider does not offer it.",
     },

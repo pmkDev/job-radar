@@ -1,0 +1,78 @@
+/**
+ * The endpoint of an OpenAI-compatible AI provider: the two fixed ones, and the check that decides whether an
+ * address is usable. The fixed endpoints are the only ones a static Content Security Policy on the published
+ * page can admit; any other address works only where the page is not bound to a static policy (the local web app).
+ */
+
+/** OpenAI's API, including the path the OpenAI-compatible endpoints share. */
+export const OPENAI_ENDPOINT = "https://api.openai.com/v1";
+
+/** Ollama's OpenAI-compatible API on its default port. */
+export const OLLAMA_ENDPOINT = "http://localhost:11434/v1";
+
+/** The endpoints that work on the published page. A change here is a change of what the page may connect to. */
+export const FIXED_AI_ENDPOINTS: readonly string[] = [OPENAI_ENDPOINT, OLLAMA_ENDPOINT];
+
+/** Why an address is not usable as an endpoint. */
+export type AiEndpointProblem =
+  | "empty"
+  | "not-a-url"
+  /** Not http or https. */
+  | "scheme"
+  /** http to a host that is not on this machine: key and CV would travel unencrypted. */
+  | "insecure"
+  /** User name or password in the address. */
+  | "credentials"
+  /** A query or fragment in the address. */
+  | "query"
+  /** Not one of the fixed endpoints, and a custom endpoint is not allowed here. */
+  | "not-fixed";
+
+export type AiEndpointCheck = { ok: true; endpoint: string } | { ok: false; problem: AiEndpointProblem; message: string };
+
+export interface AiEndpointOptions {
+  /** Whether an address other than a fixed endpoint is allowed. Only the local web app allows it. */
+  custom: boolean;
+}
+
+const MESSAGES: Record<AiEndpointProblem, string> = {
+  empty: "The endpoint is empty",
+  "not-a-url": "The endpoint is not a valid address",
+  scheme: "The endpoint must start with http:// or https://",
+  insecure: "An endpoint that is not on this machine must use https://",
+  credentials: "The endpoint must not contain a user name or password; use the key field instead",
+  query: "The endpoint must not contain a query or a fragment",
+  "not-fixed": `Only ${FIXED_AI_ENDPOINTS.join(" and ")} work here; another endpoint works only in the local web app`,
+};
+
+function rejected(problem: AiEndpointProblem): AiEndpointCheck {
+  return { ok: false, problem, message: MESSAGES[problem] };
+}
+
+function isThisMachine(hostname: string): boolean {
+  return hostname === "localhost" || hostname.endsWith(".localhost") || hostname === "127.0.0.1" || hostname === "[::1]";
+}
+
+/**
+ * Checks an endpoint address before it is used and returns it in one form: scheme, host, port and path without a
+ * trailing slash, with `/v1` when the address has no path (so `http://localhost:11434` is Ollama's endpoint).
+ * Without `custom`, only the fixed endpoints pass.
+ */
+export function checkAiEndpoint(input: string, options: AiEndpointOptions): AiEndpointCheck {
+  const text = input.trim();
+  if (text === "") return rejected("empty");
+  let url: URL;
+  try {
+    url = new URL(text);
+  } catch {
+    return rejected("not-a-url");
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return rejected("scheme");
+  if (url.username !== "" || url.password !== "") return rejected("credentials");
+  if (url.search !== "" || url.hash !== "") return rejected("query");
+  if (url.protocol === "http:" && !isThisMachine(url.hostname)) return rejected("insecure");
+  const path = url.pathname.replace(/\/+$/, "");
+  const endpoint = `${url.origin}${path === "" ? "/v1" : path}`;
+  if (!options.custom && !FIXED_AI_ENDPOINTS.includes(endpoint)) return rejected("not-fixed");
+  return { ok: true, endpoint };
+}
