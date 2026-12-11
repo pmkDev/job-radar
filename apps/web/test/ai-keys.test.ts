@@ -78,7 +78,7 @@ describe("Gemini key in the key entry", () => {
 });
 
 describe("Gemini key test", () => {
-  it("is working after one small request to the pinned cheap model, with the key only in the header", async () => {
+  it("is working after one small request to the pinned model of the reranking task, with the key only in the header", async () => {
     const { transport, requests } = answering(200, GEMINI_OK_BODY);
     expect(await aiKeyTester(transport)("gemini", AI_KEY)).toEqual({ result: "working" });
     expect(requests).toHaveLength(1);
@@ -87,7 +87,7 @@ describe("Gemini key test", () => {
     expect(request?.headers["x-goog-api-key"]).toBe(AI_KEY);
     expect(request?.url).not.toContain(AI_KEY);
     expect(request?.body).not.toContain(AI_KEY);
-    expect(JSON.parse(request?.body ?? "{}").generationConfig.maxOutputTokens).toBeLessThanOrEqual(256);
+    expect(JSON.parse(request?.body ?? "{}").generationConfig.maxOutputTokens).toBeLessThanOrEqual(512);
   });
 
   it.each([

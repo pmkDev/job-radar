@@ -58,11 +58,11 @@ const KEY_TEST_MAX_TOKENS = 32;
 /** What the key test of a provider needs besides its adapter. */
 interface KeyedProvider {
   adapter: (transport: Transport, apiKey: string) => AiProvider;
-  /** The model of the preset for this provider that does the cheap reranking task. */
+  /** The model the provider's own preset assigns to the reranking task, the one with the smallest answers. */
   testModel: string;
 }
 
-/** The cheapest model of a provider's own preset, read from the task registry and not repeated here. */
+/** The reranking model of a provider's own preset, read from the task registry and not repeated here. */
 function rerankingModelOf(preset: "anthropic-only" | "gemini-only"): string {
   const capabilities = { structuredOutput: true, pdfInput: true, embeddings: false, webSearch: true };
   return applyAiPreset(preset, { [preset === "gemini-only" ? "gemini" : "anthropic"]: capabilities }).settings.reranking.model;
@@ -75,8 +75,8 @@ const PROVIDERS: Record<AiKeyProvider, KeyedProvider> = {
     testModel: rerankingModelOf("anthropic-only"),
   },
   gemini: {
-    // A Gemini model spends part of the limit on thinking, so the test needs more room than Anthropic's.
-    adapter: (transport, apiKey) => geminiProvider({ transport, apiKey, maxTokens: KEY_TEST_MAX_TOKENS * 8 }),
+    // A Gemini model spends part of the limit on thinking; with too little room it answers without any text and a working key would fail the test. 512 tokens cost under a cent.
+    adapter: (transport, apiKey) => geminiProvider({ transport, apiKey, maxTokens: KEY_TEST_MAX_TOKENS * 16 }),
     testModel: rerankingModelOf("gemini-only"),
   },
 };
