@@ -23,6 +23,7 @@ import { JobDetail } from "./JobDetail.js";
 import { JobTable } from "./JobTable.js";
 import { MenuButton } from "./MenuButton.js";
 import type { MarkActions } from "./MarkControls.js";
+import type { AiKeyTester } from "../ai-keys.js";
 import { SettingsDialog, type SettingsSection } from "./SettingsDialog.js";
 import { SetupPanels } from "./SetupPanels.js";
 import { Sidebar } from "./Sidebar.js";
@@ -70,6 +71,8 @@ interface AppProps {
   loadText?: TextLoader | undefined;
   /** Sends the test request of a key in the setup; without it keys are saved untested. */
   testKey?: KeyTester;
+  /** Sends the test request of an AI key in the settings; without it an AI key is used untested. */
+  testAiKey?: AiKeyTester;
   /** The clock for the posting age filter and the application date; defaults to `Date.now`. */
   now?: () => number;
   /** Which sources the app's transport can call (`browser`: only those with CORS); defaults to `browser`. */
@@ -85,7 +88,7 @@ function messageOf(error: unknown): string {
 }
 
 /** The radar: the sidebar (lists, sources, companies, settings), the top bar with the search and the filter card, the active filters and the job table. */
-export function App({ load, messages, language, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, plugins, loadText, testKey = untested, credits = [], now = Date.now, reach = "browser", banner }: AppProps) {
+export function App({ load, messages, language, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, plugins, loadText, testKey = untested, testAiKey, credits = [], now = Date.now, reach = "browser", banner }: AppProps) {
   const colorScheme = useColorScheme(storage);
   const [phase, setPhase] = useState<Phase>({ name: "loading" });
   // When the data on screen is from: for a live load, now less the age of its oldest cached page; for a snapshot, when it was taken.
@@ -158,7 +161,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   };
 
   // The settings, the keys and the setup assistant. `setup.run` is undefined without `plugins`.
-  const setup = useSetup({ plugins, storage, messages, roles: settings.filters.roles, saveFile, reach });
+  const setup = useSetup({ plugins, storage, messages, roles: settings.filters.roles, saveFile, reach, testAiKey });
   const importCompaniesForSetup = (text: string) => {
     const result = importCompanies(latestCompanies.current, text);
     changeCompanies(() => result.list);

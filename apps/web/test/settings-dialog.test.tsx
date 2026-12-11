@@ -128,7 +128,7 @@ describe("the sections", () => {
     const root = await mount();
     const dialog = await openSettings(root, "sources");
 
-    expect(sectionNames(root)).toEqual(["Appearance", "Sources", "API keys", "Companies", "Data & setup"]);
+    expect(sectionNames(root)).toEqual(["Appearance", "Sources", "API keys", "AI providers", "Companies", "Data & setup"]);
     expect(dialog.querySelectorAll("section.settings-section")).toHaveLength(1);
     expect(dialog.querySelector("h3")?.textContent).toBe("Sources");
     expect(dialog.querySelector('nav [aria-current="true"]')?.textContent).toBe("Sources");
@@ -157,7 +157,7 @@ describe("the sections", () => {
     expect(sectionNames(root)).toEqual([]);
 
     await search(root, "");
-    await vi.waitFor(() => expect(sectionNames(root)).toHaveLength(5));
+    await vi.waitFor(() => expect(sectionNames(root)).toHaveLength(6));
   });
 
   it("searches in German, with and without umlauts", async () => {
@@ -165,11 +165,11 @@ describe("the sections", () => {
     await openSettings(root, "appearance", de);
 
     await search(root, "schlüssel");
-    await vi.waitFor(() => expect(sectionNames(root)).toEqual(["API-Schlüssel"]));
+    await vi.waitFor(() => expect(sectionNames(root)).toEqual(["API-Schlüssel", "KI-Anbieter"]));
     await search(root, "schluessel");
     await vi.waitFor(() => expect(sectionNames(root)).toEqual([]));
     await search(root, "schlussel");
-    await vi.waitFor(() => expect(sectionNames(root)).toEqual(["API-Schlüssel"]));
+    await vi.waitFor(() => expect(sectionNames(root)).toEqual(["API-Schlüssel", "KI-Anbieter"]));
   });
 });
 

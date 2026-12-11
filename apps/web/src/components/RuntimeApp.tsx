@@ -2,6 +2,7 @@ import { findCompany, type CacheStore, type RegionDefinition, type SourcePlugin 
 import type { CompanyEntry } from "@job-radar/sources";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { ClaudeRuntime } from "../artifact-api.js";
+import { aiKeyTester } from "../ai-keys.js";
 import { languageFor, loadLanguageChoice, messagesFor, saveLanguageChoice, type LanguageChoice } from "../i18n/language.js";
 import { keyTester } from "../key-tester.js";
 import { jobTexts } from "../full-text.js";
@@ -56,7 +57,7 @@ function liveServices({ transport, reach }: LiveQueries, plugins: readonly Sourc
     );
   // A company search asks every board system the transport can call.
   const find = (query: string) => findCompany(query, { plugins: plugins.filter((plugin) => reaches(plugin, reach)), transport });
-  return { load, loadText: texts.text, find, testKey: keyTester(transport, reach) };
+  return { load, loadText: texts.text, find, testKey: keyTester(transport, reach), testAiKey: aiKeyTester(transport) };
 }
 
 /**
@@ -101,7 +102,7 @@ export function RuntimeApp({ claude, storage, plugins, starterCompanies, cacheSt
   if (!runtime) return <p class="summary">{messages.runtime.starting}</p>;
   const shared = { messages, storage, markStore: runtime.markStore, starterCompanies, systems, credits, now, ...(saveFile ? { saveFile } : {}) };
   if (live && runtime.live) {
-    return <App {...shared} load={live.load} loadText={live.loadText} language={languageSwitch} find={live.find} plugins={plugins} testKey={live.testKey} reach={runtime.live.reach} />;
+    return <App {...shared} load={live.load} loadText={live.loadText} language={languageSwitch} find={live.find} plugins={plugins} testKey={live.testKey} testAiKey={live.testAiKey} reach={runtime.live.reach} />;
   }
   // Without live queries there is nothing to set up: no keys, no sources to switch.
   return (

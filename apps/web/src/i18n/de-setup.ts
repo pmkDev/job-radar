@@ -1,5 +1,5 @@
 import type { KeyOutcome } from "@job-radar/core";
-import type { enSetup } from "./en-setup.js";
+import type { CapabilityReasons, enSetup } from "./en-setup.js";
 import { formatsFor } from "./formats.js";
 
 const formats = formatsFor("de");
@@ -90,13 +90,52 @@ export const deSetup: typeof enSetup = {
     searchPlaceholder: "Einstellungen durchsuchen",
     sectionsLabel: "Bereiche der Einstellungen",
     noMatch: "Keine Einstellung passt.",
-    sections: { appearance: "Darstellung", sources: "Quellen", keys: "API-Schlüssel", companies: "Firmen", data: "Daten & Einrichtung" },
+    sections: { appearance: "Darstellung", sources: "Quellen", keys: "API-Schlüssel", ai: "KI-Anbieter", companies: "Firmen", data: "Daten & Einrichtung" },
     keywords: {
       appearance: "farbe farbschema design thema hell dunkel papier system sprache",
       sources: "jobbörsen jobseiten stellenbörsen schalter an aus aktualität neu laden höchstalter seitenlimit",
       keys: "schlüssel token passwort zugangsdaten",
+      ai: "ki anbieter anthropic claude schlüssel api modell sprachmodell fähigkeiten strukturierte ausgabe pdf embeddings websuche risiko merken",
       companies: "firma firmen unternehmen liste suchen hinzufügen entfernen import export",
       data: "daten einrichtung assistent einstellungen datei export import",
+    },
+    ai: {
+      intro: "KI-Anbieter übernehmen die Arbeit, die ein Sprachmodell braucht. Du bezahlst deinen Anbieter direkt; job-radar hat keinen Server und sieht nichts.",
+      providers: { anthropic: "Anthropic" },
+      keyLabel: (provider: string) => `${provider}-API-Schlüssel`,
+      keyHint: "Der Schlüssel bleibt für diesen Besuch im Speicher. Ein Neuladen vergisst ihn, es sei denn, du entscheidest dich, ihn zu merken.",
+      keyStates: { saved: "Schlüssel aktiv", missing: "kein Schlüssel" },
+      save: "Schlüssel verwenden",
+      remove: "Schlüssel entfernen",
+      test: "Schlüssel testen",
+      testing: "Schlüssel wird getestet ...",
+      testHint: "Sendet eine Anfrage mit wenigen Tokens an den Anbieter.",
+      noTest: "Der Schlüssel kann hier nicht getestet werden.",
+      testWorking: "Der Schlüssel funktioniert.",
+      testFailed: {
+        rejected: "Der Anbieter hat den Schlüssel nicht akzeptiert, oder das Konto hat kein Guthaben.",
+        "rate-limited": "Das Limit des Anbieters ist erreicht. Versuche es später noch einmal.",
+        network: "Der Anbieter war nicht erreichbar. Prüfe deine Verbindung.",
+        other: "Der Test ist fehlgeschlagen.",
+      },
+      noKeyToTest: "Gib zuerst einen Schlüssel ein.",
+      remember: "Schlüssel in diesem Browser merken",
+      rememberHint: "Standardmäßig aus. Wenn an, liegt der Schlüssel im Klartext im lokalen Speicher dieses Browsers, bis du das abschaltest oder den Schlüssel entfernst.",
+      where: "Wo bekomme ich ihn?",
+      whereFor: (provider: string) => `Wo bekomme ich ihn?: ${provider}`,
+      riskTitle: "Ein Schlüssel im Browser birgt ein Risiko",
+      riskNotice:
+        "Jedes Skript, das auf dieser Seite läuft, und jeder, der dieses Browserprofil benutzt, kann einen hier gespeicherten Schlüssel lesen. job-radar exportiert ihn nie, legt ihn nie im Zwischenspeicher ab und schreibt ihn nie in eine Meldung, kann ihn aber nicht vor dem Browser selbst schützen.",
+      dedicatedKey: (provider: string) =>
+        `Nimm einen eigenen ${provider}-Schlüssel mit Ausgabenlimit, zum Beispiel aus einem Workspace mit Limit, damit ein abgeflossener Schlüssel wenig kostet. Verwende keinen Schlüssel, den du anderswo nutzt.`,
+      capabilitiesTitle: "Was der Anbieter kann",
+      capabilityNames: { structuredOutput: "Strukturierte Ausgabe", pdfInput: "PDF-Eingabe", embeddings: "Embeddings", webSearch: "Websuche" },
+      capabilityAvailable: "verfügbar",
+      capabilityUnavailable: "nicht verfügbar",
+      reasons: {
+        anthropic: { embeddings: "Anthropic bietet keine Embeddings. Das Matching nutzt stattdessen ein Modell, das in deinem Browser läuft." },
+      } as CapabilityReasons,
+      noReason: "Der Anbieter bietet es nicht an.",
     },
     colorScheme: "Farbschema",
     colorSchemeHint: "Hell, dunkel, ein warmer Papier-Look oder wie dein System.",
