@@ -12,6 +12,8 @@ export const JOB_RADAR_ERROR_CODES = [
   "PLUGIN_ERROR",
   "UNKNOWN_SOURCE",
   "INVALID_OPTION",
+  "UNSUPPORTED_CAPABILITY",
+  "INVALID_MODEL_OUTPUT",
 ] as const;
 
 export type JobRadarErrorCode = (typeof JOB_RADAR_ERROR_CODES)[number];
