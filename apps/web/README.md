@@ -80,6 +80,12 @@ The source column links the name of an aggregator (a source of kind `aggregator`
 - Ollama from the published page needs two things. Ollama must allow the page's origin (`OLLAMA_ORIGINS=https://pmkdev.github.io`; in the local web app, its own address). The section shows the command for macOS (`launchctl setenv`, then restart Ollama), Linux (a systemd override, then restart the service) and Windows (`setx`, which needs the Ollama process on port 11434 ended so that the tray app restarts it with the new setting). And Chrome and Firefox ask once for permission to access devices on the local network; Safari is not supported. Without the origin Ollama answers 403, which a browser shows as a failed connection (a CORS error); the key test then reports "Ollama could not be reached, or it did not allow this page" and points to the setup help, because a network failure and a missing origin look the same from the page. Checked by hand against Chrome and Firefox from the published page on 2026-12-11; the tests check the texts and the error mapping, not the browsers.
 - A key in a browser can be read by any script on the page and by anyone using the browser profile. The section says so and recommends a dedicated key with a spending limit.
 
+### Profile storage
+
+- The profile (master facts and role variants) is kept in the browser's IndexedDB, in the object store `profile` of the database `job-radar-data`. That database is separate from the cache database `job-radar-cache`, so clearing the cache never touches the profile; later stores of the user's own data (labels, applications) join it. `indexedDbProfileStore()` implements the core's `ProfileStore`.
+- Saving raises the profile version. Reading validates the stored value with the profile parser; a value that is damaged or was written by a newer schema version is reported (`INVALID_PROFILE`) and left as it is, and saving is refused until the user decides what to do with it. Nothing in the app reads or saves the profile yet; this is the storage layer for the profile import.
+- The profile store sends no request and does not read or write the `localStorage` entry of the API keys (tests check both). It is not part of the settings file.
+
 ### Settings file
 
 "Export settings" and "Import settings" in the settings follow the CLI's `presets.json` for what the web app has an equivalent for:
