@@ -254,10 +254,10 @@ function sameness(list: keyof ProfileMaster, fact: Fields): string {
   return names[list].map((key) => comparable(String(fact[key] ?? ""))).join("|");
 }
 
-/** A text for comparison: no accents, case or punctuation, but every letter and digit of any script, and no length limit. */
+/** A text for comparison: no accents, case, spaces, hyphens or underscores; other characters stay, so "C++" is not "C", and there is no length limit. */
 function comparable(text: string): string {
-  const letters = text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replaceAll("ß", "ss").replace(/[^\p{L}\p{N}]+/gu, "");
-  return letters || text.trim().toLowerCase();
+  const reduced = text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replaceAll("ß", "ss").replace(/[\s\-_]+/g, "");
+  return reduced || text.trim().toLowerCase();
 }
 
 /**

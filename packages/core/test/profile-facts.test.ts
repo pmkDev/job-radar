@@ -52,10 +52,11 @@ describe("extractFacts", () => {
   });
 
   it("never reuses an id of the profile for a different fact", async () => {
-    const answer = { ...ANSWER, skills: [{ name: "Type Script", years: null, lastUsedYear: null, uncertain: false }, { name: "Rust-Lang", years: null, lastUsedYear: null, uncertain: false }] };
-    const taken = { ...existing, skills: [...existing.skills, { id: "skill-type-script", name: "Typing" }] };
+    // "C++" is a different skill than "C", but both make the id slug "c".
+    const answer = { ...ANSWER, skills: [{ name: "C++", years: null, lastUsedYear: null, uncertain: false }, { name: "C#", years: null, lastUsedYear: null, uncertain: false }] };
+    const taken = { ...existing, skills: [...existing.skills, { id: "skill-c", name: "C" }] };
     const draft = await extractFacts(fakeAiProvider({ structured: [JSON.stringify(answer)] }).provider, { ...options, existing: taken });
-    expect(draft.master.skills.map(({ id }) => id)).toEqual(["skill-type-script-2", "skill-rust-lang"]);
+    expect(draft.master.skills.map(({ id, name }) => [id, name])).toEqual([["skill-c-2", "C++"], ["skill-c-3", "C#"]]);
   });
 
   it("compares names of any script and of any length: nothing new is dropped as a repeat", async () => {
