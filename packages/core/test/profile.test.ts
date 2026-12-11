@@ -96,6 +96,9 @@ describe("parseProfile rejects invalid input with INVALID_PROFILE and names the 
     ["a seniority level that is unknown", broken([["variants", 1, "seniority"], ["director"]]), 'variants[1]: "seniority" must hold only junior'],
     ["a seniority wish as text", broken([["variants", 1, "seniority"], "senior"]), 'variants[1]: "seniority" must be a list'],
     ["a seniority level listed twice", broken([["variants", 1, "seniority"], ["senior", "senior"]]), "lists a value twice"],
+    ["an empty seniority wish", broken([["variants", 1, "seniority"], []]), "at least one level"],
+    ["a position that ends before it starts", broken([["master", "positions", 1, "end"], "2015-12"]), '"end" must not be before "start"'],
+    ["a skill weighted twice", broken([["variants", 0, "skillWeights", 1, "skill"], "team leadership"]), "lists a skill twice"],
     ["a seniority wish as an object", broken([["variants", 1, "seniority"], { min: "senior" }]), 'variants[1]: "seniority" must be a list'],
   ])("%s", (_case, input, detail) => {
     rejection(input, detail);

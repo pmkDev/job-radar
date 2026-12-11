@@ -280,12 +280,15 @@ function parseMaster(input: unknown): ProfileMaster {
   const facts = {
     positions: factList(master, "positions", (f, base): PositionFact => {
       f.only("id", "uncertain", "title", "company", "start", "end", "summary", "achievements");
+      const start = f.patterned("start", MONTH_PATTERN, "a month as YYYY-MM");
+      const end = f.optionalMonth("end");
+      if (end !== undefined && end < start) f.fail('"end" must not be before "start"');
       return {
         ...base,
         title: f.text("title"),
         company: f.text("company"),
-        start: f.patterned("start", MONTH_PATTERN, "a month as YYYY-MM"),
-        ...optional("end", f.optionalMonth("end")),
+        start,
+        ...optional("end", end),
         ...optional("summary", f.optionalText("summary")),
         achievements: f.textList("achievements"),
       };
@@ -371,10 +374,14 @@ function parseVariant(value: unknown, index: number, factIds: ReadonlySet<string
     w.only("skill", "weight");
     return { skill: w.text("skill"), weight: w.number("weight", { min: 1, max: 5, integer: true }) };
   });
+  const skills = skillWeights.map(({ skill }) => skill.toLowerCase());
+  if (new Set(skills).size !== skills.length) v.fail('"skillWeights" lists a skill twice');
   const referenced = v.textList("factIds");
   const missing = referenced.find((id) => !factIds.has(id));
   if (missing !== undefined) v.fail(`"factIds" refers to the fact "${missing}", which the master profile does not have`);
   if (new Set(referenced).size !== referenced.length) v.fail('"factIds" lists a fact twice');
+  const seniority = v.object["seniority"] === undefined ? undefined : v.choiceList("seniority", SENIORITY_LEVELS);
+  if (seniority?.length === 0) v.fail('"seniority" must name at least one level; leave it out for no wish');
   const rolePresets = v.textList("rolePresets", (id) => ID_PATTERN.test(id), "role preset ids");
   return {
     id: v.id("id"),
@@ -383,7 +390,7 @@ function parseVariant(value: unknown, index: number, factIds: ReadonlySet<string
     rolePresets,
     skillWeights,
     conditions: parseConditions(v),
-    ...optional("seniority", v.object["seniority"] === undefined ? undefined : v.choiceList("seniority", SENIORITY_LEVELS)),
+    ...optional("seniority", seniority),
     factIds: referenced,
   };
 }
