@@ -1,0 +1,139 @@
+import { JobRadarError } from "./errors.js";
+import { schemaProblems, type JsonSchema } from "./json-schema.js";
+
+/** What an adapter can do. Callers check these, never a provider name. */
+export interface AiCapabilities {
+  /** Answers a prompt with JSON that follows a schema. */
+  structuredOutput: boolean;
+  /** Accepts a PDF as input of a structured request. */
+  pdfInput: boolean;
+  embeddings: boolean;
+  /** Searches the web and returns citations. */
+  webSearch: boolean;
+}
+
+/** A PDF handed to a structured request. */
+export interface AiPdfDocument {
+  mediaType: "application/pdf";
+  base64: string;
+}
+
+export interface StructuredRequest {
+  model: string;
+  prompt: string;
+  schema: JsonSchema;
+  /** Needs the `pdfInput` capability. */
+  document?: AiPdfDocument;
+}
+
+/** The raw answer to a structured request: text that should hold JSON. The core parses and validates it. */
+export interface StructuredAnswer {
+  text: string;
+}
+
+export interface EmbeddingRequest {
+  model: string;
+  texts: readonly string[];
+}
+
+export interface EmbeddingResult {
+  /** One vector per text, in the order of the texts. */
+  vectors: number[][];
+}
+
+export interface WebSearchRequest {
+  model: string;
+  query: string;
+}
+
+export interface Citation {
+  url: string;
+  title: string;
+  /** A quote from the source, in the source's language. */
+  quote?: string;
+}
+
+export interface WebSearchResult {
+  text: string;
+  citations: Citation[];
+}
+
+/**
+ * One narrow interface to an AI provider. An adapter builds the provider's requests, sends them through the
+ * transport it was created with, and parses the responses. It implements the operations its `capabilities`
+ * declare; callers go through `generateStructured`, `embed` and `searchWeb`, which check the declaration first.
+ */
+export interface AiProvider {
+  readonly id: string;
+  readonly capabilities: AiCapabilities;
+  generateStructured?(request: StructuredRequest): Promise<StructuredAnswer>;
+  embed?(request: EmbeddingRequest): Promise<EmbeddingResult>;
+  searchWeb?(request: WebSearchRequest): Promise<WebSearchResult>;
+}
+
+function unsupported(provider: AiProvider, what: string): JobRadarError {
+  return new JobRadarError("UNSUPPORTED_CAPABILITY", `The AI provider "${provider.id}" does not support ${what}`);
+}
+
+/** Embeds texts. Fails with `UNSUPPORTED_CAPABILITY`, before any request, when the provider has no embeddings. */
+export async function embed(provider: AiProvider, request: EmbeddingRequest): Promise<EmbeddingResult> {
+  if (!provider.capabilities.embeddings || !provider.embed) throw unsupported(provider, "embeddings");
+  const result = await provider.embed(request);
+  const [first] = result.vectors;
+  if (result.vectors.length !== request.texts.length || result.vectors.some((vector) => vector.length !== first?.length)) {
+    throw new JobRadarError("UNEXPECTED_RESPONSE", `The AI provider "${provider.id}" did not return one vector of equal length per text`);
+  }
+  return result;
+}
+
+/** Searches the web. Fails with `UNSUPPORTED_CAPABILITY`, before any request, when the provider cannot search. */
+export async function searchWeb(provider: AiProvider, request: WebSearchRequest): Promise<WebSearchResult> {
+  if (!provider.capabilities.webSearch || !provider.searchWeb) throw unsupported(provider, "web search");
+  return provider.searchWeb(request);
+}
+
+export interface StructuredResult {
+  /** Valid against the request's schema; narrow it further before use. */
+  value: unknown;
+  /** True when the first answer was invalid and the repair attempt produced this one. */
+  repaired: boolean;
+}
+
+const MAX_PROBLEMS_SHOWN = 10;
+
+/** What is wrong with an answer's text: it is not JSON, or the JSON does not follow the schema. Empty when valid. */
+function checkAnswer(text: string, schema: JsonSchema): { value: unknown; problems: string[] } {
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return { value: undefined, problems: ["The answer is not valid JSON"] };
+  }
+  return { value, problems: schemaProblems(schema, value) };
+}
+
+function repairPrompt(prompt: string, problems: readonly string[]): string {
+  const listed = problems.slice(0, MAX_PROBLEMS_SHOWN).map((problem) => `- ${problem}`).join("\n");
+  return `${prompt}\n\nYour previous answer was rejected:\n${listed}\n\nAnswer again with only the JSON, corrected to follow the schema.`;
+}
+
+/**
+ * Asks for structured output and validates it against the request's schema. An invalid answer gets exactly one
+ * repair attempt that names the problems; a second invalid answer fails with `INVALID_MODEL_OUTPUT`.
+ * Fails with `UNSUPPORTED_CAPABILITY`, before any request, when the provider cannot do structured output
+ * (or PDF input, if the request carries a document).
+ */
+export async function generateStructured(provider: AiProvider, request: StructuredRequest): Promise<StructuredResult> {
+  if (!provider.capabilities.structuredOutput || !provider.generateStructured) throw unsupported(provider, "structured output");
+  if (request.document && !provider.capabilities.pdfInput) throw unsupported(provider, "PDF input");
+
+  const first = checkAnswer((await provider.generateStructured(request)).text, request.schema);
+  if (first.problems.length === 0) return { value: first.value, repaired: false };
+
+  const retry = { ...request, prompt: repairPrompt(request.prompt, first.problems) };
+  const second = checkAnswer((await provider.generateStructured(retry)).text, request.schema);
+  if (second.problems.length === 0) return { value: second.value, repaired: true };
+
+  const shown = second.problems.slice(0, MAX_PROBLEMS_SHOWN).join("; ");
+  throw new JobRadarError("INVALID_MODEL_OUTPUT", `The model's answer did not follow the schema after one repair attempt: ${shown}`);
+}

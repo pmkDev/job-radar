@@ -8,6 +8,24 @@ export {
   type CacheOptions,
   type CacheStore,
 } from "./cache.js";
+export {
+  embed,
+  generateStructured,
+  searchWeb,
+  type AiCapabilities,
+  type AiPdfDocument,
+  type AiProvider,
+  type Citation,
+  type EmbeddingRequest,
+  type EmbeddingResult,
+  type StructuredAnswer,
+  type StructuredRequest,
+  type StructuredResult,
+  type WebSearchRequest,
+  type WebSearchResult,
+} from "./ai-provider.js";
+export { fakeAiProvider, type FakeAiProvider, type FakeAiScript } from "./fake-ai-provider.js";
+export { schemaProblems, type JsonSchema, type JsonSchemaType } from "./json-schema.js";
 export { redactingStore, withoutSecrets } from "./secrets.js";
 export { testCredential, type CredentialTestResult } from "./credential-test.js";
 export { dedupeJobs } from "./dedupe.js";
