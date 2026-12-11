@@ -30,6 +30,8 @@ export function SetupPanels({ setup, plugins, messages, testKey, onImportCompani
       onFinish={setup.finishSetup}
       onCancel={setup.cancelSetup}
       reach={reach}
+      aiProviders={setup.aiProviders}
+      testAiKey={setup.testAiKey}
     />
   );
 }

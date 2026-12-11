@@ -1,7 +1,8 @@
-import { AI_PROVIDER_IDS, AI_TASK_IDS, modelFamily, sameFamilyWarning, suggestedAiModel, type AiProviderId, type AiTaskId } from "@job-radar/core";
+import { AI_PRESET_IDS, AI_PROVIDER_IDS, AI_TASK_IDS, modelFamily, sameFamilyWarning, suggestedAiModel, type AiPresetId, type AiPresetResult as PresetResult, type AiProviderId, type AiTaskId } from "@job-radar/core";
 import { useState } from "preact/hooks";
 import { aiChoiceProblem, aiModelProblem, type AiChoiceProblem } from "../ai-task-settings.js";
 import type { Messages } from "../i18n/en.js";
+import { AiPresetResult } from "./AiPresetResult.js";
 import { SettingRow } from "./SettingRow.js";
 import type { useSetup } from "./use-setup.js";
 
@@ -18,6 +19,8 @@ export function SettingsAiTasks({ messages, tasks }: SettingsAiTasksProps) {
   const text = messages.setup.dialog.aiTasks;
   const capabilityNames = messages.setup.dialog.ai.capabilityNames;
   const [errors, setErrors] = useState<Partial<Record<AiTaskId, string>>>({});
+  const [applied, setApplied] = useState<{ preset: AiPresetId; result: PresetResult; inUse: ReadonlySet<AiProviderId> } | undefined>();
+  const inUse = new Set([...tasks.configured].filter((provider) => provider !== "browser"));
   const setError = (task: AiTaskId, message: string | undefined) =>
     setErrors((current) => {
       const { [task]: _previous, ...others } = current;
@@ -36,6 +39,30 @@ export function SettingsAiTasks({ messages, tasks }: SettingsAiTasksProps) {
   return (
     <>
       <p class="setting-hint">{text.intro}</p>
+      <div class="ai-presets-section">
+        <h4>{text.presetsTitle}</h4>
+        <p class="setting-hint">{text.presetsHint}</p>
+        {inUse.size === 0 && <p class="setting-hint ai-presets-none">{text.noProvider}</p>}
+        <div role="group" aria-label={text.presetsTitle} class="ai-presets">
+          {AI_PRESET_IDS.map((preset) => (
+            <button
+              type="button"
+              key={preset}
+              disabled={inUse.size === 0}
+              data-preset={preset}
+              onClick={() => setApplied({ preset, result: tasks.applyPreset(preset), inUse })}
+            >
+              {text.presets[preset]}
+            </button>
+          ))}
+        </div>
+        {applied && applied.result.settings === tasks.settings && (
+          <div class="ai-preset-applied" role="status" aria-live="polite">
+            <p>{text.presetApplied(text.presets[applied.preset])}</p>
+            <AiPresetResult messages={messages} result={applied.result} inUse={applied.inUse} />
+          </div>
+        )}
+      </div>
       <p class="setting-hint">
         {text.modelHint} {text.limitHint}
       </p>

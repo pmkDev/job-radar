@@ -24,6 +24,14 @@ export const AI_KEY_VARS = {
 export type AiKeyProvider = keyof typeof AI_KEY_VARS;
 export const AI_KEY_PROVIDERS = Object.keys(AI_KEY_VARS) as AiKeyProvider[];
 
+/** Where a user gets the key of a provider (for Ollama, where to get Ollama). */
+export const AI_KEY_URLS: Record<AiKeyProvider, string> = {
+  anthropic: "https://console.anthropic.com/settings/keys",
+  gemini: "https://aistudio.google.com/app/apikey",
+  openai: "https://platform.openai.com/api-keys",
+  ollama: "https://ollama.com/download",
+};
+
 /** The providers whose address is part of their setup: OpenAI and Ollama share one adapter, with an endpoint. */
 export type AiEndpointProvider = "openai" | "ollama";
 export const AI_ENDPOINT_PROVIDERS: readonly AiEndpointProvider[] = ["openai", "ollama"];

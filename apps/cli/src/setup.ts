@@ -84,6 +84,11 @@ export async function runSetup(io: SetupIo): Promise<number> {
       state = stepSetup(state, answer === "" ? { type: "confirm-sources" } : source ? { type: "toggle", id: source.id } : { type: "toggle", id: "" });
       continue;
     }
+    // The terminal starts the flow without AI providers, so this step never comes; leaving it keeps the types honest.
+    if (state.step === "ai") {
+      state = stepSetup(state, { type: "skip-ai" });
+      continue;
+    }
     const { credential } = state;
     if (state.phase === "input") {
       terminal.print(`\n${credential.sourceLabel}: ${credential.label}${credential.required ? "" : " (optional)"}`);

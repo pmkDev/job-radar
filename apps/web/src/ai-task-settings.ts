@@ -1,4 +1,4 @@
-import { AI_PROVIDER_IDS, AI_TASK_IDS, AI_TASKS, BROWSER_CAPABILITIES, defaultAiTaskSettings, type AiCapabilities, type AiProviderId, type AiTaskId, type AiTaskSetting, type AiTaskSettings, suggestedAiModel, unpinnedModelProblem } from "@job-radar/core";
+import { AI_PROVIDER_IDS, AI_TASK_IDS, AI_TASKS, BROWSER_CAPABILITIES, defaultAiTaskSettings, type AiAvailability, type AiCapabilities, type AiProviderId, type AiTaskId, type AiTaskSetting, type AiTaskSettings, suggestedAiModel, unpinnedModelProblem } from "@job-radar/core";
 import { aiCapabilitiesOf, type AiKeyProvider } from "./ai-keys.js";
 import type { KeyValueStore } from "./view-settings.js";
 
@@ -75,4 +75,22 @@ export function aiModelProblem(provider: AiProviderId, model: string): AiModelPr
   if (unpinnedModelProblem(provider, model) === undefined) return undefined;
   if (model.trim() === "") return "empty";
   return /latest/i.test(model) ? "latest" : "tag";
+}
+
+/** What the presets are given: every provider the user has set up with what its adapter declares. The browser model is added by the presets. */
+export function aiAvailability(configured: ReadonlySet<AiProviderId>): AiAvailability {
+  const available: AiAvailability = {};
+  for (const provider of configured) if (provider !== "browser") available[provider] = capabilitiesOfProvider(provider);
+  return available;
+}
+
+/** Why a task a preset switched off is off: a provider problem, or the judge's need for a second model family. */
+export type AiOffCause = AiChoiceProblem | { reason: "second-family" };
+
+/**
+ * The cause of a switched-off task, worked out from its setting and the providers in use. The preset gives the English
+ * reason; this is what lets the page word it in the language of the user.
+ */
+export function aiOffCause(task: AiTaskId, setting: AiTaskSetting, inUse: ReadonlySet<AiProviderId>): AiOffCause {
+  return aiChoiceProblem(task, setting.provider, new Set([...inUse, "browser" as const])) ?? { reason: "second-family" };
 }

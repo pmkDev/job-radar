@@ -310,3 +310,59 @@ describe("loading the task settings", () => {
     expect(loaded.explanation).toEqual({ ...defaults.explanation, enabled: true, costLimitUsd: 1 });
   });
 });
+
+describe("the presets on the AI tasks page", () => {
+  const presetButton = (dialog: HTMLElement, preset: string) => dialog.querySelector<HTMLButtonElement>(`.ai-presets button[data-preset="${preset}"]`)!;
+
+  it("offers the four presets, disabled while no provider is set up", async () => {
+    const dialog = await page(await mount(storage()));
+    expect([...dialog.querySelectorAll(".ai-presets button")].map((item) => item.textContent)).toEqual(["Anthropic only", "Gemini only", "Ollama only", "Several providers"]);
+    expect([...dialog.querySelectorAll<HTMLButtonElement>(".ai-presets button")].every((item) => item.disabled)).toBe(true);
+    expect(dialog.querySelector(".ai-presets-none")?.textContent).toBe(en.setup.dialog.aiTasks.noProvider);
+  });
+
+  it("applies a preset to every task, keeps it across a reload and shows what it switched off and why", async () => {
+    const store = storage(["gemini"]);
+    let dialog = await page(await mount(store));
+
+    presetButton(dialog, "gemini-only").click();
+    await vi.waitFor(() => expect(dialog.querySelector(".ai-preset-applied")).not.toBeNull());
+    const gemini = suggestedAiModel("reranking", "gemini");
+    expect(providerOf(dialog, "reranking").value).toBe("gemini");
+    expect(modelOf(dialog, "reranking").value).toBe(gemini);
+    expect(dialog.querySelector(".ai-preset-applied")?.textContent).toContain(en.setup.dialog.aiTasks.presetApplied("Gemini only"));
+    expect([...dialog.querySelectorAll(".ai-preset-off li")].map((item) => item.getAttribute("data-task"))).toEqual(["judge"]);
+    expect(dialog.querySelector(".ai-preset-off")?.textContent).toContain(en.setup.dialog.aiTasks.secondFamily);
+    expect(switchOf(dialog, "judge").checked).toBe(false);
+    for (const task of AI_TASK_IDS.filter((id) => id !== "judge")) expect(switchOf(dialog, task).checked).toBe(true);
+
+    dialog = await page(await mount(store));
+    expect(saved(store).reranking).toMatchObject({ provider: "gemini", model: gemini, enabled: true });
+    expect(dialog.querySelectorAll(".ai-task-problem")).toHaveLength(0);
+  });
+
+  it("gives a preset for a provider the user lacks only switched-off tasks, with the reason", async () => {
+    const dialog = await page(await mount(storage(["gemini"])));
+    presetButton(dialog, "anthropic-only").click();
+    await vi.waitFor(() => expect(dialog.querySelector(".ai-preset-applied")).not.toBeNull());
+    expect(dialog.querySelector('.ai-preset-off [data-task="reranking"]')?.textContent).toContain("Anthropic was not chosen");
+    expect(switchOf(dialog, "reranking").checked).toBe(false);
+  });
+
+  it("words the presets and the reasons in German", async () => {
+    const dialog = await page(await mount(storage(["anthropic"]), de), de);
+    presetButton(dialog, "anthropic-only").click();
+    await vi.waitFor(() => expect(dialog.querySelector(".ai-preset-applied")).not.toBeNull());
+    expect(presetButton(dialog, "anthropic-only").textContent).toBe("Nur Anthropic");
+    expect(dialog.querySelector(".ai-preset-applied")?.textContent).toContain(de.setup.dialog.aiTasks.presetApplied("Nur Anthropic"));
+    expect(dialog.querySelector(".ai-preset-off")?.textContent).toContain(de.setup.dialog.aiTasks.secondFamily);
+  });
+
+  it("stops showing the result once a task is changed by hand", async () => {
+    const dialog = await page(await mount(storage(["anthropic"])));
+    presetButton(dialog, "anthropic-only").click();
+    await vi.waitFor(() => expect(dialog.querySelector(".ai-preset-applied")).not.toBeNull());
+    await change(limitOf(dialog, "reranking"), "3");
+    await vi.waitFor(() => expect(dialog.querySelector(".ai-preset-applied")).toBeNull());
+  });
+});
