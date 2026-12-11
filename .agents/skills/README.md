@@ -9,6 +9,8 @@ Editable copies of skills by Matt Pocock from [mattpocock/skills](https://github
 | `codebase-design` | Shared vocabulary for deep modules, seams and deepening opportunities; used when designing or improving interfaces. |
 | `implement` | Implement a ticket: TDD at agreed seams, then `code-review`. |
 | `tdd` | The red-green loop and what makes a good test. |
+| `grill-me` | Entry point (`/grill-me`) for a design interview; it only calls `grilling`. |
+| `grilling` | Interview the user in rounds over a design tree, each question with a recommended answer, until nothing is left assumed; runs before `to-spec`. |
 
 `code-review` is not copied here: the review workflow downloads it at run time, pinned to a commit (see `REVIEW.md`).
 

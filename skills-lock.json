@@ -7,6 +7,20 @@
       "source": "mattpocock/skills",
       "sourceType": "github"
     },
+    "grill-me": {
+      "commit": "5bcbabacf49c8158152a05ce361e0b5b846dd888",
+      "computedHash": "ab1acb9fbd9eaee03da254abb8a8de228d1e7a07475fe959da4a5eefa34ea4b9",
+      "skillPath": "skills/productivity/grill-me/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "grilling": {
+      "commit": "5bcbabacf49c8158152a05ce361e0b5b846dd888",
+      "computedHash": "d5a97de4772ce8bd340be2870235fe94a0c97ec19cfb33f1d9459d59a9dbbd40",
+      "skillPath": "skills/productivity/grilling/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
     "implement": {
       "commit": "f72828b1963140a33111a18bb3c4c64ebac305bc",
       "computedHash": "317f803d6c930c75f90f332c17fa841f6484b1b4e7b533c3a18bb04e4ce488bc",
