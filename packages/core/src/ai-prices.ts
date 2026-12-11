@@ -67,7 +67,7 @@ export type CostEstimate =
   | { status: "unknown-model"; model: string; tokens: TokenEstimate; priceTableVersion: string };
 
 function tokensFor(chars: number): number {
-  return Math.ceil(Math.max(0, chars) / CHARS_PER_TOKEN);
+  return Number.isFinite(chars) ? Math.ceil(Math.max(0, chars) / CHARS_PER_TOKEN) : 0;
 }
 
 /** Estimates tokens and cost from text lengths. Deterministic: the same inputs and table give the same result. */

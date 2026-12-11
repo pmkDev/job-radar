@@ -115,7 +115,8 @@ export function instrumentAiProvider(provider: AiProvider, sink: AiTelemetrySink
     wrapped.generateStructured = (request: StructuredRequest): Promise<StructuredAnswer> =>
       measure("structured", request.model, async (stats) => {
         const counted: AiProvider = {
-          ...provider,
+          id: provider.id,
+          capabilities: provider.capabilities,
           async generateStructured(req) {
             stats.requests += 1;
             return generateStructured.call(provider, req);

@@ -44,6 +44,11 @@ describe("estimateAiCost", () => {
     expect(short.status === "priced" && short.costUsd).toBeCloseTo((1_000 * price.inputPerMillion) / 1_000_000, 10);
   });
 
+  it("never returns a non-finite cost for NaN or infinite lengths", () => {
+    const estimate = estimateAiCost({ model: "claude-haiku-5-5", inputChars: Number.NaN, outputChars: Number.POSITIVE_INFINITY });
+    expect(estimate).toMatchObject({ status: "priced", tokens: { inputTokens: 0, outputTokens: 0 }, costUsd: 0 });
+  });
+
   it("treats empty or negative lengths as zero tokens", () => {
     const estimate = estimateAiCost({ model: "claude-haiku-5-5", inputChars: 0, outputChars: -5 });
     expect(estimate).toMatchObject({ status: "priced", tokens: { inputTokens: 0, outputTokens: 0 }, costUsd: 0 });
