@@ -1,10 +1,12 @@
-import type { SourcePlugin } from "@job-radar/core";
+import { type AiSetupProviderSpec, type SourcePlugin } from "@job-radar/core";
 import { useEffect, useState } from "preact/hooks";
 import type { Messages } from "../i18n/en.js";
 import type { KeyTester } from "../key-tester.js";
 import { reaches, type Reach } from "../radar.js";
 import { noticeOf } from "../source-notices.js";
-import { assistantResult, stageOf, startAssistant, stepAssistant, withoutUnreachableKeys, type AssistantEvent, type AssistantState } from "../setup-assistant.js";
+import type { AiKeyTester } from "../ai-keys.js";
+import { assistantResult, stageOf, startAssistant, stepAssistant, withoutUnreachableKeys, type AssistantEvent, type AssistantResult, type AssistantState } from "../setup-assistant.js";
+import { SetupAiStep } from "./SetupAiStep.js";
 import "./setup.css";
 
 interface SetupAssistantProps {
@@ -20,20 +22,33 @@ interface SetupAssistantProps {
   /** Adds the companies of a file to the list; throws for a file that cannot be imported. */
   onImportCompanies: (text: string) => { added: number; skipped: number };
   /** Called with the sources and keys the user chose; the owner stores them. */
-  onFinish: (result: { selected: readonly string[]; entered: Readonly<Record<string, string>> }) => void;
+  onFinish: (result: AssistantResult) => void;
   onCancel: () => void;
   /** Which sources the app's transport can call; the others are marked. */
   reach: Reach;
+  /** The AI providers the assistant offers; without them it has no AI providers step. */
+  aiProviders?: readonly AiSetupProviderSpec[] | undefined;
+  /** Sends the test request of an AI key; without it a key counts as saved but untested. */
+  testAiKey?: AiKeyTester | undefined;
 }
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+/** The AI providers line of the summary: what was chosen and how many tasks the preset left on and off, or that the step was skipped. */
+function summaryAiLine(ai: Extract<AssistantState["flow"], { step: "summary" }>["ai"], messages: Messages): string {
+  const text = messages.setup.assistant.ai;
+  if (!ai) return text.summarySkipped;
+  const names = messages.setup.dialog.ai.providers;
+  const off = ai.result.disabled.length;
+  return text.summaryLine(ai.providers.map(({ id }) => names[id]), messages.setup.dialog.aiTasks.presets[ai.preset], Object.keys(ai.result.settings).length - off, off);
+}
+
 /** The guided setup: choose sources, one card per key (explanation, link, input, test, skip), optional company import, summary. */
-export function SetupAssistant({ plugins, messages, present, keys, chosen, testKey, onImportCompanies, onFinish, onCancel, reach }: SetupAssistantProps) {
+export function SetupAssistant({ plugins, messages, present, keys, chosen, testKey, onImportCompanies, onFinish, onCancel, reach, aiProviders, testAiKey }: SetupAssistantProps) {
   const text = messages.setup.assistant;
-  const [state, setState] = useState<AssistantState>(() => startAssistant(withoutUnreachableKeys(plugins, reach), present, chosen));
+  const [state, setState] = useState<AssistantState>(() => startAssistant(withoutUnreachableKeys(plugins, reach), present, chosen, aiProviders));
   const [draft, setDraft] = useState("");
   const [problem, setProblem] = useState<string | undefined>();
   const send = (event: AssistantEvent) => {
@@ -63,6 +78,28 @@ export function SetupAssistant({ plugins, messages, present, keys, chosen, testK
       current = false;
     };
   }, [testing?.credential.envVar, testing?.value, testing?.phase === "testing"]);
+
+  // The same for the key of an AI provider; the key is tested as the provider will use it, and never shown.
+  const aiTesting = flow.step === "ai" && flow.phase === "testing" ? flow : undefined;
+  useEffect(() => {
+    if (!aiTesting?.current) return;
+    const provider = aiTesting.current.id;
+    if (!testAiKey) return send({ type: "test-result", result: "unverified" });
+    let current = true;
+    testAiKey(provider, aiTesting.value ?? "").then(
+      (outcome) =>
+        current &&
+        send(
+          outcome.result === "working"
+            ? { type: "test-result", result: "works" }
+            : { type: "test-result", result: "failed", message: messages.setup.dialog.ai.testFailed[outcome.reason] },
+        ),
+      () => current && send({ type: "test-result", result: "failed", message: text.testFailedUnknown }),
+    );
+    return () => {
+      current = false;
+    };
+  }, [aiTesting?.current?.id, aiTesting?.value, aiTesting !== undefined]);
 
   const importFile = (event: Event) => {
     const input = event.currentTarget as HTMLInputElement;
@@ -188,6 +225,8 @@ export function SetupAssistant({ plugins, messages, present, keys, chosen, testK
         </form>
       )}
 
+      {flow.step === "ai" && <SetupAiStep flow={flow} messages={messages} send={send} />}
+
       {stage === "companies" && (
         <div>
           <h3>{text.companiesTitle}</h3>
@@ -210,6 +249,8 @@ export function SetupAssistant({ plugins, messages, present, keys, chosen, testK
             {flow.outcomes.map((outcome) => (
               <li key={outcome.envVar}>{text.keyResult(outcome)}</li>
             ))}
+            {aiProviders && <li>{summaryAiLine(flow.ai, messages)}</li>}
+            {flow.ai && <li>{text.ai.summaryKeys}</li>}
             <li>{text.companiesResult(state.imported)}</li>
           </ul>
           <button type="button" onClick={() => result && onFinish(result)}>

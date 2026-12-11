@@ -1,6 +1,6 @@
 import type { AiCapabilities } from "@job-radar/core";
 import { useState } from "preact/hooks";
-import { aiCapabilitiesOf, aiTestModelOf, AI_KEY_PROVIDERS, hasEndpoint, isKeyOptional, type AiEndpointProvider, type AiKeyProvider, type AiKeyTestResult } from "../ai-keys.js";
+import { aiCapabilitiesOf, aiTestModelOf, AI_KEY_PROVIDERS, AI_KEY_URLS, hasEndpoint, isKeyOptional, type AiEndpointProvider, type AiKeyProvider, type AiKeyTestResult } from "../ai-keys.js";
 import { DEFAULT_AI_ENDPOINTS } from "../ai-endpoints.js";
 import { OLLAMA_ORIGIN_COMMANDS, OLLAMA_SYSTEMS, PAGES_ORIGIN } from "../ollama-setup.js";
 import type { Messages } from "../i18n/en.js";
@@ -8,13 +8,6 @@ import { SettingRow } from "./SettingRow.js";
 import type { useSetup } from "./use-setup.js";
 
 const CAPABILITIES = ["structuredOutput", "pdfInput", "embeddings", "webSearch"] as const satisfies readonly (keyof AiCapabilities)[];
-
-const KEY_URLS: Record<AiKeyProvider, string> = {
-  anthropic: "https://console.anthropic.com/settings/keys",
-  gemini: "https://aistudio.google.com/app/apikey",
-  openai: "https://platform.openai.com/api-keys",
-  ollama: "https://ollama.com/download",
-};
 
 type TestState = { name: "idle" } | { name: "no-key" } | { name: "testing" } | { name: "done"; result: AiKeyTestResult };
 
@@ -212,7 +205,7 @@ export function SettingsAi({ messages, ai }: SettingsAiProps) {
                     {text.remove}
                   </button>
                 )}
-                <a href={KEY_URLS[provider]} target="_blank" rel="noopener noreferrer" aria-label={text.whereFor(name)}>
+                <a href={AI_KEY_URLS[provider]} target="_blank" rel="noopener noreferrer" aria-label={text.whereFor(name)}>
                   {text.where}
                 </a>
               </SettingRow>

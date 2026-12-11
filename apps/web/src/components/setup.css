@@ -522,3 +522,24 @@ input.switch:checked::after {
   display: flex;
   gap: 0.5rem;
 }
+
+.ai-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+}
+
+.ai-presets button[aria-pressed="true"] {
+  font-weight: 600;
+}
+
+.ai-preset-tasks,
+.ai-preset-off {
+  margin: 0.5rem 0;
+  padding-left: 1.25rem;
+}
+
+.ai-preset-off li {
+  color: var(--muted, inherit);
+}

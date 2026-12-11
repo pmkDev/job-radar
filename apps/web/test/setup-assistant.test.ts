@@ -72,4 +72,20 @@ describe("setup assistant", () => {
     expect(run(start, { type: "skip-companies" })).toBe(start);
     expect(run(start, { type: "key", value: KEY })).toEqual(start);
   });
+
+  it("has the AI providers step between the keys and the company import when it is given providers", () => {
+    const providers = [{ id: "ollama" as const, label: "Ollama", capabilities: { structuredOutput: true, pdfInput: false, embeddings: true, webSearch: false }, needsKey: false, alreadySet: false }];
+    const atAi = run(startAssistant([board], new Set(), undefined, providers), { type: "confirm-sources" });
+    expect(stageOf(atAi)).toBe("ai");
+    expect(assistantResult(atAi)).toBeUndefined();
+    const atPreset = run(atAi, { type: "toggle", id: "ollama" }, { type: "confirm-providers" }, { type: "confirm-preset" });
+    expect(stageOf(atPreset)).toBe("companies");
+    const done = run(atPreset, { type: "skip-companies" });
+    expect(assistantResult(done)?.ai?.preset).toBe("ollama-only");
+    expect(assistantResult(run(atAi, { type: "skip-ai" }, { type: "skip-companies" }))?.ai).toBeUndefined();
+  });
+
+  it("has no AI step without providers", () => {
+    expect(stageOf(run(startAssistant([board], new Set()), { type: "confirm-sources" }))).toBe("companies");
+  });
 });

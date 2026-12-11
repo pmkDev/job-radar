@@ -1,13 +1,14 @@
-import type { SourcePlugin } from "@job-radar/core";
+import { AI_PROVIDERS, applyAiPreset, type AiPresetId, type AiPresetResult, type AiSetupProviderSpec, type SourcePlugin } from "@job-radar/core";
 import { useMemo, useRef, useState } from "preact/hooks";
 import { checkAiEndpoint, type AiEndpointCheck, type AiTaskId, type AiTaskSetting, type AiTaskSettings } from "@job-radar/core";
-import { AI_KEY_PROVIDERS, hasEndpoint, isKeyOptional, splitStoredKeys, storedKeysOf, withRemembered, type AiEndpointProvider, type AiKeys, type AiKeyProvider, type AiKeyTester, type AiKeyTestResult, type AiProviderFactory } from "../ai-keys.js";
+import { aiCapabilitiesOf, AI_KEY_PROVIDERS, hasEndpoint, isKeyOptional, splitStoredKeys, storedKeysOf, withRemembered, type AiEndpointProvider, type AiKeys, type AiKeyProvider, type AiKeyTester, type AiKeyTestResult, type AiProviderFactory } from "../ai-keys.js";
 import { DEFAULT_AI_ENDPOINTS, endpointOf, loadAiEndpoints, saveAiEndpoints, type AiEndpoints } from "../ai-endpoints.js";
-import { configuredAiProviders, loadAiTaskSettings, saveAiTaskSettings } from "../ai-task-settings.js";
+import { aiAvailability, configuredAiProviders, loadAiTaskSettings, saveAiTaskSettings } from "../ai-task-settings.js";
 import { loadKeys, saveKeys } from "../key-store.js";
 import type { Messages } from "../i18n/en.js";
 import { isEnabled, loadRadarSettings, runSettingsOf, saveRadarSettings, type RadarSettings, type RunSettings } from "../radar-settings.js";
 import type { Reach } from "../radar.js";
+import type { AssistantResult } from "../setup-assistant.js";
 import { exportSettings, importSettings } from "../settings-file.js";
 import type { KeyValueStore } from "../view-settings.js";
 
@@ -92,14 +93,16 @@ export function useSetup({ plugins, storage, messages, roles, saveFile, reach, t
     saveAiEndpoints(storage, next);
     return check;
   };
-  /** Changes some fields of one task and keeps the result in the browser. */
-  const changeAiTask = (task: AiTaskId, change: Partial<AiTaskSetting>) => {
-    const next: AiTaskSettings = { ...latest.current.aiTasks, [task]: { ...latest.current.aiTasks[task], ...change } };
+  /** Replaces the settings of all tasks and keeps the result in the browser. */
+  const replaceAiTasks = (next: AiTaskSettings) => {
     latest.current = { ...latest.current, aiTasks: next };
     setAiTasks(next);
     if (saveAiTaskSettings(storage, next)) clearNotice("settings");
     else setNotice({ kind: "problem", text: (t) => t.settings.notSaved("browser storage is not available or full"), origin: "settings" });
   };
+  /** Changes some fields of one task and keeps the result in the browser. */
+  const changeAiTask = (task: AiTaskId, change: Partial<AiTaskSetting>) =>
+    replaceAiTasks({ ...latest.current.aiTasks, [task]: { ...latest.current.aiTasks[task], ...change } });
   const persistKeys = () => {
     try {
       saveKeys(storage, storedKeysOf(latest.current.keys, latest.current.aiKeys));
@@ -128,9 +131,26 @@ export function useSetup({ plugins, storage, messages, roles, saveFile, reach, t
     return configuredAiProviders(setUp);
   }, [aiKeysSet, verified, endpoints]);
 
+  /** What the assistant's AI providers step offers: the providers that can be set up here, and which of them already are. Only where keys can be tested. */
+  const aiProviders: readonly AiSetupProviderSpec[] | undefined = useMemo(
+    () =>
+      testAiKey
+        ? (["anthropic", "gemini", "ollama"] as const).map((id) => ({
+            id,
+            label: AI_PROVIDERS[id].label,
+            capabilities: aiCapabilitiesOf(id),
+            needsKey: !isKeyOptional(id),
+            alreadySet: aiSetUp.has(id),
+          }))
+        : undefined,
+    [testAiKey, aiSetUp],
+  );
+
   return {
     run,
     view,
+    aiProviders,
+    testAiKey,
     settings,
     keys,
     keysSet,
@@ -174,6 +194,12 @@ export function useSetup({ plugins, storage, messages, roles, saveFile, reach, t
       settings: aiTasks,
       configured: aiSetUp,
       change: changeAiTask,
+      /** Gives every task the provider and model of a preset, using the providers that are set up, and returns what it switched off and why. */
+      applyPreset: (preset: AiPresetId): AiPresetResult => {
+        const result = applyAiPreset(preset, aiAvailability(aiSetUp));
+        replaceAiTasks(result.settings);
+        return result;
+      },
       /** The provider adapter with the key of this visit, for a task to call; the key itself never leaves this hook. */
       /** Whether `providerFor` can build the provider: it has a key in memory (an Ollama may have none) and the app can build adapters. */
       canCall: (provider: AiKeyProvider) => createAiProvider !== undefined && keyOfProvider(provider) !== undefined,
@@ -193,9 +219,18 @@ export function useSetup({ plugins, storage, messages, roles, saveFile, reach, t
       changeSettings((current) => ({ ...current, setupDone: true }));
       setView("closed");
     },
-    finishSetup: ({ selected, entered }: { selected: readonly string[]; entered: Readonly<Record<string, string>> }) => {
+    finishSetup: ({ selected, entered, ai }: AssistantResult) => {
       changeSettings((current) => ({ ...current, sources: [...selected], setupDone: true }));
       if (Object.keys(entered).length > 0) changeKeys((current) => ({ ...current, ...entered }));
+      if (ai) {
+        // The keys follow the session-only default: they enter memory, and reach the browser only for a provider that is remembered.
+        const entries = Object.entries(ai.keys) as [AiKeyProvider, string][];
+        if (entries.length > 0) changeAiKeys((current) => ({ ...current, keys: { ...current.keys, ...Object.fromEntries(entries) } }));
+        // A provider without a key (Ollama) counts as set up for this visit once the user chose it.
+        const keyless = ai.providers.filter(({ key }) => key === "none-needed").map(({ id }) => id);
+        if (keyless.length > 0) setVerified((current) => new Set([...current, ...keyless]));
+        replaceAiTasks(ai.result.settings);
+      }
       setView("closed");
     },
     changeSettings,

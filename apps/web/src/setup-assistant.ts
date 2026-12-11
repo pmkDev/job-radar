@@ -1,4 +1,4 @@
-import { startSetup, stepSetup, type SetupEvent, type SetupState, type SourcePlugin } from "@job-radar/core";
+import { startSetup, stepSetup, type AiSetupOutcome, type AiSetupProviderSpec, type SetupEvent, type SetupState, type SourcePlugin } from "@job-radar/core";
 import { reaches, type Reach } from "./radar.js";
 
 /**
@@ -16,7 +16,7 @@ export interface AssistantState {
 
 export type AssistantEvent = SetupEvent | { type: "import-companies"; added: number; skipped: number } | { type: "skip-companies" };
 
-export type AssistantStage = "sources" | "key" | "companies" | "summary";
+export type AssistantStage = "sources" | "key" | "ai" | "companies" | "summary";
 
 /**
  * The plugins as the assistant asks for keys: a source the app's transport cannot call (no CORS in a browser) has no
@@ -26,9 +26,17 @@ export function withoutUnreachableKeys(plugins: readonly SourcePlugin[], reach: 
   return plugins.map((plugin) => (reaches(plugin, reach) ? plugin : { ...plugin, credentials: [] }));
 }
 
-/** The first state. `present` names the keys already stored; `chosen` is the user's earlier choice of sources. */
-export function startAssistant(plugins: readonly SourcePlugin[], present: ReadonlySet<string>, chosen?: ReadonlySet<string>): AssistantState {
-  return { flow: startSetup(plugins, present, chosen), companies: "pending" };
+/**
+ * The first state. `present` names the keys already stored; `chosen` is the user's earlier choice of sources;
+ * `aiProviders` adds the AI providers step (without them the assistant has none).
+ */
+export function startAssistant(
+  plugins: readonly SourcePlugin[],
+  present: ReadonlySet<string>,
+  chosen?: ReadonlySet<string>,
+  aiProviders?: readonly AiSetupProviderSpec[],
+): AssistantState {
+  return { flow: startSetup(plugins, present, chosen, aiProviders), companies: "pending" };
 }
 
 /** The step the assistant shows. */
@@ -49,8 +57,16 @@ export function stepAssistant(state: AssistantState, event: AssistantEvent): Ass
   return { ...state, flow: stepSetup(state.flow, event) };
 }
 
-/** What the setup decided: the chosen source ids and the keys entered, by variable name. Only at the summary. */
-export function assistantResult(state: AssistantState): { selected: readonly string[]; entered: Readonly<Record<string, string>> } | undefined {
+/** What the setup decided: the chosen source ids, the keys entered by variable name, and the AI providers outcome unless that step was skipped. Only at the summary. */
+export interface AssistantResult {
+  selected: readonly string[];
+  entered: Readonly<Record<string, string>>;
+  /** The AI providers, their keys (secret) and the task settings of the preset. */
+  ai?: AiSetupOutcome;
+}
+
+export function assistantResult(state: AssistantState): AssistantResult | undefined {
   const { flow } = state;
-  return flow.step === "summary" && state.companies !== "pending" ? { selected: flow.selected, entered: flow.entered } : undefined;
+  if (flow.step !== "summary" || state.companies === "pending") return undefined;
+  return { selected: flow.selected, entered: flow.entered, ...(flow.ai ? { ai: flow.ai } : {}) };
 }

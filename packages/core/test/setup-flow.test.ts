@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { setupValues, startSetup, stepSetup, type SetupEvent, type SetupState, type SourcePlugin } from "../src/index.js";
+import { AI_TASK_IDS, setupValues, startSetup, stepSetup, type AiSetupProviderSpec, type SetupEvent, type SetupState, type SourcePlugin } from "../src/index.js";
 
 /** Obviously not real values. */
 const KEY = "placeholder-key";
@@ -164,5 +164,155 @@ describe("setup flow", () => {
       "summary",
     );
     expect(JSON.stringify(summary.outcomes)).not.toContain(KEY);
+  });
+});
+
+const FULL = { structuredOutput: true, pdfInput: true, embeddings: true, webSearch: true };
+const providers: AiSetupProviderSpec[] = [
+  { id: "anthropic", label: "Anthropic", capabilities: { ...FULL, embeddings: false }, needsKey: true, alreadySet: false },
+  { id: "gemini", label: "Gemini", capabilities: FULL, needsKey: true, alreadySet: false },
+  { id: "ollama", label: "Ollama", capabilities: { structuredOutput: true, pdfInput: false, embeddings: true, webSearch: false }, needsKey: false, alreadySet: false },
+];
+
+/** Starts a flow with the AI step and runs it to the AI step (one source without keys). */
+function toAiStep(specs = providers) {
+  return expectStep(play(startSetup([open], new Set(), undefined, specs), { type: "confirm-sources" }), "ai");
+}
+
+const enable = (...ids: string[]): SetupEvent[] => ids.map((id) => ({ type: "toggle", id }));
+
+describe("setup flow: AI providers step", () => {
+  it("is not part of the flow without providers: the terminal goes from the last key straight to the summary", () => {
+    expectStep(play(startSetup([open], new Set()), { type: "confirm-sources" }), "summary");
+    expectStep(play(startSetup([keyed], new Set()), { type: "confirm-sources" }, { type: "key", value: "" }), "summary");
+  });
+
+  it("comes after the source keys and before the summary", () => {
+    const afterSources = play(startSetup([keyed], new Set(), undefined, providers), { type: "confirm-sources" });
+    expectStep(afterSources, "key");
+    const ai = expectStep(play(afterSources, { type: "key", value: "" }), "ai");
+    expect(ai.phase).toBe("choose");
+    expect(ai.providers.map(({ id, selected }) => [id, selected])).toEqual([["anthropic", false], ["gemini", false], ["ollama", false]]);
+  });
+
+  it("skipping the step leaves no AI outcome in the summary", () => {
+    const summary = expectStep(play(toAiStep(), { type: "skip-ai" }), "summary");
+    expect(summary.ai).toBeUndefined();
+  });
+
+  it("asks to choose a provider and keeps the step when none is ticked", () => {
+    const state = expectStep(play(toAiStep(), { type: "confirm-providers" }), "ai");
+    expect(state.phase).toBe("choose");
+    expect(state.problem).toBe("none-chosen");
+    expect(expectStep(play(state, ...enable("gemini")), "ai").problem).toBeUndefined();
+  });
+
+  it("preselects a provider whose key is already set", () => {
+    const state = toAiStep(providers.map((provider) => (provider.id === "gemini" ? { ...provider, alreadySet: true } : provider)));
+    expect(state.providers.filter(({ selected }) => selected).map(({ id }) => id)).toEqual(["gemini"]);
+  });
+
+  it("one provider with a tested key ends in that provider's preset with every task configured", () => {
+    const state = expectStep(
+      play(toAiStep(), ...enable("anthropic"), { type: "confirm-providers" }, { type: "key", value: KEY }, { type: "test-result", result: "works" }),
+      "ai",
+    );
+    expect(state.phase).toBe("preset");
+    expect(state.preset).toBe("anthropic-only");
+    const summary = expectStep(play(state, { type: "confirm-preset" }), "summary");
+    const ai = summary.ai!;
+    expect(ai.keys).toEqual({ anthropic: KEY });
+    expect(ai.providers).toEqual([{ id: "anthropic", label: "Anthropic", key: "saved", tested: "works" }]);
+    expect(Object.keys(ai.result.settings).sort()).toEqual([...AI_TASK_IDS].sort());
+    // Every task has a provider the user has; the judge is off, and the reason says why.
+    expect(Object.values(ai.result.settings).every(({ provider }) => provider === "anthropic" || provider === "browser")).toBe(true);
+    expect(ai.result.disabled.map(({ task }) => task)).toEqual(["judge"]);
+    expect(ai.result.disabled[0]?.reason).toMatch(/second family/);
+  });
+
+  it("a provider with fewer capabilities has the tasks it cannot do switched off, with the reason", () => {
+    const summary = expectStep(
+      play(toAiStep(), ...enable("ollama"), { type: "confirm-providers" }, { type: "confirm-preset" }),
+      "summary",
+    );
+    const ai = summary.ai!;
+    expect(ai.preset).toBe("ollama-only");
+    expect(ai.providers).toEqual([{ id: "ollama", label: "Ollama", key: "none-needed" }]);
+    expect(ai.keys).toEqual({});
+    expect(ai.result.disabled.map(({ task }) => task).sort()).toEqual(["judge", "research"]);
+    expect(ai.result.disabled.find(({ task }) => task === "research")?.reason).toMatch(/web search/);
+    expect(ai.result.settings.research.enabled).toBe(false);
+    expect(ai.result.settings["cv-extraction"]).toMatchObject({ provider: "ollama", enabled: true });
+  });
+
+  it("two providers give the several preset, with the second family as judge", () => {
+    const state = expectStep(
+      play(toAiStep(), ...enable("anthropic", "gemini"), { type: "confirm-providers" }, { type: "key", value: KEY }, { type: "test-result", result: "works" }, { type: "key", value: OTHER_KEY }, { type: "test-result", result: "unverified" }),
+      "ai",
+    );
+    expect(state.preset).toBe("several");
+    const summary = expectStep(play(state, { type: "confirm-preset" }), "summary");
+    expect(summary.ai?.result.settings.judge).toMatchObject({ provider: "gemini", enabled: true });
+    expect(summary.ai?.result.disabled).toEqual([]);
+    expect(summary.ai?.keys).toEqual({ anthropic: KEY, gemini: OTHER_KEY });
+  });
+
+  it("another preset can be chosen before accepting; a provider it needs but the user lacks is reported", () => {
+    const state = expectStep(
+      play(toAiStep(), ...enable("anthropic"), { type: "confirm-providers" }, { type: "key", value: KEY }, { type: "test-result", result: "works" }, { type: "choose-preset", preset: "gemini-only" }),
+      "ai",
+    );
+    expect(state.preset).toBe("gemini-only");
+    expect(state.result?.disabled.find(({ task }) => task === "reranking")?.reason).toBe("Gemini is not set up");
+    const summary = expectStep(play(state, { type: "choose-preset", preset: "anthropic-only" }, { type: "confirm-preset" }), "summary");
+    expect(summary.ai?.preset).toBe("anthropic-only");
+  });
+
+  it("a skipped key leaves the provider out; a kept key counts", () => {
+    const set = providers.map((provider) => (provider.id === "gemini" ? { ...provider, alreadySet: true } : provider));
+    const state = expectStep(
+      play(toAiStep(set), ...enable("anthropic"), { type: "confirm-providers" }, { type: "key", value: "" }, { type: "key", value: "" }),
+      "ai",
+    );
+    expect(state.outcomes.map(({ id, key }) => [id, key])).toEqual([["anthropic", "skipped"], ["gemini", "kept"]]);
+    expect(state.preset).toBe("gemini-only");
+  });
+
+  it("goes back to the choice when no chosen provider has a key", () => {
+    const state = expectStep(play(toAiStep(), ...enable("gemini"), { type: "confirm-providers" }, { type: "key", value: "" }), "ai");
+    expect(state.phase).toBe("choose");
+    expect(state.problem).toBe("no-key");
+    expect(state.providers.find(({ id }) => id === "gemini")?.selected).toBe(true);
+  });
+
+  it("a failed key test can be retried, kept or skipped", () => {
+    const failed = play(toAiStep(), ...enable("gemini"), { type: "confirm-providers" }, { type: "key", value: KEY }, { type: "test-result", result: "failed", message: "rejected" });
+    expect(expectStep(failed, "ai").phase).toBe("failed");
+    expect(expectStep(play(failed, { type: "retry" }), "ai").phase).toBe("key");
+    const kept = expectStep(play(failed, { type: "keep" }, { type: "confirm-preset" }), "summary");
+    expect(kept.ai?.providers).toEqual([{ id: "gemini", label: "Gemini", key: "saved", tested: "failed" }]);
+    expect(kept.ai?.keys).toEqual({ gemini: KEY });
+    const skipped = expectStep(play(failed, { type: "skip" }), "ai");
+    expect(skipped.phase).toBe("choose");
+  });
+
+  it("holds no key in the state outside the entered keys, and the sources' environment values stay free of AI keys", () => {
+    const summary = expectStep(
+      play(toAiStep(), ...enable("gemini"), { type: "confirm-providers" }, { type: "key", value: KEY }, { type: "test-result", result: "works" }, { type: "confirm-preset" }),
+      "summary",
+    );
+    expect(JSON.stringify(summary.outcomes)).not.toContain(KEY);
+    expect(JSON.stringify(setupValues(summary))).not.toContain(KEY);
+    expect(JSON.stringify(summary.ai?.result)).not.toContain(KEY);
+    expect(JSON.stringify(summary.ai?.providers)).not.toContain(KEY);
+  });
+
+  it("ignores events that do not fit the phase", () => {
+    const choose = toAiStep();
+    expect(play(choose, { type: "key", value: KEY })).toEqual(choose);
+    expect(play(choose, { type: "confirm-preset" })).toEqual(choose);
+    const preset = play(toAiStep(), ...enable("ollama"), { type: "confirm-providers" });
+    expect(play(preset, { type: "toggle", id: "ollama" })).toEqual(preset);
+    expect(play(preset, { type: "key", value: KEY })).toEqual(preset);
   });
 });
