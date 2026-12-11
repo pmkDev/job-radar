@@ -8,7 +8,7 @@ coverage/
 .env.*
 # The example environment file (empty values) is committed.
 !.env.example
-# Personal profile: never committed. profile.example.json shows its shape.
+# Personal profile: never committed. profile.example.json shows its shape (see the profile schema in the core).
 profile.local.json
 .scratch/
 # Local cache and data of the CLI: never committed.

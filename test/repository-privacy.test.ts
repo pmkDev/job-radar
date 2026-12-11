@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseProfileText } from "@job-radar/core";
 import { describe, expect, it } from "vitest";
 import {
   findJobDataIssues,
@@ -29,9 +30,9 @@ describe("repository privacy", () => {
     expect(scanForPrivacyIssues(root, sampleDataPaths(root))).toEqual([]);
   });
 
-  it("ships an example profile", () => {
-    const profile: unknown = JSON.parse(readFileSync(join(root, "profile.example.json"), "utf8"));
-    expect(profile).toMatchObject({ name: expect.any(String) });
+  it("ships an example profile in the current profile schema", () => {
+    const profile = parseProfileText(readFileSync(join(root, "profile.example.json"), "utf8"));
+    expect(profile.variants.length).toBeGreaterThan(0);
   });
 
   it("keeps local posting texts out of git", () => {
