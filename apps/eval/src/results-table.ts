@@ -3,7 +3,7 @@ import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { JobRadarError } from "@job-radar/core";
-import { FUSED_RANKINGS, type FusedRanking } from "./evaluate.js";
+import { EVAL_STAGES, FUSED_RANKINGS, type FusedRanking } from "./evaluate.js";
 import { DEFAULT_RECORD_DIRECTORY } from "./eval.js";
 
 /**
@@ -101,7 +101,8 @@ export function parseRunRecordRows(text: string): ResultsRow[] {
   }
   const record = fieldsAt("record", value);
   const date = dateAt("date", record["date"]);
-  const stageName = tokenAt("stage", record["stage"]);
+  const stageName = EVAL_STAGES.find((candidate) => candidate === record["stage"]);
+  if (stageName === undefined) throw invalid("stage", `expected one of ${EVAL_STAGES.join(", ")}`);
   const ks = fieldsAt("ks", record["ks"]);
   const rowKs = { recall: countAt("ks.recall", ks["recall"]), precision: countAt("ks.precision", ks["precision"]), ndcg: countAt("ks.ndcg", ks["ndcg"]) };
   const dataset = fieldsAt("dataset", record["dataset"]);
@@ -190,7 +191,8 @@ export function runResultsTable(args: readonly string[], io: ResultsTableIo): nu
   try {
     const { values } = parseArgs({ args: [...args], options: { records: { type: "string" }, out: { type: "string" } }, allowPositionals: false });
     const folder = resolve(values.records ?? DEFAULT_RECORD_DIRECTORY);
-    const rows = recordFiles(folder).flatMap((name) => {
+    const names = recordFiles(folder);
+    const rows = names.flatMap((name) => {
       try {
         return parseRunRecordRows(readFileSync(join(folder, name), "utf8"));
       } catch (error) {
@@ -203,7 +205,7 @@ export function runResultsTable(args: readonly string[], io: ResultsTableIo): nu
     else {
       mkdirSync(dirname(resolve(values.out)), { recursive: true });
       writeFileSync(resolve(values.out), table);
-      io.stdout(`Results table: ${resolve(values.out)} (${rows.length} rows from ${recordFiles(folder).length} run records)\n`);
+      io.stdout(`Results table: ${resolve(values.out)} (${rows.length} rows from ${names.length} run records)\n`);
     }
     return 0;
   } catch (error) {
