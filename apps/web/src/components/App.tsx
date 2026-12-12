@@ -511,7 +511,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
     route.step(target.row.id);
   };
   // Esc and j / k belong to the page, not to the settings dialog, the setup assistant or the drawer over it.
-  useDetailKeys({ active: detail !== undefined && settingsSection === undefined && setup.view === "closed" && !drawer.open, onClose: backToList, onStep: stepTo });
+  useDetailKeys({ active: detail !== undefined && !logOpen && settingsSection === undefined && setup.view === "closed" && !drawer.open, onClose: backToList, onStep: stepTo });
   const changeFilters = (next: JobFilters) => changeSettings((current) => ({ ...current, filters: next }));
   // How many jobs of the company a search found are loaded; they are not before the reload that its adding started has ended.
   const found = boardSearch.state.name === "found" ? boardSearch.state : undefined;
