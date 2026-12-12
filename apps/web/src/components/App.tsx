@@ -14,7 +14,9 @@ import { MARK_VIEWS, postingsInView, refinePostings, type MarkView, type Posting
 import type { KeyTester } from "../key-tester.js";
 import type { MarkStore } from "../marks-store.js";
 import { useApplications } from "./use-applications.js";
+import { ApplicationLog } from "./ApplicationLog.js";
 import { ApplicationNotices } from "./ApplicationNotices.js";
+import { useApplicationLogRoute } from "./use-application-log-route.js";
 import { changeMark, markOf, NO_MARKS, refreshPostings, type MarkKind, type Marks } from "../marks.js";
 import type { RadarView, Reach } from "../radar.js";
 import { labelOf, snapshotOf, withLabel, withoutLabel } from "../ratings.js";
@@ -479,7 +481,11 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   // Closing for any reason (button, breadcrumb, Esc, the browser's back) puts the list where it was; a click on a list
   // or a source in the sidebar leaves it at the top.
   const backToList = () => route.close();
+  // The application log shows in place of the radar; opening it leaves the posting page without a history entry of its own.
+  const applicationLog = useApplicationLogRoute();
+  const logOpen = applicationStore !== undefined && applicationLog.location.open;
   const leaveForList = () => {
+    if (logOpen) applicationLog.close();
     if (openId === undefined) return;
     listPlace.current = undefined;
     route.close();
@@ -511,7 +517,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
     route.step(target.row.id);
   };
   // Esc and j / k belong to the page, not to the settings dialog, the setup assistant or the drawer over it.
-  useDetailKeys({ active: detail !== undefined && settingsSection === undefined && setup.view === "closed" && !drawer.open, onClose: backToList, onStep: stepTo });
+  useDetailKeys({ active: detail !== undefined && !logOpen && settingsSection === undefined && setup.view === "closed" && !drawer.open, onClose: backToList, onStep: stepTo });
   const changeFilters = (next: JobFilters) => changeSettings((current) => ({ ...current, filters: next }));
   // How many jobs of the company a search found are loaded; they are not before the reload that its adding started has ended.
   const found = boardSearch.state.name === "found" ? boardSearch.state : undefined;
@@ -621,7 +627,25 @@ export function App({ load, messages, language, storage, markStore, starterCompa
         onToggleCompanies={() => openSettings("companies")}
         settingsOpen={settingsSection !== undefined && settingsSection !== "companies"}
         onToggleSettings={plugins ? () => openSettings("appearance") : undefined}
+        applications={
+          applicationStore
+            ? {
+                open: logOpen,
+                onToggle: () => {
+                  drawer.close();
+                  if (logOpen) return;
+                  if (openId !== undefined) route.drop();
+                  applicationLog.open();
+                },
+              }
+            : undefined
+        }
       />
+      {logOpen ? (
+        <main class="radar">
+          <ApplicationLog store={applicationStore} messages={messages} route={applicationLog} variants={variants} menu={menu} />
+        </main>
+      ) : (
       <main class="radar">
         {!detail && (
           <>
@@ -710,6 +734,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
         )}
         {credits.length > 0 && <SourceFooter credits={credits} messages={messages} />}
       </main>
+      )}
       {settingsSection !== undefined && setup.view === "closed" && (
         <SettingsDialog
           messages={messages}

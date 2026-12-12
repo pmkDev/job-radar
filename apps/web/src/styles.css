@@ -1576,3 +1576,69 @@ button.rate[aria-pressed="true"] {
     block-size: 40px;
   }
 }
+
+/* ───────── Application log ───────── */
+
+.application-log-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-block: 14px;
+}
+
+.application-log-bar h2 {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+.application-table th[scope="row"] {
+  text-align: start;
+  font-weight: 600;
+}
+
+.detail-status {
+  margin-block: 0 16px;
+  font-weight: 600;
+}
+
+.application-timeline ol {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding-inline-start: 20px;
+}
+
+.application-timeline .event-kind {
+  font-weight: 600;
+}
+
+.application-timeline .event-actions {
+  display: inline-flex;
+  gap: 8px;
+  margin-inline-start: 12px;
+}
+
+.application-event-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 12px;
+}
+
+.application-event-form label {
+  display: grid;
+  gap: 2px;
+  font-size: 0.8125rem;
+}
+
+.application-event-form .problem {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.application-notes textarea {
+  inline-size: 100%;
+  max-inline-size: 70ch;
+  font: inherit;
+}

@@ -167,6 +167,16 @@ export {
   type ApplicationStore,
   type NewApplication,
 } from "./applications.js";
+export {
+  ADDABLE_EVENT_KINDS,
+  applicationsNewestFirst,
+  applicationStatus,
+  lastEventOn,
+  withEventAdded,
+  withEventChanged,
+  withEventRemoved,
+  withNotes,
+} from "./application-timeline.js";
 export { PROFILE_DOCUMENT_ID, profileStoreOn, type ProfileStore } from "./profile-store.js";
 export { redactingStore, withoutSecrets } from "./secrets.js";
 export { testCredential, type CredentialTestResult } from "./credential-test.js";
