@@ -20,12 +20,42 @@ function scratch(key: string, data: unknown): KeyValueStore {
   return { getItem: (name) => values.get(name) ?? null, setItem: (name, value) => void values.set(name, value) };
 }
 
+/** The path of the first place where `data` differs from what the loader made of it, or undefined when they are equal. */
+function firstDifference(data: unknown, loaded: unknown, path: string): string | undefined {
+  if (Array.isArray(data) || Array.isArray(loaded)) {
+    if (!Array.isArray(data) || !Array.isArray(loaded) || data.length !== loaded.length) return path;
+    for (const [index, item] of data.entries()) {
+      const difference = firstDifference(item, loaded[index], `${path}[${index}]`);
+      if (difference !== undefined) return difference;
+    }
+    return undefined;
+  }
+  if (isRecord(data) && isRecord(loaded)) {
+    for (const key of new Set([...Object.keys(data), ...Object.keys(loaded)])) {
+      const inBoth = key in data && key in loaded;
+      const difference = inBoth ? firstDifference(data[key], loaded[key], `${path}.${key}`) : `${path}.${key}`;
+      if (difference !== undefined) return difference;
+    }
+    return undefined;
+  }
+  return Object.is(data, loaded) ? undefined : path;
+}
+
 /**
  * Data kept as one JSON entry of the browser's `localStorage`, read and checked by the loader of its module. The loader
- * is the allowlist: what it does not know (a field a careless writer left in the entry) never reaches the file. Needs an
- * object; whatever the loader cannot use falls back to its default, as it does on start.
+ * is the allowlist: what it does not know (a field a careless writer left in the entry) never reaches the file. On start
+ * the loader falls back to its default for whatever it cannot use; an import is stricter: a file is rejected when the
+ * loader would change any part of the section (a missing, unknown or invalid field), so that a damaged or hand-edited
+ * file never silently resets settings. `strictLoad` is the loader the check runs with, where it differs from `load`.
  */
-function storageEntry<T>(id: string, key: string, storage: KeyValueStore | undefined, load: (from: KeyValueStore | undefined) => T, save: (to: KeyValueStore | undefined, data: T) => unknown): LocalDataStore {
+function storageEntry<T>(
+  id: string,
+  key: string,
+  storage: KeyValueStore | undefined,
+  load: (from: KeyValueStore | undefined) => T,
+  save: (to: KeyValueStore | undefined, data: T) => unknown,
+  strictLoad: (from: KeyValueStore | undefined) => T = load,
+): LocalDataStore {
   return localDataStore<T>({
     id,
     async read() {
@@ -33,6 +63,8 @@ function storageEntry<T>(id: string, key: string, storage: KeyValueStore | undef
     },
     parse(data) {
       if (!isRecord(data)) throw new JobRadarError("INVALID_CONFIG", "Expected an object");
+      const problem = firstDifference(data, strictLoad(scratch(key, data)), "section");
+      if (problem !== undefined) throw new JobRadarError("INVALID_CONFIG", `A value is missing, unknown or invalid at ${problem}`);
       return load(scratch(key, data));
     },
     async write(data) {
@@ -99,7 +131,7 @@ export function webLocalDataStores({ storage, markStore, profileStore, labelStor
     storageEntry("view", VIEW_STORAGE_KEY, storage, loadViewSettings, saveViewSettings),
     storageEntry("settings", SETTINGS_STORAGE_KEY, storage, loadRadarSettings, saveRadarSettings),
     storageEntry("ai-tasks", AI_TASKS_STORAGE_KEY, storage, loadAiTaskSettings, saveAiTaskSettings),
-    storageEntry("ai-endpoints", AI_ENDPOINTS_STORAGE_KEY, storage, (from) => loadAiEndpoints(from, customEndpoints), saveAiEndpoints),
+    storageEntry("ai-endpoints", AI_ENDPOINTS_STORAGE_KEY, storage, (from) => loadAiEndpoints(from, customEndpoints), saveAiEndpoints, (from) => loadAiEndpoints(from, true)),
     localDataStore({
       id: "companies",
       async read() {
