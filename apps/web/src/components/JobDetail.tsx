@@ -1,3 +1,4 @@
+import { postingHours, postingLanguage, postingSeniority, type PostingHours } from "@job-radar/core";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import type { Messages } from "../i18n/en.js";
@@ -32,6 +33,35 @@ interface StepperProps {
   total: number;
   /** Moves to the previous (-1) or the next (1) job of the list. */
   onStep: (direction: -1 | 1) => void;
+}
+
+/** The working time in words: the kind, the percentage and the weekly hours the text states; "Unknown" when it states none. */
+function hoursText(hours: PostingHours, messages: Messages): string {
+  const { derived, unknown } = messages.detail;
+  const parts = [
+    hours.kind === "unknown" ? undefined : derived.hourKinds[hours.kind],
+    hours.percent && derived.percent(hours.percent.min, hours.percent.max),
+    hours.weeklyHours && derived.weeklyHours(hours.weeklyHours.min, hours.weeklyHours.max),
+  ].filter((part) => part !== undefined);
+  return parts.length === 0 ? unknown : parts.join(", ");
+}
+
+/**
+ * Language, seniority and hours, derived from the posting's title and text and not stated by the source. The text-based
+ * ones wait for the text; the hours also read the source's employment type when the text states none.
+ */
+function derivedFacts({ row }: Posting, text: TextState, messages: Messages): [label: string, value: string][] {
+  const { derived, unknown } = messages.detail;
+  const language = text.name === "ready" ? postingLanguage(text.text) : "unknown";
+  const seniority = postingSeniority(row.title);
+  let hours: PostingHours = text.name === "ready" ? postingHours(text.text) : { kind: "unknown" };
+  if (hours.kind === "unknown" && hours.weeklyHours === undefined && row.employmentType !== undefined) hours = postingHours(row.employmentType);
+  const pending = text.name === "loading" ? "…" : unknown;
+  return [
+    [derived.language, language === "unknown" ? pending : derived.languages[language]],
+    [derived.seniority, seniority === "unknown" ? unknown : derived.seniorities[seniority]],
+    [derived.hours, hours.kind === "unknown" && hours.weeklyHours === undefined ? pending : hoursText(hours, messages)],
+  ];
 }
 
 /** The facts of a posting in the order the card lists them; a fact the source left out reads "Not stated". */
@@ -145,7 +175,7 @@ export function JobDetail({ posting, messages, text, marking, listName, stepper,
           )}
           <h3>{messages.detail.facts}</h3>
           <dl class="facts">
-            {facts(posting, messages).map(([label, value]) => (
+            {[...facts(posting, messages), ...derivedFacts(posting, text, messages)].map(([label, value]) => (
               <div key={label}>
                 <dt>{label}</dt>
                 <dd>{value}</dd>

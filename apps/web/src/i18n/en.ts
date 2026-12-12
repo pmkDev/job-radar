@@ -202,6 +202,19 @@ export const en = {
     /** The place of the open posting in the list, "3 / 38". */
     position: (place: number, total: number) => `${place} / ${total}`,
     notStated: "Not stated",
+    /** Said for a derived fact the title or text does not settle, and while the text loads. */
+    unknown: "Unknown",
+    /** What the app derives from the posting's title and text (not stated by the source). */
+    derived: {
+      language: "Language",
+      seniority: "Seniority",
+      hours: "Hours",
+      languages: { de: "German", en: "English" },
+      seniorities: { intern: "Intern or student", junior: "Junior", mid: "Mid-level", senior: "Senior", lead: "Lead or head" },
+      hourKinds: { "full-time": "Full-time", "part-time": "Part-time", flexible: "Full-time or part-time" },
+      percent: (min: number, max: number) => (min === max ? `${min}%` : `${min}-${max}%`),
+      weeklyHours: (min: number, max: number) => (min === max ? `${min} h per week` : `${min}-${max} h per week`),
+    },
   },
   columns: {
     company: "Company",
