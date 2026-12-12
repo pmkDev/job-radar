@@ -5,10 +5,12 @@ import {
   withEventAdded,
   withEventChanged,
   withEventRemoved,
+  withMailRecorded,
   withNotes,
   type Application,
   type ApplicationEventKind,
   type ApplicationStore,
+  type MailRecord,
   type ProfileVariant,
 } from "@job-radar/core";
 import type { ComponentChildren } from "preact";
@@ -140,6 +142,11 @@ function Timeline({ application, messages, log }: { application: Application; me
               ) : (
                 <>
                   <span class="event-kind">{kind}</span> <time dateTime={event.on}>{day}</time>
+                  {event.excerpt !== undefined && (
+                    <q class="event-excerpt" data-part="excerpt">
+                      {event.excerpt}
+                    </q>
+                  )}
                   {index > 0 && (
                     <span class="event-actions">
                       <button type="button" class="plain" aria-label={text.editEvent(kind, day)} onClick={() => setEditing(index)}>
@@ -283,8 +290,16 @@ function ApplicationDetail({ application, messages, log, variants, route, menu, 
   );
 }
 
-function ApplicationList({ applications, messages, route, menu, clock, classify, variants }: { applications: readonly Application[]; messages: Messages; route: ApplicationLogRoute; menu: ComponentChildren; clock: StatusClock; classify: MailClassifyActions | undefined; variants: readonly ProfileVariant[] }) {
+function ApplicationList({ applications, messages, route, menu, clock, classify, variants, log }: { applications: readonly Application[]; messages: Messages; route: ApplicationLogRoute; menu: ComponentChildren; clock: StatusClock; classify: MailClassifyActions | undefined; variants: readonly ProfileVariant[]; log: Ready }) {
   const text = messages.applicationLog;
+  /** Puts a confirmed mail into an application; resolves to why it was refused, or undefined when it is stored. */
+  const record = async (id: string, mail: MailRecord): Promise<string | undefined> => {
+    const current = applications.find((application) => application.id === id);
+    if (!current) return messages.mailPaste.match.notSaved;
+    const problem = refusal(() => withMailRecorded(current, mail));
+    if (problem !== undefined) return problem;
+    return (await log.change(id, (stored) => withMailRecorded(stored, mail))) ? undefined : messages.mailPaste.match.notSaved;
+  };
   const [pasting, setPasting] = useState(false);
   const pasteButton = useRef<HTMLButtonElement>(null);
   const closePaste = () => {
@@ -303,7 +318,7 @@ function ApplicationList({ applications, messages, route, menu, clock, classify,
           </button>
         )}
       </div>
-      {pasting && <MailPasteDialog messages={messages} classify={classify} onClose={closePaste} />}
+      {pasting && <MailPasteDialog messages={messages} classify={classify} matching={{ applications, today: clock.today, record }} onClose={closePaste} />}
       {applications.length === 0 ? (
         <p class="empty">{text.empty}</p>
       ) : (
@@ -374,7 +389,7 @@ export function ApplicationLog({ store, messages, route, clock, variants, classi
       {open ? (
         <ApplicationDetail application={open} messages={messages} log={log} variants={variants} route={route} menu={menu} clock={clock} />
       ) : (
-        <ApplicationList applications={log.applications} messages={messages} route={route} menu={menu} clock={clock} classify={classify} variants={variants} />
+        <ApplicationList applications={log.applications} messages={messages} route={route} menu={menu} clock={clock} classify={classify} variants={variants} log={log} />
       )}
     </>
   );

@@ -186,6 +186,7 @@ export {
   applicationFor,
   applicationStoreOn,
   hasProgress,
+  MAX_EXCERPT_CHARS,
   parseApplication,
   parseApplicationDataset,
   withAppliedOn,
@@ -217,6 +218,7 @@ export {
   type StatisticsGroup,
   type StatisticsOptions,
 } from "./application-statistics.js";
+export { rankApplicationsForMail, statusForMailClass, withMailRecorded, type ApplicationProposal, type MailRecord, type MailSubject } from "./mail-match.js";
 export { redactMail, type MailRedaction } from "./mail-redaction.js";
 export { classifyMail, planMailClassification, type ClassifyMailOptions, type MailClassification } from "./mail-classification.js";
 export { MAIL_CLASSES, MAIL_CLASSIFICATION_PROMPT_VERSION, MAX_MAIL_CHARS, type MailClass } from "./prompts/mail-classification.js";

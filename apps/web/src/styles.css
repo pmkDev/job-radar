@@ -1809,3 +1809,29 @@ button.rate[aria-pressed="true"] {
 .suggested-skill .confirm-skill {
   margin-block-start: 6px;
 }
+
+.mail-match {
+  display: grid;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.mail-match h4 {
+  margin: 0;
+}
+
+.mail-match select,
+.mail-match textarea {
+  inline-size: 100%;
+  max-inline-size: 80ch;
+  font: inherit;
+}
+
+.event-excerpt {
+  display: block;
+  margin-block: 2px 4px;
+  color: var(--muted);
+  font-size: 0.9em;
+}
