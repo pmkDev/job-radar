@@ -46,7 +46,7 @@ describe("jsonlTelemetrySink", () => {
     sink.record(RECORD);
     appendFileSync(file, "\nnot json\n{\"provider\":\"x\"}\n");
     sink.record(OTHER);
-    appendFileSync(file, JSON.stringify(RECORD).slice(0, 40));
+    appendFileSync(file, `\n${JSON.stringify(RECORD).slice(0, 40)}`);
     expect(await readTelemetryFile(file)).toEqual([RECORD, OTHER]);
     sink.record(RECORD);
     expect(await readTelemetryFile(file)).toEqual([RECORD, OTHER, RECORD]);
