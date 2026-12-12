@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  ANTHROPIC_DEFAULT_TIMEOUTS_MS,
   anthropicProvider,
   embed,
   generateStructured,
@@ -141,6 +142,54 @@ describe("structured generation", () => {
     expect(requests).toHaveLength(2);
   });
 
+  it("fails on an answer cut off at max_tokens without a repair request", async () => {
+    const { transport, requests } = scripted(ok(message([{ type: "text", text: '{"name":"Alex' }], { input_tokens: 5, output_tokens: 8192 }, "max_tokens")));
+    await expect(generateStructured(anthropicProvider({ transport, apiKey: KEY }), { model: "m", prompt: "p", schema: PERSON })).rejects.toMatchObject({
+      code: "INVALID_MODEL_OUTPUT",
+      message: expect.stringContaining("cut off"),
+    });
+    expect(requests).toHaveLength(1);
+  });
+
+  it("fails on a paused turn without a repair request", async () => {
+    const { transport, requests } = scripted(ok(message([{ type: "text", text: "{" }], undefined, "pause_turn")));
+    await expect(generateStructured(anthropicProvider({ transport, apiKey: KEY }), { model: "m", prompt: "p", schema: PERSON })).rejects.toMatchObject({ code: "UNEXPECTED_RESPONSE" });
+    expect(requests).toHaveLength(1);
+  });
+
+  it("asks for a longer timeout for a PDF than for text, and lets the caller change both", async () => {
+    const reply = ok(message([{ type: "text", text: '{"name":"Alex Example","years":2}' }]));
+    const { transport, requests } = scripted(reply, reply, reply);
+    const provider = anthropicProvider({ transport, apiKey: KEY });
+    await generateStructured(provider, { model: "m", prompt: "p", schema: PERSON });
+    await generateStructured(provider, { model: "m", prompt: "p", schema: PERSON, document: { mediaType: "application/pdf", base64: "AAAA" } });
+    expect(requests[0]?.timeoutMs).toBe(ANTHROPIC_DEFAULT_TIMEOUTS_MS.structured);
+    expect(requests[1]?.timeoutMs).toBe(ANTHROPIC_DEFAULT_TIMEOUTS_MS.pdf);
+    expect(ANTHROPIC_DEFAULT_TIMEOUTS_MS.pdf).toBeGreaterThan(15_000);
+    await generateStructured(anthropicProvider({ transport, apiKey: KEY, timeoutsMs: { structured: 5_000 } }), { model: "m", prompt: "p", schema: PERSON });
+    expect(requests[2]?.timeoutMs).toBe(5_000);
+  });
+
+  it("keeps minItems of 0 and 1 and drops the other bounds from the sent schema", async () => {
+    const schema: JsonSchema = {
+      type: "object",
+      required: ["tags", "names", "score", "label"],
+      properties: {
+        tags: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 5 },
+        names: { type: "array", items: { type: "string" }, minItems: 3 },
+        score: { type: "number", minimum: 0, maximum: 1 },
+        label: { type: "string", minLength: 2 },
+      },
+    };
+    const { transport, requests } = scripted(ok(message([{ type: "text", text: "{}" }])));
+    await anthropicProvider({ transport, apiKey: KEY }).generateStructured?.({ model: "m", prompt: "p", schema });
+    const sent = (bodyOf(requests[0]).output_config as { format: { schema: { properties: Record<string, Record<string, unknown>> } } }).format.schema.properties;
+    expect(sent.tags).toEqual({ type: "array", items: { type: "string" }, minItems: 1 });
+    expect(sent.names).toEqual({ type: "array", items: { type: "string" } });
+    expect(sent.score).toEqual({ type: "number" });
+    expect(sent.label).toEqual({ type: "string" });
+  });
+
   it("fails with INVALID_MODEL_OUTPUT when the model refuses", async () => {
     const { transport } = scripted(ok(message([], { input_tokens: 5, output_tokens: 0 }, "refusal")));
     await expect(generateStructured(anthropicProvider({ transport, apiKey: KEY }), { model: "m", prompt: "p", schema: PERSON })).rejects.toMatchObject({
@@ -216,6 +265,35 @@ describe("web search", () => {
   });
 });
 
+describe("web search timeout and paused turns", () => {
+  it("uses the long search timeout", async () => {
+    const { transport, requests } = scripted(ok(message([{ type: "text", text: "A" }])));
+    await searchWeb(anthropicProvider({ transport, apiKey: KEY }), { model: "m", query: "q" });
+    expect(requests[0]?.timeoutMs).toBe(ANTHROPIC_DEFAULT_TIMEOUTS_MS.search);
+  });
+
+  it("continues a paused turn and adds up the usage", async () => {
+    const paused = [{ type: "server_tool_use", id: "srvtoolu_a", name: "web_search", input: { query: "q" } }];
+    const { transport, requests } = scripted(
+      ok(message(paused, { input_tokens: 100, output_tokens: 10 }, "pause_turn")),
+      ok(message([{ type: "text", text: "Done", citations: [{ type: "web_search_result_location", url: "https://example.test/a", title: "A", cited_text: "q" }] }], { input_tokens: 150, output_tokens: 20 })),
+    );
+    const result = await searchWeb(anthropicProvider({ transport, apiKey: KEY }), { model: "m", query: "q" });
+    expect(result).toMatchObject({ text: "Done", usage: { inputTokens: 250, outputTokens: 30 } });
+    expect(bodyOf(requests[1]).messages).toEqual([
+      { role: "user", content: "q" },
+      { role: "assistant", content: paused },
+    ]);
+  });
+
+  it("gives up on a turn that stays paused", async () => {
+    const pausedAnswer = () => ok(message([{ type: "text", text: "..." }], undefined, "pause_turn"));
+    const { transport, requests } = scripted(pausedAnswer(), pausedAnswer(), pausedAnswer(), pausedAnswer());
+    await expect(searchWeb(anthropicProvider({ transport, apiKey: KEY }), { model: "m", query: "q" })).rejects.toMatchObject({ code: "UNEXPECTED_RESPONSE" });
+    expect(requests).toHaveLength(4);
+  });
+});
+
 describe("web search with a failed search among successful ones", () => {
   it("keeps the cited answer", async () => {
     const { transport } = scripted(
@@ -249,6 +327,24 @@ describe("errors", () => {
     expect((await codeFor(failed(529))).code).toBe("NETWORK");
     expect((await codeFor(failed(500))).code).toBe("NETWORK");
     expect((await codeFor(failed(400))).code).toBe("UNEXPECTED_RESPONSE");
+  });
+
+  it("maps the credit-balance answer (HTTP 400) to UNAUTHORIZED and other 400 answers to UNEXPECTED_RESPONSE", async () => {
+    const withBody = (message: string): TransportResponse => {
+      const text = JSON.stringify({ type: "error", error: { type: "invalid_request_error", message } });
+      return { status: 400, text, headers: {}, bytes: text.length };
+    };
+    const credit = await codeFor(withBody("Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing."));
+    expect(credit.code).toBe("UNAUTHORIZED");
+    expect(credit.message).toContain("credit balance");
+    expect((await codeFor(withBody("max_tokens: field required"))).code).toBe("UNEXPECTED_RESPONSE");
+    expect((await codeFor({ status: 400, text: "<html>", headers: {}, bytes: 6 })).code).toBe("UNEXPECTED_RESPONSE");
+  });
+
+  it("asks the transport for the body of an error answer", async () => {
+    const { transport, requests } = scripted(failed(400));
+    await expect(generateStructured(anthropicProvider({ transport, apiKey: KEY }), { model: "m", prompt: "p", schema: PERSON })).rejects.toBeDefined();
+    expect(requests[0]?.errorBody).toBe(true);
   });
 
   it("passes a transport failure on as NETWORK and never shows the key in a message", async () => {

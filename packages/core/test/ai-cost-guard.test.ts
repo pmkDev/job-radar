@@ -1,18 +1,35 @@
 import { describe, expect, it } from "vitest";
-import { AI_PRICE_TABLE_VERSION, defaultAiTaskSettings, planBulkOperation, type AiTaskSetting } from "@job-radar/core";
+import { AI_PRICE_TABLE_VERSION, defaultAiTaskSettings, planBulkOperation, WEB_SEARCH_USD_PER_SEARCH, type AiTaskSetting } from "@job-radar/core";
 
 const settings = defaultAiTaskSettings();
 // 100 reranking calls of 35,000 input and 3,500 output chars: 10,000 and 1,000 tokens each on Haiku.
+// Reranking has structured output, so the estimate counts a repair retry per call: twice the tokens.
 const rerank = { task: "reranking", inputCharsPerCall: 35_000, outputCharsPerCall: 3_500 } as const;
-const perCall = (10_000 * 0.1 + 1_000 * 0.5) / 1_000_000;
+const perCall = (2 * (10_000 * 0.1 + 1_000 * 0.5)) / 1_000_000;
 
 describe("planBulkOperation", () => {
   it("estimates the whole batch from the per-call estimate", () => {
     const plan = planBulkOperation({ ...settings.reranking, costLimitUsd: 10 }, { ...rerank, calls: 100 });
     expect(plan.status).toBe("within-limit");
     if (plan.status === "disabled") return;
-    expect(plan.estimate).toMatchObject({ model: "claude-haiku-5-5", calls: 100, tokens: { inputTokens: 1_000_000, outputTokens: 100_000 }, priceTableVersion: AI_PRICE_TABLE_VERSION });
+    expect(plan.estimate).toMatchObject({ model: "claude-haiku-5-5", calls: 100, tokens: { inputTokens: 2_000_000, outputTokens: 200_000 }, searches: 0, priceTableVersion: AI_PRICE_TABLE_VERSION });
     expect(plan.estimate.costUsd).toBeCloseTo(perCall * 100, 10);
+  });
+
+  it("counts web searches as an upper bound on top of the tokens, and no repair retry for them", () => {
+    const research = { task: "research", calls: 10, inputCharsPerCall: 3_500, outputCharsPerCall: 3_500 } as const;
+    const plan = planBulkOperation({ ...settings.research, costLimitUsd: 10 }, research);
+    if (plan.status === "disabled") throw new Error("research is on by default");
+    // Sonnet: 1,000 tokens in and out per call, 5 searches per call by default.
+    expect(plan.estimate).toMatchObject({ searches: 50, tokens: { inputTokens: 10_000, outputTokens: 10_000 } });
+    expect(plan.estimate.costUsd).toBeCloseTo((10_000 * 2 + 10_000 * 10) / 1_000_000 + 50 * WEB_SEARCH_USD_PER_SEARCH, 10);
+    const fewer = planBulkOperation({ ...settings.research, costLimitUsd: 10 }, { ...research, searchesPerCall: 2 });
+    if (fewer.status !== "disabled") expect(fewer.estimate.searches).toBe(20);
+  });
+
+  it("asks for confirmation when the searches alone exceed the limit", () => {
+    const plan = planBulkOperation({ ...settings.research, costLimitUsd: 0.4 }, { task: "research", calls: 10, inputCharsPerCall: 35, outputCharsPerCall: 35 });
+    expect(plan.status).toBe("needs-confirmation");
   });
 
   it("requires confirmation for a batch over the limit and not under it", () => {
