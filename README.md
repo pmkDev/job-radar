@@ -4,7 +4,7 @@ job-radar collects job postings from public job-board APIs (Ashby, Lever, Greenh
 
 You can use it in several ways: as a web app (online, or on your own computer), on the command line, through a local MCP server for assistants such as Claude Desktop, as a private claude.ai artifact, and as a TypeScript library.
 
-**Contents:** [Quick start](#quick-start) · [Troubleshooting](#troubleshooting) · [Fetch one posting and the library](#fetch-one-posting) · [Sources](#sources) · [Sources and terms](#sources-and-terms) · [More](#more)
+**Contents:** [Quick start](#quick-start) · [AI providers and your profile](#ai-providers-and-your-profile-web-app) · [Troubleshooting](#troubleshooting) · [Fetch one posting and the library](#fetch-one-posting) · [Sources](#sources) · [Sources and terms](#sources-and-terms) · [More](#more)
 
 ## Quick start
 
@@ -22,7 +22,7 @@ Pick the way that fits you. Every local way needs [Node.js](https://nodejs.org) 
 
 Two things hold for every way:
 
-- **Keys stay with you.** The web app keeps API keys only in the browser's `localStorage`; the CLI and the MCP server read them from `.job-radar/.env`. No key is ever committed or exported; it is sent only to its own source (through the proxy in way 3).
+- **Keys stay with you.** The web app keeps source keys only in the browser's `localStorage` and AI keys in memory unless you choose to remember them; the CLI and the MCP server read their keys from `.job-radar/.env`. No key is ever committed or exported; it is sent only to its own source or AI provider (through the proxy in way 3). What the app stores and sends is listed on its "Data and privacy" page; see [AI providers and your profile](#ai-providers-and-your-profile-web-app).
 - **Most sources need no key.** The Bundesagentur (required), Adzuna (required, your own free account) and Himalayas (optional) are off until you switch them on; where to get each key is shown in the setup.
 
 ### 1. Online (nothing to install)
@@ -208,6 +208,47 @@ Your data: marks go to the artifact's own database (one document per mark, in yo
 ### 7. Deploy the proxy on Cloudflare
 
 This is for the Bundesagentur in the Pages app or in a web build you serve from your own computer. The deployed proxy answers only the origin `https://pmkdev.github.io` and local development servers (`http://localhost` and `http://127.0.0.1`, any port); a web app on another address gets 403 until the allowlist in `apps/proxy/src/origins.ts` is changed. You need Node.js 22 or newer and a Cloudflare account (the free plan; check that it offers the Workers rate limiting binding). The steps are in [apps/proxy/README.md](apps/proxy/README.md#deploying-by-hand): log in with wrangler, deploy with `npx wrangler@4.171.1 deploy` from `apps/proxy`, check that the proxy refuses what it should, and build the web app with `VITE_JOB_RADAR_PROXY_URL` set to the Worker's URL. The proxy has not been deployed yet, and the Pages workflow does not set the variable yet.
+
+## AI providers and your profile (web app)
+
+Only the web app uses an AI model today; the CLI and the MCP server do not. Everything here is optional: the job table works without a key for any AI provider.
+
+**Data and privacy.** There is no job-radar server. Open "Settings > Data and privacy" in the web app (English and German) for what stays in the browser, what is sent to which service and when, where keys live and what an export holds. It is also linked from the notice that appears before a CV is sent. Reference: [apps/web/README.md](apps/web/README.md#data-and-privacy).
+
+**Providers.** The web app can call Anthropic, Gemini, OpenAI and Ollama. You pay the provider yourself.
+
+| Provider | Key | Structured output | PDF input | Embeddings | Web search |
+| --- | --- | --- | --- | --- | --- |
+| Anthropic | required | yes | yes | no | yes |
+| Gemini | required | yes | yes | yes | yes (Google Search grounding, as a request of its own: it is not combined with structured output) |
+| OpenAI | required | yes (text) | no | yes | no |
+| Ollama | optional | yes (text) | no | yes | no |
+
+The table is what the adapters declare; "Settings > AI providers" shows the same with the reason for each gap and tests each key with one request of a few tokens. Today three features send prompts: importing a CV, adding facts and suggesting role variants. Embeddings and web search are not used by any feature yet.
+
+**Keys.** An AI key is kept in memory for the visit by default, so a reload forgets it. Only "Remember the key in this browser" writes it, in plain text, to the browser's `localStorage`. A key in a browser can be read by any script on the page and by anyone who uses the browser profile, so use a dedicated key with a spending limit (for example from a provider workspace with a limit). Keys are never exported, cached or shown in messages.
+
+**Presets and AI tasks.** The setup assistant has an optional "AI providers" step: tick the providers you have, enter and test their keys, and a preset ("Anthropic only", "Gemini only", "Ollama only" or "Several providers") assigns a provider and a pinned model to every task, switching off what the providers you have cannot do and saying why (for example employer research with Ollama only, or the judge, which needs a second model family). "Settings > AI tasks" lists every task with an on/off switch, provider, model and cost limit, applies the presets again and warns when the judge and the explanation share a model family. Only "CV extraction" is used by a feature (CV import, facts and variant suggestions); the other tasks are configured for later work, and the cost limit is stored but no operation checks it yet.
+
+**CV import.** "Settings > Profile" takes a CV pasted as text or chosen as a PDF (a PDF only for Anthropic or Gemini; Ollama and OpenAI take text). A notice names the provider and model and nothing is sent before you confirm it. You review and correct every extracted field (uncertain ones first) and nothing is saved before you press Save. "Add facts" structures text you write or dictate into new facts for the same review. The profile stays in the browser's IndexedDB.
+
+**Role variants.** "Settings > Role variants" keeps up to three variants (target role, role presets, skill weights and hard conditions such as region, work model, minimum salary and hours). A variant never changes your facts. The tool can suggest variants from your facts after a notice; you accept, edit or discard each. Choosing a variant in the sidebar presets the region, work model and role filters. The profile and variants can be exported as `profile.local.json`, the format described under [Profile file](#profile-file).
+
+**Backup and persistent storage.** "Settings > Data & setup" exports all local data (profile, variants, marks, filters, settings, AI task settings and company list; never keys) as one file and imports it again after checking it. The app asks the browser to keep its data (persistent storage), shows the answer, and reminds you to export when a profile is saved and the last export is more than 14 days old.
+
+**Content Security Policy.** Every build of the web app limits where the page may connect: the job sources, the proxy of the build and the AI providers (Anthropic, Gemini, OpenAI and Ollama on `localhost:11434`); see [apps/web/README.md](apps/web/README.md#content-security-policy). So an AI endpoint of your own choice (for example LM Studio on another port) works only in the local web app started with `npm run dev`, which sets no policy; the published page and a built copy keep the fixed addresses.
+
+**Ollama from the published page.** Ollama runs on your computer, and the page can reach it only when Ollama allows the page's origin and the browser lets the page reach your local network. Use `https://pmkdev.github.io` for the published page, or the address Vite prints (for example `http://localhost:5173`) for the local web app, and restart Ollama completely afterwards:
+
+- **macOS:** run `launchctl setenv OLLAMA_ORIGINS "https://pmkdev.github.io"` in Terminal, then quit Ollama from the menu bar and start it again.
+- **Linux (systemd):** run `sudo systemctl edit ollama.service`, add `Environment="OLLAMA_ORIGINS=https://pmkdev.github.io"` under `[Service]`, then run `sudo systemctl daemon-reload && sudo systemctl restart ollama`.
+- **Windows:** run `setx OLLAMA_ORIGINS "https://pmkdev.github.io"` in a terminal. It affects only programs started afterwards, so quit Ollama from its tray icon and make sure no process still listens on port 11434 (for example in Task Manager); otherwise the tray app restarts the old process with the old setting. Then start Ollama again.
+- **Browser:** Chrome and Firefox ask for permission to access devices on your local network when the page first calls `localhost:11434`; allow it (or allow it later in the site settings). **Safari is not supported** for Ollama from the page.
+- Without the origin Ollama answers 403, which a browser shows as a failed connection, so the key test says "Ollama could not be reached, or it did not allow this page". The model must be installed (`ollama pull <model>`; the settings name the one the preset uses).
+
+Checked by hand on Windows with Chrome and Firefox against the published page on 2026-12-11; the macOS and Linux commands follow Ollama's documented setting and were not tried.
+
+**Privacy guard hook.** An optional pre-commit hook runs the privacy guard before a commit (`npm run hooks:install`; see [More](#more)).
 
 ## Troubleshooting
 

@@ -10,6 +10,8 @@ interface SettingsProfileProps {
   tasks: ReturnType<typeof useSetup>["aiTasks"];
   /** The id of a profile saved for the first time; defaults to a random one. */
   newId?: () => string;
+  /** Opens the "Data and privacy" page; the notice before sending links to it. The import stays as it is while the page is shown. */
+  onOpenPrivacy?: () => void;
 }
 
 /** A fact while it is reviewed: the profile's fields are read and written by name, and the format check is left to the profile parser at save. */
@@ -87,7 +89,7 @@ function nameOf(fact: FactRecord, list: FactList): string {
  * facts are added to the saved profile and change none of its facts. The input stays when the extraction fails and is
  * dropped once the profile is saved.
  */
-export function SettingsProfile({ messages, store, tasks, newId = () => crypto.randomUUID() }: SettingsProfileProps) {
+export function SettingsProfile({ messages, store, tasks, newId = () => crypto.randomUUID(), onOpenPrivacy }: SettingsProfileProps) {
   const text = messages.setup.dialog.profile;
   const [stage, setStage] = useState<Stage>("paste");
   const [mode, setMode] = useState<Mode>("cv");
@@ -411,6 +413,13 @@ export function SettingsProfile({ messages, store, tasks, newId = () => crypto.r
         <p class="notice" role="status" data-notice="send">
           {input === "facts" ? text.noticeFacts(providerName, plan.model) : input === "pdf" && pdf ? text.noticeFile(providerName, plan.model, pdf.name) : text.notice(providerName, plan.model)}
         </p>
+        {onOpenPrivacy && (
+          <p>
+            <button type="button" class="plain" data-action="privacy" onClick={onOpenPrivacy}>
+              {text.privacyLink}
+            </button>
+          </p>
+        )}
         <div class="profile-actions">
           <button type="button" onClick={() => void send()}>
             {input === "facts" ? text.confirmSendFacts(providerName) : input === "pdf" ? text.confirmSendFile(providerName) : text.confirmSend(providerName)}
