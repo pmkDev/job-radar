@@ -129,18 +129,13 @@ export function ExplainFit({ posting, text, messages, actions }: ExplainFitProps
   const noText = text.name === "unavailable";
   const ready = text.name === "ready";
 
-  const blockedMessage = (): string | undefined => {
-    if (!plan.ready) return plan.reason === "off" ? t.off : plan.reason === "not-set-up" ? t.notSetUp(providerName) : t.missingCapability(providerName);
-    return providerFor(plan.provider) === undefined ? t.noKey(providerName) : undefined;
-  };
-
   const explain = (variant: ProfileVariant) => {
     if (!master || text.name !== "ready") return;
-    const blocked = blockedMessage();
     const provider = plan.ready ? providerFor(plan.provider) : undefined;
-    if (blocked !== undefined || !plan.ready || !provider) {
+    if (!plan.ready || !provider) {
       latest.current += 1;
-      setShown({ name: "blocked", message: blocked ?? t.off });
+      const reason = !plan.ready ? (plan.reason === "off" ? t.off : plan.reason === "not-set-up" ? t.notSetUp(providerName) : t.missingCapability(providerName)) : t.noKey(providerName);
+      setShown({ name: "blocked", message: reason });
       return;
     }
     const mine = (latest.current += 1);
@@ -163,7 +158,7 @@ export function ExplainFit({ posting, text, messages, actions }: ExplainFitProps
   return (
     <section class="explanation" aria-label={t.heading}>
       <h3>{t.heading}</h3>
-      <div class="explanation-actions" role="group" aria-label={t.heading}>
+      <div class="explanation-actions">
         {variants.map((variant) => (
           <button
             type="button"
