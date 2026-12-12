@@ -47,7 +47,7 @@ describe("the weight table", () => {
 
   const row = (size: string, weights: Record<string, number>) => ({ size, weights });
   const good = () => Object.fromEntries(RISK_PENALTY_KEYS.map((key) => [key, 5]));
-  const table = (rows: unknown[]) => parseRiskWeights(rows);
+  const table = (rows: unknown) => parseRiskWeights(rows);
 
   it("rejects a table that misses a row, repeats one, or differs for an unknown size", () => {
     const rows = [...SIZE_CLASSES, "unknown"].map((size) => row(size, good()));

@@ -1,4 +1,4 @@
-import { findCompany, telemetrySinkOn, type AiTelemetrySink, type ApplicationStore, type CacheStore, type LabelStore, type OpenPositionStore, type ProfileStore, type RegionDefinition, type SourcePlugin, type TelemetryStore } from "@job-radar/core";
+import { findCompany, telemetrySinkOn, type AiTelemetrySink, type ApplicationStore, type CacheStore, type ExplanationStore, type LabelStore, type OpenPositionStore, type ProfileStore, type RegionDefinition, type SourcePlugin, type TelemetryStore } from "@job-radar/core";
 import type { PersistentStorage } from "../persistent-storage.js";
 import type { CompanyEntry } from "@job-radar/sources";
 import { useEffect, useMemo, useState } from "preact/hooks";
@@ -48,6 +48,8 @@ interface RuntimeAppProps {
   openPositionStore?: OpenPositionStore;
   /** Where applications are kept; used outside the claude.ai artifact only, which has none. */
   applicationStore?: ApplicationStore;
+  /** Where finished fit explanations are kept, so that a posting is shown again without a call; without it every press asks the provider. */
+  explanationStore?: ExplanationStore;
   /** Where the record of each AI call is kept, on this device only; without it no record is kept. The records go into the backup. */
   telemetryStore?: TelemetryStore;
   /** Asks the browser to keep the local data; without it nothing is asked. */
@@ -82,7 +84,7 @@ function liveServices({ transport, reach }: LiveQueries, plugins: readonly Sourc
  * The app where it runs (see `detectRuntime`): live queries where the transport allows them, else the snapshot view.
  * In the language the user chose in the settings, or else the one the browser prefers.
  */
-export function RuntimeApp({ claude, storage, plugins, starterCompanies, cacheStore, languages, saveFile, fetch, proxyUrl, customEndpoints = false, profileStore, labelStore, openPositionStore, applicationStore, telemetryStore, requestPersistence, now = Date.now }: RuntimeAppProps) {
+export function RuntimeApp({ claude, storage, plugins, starterCompanies, cacheStore, languages, saveFile, fetch, proxyUrl, customEndpoints = false, profileStore, labelStore, openPositionStore, applicationStore, explanationStore, telemetryStore, requestPersistence, now = Date.now }: RuntimeAppProps) {
   const [choice, setChoice] = useState<LanguageChoice>(() => loadLanguageChoice(storage));
   const messages = messagesFor(languageFor(choice, languages));
   // Set during the render, not in an effect, so that the first paint already has the right `lang`; setting it twice is harmless.
@@ -120,7 +122,7 @@ export function RuntimeApp({ claude, storage, plugins, starterCompanies, cacheSt
   const credits = useMemo(() => sourceCredits(plugins), [plugins]);
 
   if (!runtime) return <p class="summary">{messages.runtime.starting}</p>;
-  const shared = { messages, storage, markStore: runtime.markStore, starterCompanies, systems, credits, now, ...(saveFile ? { saveFile } : {}), ...(profileStore ? { profileStore } : {}), ...(labelStore ? { labelStore } : {}), ...(openPositionStore ? { openPositionStore } : {}), ...(telemetryStore ? { telemetryStore } : {}), ...(applicationStore && runtime.kind === "local" ? { applicationStore } : {}) };
+  const shared = { messages, storage, markStore: runtime.markStore, starterCompanies, systems, credits, now, ...(saveFile ? { saveFile } : {}), ...(profileStore ? { profileStore } : {}), ...(labelStore ? { labelStore } : {}), ...(openPositionStore ? { openPositionStore } : {}), ...(explanationStore ? { explanationStore } : {}), ...(telemetryStore ? { telemetryStore } : {}), ...(applicationStore && runtime.kind === "local" ? { applicationStore } : {}) };
   if (live && runtime.live) {
     return <App {...shared} load={live.load} loadText={live.loadText} language={languageSwitch} find={live.find} plugins={plugins} testKey={live.testKey} testAiKey={live.testAiKey} createAiProvider={live.createAiProvider} {...(requestPersistence ? { requestPersistence } : {})} customEndpoints={customEndpoints} reach={runtime.live.reach} />;
   }

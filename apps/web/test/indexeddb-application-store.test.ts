@@ -42,7 +42,9 @@ describe("indexedDbApplicationStore", () => {
     const { openPositionStoreDeclaration } = await import("../src/indexeddb-open-positions.js");
     const old = indexedDbDatabase("job-radar-data", [profileStoreDeclaration, labelStoreDeclaration, vectorStoreDeclaration, rerankCacheDeclaration, openPositionStoreDeclaration], factory);
     await documentStoreIn(old, "labels").put("kept", { note: "from version 5" });
+    // The application store opens the database at its current version, which adds the stores the old one lacked.
     await indexedDbApplicationStore(factory).create(application());
     await expect(documentStoreIn(userDataDatabase(factory), "labels").get("kept")).resolves.toEqual({ note: "from version 5" });
+    await expect(indexedDbApplicationStore(factory).list()).resolves.toHaveLength(1);
   });
 });
