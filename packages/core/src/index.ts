@@ -180,6 +180,19 @@ export {
   type TextLoader,
   type TextMissingReason,
 } from "./rank-jobs.js";
+export {
+  DEFAULT_RERANK_BATCH_SIZE,
+  DEFAULT_RERANK_TOP,
+  fallbackMatch,
+  planReranking,
+  type MatchScore,
+  type MatchSource,
+  type NoRerankerReason,
+  type RerankOptions,
+  type Reranker,
+  type RerankRun,
+} from "./rerank.js";
+export { buildRerankingBatchPrompt, labelOfScore, MATCH_BANDS, MATCH_LABELS, RERANKING_PROMPT_VERSION, type MatchLabel } from "./prompts/reranking.js";
 export { checkChunking, chunkText, DEFAULT_CHUNKING, type ChunkingOptions } from "./chunking.js";
 export { chunkVectorKey, DEFAULT_BEST_CHUNKS, providerEmbedder, queryVectorKey, scoreFromChunks, textHash, type ChunkKeyInput, type Embedder } from "./dense.js";
 export { cosineSimilarity, memoryVectorStore, nearestVectors, type VectorEntry, type VectorHit, type VectorSearch, type VectorStore } from "./vector-store.js";

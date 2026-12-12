@@ -197,6 +197,7 @@ export function anthropicProvider(options: AnthropicProviderOptions): AiProvider
       if (request.document) {
         content.push({ type: "document", source: { type: "base64", media_type: request.document.mediaType, data: request.document.base64 } });
       }
+      if (request.cachePrefix) content.push({ type: "text", text: request.cachePrefix, cache_control: { type: "ephemeral" } });
       content.push({ type: "text", text: request.prompt });
       const body = await send(
         {

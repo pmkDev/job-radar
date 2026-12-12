@@ -46,8 +46,12 @@ export interface RunRecord {
   date: string;
   stage: EvalResult["stage"];
   versions: RunVersions;
+  /** The models of the AI stages: the reranker's, for the reranked stages (a fake model name until real providers are wired in); none for the others. */
   models: string[];
+  /** The version of the reranking prompt for the reranked stages, null for the others. */
   promptVersion: string | null;
+  /** What the reranking stage did: its requests, failed ones and repairs, summed over the variants; null for the stages without it. */
+  reranking: { sent: number; batches: number; failedBatches: number; repairedBatches: number } | null;
   embeddingModel: string | null;
   profile: { profileId: string; profileVersion: number };
   queryBuilder: string;
@@ -63,7 +67,7 @@ export interface RunRecord {
   /** The metrics of the run. For a parameter search these are the test set metrics; the training metrics are under `search`. */
   variants: VariantResult[];
   mean: Metrics;
-  /** For the fused stages: BM25, dense and fused measured side by side (`variants` and `mean` are the fused entry); null otherwise. */
+  /** For the fused stages: BM25, dense and fused (and reranked) measured side by side (`variants` and `mean` are the stage's own entry); null otherwise. */
   rankings: RankingMetrics[] | null;
   /** The split rule and the chosen parameters of a parameter search; null for a plain run. */
   search: SearchRecord | null;
@@ -75,8 +79,9 @@ export function buildRunRecord({ result, date, versions, profile, dataset, searc
     date: date.toISOString(),
     stage: result.stage,
     versions,
-    models: [],
-    promptVersion: null,
+    models: result.reranking === undefined ? [] : [result.reranking.model],
+    promptVersion: result.reranking?.promptVersion ?? null,
+    reranking: result.reranking === undefined ? null : { sent: result.reranking.sent, batches: result.reranking.batches, failedBatches: result.reranking.failedBatches, repairedBatches: result.reranking.repairedBatches },
     embeddingModel: result.dense?.embeddingModel ?? null,
     profile: { profileId: profile.profileId, profileVersion: profile.profileVersion },
     queryBuilder: result.queryBuilder,

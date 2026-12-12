@@ -78,6 +78,8 @@ export const SEARCH_SPACES: Readonly<Record<EvalStage, SearchSpace>> = {
   "hard-filters+dense": DENSE_SPACE,
   fused: FUSED_SPACE,
   "hard-filters+fused": FUSED_SPACE,
+  reranked: FUSED_SPACE,
+  "hard-filters+reranked": FUSED_SPACE,
 };
 
 /** Every combination of the dimensions' values; the first dimension changes slowest. Deterministic. */

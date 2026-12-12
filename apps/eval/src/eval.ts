@@ -25,6 +25,9 @@ export const GOLDEN_DENSE_THRESHOLDS = fileURLToPath(new URL("../thresholds/dens
 /** The thresholds picked from the first measurement of the fused stage (BM25 and fake-model dense, Reciprocal Rank Fusion) on the golden dataset. */
 export const GOLDEN_FUSED_THRESHOLDS = fileURLToPath(new URL("../thresholds/fused-golden.json", import.meta.url));
 
+/** The thresholds picked from the first measurement of the reranked stage (the fused ranking reranked by the fake reranker) on the golden dataset. */
+export const GOLDEN_RERANKED_THRESHOLDS = fileURLToPath(new URL("../thresholds/reranked-golden.json", import.meta.url));
+
 /** Where run records go: inside `.job-radar/`, which git ignores. */
 export const DEFAULT_RECORD_DIRECTORY = join(".job-radar", "eval-runs");
 
@@ -43,6 +46,7 @@ const USAGE = `usage: eval [--dataset <folder or file> | --local <name>] [--prof
             [--fusion-constant <n>] [--thresholds <file>] [--search] [--no-record]
   Ranks the rated postings of every variant with the stage and prints Recall@K, Precision@K, nDCG@K and MRR.
   The fused stages rank with the Reciprocal Rank Fusion of BM25 and dense and print BM25, dense and fused metrics side by side.
+  The reranked stages rerank the fused top 100 with a fake reranker (it scores each posting from its rating; no network, no cost) and add the reranked metrics to that table.
   The dense and fused stages embed with a fake hashing model (no network, no cost) until real embedding providers are wired in.
   --search splits the ratings by a fixed rule, picks the stage's parameters (BM25 k1 and b, or the dense chunk size, overlap and best chunks, and the query builder) on the training part only, and prints the chosen
   parameters with the training and the test metrics apart; it takes no --query-builder, no --fusion-constant and no --thresholds.
@@ -113,7 +117,7 @@ async function run(args: readonly string[], io: EvalIo): Promise<number> {
   const result = searchRun?.test ?? (await evaluateDataset(loaded.dataset, loaded.profile, { stage, ks, queryBuilder, ...(fusionConstant === undefined ? {} : { fusion: { constant: fusionConstant } }) }));
 
   // Thresholds the user names must apply; the committed ones are checked only when the run is the one they were picked for (a fusion constant of the user's is not).
-  const goldenThresholds = stage === "dense" ? GOLDEN_DENSE_THRESHOLDS : stage === "fused" ? GOLDEN_FUSED_THRESHOLDS : GOLDEN_THRESHOLDS;
+  const goldenThresholds = stage === "dense" ? GOLDEN_DENSE_THRESHOLDS : stage === "fused" ? GOLDEN_FUSED_THRESHOLDS : stage === "reranked" ? GOLDEN_RERANKED_THRESHOLDS : GOLDEN_THRESHOLDS;
   const thresholdFile = values.thresholds ?? (useGolden && !search && fusionConstant === undefined ? goldenThresholds : undefined);
   let thresholds: Thresholds | undefined;
   if (thresholdFile !== undefined) {

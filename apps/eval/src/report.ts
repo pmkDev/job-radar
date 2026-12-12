@@ -19,7 +19,7 @@ function metricsTable(result: EvalResult): string {
   ]);
 }
 
-const RANKING_LABELS = { bm25: "BM25", dense: "dense", fused: "fused" } as const;
+const RANKING_LABELS = { bm25: "BM25", dense: "dense", fused: "fused", reranked: "reranked" } as const;
 
 /** The metrics of BM25, dense and fused side by side: one row per variant and ranking, then the mean of each ranking. */
 function rankingsTable(rankings: readonly RankingMetrics[], result: EvalResult): string {
@@ -51,7 +51,10 @@ const successTargetLine = `Success target per variant: at least half of the top 
 
 /** The settings of the stage that ranked, as a phrase. */
 function settingsOf(result: EvalResult): string {
-  const { dense, fusion } = result;
+  const { dense, fusion, reranking } = result;
+  if (reranking !== undefined && fusion !== undefined && dense !== undefined) {
+    return `query builder ${result.queryBuilder}, BM25 k1 ${result.bm25.k1}, b ${result.bm25.b}, embedding model ${dense.embeddingModel}, chunks of ${dense.chunkSize} words overlapping by ${dense.chunkOverlap}, best ${dense.bestChunks} chunks, Reciprocal Rank Fusion constant ${fusion.constant}, fake reranker ${reranking.model} with prompt ${reranking.promptVersion} (${reranking.sent} postings in ${reranking.batches} requests, ${reranking.failedBatches} failed, ${reranking.repairedBatches} repaired)`;
+  }
   if (fusion !== undefined && dense !== undefined) {
     return `query builder ${result.queryBuilder}, BM25 k1 ${result.bm25.k1}, b ${result.bm25.b}, embedding model ${dense.embeddingModel}, chunks of ${dense.chunkSize} words overlapping by ${dense.chunkOverlap}, best ${dense.bestChunks} chunks, Reciprocal Rank Fusion constant ${fusion.constant}`;
   }
@@ -66,7 +69,14 @@ export function formatReport(result: EvalResult, thresholdProblems?: readonly st
     "",
     resultTable(result),
     "",
-    ...(result.rankings === undefined ? [] : ["The fused ranking is the stage's result; BM25 and dense are measured on the same postings and ranks, so the table shows what fusion adds.", ""]),
+    ...(result.rankings === undefined
+      ? []
+      : [
+          result.reranking === undefined
+            ? "The fused ranking is the stage's result; BM25 and dense are measured on the same postings and ranks, so the table shows what fusion adds."
+            : "The reranked ranking is the stage's result; BM25, dense and fused are measured on the same postings and ranks, so the table shows what reranking adds. The fake reranker scores every posting from its rating, so the reranked numbers guard the stage, not the quality of a real model.",
+          "",
+        ]),
     ratingScaleLine,
     successTargetLine,
     ...targetLines(result),

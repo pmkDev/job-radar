@@ -196,6 +196,46 @@ describe("eval command: the fused stage", () => {
   });
 });
 
+describe("eval command: the reranked stage", () => {
+  it("prints the reranked metrics next to BM25, dense and fused and checks the reranked thresholds", async () => {
+    const { exitCode, stdout } = await run(["--stage", "reranked", "--no-record"]);
+    expect(exitCode).toBe(0);
+    expect(stdout).toContain("stage: reranked (");
+    expect(stdout).toContain("fake reranker fake-reranker-v1 with prompt reranking@1 (200 postings in 20 requests, 0 failed, 0 repaired)");
+    for (const variantId of ["backend-platform", "data-platform", "mean"]) {
+      for (const ranking of ["BM25", "dense", "fused", "reranked"]) expect(stdout).toMatch(new RegExp(`${variantId}\\s+${ranking}\\s+\\d\\.\\d{3}`));
+    }
+    expect(stdout).toContain("Thresholds: all met.");
+  });
+
+  it("puts the model and the prompt version of the reranker in the run record", async () => {
+    const { files, recordDirectory } = await run(["--stage", "reranked"]);
+    expect(files).toEqual(["2026-12-12T08-30-00-000Z-reranked.json"]);
+    const record = JSON.parse(readFileSync(join(recordDirectory, files[0] ?? ""), "utf8")) as RunRecord;
+    expect(record).toMatchObject({
+      stage: "reranked",
+      models: ["fake-reranker-v1"],
+      promptVersion: "reranking@1",
+      reranking: { sent: 200, batches: 20, failedBatches: 0, repairedBatches: 0 },
+      fusion: { constant: 60 },
+    });
+    expect(record.rankings?.map(({ ranking }) => ranking)).toEqual(["bm25", "dense", "fused", "reranked"]);
+    expect(record.rankings?.at(-1)?.mean).toEqual(record.mean);
+  });
+
+  it("leaves the reranking of the record empty for the stages without it", async () => {
+    const { files, recordDirectory } = await run(["--stage", "fused"]);
+    const record = JSON.parse(readFileSync(join(recordDirectory, files[0] ?? ""), "utf8")) as RunRecord;
+    expect(record).toMatchObject({ models: [], promptVersion: null, reranking: null });
+  });
+
+  it("does not check the reranked thresholds for the reranked stage with the hard filters", async () => {
+    const { exitCode, stdout } = await run(["--stage", "hard-filters+reranked", "--no-record"]);
+    expect(exitCode).toBe(0);
+    expect(stdout).toContain("Thresholds: not checked");
+  });
+});
+
 describe("eval command: parameter search", () => {
   it("prints the split, the chosen parameters and the training and test metrics apart", async () => {
     const { exitCode, stdout } = await run(["--search", "--no-record"]);

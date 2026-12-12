@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { loadDataset } from "../src/dataset-files.js";
 import { DEFAULT_KS, evaluateDataset, METRIC_NAMES } from "../src/evaluate.js";
-import { GOLDEN_DENSE_THRESHOLDS, GOLDEN_FUSED_THRESHOLDS, GOLDEN_THRESHOLDS } from "../src/eval.js";
+import { GOLDEN_DENSE_THRESHOLDS, GOLDEN_FUSED_THRESHOLDS, GOLDEN_RERANKED_THRESHOLDS, GOLDEN_THRESHOLDS } from "../src/eval.js";
 import { parseThresholdsText, thresholdFailures, thresholdsApply } from "../src/thresholds.js";
 import { goldenFolder } from "./support.js";
 
@@ -102,6 +102,36 @@ describe("the fused stage on the invented golden dataset", () => {
     expect(fromDense?.variants).toEqual(dense.variants);
     expect(fromFusion?.variants).toEqual(fused.variants);
     expect(fromFusion?.mean.ndcg ?? 0).toBeGreaterThan(Math.max(bm25.mean.ndcg ?? 0, dense.mean.ndcg ?? 0));
+  });
+});
+
+describe("the reranked stage on the invented golden dataset", () => {
+  const rerankedThresholds = parseThresholdsText(readFileSync(GOLDEN_RERANKED_THRESHOLDS, "utf8"));
+
+  it("keeps every reranked metric of every variant at or above the committed threshold, with the fake reranker", async () => {
+    const result = await evaluateDataset(golden.dataset, golden.profile, { stage: "reranked" });
+    expect(result.reranking).toEqual({ promptVersion: "reranking@1", model: "fake-reranker-v1", sent: 200, batches: 20, failedBatches: 0, repairedBatches: 0 });
+    expect(thresholdsApply(rerankedThresholds, result)).toBe(true);
+    expect(thresholdFailures(result, rerankedThresholds)).toEqual([]);
+  });
+
+  it("has a threshold for every variant of the profile and every metric, and does not apply to the fused stage", async () => {
+    expect(Object.keys(rerankedThresholds.minimums).sort()).toEqual(golden.profile.variants.map((variant) => variant.id).sort());
+    for (const minimum of Object.values(rerankedThresholds.minimums)) expect(Object.keys(minimum).sort()).toEqual([...METRIC_NAMES].sort());
+    expect(rerankedThresholds.stage).toBe("reranked");
+    expect(thresholdsApply(rerankedThresholds, await evaluateDataset(golden.dataset, golden.profile, { stage: "fused" }))).toBe(false);
+  });
+
+  it("measures the three rankings it builds on exactly as the fused stage does, and reranking adds to the fusion", async () => {
+    const reranked = await evaluateDataset(golden.dataset, golden.profile, { stage: "reranked" });
+    const fused = await evaluateDataset(golden.dataset, golden.profile, { stage: "fused" });
+    const [bm25, dense, fusion, rerank] = reranked.rankings ?? [];
+    expect(reranked.rankings?.map(({ ranking }) => ranking)).toEqual(["bm25", "dense", "fused", "reranked"]);
+    expect(bm25?.variants).toEqual(fused.rankings?.[0]?.variants);
+    expect(dense?.variants).toEqual(fused.rankings?.[1]?.variants);
+    expect(fusion?.variants).toEqual(fused.variants);
+    expect(rerank?.variants).toEqual(reranked.variants);
+    expect(rerank?.mean.ndcg ?? 0).toBeGreaterThan(fusion?.mean.ndcg ?? 1);
   });
 });
 
