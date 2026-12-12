@@ -196,6 +196,21 @@ export {
   withNotes,
   type ApplicationDisplayStatus,
 } from "./application-timeline.js";
+export {
+  applicationOutcome,
+  exportOutcomes,
+  OUTCOME_CLASSES,
+  OUTCOME_SCHEMA_VERSION,
+  parseOutcomeDataset,
+  parseOutcomeDatasetText,
+  POSITIVE_OUTCOMES,
+  serializeOutcomeDataset,
+  type ApplicationOutcome,
+  type OutcomeClass,
+  type OutcomeDataset,
+  type OutcomeEntry,
+  type OutcomeExclusions,
+} from "./application-outcomes.js";
 export { PROFILE_DOCUMENT_ID, profileStoreOn, type ProfileStore } from "./profile-store.js";
 export { redactingStore, withoutSecrets } from "./secrets.js";
 export { testCredential, type CredentialTestResult } from "./credential-test.js";
