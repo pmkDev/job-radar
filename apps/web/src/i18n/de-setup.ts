@@ -477,7 +477,7 @@ export const deSetup: typeof enSetup = {
       problems: {
         label: { empty: "Gib der Variante einen Namen." },
         targetRole: { empty: "Gib die Zielrolle ein." },
-        skillWeights: { "skill-twice": (skill: string) => `Die Kenntnis „${skill}“ steht doppelt in der Liste.` },
+        skillWeights: { "skill-name": "Gib jeder Zeile eine Kenntnis oder entferne die Zeile.", "skill-twice": (skill: string) => `Die Kenntnis „${skill}“ steht doppelt in der Liste.` },
         salaryAmount: { "salary-negative": "Das Mindestgehalt darf nicht negativ sein.", "salary-not-a-number": "Das Mindestgehalt muss eine Zahl sein." },
         salaryCurrency: { currency: "Die Währung muss ein Kürzel aus drei Buchstaben sein, zum Beispiel EUR." },
         hoursPerWeek: { "hours-range": "Die Stunden pro Woche müssen eine Zahl von 1 bis 80 sein." },

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { jobSummary, parseProfile, PROFILE_SCHEMA_VERSION, type Profile, type ProfileStore, type ProfileVariant, type RunResult } from "@job-radar/core";
+import { jobSummary, parseProfile, PROFILE_SCHEMA_VERSION, REGIONS, type Profile, type ProfileStore, type ProfileVariant, type RunResult } from "@job-radar/core";
 import { IDBFactory } from "fake-indexeddb";
 import { render } from "preact";
 import { act } from "preact/test-utils";
@@ -134,8 +134,8 @@ describe.each([
     click(variantButton(root, "salary-only"));
 
     await vi.waitFor(() => expect(selected(root)).toEqual(["salary-only"]));
-    expect(chips(root)).toEqual([]);
-    expect(titles(root)).toHaveLength(3);
+    // No usable region wish: the default region filter stays.
+    expect(chips(root)).toEqual([`${messages.filters.region}: ${messages.regionLabel(REGIONS.find(({ id }) => id === "dach-or-remote")!)}`]);
     expect(root.querySelector("[role=alert]")).toBeNull();
     expect(await store.load()).toEqual(saved);
   });

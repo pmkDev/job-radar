@@ -139,8 +139,13 @@ export interface Profile {
 const ID_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
 const MONTH_PATTERN = /^\d{4}-(?:0[1-9]|1[0-2])$/;
 const CEFR_PATTERN = /^(?:[ABC][12]|native)$/;
-const CURRENCY_PATTERN = /^[A-Z]{3}$/;
-const LANGUAGE_CODE_PATTERN = /^[a-z]{2,3}$/;
+/** A three letter currency code such as EUR. */
+export const CURRENCY_PATTERN = /^[A-Z]{3}$/;
+/** A lower case language code of work such as en. */
+export const LANGUAGE_CODE_PATTERN = /^[a-z]{2,3}$/;
+/** The range of the hours per week a variant can ask for. */
+export const MIN_HOURS_PER_WEEK = 1;
+export const MAX_HOURS_PER_WEEK = 80;
 const FACT_LISTS = ["positions", "skills", "languages", "education", "certifications", "contact"] as const;
 
 type Fields = Record<string, unknown>;
@@ -360,7 +365,7 @@ function parseConditions(input: Reader): HardConditions {
     h.only("partTime", "hoursPerWeek");
     result.hours = {
       ...optional("partTime", h.optionalFlag("partTime")),
-      ...optional("hoursPerWeek", h.optionalNumber("hoursPerWeek", { min: 1, max: 80, integer: false })),
+      ...optional("hoursPerWeek", h.optionalNumber("hoursPerWeek", { min: MIN_HOURS_PER_WEEK, max: MAX_HOURS_PER_WEEK, integer: false })),
     };
   }
   if (c.object["employmentTypes"] !== undefined) result.employmentTypes = c.choiceList("employmentTypes", EMPLOYMENT_TYPES);
