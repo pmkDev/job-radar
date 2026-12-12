@@ -1,6 +1,7 @@
 import {
   ADDABLE_EVENT_KINDS,
   applicationDisplayStatus,
+  isBackfilled,
   lastEventOn,
   withEventAdded,
   withEventChanged,
@@ -17,6 +18,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Messages } from "../i18n/en.js";
 import { isWebUrl } from "../radar.js";
+import { ApplicationBackfillForm } from "./ApplicationBackfillForm.js";
 import { ApplicationStatistics } from "./ApplicationStatistics.js";
 import { MailPasteDialog, type MailClassifyActions } from "./MailPasteDialog.js";
 import { PostingText } from "./PostingText.js";
@@ -44,6 +46,8 @@ interface ApplicationLogProps {
   rejectionSummary?: RejectionSummaryActions | undefined;
   /** The button that opens the sidebar on narrow screens. */
   menu?: ComponentChildren;
+  /** A new id for an application added with the backfill form; defaults to a random UUID. */
+  newId?: () => string;
 }
 
 type Ready = Extract<ApplicationLogState, { name: "ready" }>;
@@ -228,6 +232,7 @@ function statusLabel(application: Application, messages: Messages, clock: Status
 function ApplicationDetail({ application, messages, log, variants, route, menu, clock }: { application: Application; messages: Messages; log: Ready; variants: readonly ProfileVariant[]; route: ApplicationLogRoute; menu: ComponentChildren; clock: StatusClock }) {
   const text = messages.applicationLog;
   const { snapshot } = application;
+  const byHand = isBackfilled(application);
   const back = useRef<HTMLButtonElement>(null);
   useEffect(() => back.current?.focus(), [application.id]);
   const shownStatus = applicationDisplayStatus(application, clock.today, clock.periodDays);
@@ -242,7 +247,7 @@ function ApplicationDetail({ application, messages, log, variants, route, menu, 
     [messages.columns.workModel, messages.workModels[snapshot.workModel]],
     [messages.columns.compensation, stated(snapshot.compensation)],
     [messages.columns.posted, snapshot.postedOn === undefined ? messages.detail.notStated : messages.day(snapshot.postedOn)],
-    [messages.columns.source, snapshot.source],
+    [messages.columns.source, stated(snapshot.source)],
   ];
   return (
     <div class="detail application-detail">
@@ -268,8 +273,17 @@ function ApplicationDetail({ application, messages, log, variants, route, menu, 
           <Notes application={application} messages={messages} log={log} />
           <section aria-label={text.posting}>
             <h3>{text.posting}</h3>
-            <p class="detail-note">{text.postingFrozen}</p>
-            {application.textMissing ? <p class="detail-note" data-part="text-missing">{text.textMissing}</p> : <PostingText text={snapshot.text} />}
+            <p class="detail-note">{byHand ? text.addedByHand : text.postingFrozen}</p>
+            {application.textMissing ? (
+              <p class="detail-note" data-part="text-missing">
+                {byHand ? text.textNotGiven : text.textMissing}
+              </p>
+            ) : (
+              <>
+                {byHand && <p class="detail-note">{text.postingPasted}</p>}
+                <PostingText text={snapshot.text} />
+              </>
+            )}
           </section>
         </article>
         <aside class="detail-card" aria-label={text.facts}>
@@ -293,7 +307,7 @@ function ApplicationDetail({ application, messages, log, variants, route, menu, 
   );
 }
 
-function ApplicationList({ applications, messages, route, menu, clock, classify, rejectionSummary, variants, log }: { applications: readonly Application[]; messages: Messages; route: ApplicationLogRoute; menu: ComponentChildren; clock: StatusClock; classify: MailClassifyActions | undefined; rejectionSummary: RejectionSummaryActions | undefined; variants: readonly ProfileVariant[]; log: Ready }) {
+function ApplicationList({ applications, messages, route, menu, clock, classify, rejectionSummary, variants, log, newId }: { applications: readonly Application[]; messages: Messages; route: ApplicationLogRoute; menu: ComponentChildren; clock: StatusClock; classify: MailClassifyActions | undefined; rejectionSummary: RejectionSummaryActions | undefined; variants: readonly ProfileVariant[]; log: Ready; newId: () => string }) {
   const text = messages.applicationLog;
   /** Puts a confirmed mail into an application; resolves to why it was refused, or undefined when it is stored. */
   const record = async (id: string, mail: MailRecord): Promise<string | undefined> => {
@@ -310,17 +324,30 @@ function ApplicationList({ applications, messages, route, menu, clock, classify,
     // The button comes back with the closed dialog; the focus goes to it.
     setTimeout(() => pasteButton.current?.focus(), 0);
   };
+  const [adding, setAdding] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  const close = () => {
+    setAdding(false);
+    // The button comes back with the closed form; the focus goes to it.
+    setTimeout(() => opener.current?.focus(), 0);
+  };
   return (
     <div class="application-log">
       <div class="application-log-bar">
         {menu}
         <h2>{text.title}</h2>
+        {!adding && (
+          <button type="button" ref={opener} onClick={() => setAdding(true)}>
+            {text.backfill.open}
+          </button>
+        )}
         {!pasting && (
           <button type="button" ref={pasteButton} onClick={() => setPasting(true)}>
             {messages.mailPaste.open}
           </button>
         )}
       </div>
+      {adding && <ApplicationBackfillForm messages={messages} newId={newId} onAdd={log.add} onClose={close} />}
       {pasting && <MailPasteDialog messages={messages} classify={classify} matching={{ applications, today: clock.today, record }} onClose={closePaste} />}
       {applications.length === 0 ? (
         <p class="empty">{text.empty}</p>
@@ -361,10 +388,10 @@ function ApplicationList({ applications, messages, route, menu, clock, classify,
 /**
  * The application log, shown in place of the radar: a list of the applications newest first with company, title, status
  * and the day of the last event, and for one application its frozen posting, its facts, the timeline the user edits and
- * the notes. The status is derived at read time: after the period without news it reads "no answer", or "overdue" after
+ * the notes; a form adds an application sent before using job-radar. The status is derived at read time: after the period without news it reads "no answer", or "overdue" after
  * an invitation (see `applicationDisplayStatus`). The page exists only where an application store exists.
  */
-export function ApplicationLog({ store, messages, route, clock, variants, classify, rejectionSummary, menu }: ApplicationLogProps) {
+export function ApplicationLog({ store, messages, route, clock, variants, classify, rejectionSummary, menu, newId = () => `backfill:${crypto.randomUUID()}` }: ApplicationLogProps) {
   const log = useApplicationLog(store);
   const text = messages.applicationLog;
   if (log.name === "loading") {
@@ -393,7 +420,7 @@ export function ApplicationLog({ store, messages, route, clock, variants, classi
       {open ? (
         <ApplicationDetail application={open} messages={messages} log={log} variants={variants} route={route} menu={menu} clock={clock} />
       ) : (
-        <ApplicationList applications={log.applications} messages={messages} route={route} menu={menu} clock={clock} classify={classify} rejectionSummary={rejectionSummary} variants={variants} log={log} />
+        <ApplicationList applications={log.applications} messages={messages} route={route} menu={menu} clock={clock} classify={classify} rejectionSummary={rejectionSummary} variants={variants} log={log} newId={newId} />
       )}
     </>
   );
