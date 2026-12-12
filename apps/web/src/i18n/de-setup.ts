@@ -473,6 +473,7 @@ export const deSetup: typeof enSetup = {
           "too-long": (pattern: string) => `„${pattern.slice(0, 40)} ...“ ist zu lang: höchstens 200 Zeichen.`,
           invalid: (detail: string) => `Kein gültiger regulärer Ausdruck: ${detail}`,
           "too-broad": (pattern: string) => `„${pattern}“ ist zu breit: Es passt auf fast jeden Text.`,
+          "nested-quantifier": (pattern: string) => `„${pattern}“ wiederholt eine Gruppe, die selbst wiederholt oder verzweigt (zum Beispiel (a+)+); das kann den Abgleich sehr langsam machen. Schreiben Sie es ohne die verschachtelte Wiederholung.`,
           "pattern-twice": (pattern: string) => `„${pattern}“ steht zweimal in der Liste.`,
         },
         weight: { "weight-range": (max: number) => `Das Gewicht muss eine ganze Zahl von 1 bis ${formats.number(max)} sein.` },
@@ -486,6 +487,8 @@ export const deSetup: typeof enSetup = {
         none: "Kein Treffer in diesem Text.",
         noPatterns: "Geben Sie ein gültiges Muster ein, um seine Treffer zu sehen.",
         found: (count: number) => `${formats.counted(count, { one: "Treffer", other: "Treffer" })}.`,
+        skipped: (patterns: readonly string[]) => `Zu langsam bei diesem Text, daher nicht verwendet: ${patterns.map((pattern) => `„${pattern}“`).join(", ")}. Die anderen Muster gelten weiter.`,
+        truncated: (limit: number) => `Der Text ist länger als ${limit} Zeichen; nur der Anfang wurde durchsucht.`,
       },
     },
     variants: {

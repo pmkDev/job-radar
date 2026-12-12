@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEMOTION_WEIGHT_MAX, findPatternMatches, parseDemotionPatterns, patternProblem, type DemotionPattern } from "@job-radar/core";
+import { DEMOTION_WEIGHT_MAX, findPatternMatches, matchPatterns, MAX_MATCH_TEXT, parseDemotionPatterns, patternProblem, type DemotionPattern } from "@job-radar/core";
 
 const entry = (change: Record<string, unknown> = {}) => ({ id: "people-management", label: "People management", patterns: ["people management", "disciplinary responsibility"], weight: 10, enabled: true, ...change });
 
@@ -20,6 +20,17 @@ describe("checking one pattern", () => {
     [".{3,}", "too-broad"],
     ["the", "too-broad"],
     ["THE", "too-broad"],
+    ["(a+)+$", "nested-quantifier"],
+    ["(\\w+\\s?)*end", "nested-quantifier"],
+    ["(?:x*)*y", "nested-quantifier"],
+    ["((ab+)c)+d", "nested-quantifier"],
+    ["(a{2,})+b", "nested-quantifier"],
+    ["(manage|management)+ role", "nested-quantifier"],
+    ["(?:lead|senior) management", undefined],
+    ["(\\d+ years)? of leadership", undefined],
+    ["[(a+)+]x+ team", undefined],
+    ["\\(a+\\)+ team", undefined],
+    ["(a+){2,5}b", undefined],
   ])("judges %j as %j", (pattern, code) => {
     expect(patternProblem(pattern)?.code).toBe(code);
   });
@@ -106,5 +117,44 @@ describe("finding matches", () => {
     expect(findPatternMatches(text, [])).toEqual([]);
     expect(findPatternMatches(text, ["(oops"])).toEqual([]);
     expect(findPatternMatches("", ["people"])).toEqual([]);
+  });
+});
+
+describe("bounded matching", () => {
+  const hostile = `${"a".repeat(40)}!`;
+
+  it("refuses catastrophic patterns at once", () => {
+    const started = Date.now();
+    for (const pattern of ["(a+)+$", "(a*)*b", "(a|aa)+$"]) {
+      expect(patternProblem(pattern)?.code).toBe("nested-quantifier");
+    }
+    expect(Date.now() - started).toBeLessThan(500);
+  });
+
+  it("skips a catastrophic pattern, reports it and still applies the others", () => {
+    const text = `${hostile} needs people management`;
+    const started = Date.now();
+    const { ranges, skipped, truncated } = matchPatterns(text, ["(a+)+$", "people management"]);
+    expect(Date.now() - started).toBeLessThan(500);
+    expect(skipped).toEqual(["(a+)+$"]);
+    expect(truncated).toBe(false);
+    expect(ranges.map(({ start, end }) => text.slice(start, end))).toEqual(["people management"]);
+    expect(findPatternMatches(text, ["(a+)+$", "people management"])).toEqual(ranges);
+  });
+
+  it("searches only the start of a very long text and says so", () => {
+    const text = `people management ${"x".repeat(MAX_MATCH_TEXT)} people management`;
+    const { ranges, truncated, skipped } = matchPatterns(text, ["people management"]);
+    expect(truncated).toBe(true);
+    expect(skipped).toEqual([]);
+    expect(ranges).toEqual([{ start: 0, end: 17 }]);
+  });
+
+  it("reports nothing skipped for ordinary patterns", () => {
+    expect(matchPatterns("Head of Engineering", ["head of [a-z]+"])).toEqual({ ranges: [{ start: 0, end: 19 }], skipped: [], truncated: false });
+  });
+
+  it("rejects a catastrophic pattern from stored data", () => {
+    expect(() => parseDemotionPatterns([entry({ patterns: ["(a+)+$"] })])).toThrow(/repeats a group/);
   });
 });

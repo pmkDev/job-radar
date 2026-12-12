@@ -477,6 +477,7 @@ export const enSetup = {
           "too-long": (pattern: string) => `"${pattern.slice(0, 40)} ..." is too long: use at most 200 characters.`,
           invalid: (detail: string) => `Not a valid regular expression: ${detail}`,
           "too-broad": (pattern: string) => `"${pattern}" is too broad: it matches almost any text.`,
+          "nested-quantifier": (pattern: string) => `"${pattern}" repeats a group that repeats or branches inside (for example (a+)+), which can make matching very slow. Rewrite it without the nested repeat.`,
           "pattern-twice": (pattern: string) => `"${pattern}" is listed twice.`,
         },
         weight: { "weight-range": (max: number) => `The weight must be a whole number from 1 to ${formats.number(max)}.` },
@@ -490,6 +491,8 @@ export const enSetup = {
         none: "No match in this text.",
         noPatterns: "Enter a valid pattern to see its matches.",
         found: (count: number) => `${formats.counted(count, { one: "match", other: "matches" })}.`,
+        skipped: (patterns: readonly string[]) => `Too slow on this text, so not used: ${patterns.map((pattern) => `"${pattern}"`).join(", ")}. The other patterns still apply.`,
+        truncated: (limit: number) => `The text is longer than ${limit} characters; only the start was searched.`,
       },
     },
     variants: {
