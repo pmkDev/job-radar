@@ -135,6 +135,7 @@ describe("opening a posting", () => {
       Locations: "Berlin, Hamburg",
       "Work model": "Hybrid",
       Salary: "EUR 70,000 - 90,000",
+      "Salary range": "EUR 70,000–90,000",
       Posted: en.day("2026-11-30"),
       Department: "Platform",
       "Employment type": "Full-time",
@@ -152,7 +153,7 @@ describe("opening a posting", () => {
     back(root);
     open(root, "Data Analyst");
     const analystFacts = Object.fromEntries([...root.querySelectorAll(".facts > div")].map((fact) => [fact.querySelector("dt")?.textContent, fact.querySelector("dd")?.textContent]));
-    expect(analystFacts).toMatchObject({ Salary: "Not stated", Posted: "Not stated", Department: "Not stated", "Work model": "Remote" });
+    expect(analystFacts).toMatchObject({ Salary: "Not stated", "Salary range": "Not stated", Posted: "Not stated", Department: "Not stated", "Work model": "Remote" });
   });
 });
 
@@ -190,6 +191,35 @@ describe("the derived facts", () => {
     open(root, "Senior Backend Engineer (m/w/d)");
 
     await vi.waitFor(() => expect(derived(root)).toMatchObject({ Sprache: "Deutsch", Karrierestufe: "Senior", Arbeitszeit: "Teilzeit, 60-80 %" }));
+  });
+});
+
+describe("the salary range", () => {
+  const pay = (compensation: string) => ({ rows: [jobRow({ id: "fakeboard:p1", title: "Support Engineer", compensation, url: "https://fakeboard.invalid/acme/p1" })], sources: [{ ...sourceLine("fakeboard", "ok"), jobs: 1 }] }) satisfies RadarView;
+  const facts = (root: HTMLElement) => Object.fromEntries([...root.querySelectorAll(".facts > div")].map((fact) => [fact.querySelector("dt")?.textContent, fact.querySelector("dd")?.textContent]));
+
+  it("shows the range read from the text beside the unchanged text", async () => {
+    const root = await mount({ radar: pay("EUR 60000–73000 per year") });
+
+    open(root, "Support Engineer");
+
+    expect(facts(root)).toMatchObject({ Salary: "EUR 60000–73000 per year", "Salary range": "EUR 60,000–73,000 per year" });
+  });
+
+  it("says Unknown when the text states no range, and keeps the text", async () => {
+    const root = await mount({ radar: pay("Competitive") });
+
+    open(root, "Support Engineer");
+
+    expect(facts(root)).toMatchObject({ Salary: "Competitive", "Salary range": "Unknown" });
+  });
+
+  it("is worded in German with German number formats", async () => {
+    const root = await mount({ radar: pay("ab 55.000 € im Jahr"), messages: de });
+
+    open(root, "Support Engineer");
+
+    expect(facts(root)).toMatchObject({ Gehalt: "ab 55.000 € im Jahr", Gehaltsspanne: "ab 55.000 EUR pro Jahr" });
   });
 });
 
@@ -277,7 +307,7 @@ describe("the full text", () => {
 
     expect(detail(root)?.textContent).toContain("The full text is not available in this view.");
     expect(root.querySelector(".detail-card a.open-posting")).not.toBeNull();
-    expect(root.querySelectorAll(".facts > div")).toHaveLength(10);
+    expect(root.querySelectorAll(".facts > div")).toHaveLength(11);
   });
 
   it("does not load a text twice in a visit, but tries a failed one again", async () => {

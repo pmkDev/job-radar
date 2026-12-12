@@ -1,4 +1,4 @@
-import type { RegionDefinition, RolePreset } from "@job-radar/core";
+import type { KnownCompensation, RegionDefinition, RolePreset } from "@job-radar/core";
 import { deSetup } from "./de-setup.js";
 import type { Messages } from "./en.js";
 import { formatsFor } from "./formats.js";
@@ -206,6 +206,11 @@ export const de: Messages = {
       language: "Sprache",
       seniority: "Karrierestufe",
       hours: "Arbeitszeit",
+      compensation: "Gehaltsspanne",
+      compensationText: ({ min, max, currency, period }: KnownCompensation) => {
+        const amount = min === undefined ? `bis zu ${formats.number(max ?? 0)}` : max === undefined ? `ab ${formats.number(min)}` : min === max ? formats.number(min) : `${formats.number(min)}–${formats.number(max)}`;
+        return [amount, currency, period && { year: "pro Jahr", month: "pro Monat", hour: "pro Stunde" }[period]].filter(Boolean).join(" ");
+      },
       languages: { de: "Deutsch", en: "Englisch" },
       seniorities: { intern: "Praktikum oder Studium", junior: "Junior", mid: "Mittlere Stufe", senior: "Senior", lead: "Leitung" },
       hourKinds: { "full-time": "Vollzeit", "part-time": "Teilzeit", flexible: "Vollzeit oder Teilzeit" },

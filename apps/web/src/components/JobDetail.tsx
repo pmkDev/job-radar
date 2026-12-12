@@ -1,4 +1,4 @@
-import { postingHours, postingLanguage, postingSeniority, type PostingHours } from "@job-radar/core";
+import { parseCompensation, postingHours, postingLanguage, postingSeniority, type PostingHours } from "@job-radar/core";
 import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef } from "preact/hooks";
 import type { Messages } from "../i18n/en.js";
@@ -65,6 +65,13 @@ function derivedFacts({ row }: Posting, text: TextState, messages: Messages): [l
   ];
 }
 
+/** The salary range read from the source's salary text; the text itself stays in the "Salary" fact next to it. */
+function readCompensation(compensation: string | undefined, messages: Messages): string {
+  if (compensation === undefined || compensation === "") return messages.detail.notStated;
+  const parsed = parseCompensation(compensation);
+  return parsed.kind === "known" ? messages.detail.derived.compensationText(parsed) : messages.detail.unknown;
+}
+
 /** The facts of a posting in the order the card lists them; a fact the source left out reads "Not stated". */
 function facts({ row }: Posting, messages: Messages): [label: string, value: string][] {
   const stated = (value: string | undefined) => (value === undefined || value === "" ? messages.detail.notStated : value);
@@ -72,6 +79,7 @@ function facts({ row }: Posting, messages: Messages): [label: string, value: str
     [messages.columns.locations, stated(row.locations.join(", "))],
     [messages.columns.workModel, messages.workModels[row.workModel]],
     [messages.columns.compensation, stated(row.compensation)],
+    [messages.detail.derived.compensation, readCompensation(row.compensation, messages)],
     [messages.columns.posted, row.postedOn === undefined ? messages.detail.notStated : messages.day(row.postedOn)],
     [messages.filters.department, stated(row.department)],
     [messages.filters.employmentType, stated(row.employmentType)],
