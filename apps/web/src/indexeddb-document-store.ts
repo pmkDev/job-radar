@@ -15,9 +15,15 @@ export function documentStoreIn(database: IndexedDbDatabase, storeName: string):
       await completed(transaction);
       return result();
     } catch (error) {
-      if (error instanceof JobRadarError) throw error;
-      throw new JobRadarError("INVALID_CONFIG", `The browser database cannot be used for ${storeName}: it is not available, blocked or full`, { cause: error });
+      throw databaseError(error);
     }
+  }
+  function databaseError(error: unknown): JobRadarError {
+    if (error instanceof JobRadarError) return error;
+    if (error instanceof DOMException && error.name === "DataCloneError") {
+      return new JobRadarError("INVALID_CONFIG", `The document cannot be stored in ${storeName}: it holds a value that the browser database cannot copy (a function or a class instance, say)`, { cause: error });
+    }
+    return new JobRadarError("INVALID_CONFIG", `The browser database cannot be used for ${storeName}: it is not available, blocked or full`, { cause: error });
   }
   return {
     get: (id) =>
@@ -32,6 +38,30 @@ export function documentStoreIn(database: IndexedDbDatabase, storeName: string):
         store.put(document, id);
         return () => undefined;
       }),
+    update: async (id, change) => {
+      // The read and the write share one readwrite transaction, so a write from another tab cannot come between them.
+      let failure: { error: unknown } | undefined;
+      try {
+        const { transaction, store } = await database.transaction(storeName, "readwrite");
+        const read = store.get(id);
+        let written: unknown;
+        read.onsuccess = () => {
+          try {
+            const next = change(read.result as unknown);
+            if (next === undefined) throw new JobRadarError("INVALID_CONFIG", "A document store cannot hold undefined; remove the document instead");
+            store.put(next, id);
+            written = next;
+          } catch (error) {
+            failure = { error };
+            transaction.abort();
+          }
+        };
+        await completed(transaction);
+        return written;
+      } catch (error) {
+        throw databaseError(failure ? failure.error : error);
+      }
+    },
     remove: (id) =>
       run("readwrite", (store) => {
         store.delete(id);

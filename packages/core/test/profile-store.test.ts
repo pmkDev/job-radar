@@ -21,6 +21,11 @@ function simpleStore(initial?: Record<string, unknown>): DocumentStore {
   return {
     get: async (id) => (documents.has(id) ? JSON.parse(documents.get(id) as string) : undefined),
     put: async (id, document) => void documents.set(id, JSON.stringify(document)),
+    update: async (id, change) => {
+      const next = change(documents.has(id) ? JSON.parse(documents.get(id) as string) : undefined);
+      documents.set(id, JSON.stringify(next));
+      return JSON.parse(documents.get(id) as string);
+    },
     remove: async (id) => void documents.delete(id),
     ids: async () => [...documents.keys()],
   };
@@ -83,6 +88,16 @@ describe("a profile store on a simple in-memory document store", () => {
       await expect(store.replace(example())).resolves.toEqual(example());
       await expect(store.load()).resolves.toEqual(example());
     }
+  });
+
+  it("refuses a save with another profileId and leaves the stored profile, while replace stores it", async () => {
+    const store = profileStoreOn(simpleStore());
+    const stored = await store.save(example());
+    const other = { ...example(), profileId: "other-profile" };
+
+    await expect(store.save(other)).rejects.toMatchObject({ code: "INVALID_PROFILE" });
+    await expect(store.load()).resolves.toEqual(stored);
+    await expect(store.replace(other)).resolves.toMatchObject({ profileId: "other-profile" });
   });
 
   it("gives overlapping saves different versions and keeps the last one", async () => {

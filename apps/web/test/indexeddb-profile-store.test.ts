@@ -64,6 +64,61 @@ describe("indexedDbProfileStore", () => {
     await expect(rawDocuments(factory).get(PROFILE_DOCUMENT_ID)).resolves.toEqual(newer);
   });
 
+  it("reports an unknown field at the current schema version as damaged, not as newer", async () => {
+    const factory = new IDBFactory();
+    await rawDocuments(factory).put(PROFILE_DOCUMENT_ID, { ...JSON.parse(exampleText), addedLater: true });
+
+    const error = await indexedDbProfileStore(factory).load().catch((e: unknown) => e as Error);
+    expect(error).toMatchObject({ code: "INVALID_PROFILE" });
+    expect((error as Error).message).not.toContain("newer");
+    expect((error as Error).message).toContain("addedLater");
+  });
+
+  it("never gives two concurrent saves from two store instances the same version", async () => {
+    const factory = new IDBFactory();
+    const first = indexedDbProfileStore(factory);
+    const second = indexedDbProfileStore(factory);
+    const saves = await Promise.all([first.save(example()), second.save(example()), first.save(example()), second.save(example())]);
+    const versions = saves.map(({ profileVersion }) => profileVersion);
+
+    expect(new Set(versions).size).toBe(4);
+    expect((await first.load())?.profileVersion).toBe(Math.max(...versions));
+  });
+
+  it("refuses to save a profile with another profileId and replaces it only explicitly", async () => {
+    const factory = new IDBFactory();
+    const store = indexedDbProfileStore(factory);
+    const stored = await store.save(example());
+    const other = { ...example(), profileId: "other-profile" };
+
+    await expect(store.save(other)).rejects.toMatchObject({ code: "INVALID_PROFILE", message: expect.stringContaining("replace") });
+    await expect(store.load()).resolves.toEqual(stored);
+    const replaced = await store.replace(other);
+    expect(replaced.profileId).toBe("other-profile");
+    await expect(store.load()).resolves.toEqual(replaced);
+  });
+
+  it("names a value the database cannot copy, apart from an unavailable database", async () => {
+    const documents = documentStoreIn(userDataDatabase(new IDBFactory()), profileStoreDeclaration.name);
+    const uncloneable = { run: () => 1 };
+
+    const put = await documents.put("x", uncloneable).catch((e: unknown) => e as Error);
+    const update = await documents.update("x", () => uncloneable).catch((e: unknown) => e as Error);
+    for (const error of [put, update]) {
+      expect(error).toMatchObject({ code: "INVALID_CONFIG", message: expect.stringContaining("cannot be stored") });
+      expect((error as Error).message).not.toContain("not available");
+    }
+    await expect(documents.get("x")).resolves.toBeUndefined();
+  });
+
+  it("writes nothing when the change of an update throws", async () => {
+    const documents = documentStoreIn(userDataDatabase(new IDBFactory()), profileStoreDeclaration.name);
+    await documents.put("x", { a: 1 });
+
+    await expect(documents.update("x", () => { throw new Error("no"); })).rejects.toThrow("no");
+    await expect(documents.get("x")).resolves.toEqual({ a: 1 });
+  });
+
   it("fails with a JobRadarError where IndexedDB is missing", async () => {
     const store = documentStoreIn(indexedDbDatabase("radar-test", [profileStoreDeclaration], undefined), profileStoreDeclaration.name);
 
