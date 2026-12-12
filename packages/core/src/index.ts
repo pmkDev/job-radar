@@ -122,6 +122,19 @@ export { FREE_TEXT_FACTS_PROMPT_VERSION } from "./prompts/free-text-facts.js";
 export { suggestVariants, variantIdFor, type SuggestVariantsOptions, type VariantSuggestions } from "./variant-suggestion.js";
 export { VARIANT_SUGGESTIONS_PROMPT_VERSION } from "./prompts/variant-suggestions.js";
 export { memoryDocumentStore, type DocumentStore } from "./document-store.js";
+export {
+  LABEL_SCHEMA_VERSION,
+  labelStoreOn,
+  parseLabel,
+  parseLabelDataset,
+  RATINGS,
+  type Label,
+  type LabelDataset,
+  type LabelStore,
+  type PostingSnapshot,
+  type Rating,
+  type RatingRequest,
+} from "./labels.js";
 export { PROFILE_DOCUMENT_ID, profileStoreOn, type ProfileStore } from "./profile-store.js";
 export { redactingStore, withoutSecrets } from "./secrets.js";
 export { testCredential, type CredentialTestResult } from "./credential-test.js";

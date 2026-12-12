@@ -104,6 +104,23 @@ export const en = {
     loadFailed: (message: string) => `Your marks could not be read and stay untouched: ${message}`,
     saveFailed: (message: string) => `Your marks could not be saved: ${message}`,
   },
+  ratings: {
+    /** The accessible name of the buttons of one posting and one variant. */
+    group: (variant: string, posting: { title: string; company: string }) => `Rating for ${variant}: ${posting.title} at ${posting.company}`,
+    rate: (rating: number, variant: string, posting: { title: string; company: string }) => `Rate ${rating} for ${variant}: ${posting.title} at ${posting.company}`,
+    remove: (variant: string, posting: { title: string; company: string }) => `Remove the rating for ${variant}: ${posting.title} at ${posting.company}`,
+    removeTitle: "Remove the rating",
+    /** The tooltips of the four ratings. */
+    scale: { 0: "Does not fit", 1: "Fits a little", 2: "Fits well", 3: "Fits very well" },
+    heading: "Rating per role",
+    /** Said in the detail view when the profile has no role variant to rate for. */
+    noVariants: "Add a role variant in the settings to rate postings.",
+    /** Said when a first rating needs the full text and the view has no way to load it. */
+    noText: "The rating was not saved: the full text of this posting cannot be loaded in this view, and a rating keeps it.",
+    textFailed: (message: string) => `The rating was not saved: the full text could not be loaded: ${message}`,
+    saveFailed: (message: string) => `The rating could not be saved: ${message}`,
+    loadFailed: (message: string) => `Your ratings could not be read and stay untouched: ${message}`,
+  },
   companies: {
     open: "Companies",
     title: "Your companies",

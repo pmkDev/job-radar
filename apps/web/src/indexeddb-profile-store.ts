@@ -1,17 +1,20 @@
-import { profileStoreOn, type ProfileStore } from "@job-radar/core";
+import { labelStoreOn, profileStoreOn, type LabelStore, type ProfileStore } from "@job-radar/core";
 import { indexedDbDatabase, type IndexedDbDatabase, type IndexedDbFactory, type StoreDeclaration } from "./indexeddb-database.js";
 import { documentStoreIn } from "./indexeddb-document-store.js";
 
 /** The object store that holds the profile; declare it in a database that holds more stores. */
 export const profileStoreDeclaration: StoreDeclaration = { name: "profile", since: 1 };
 
+/** The object store that holds the labels (the ratings of postings); added with database version 2. */
+export const labelStoreDeclaration: StoreDeclaration = { name: "labels", since: 2 };
+
 /**
- * The browser database for what the user owns (the profile now; labels, applications and telemetry later), apart from the
+ * The browser database for what the user owns (the profile and the labels now; applications and telemetry later), apart from the
  * cache database so that clearing the cache never touches it. A later store is added to the declarations below
  * with a `since` above every earlier one; see `indexedDbDatabase`.
  */
 export function userDataDatabase(factory?: IndexedDbFactory): IndexedDbDatabase {
-  return indexedDbDatabase("job-radar-data", [profileStoreDeclaration], factory);
+  return indexedDbDatabase("job-radar-data", [profileStoreDeclaration, labelStoreDeclaration], factory);
 }
 
 /** The profile store in the object store `profile` of `database`. */
@@ -25,4 +28,14 @@ export function profileStoreIn(database: IndexedDbDatabase): ProfileStore {
  */
 export function indexedDbProfileStore(factory?: IndexedDbFactory): ProfileStore {
   return profileStoreIn(userDataDatabase(factory));
+}
+
+/** The label store in the object store `labels` of `database`. */
+export function labelStoreIn(database: IndexedDbDatabase): LabelStore {
+  return labelStoreOn(documentStoreIn(database, labelStoreDeclaration.name));
+}
+
+/** The label store in the browser's IndexedDB; like the profile it stays in the browser. */
+export function indexedDbLabelStore(factory?: IndexedDbFactory): LabelStore {
+  return labelStoreIn(userDataDatabase(factory));
 }

@@ -1426,3 +1426,68 @@ button.icon-button.menu-button,
   flex-wrap: wrap;
   gap: 8px;
 }
+
+/* The rating of a posting for a role variant: four small buttons 0 to 3. */
+.rating {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.rating-variant {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.rating-buttons {
+  display: inline-flex;
+  gap: 2px;
+}
+
+button.rate,
+button.rate-remove {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  min-block-size: 0;
+  padding: 0;
+  border-color: transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.8125rem;
+}
+
+button.rate:hover,
+button.rate-remove:hover {
+  background: var(--chip);
+  color: var(--ink);
+}
+
+/* The chosen rating is filled and bold, so that the state does not rest on colour alone. */
+button.rate[aria-pressed="true"] {
+  border-color: var(--orange-50);
+  background: var(--orange-20);
+  color: var(--orange-100);
+  font-weight: 700;
+}
+
+.detail-ratings {
+  display: grid;
+  gap: 8px;
+}
+
+.detail-ratings h3 {
+  margin: 4px 0 0;
+}
+
+@media (max-width: 720px) {
+  button.rate,
+  button.rate-remove {
+    inline-size: 40px;
+    block-size: 40px;
+  }
+}

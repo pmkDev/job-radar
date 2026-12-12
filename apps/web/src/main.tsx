@@ -3,7 +3,7 @@ import { render } from "preact";
 import { RuntimeApp } from "./components/RuntimeApp.js";
 import { applyColorScheme, loadColorSchemeChoice, resolveColorScheme, systemPrefersDark } from "./color-scheme.js";
 import { indexedDbCacheStore } from "./indexeddb-cache-store.js";
-import { indexedDbProfileStore } from "./indexeddb-profile-store.js";
+import { indexedDbLabelStore, indexedDbProfileStore } from "./indexeddb-profile-store.js";
 import { requestPersistentStorage } from "./persistent-storage.js";
 import { claudeRuntimeOf } from "./runtime.js";
 import "./styles.css";
@@ -66,6 +66,8 @@ if (root) {
       customEndpoints={isLocalPage()}
       // The profile stays in IndexedDB, apart from the cache: clearing the cache never touches it.
       profileStore={indexedDbProfileStore()}
+      // The ratings stay in the same database as the profile.
+      labelStore={indexedDbLabelStore()}
       // Asks the browser not to delete the profile and the other local data when space runs low.
       requestPersistence={() => requestPersistentStorage()}
     />,

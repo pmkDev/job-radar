@@ -1,5 +1,5 @@
 import type { PersistentStorage } from "../persistent-storage.js";
-import { findRegion, type ProfileStore, type ProfileVariant, type FindResult, type FoundBoard, type RegionDefinition, type SourcePlugin } from "@job-radar/core";
+import { findRegion, type Label, type LabelStore, type Rating, type ProfileStore, type ProfileVariant, type FindResult, type FoundBoard, type RegionDefinition, type SourcePlugin } from "@job-radar/core";
 import type { CompanyEntry } from "@job-radar/sources";
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
@@ -15,6 +15,7 @@ import type { KeyTester } from "../key-tester.js";
 import type { MarkStore } from "../marks-store.js";
 import { markOf, markPosting, NO_MARKS, refreshPostings, setAppliedOn, today, unmarkPosting, type MarkKind, type Marks } from "../marks.js";
 import type { RadarView, Reach } from "../radar.js";
+import { labelOf, snapshotOf, withLabel, withoutLabel } from "../ratings.js";
 import type { SourceCredit } from "../source-credits.js";
 import type { RunSettings } from "../radar-settings.js";
 import { filtersForVariant } from "../variant-filters.js";
@@ -25,6 +26,7 @@ import { JobDetail } from "./JobDetail.js";
 import { JobTable } from "./JobTable.js";
 import { MenuButton } from "./MenuButton.js";
 import { MarkControls, type MarkActions } from "./MarkControls.js";
+import { RatingControl, type RatingActions } from "./RatingControl.js";
 import type { AiKeyTester, AiProviderFactory } from "../ai-keys.js";
 import { ExportReminder } from "./ExportReminder.js";
 import { SettingsDialog, type SettingsSection } from "./SettingsDialog.js";
@@ -83,6 +85,8 @@ interface AppProps {
   createAiProvider?: AiProviderFactory;
   /** Where the profile is kept; without it the settings have no profile section. */
   profileStore?: ProfileStore;
+  /** Where the ratings of postings are kept; without it postings cannot be rated. */
+  labelStore?: LabelStore;
   /** The id of a profile that is saved for the first time; defaults to a random one. */
   newProfileId?: () => string;
   /** Asks the browser to keep the local data and tells whether it will; without it nothing is asked. */
@@ -104,7 +108,7 @@ function messageOf(error: unknown): string {
 }
 
 /** The radar: the sidebar (lists, sources, companies, settings), the top bar with the search and the filter card, the active filters and the job table. */
-export function App({ load, messages, language, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, plugins, loadText, testKey = untested, testAiKey, customEndpoints = false, createAiProvider, profileStore, newProfileId, credits = [], now = Date.now, reach = "browser", banner, requestPersistence, reload }: AppProps) {
+export function App({ load, messages, language, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, plugins, loadText, testKey = untested, testAiKey, customEndpoints = false, createAiProvider, profileStore, labelStore, newProfileId, credits = [], now = Date.now, reach = "browser", banner, requestPersistence, reload }: AppProps) {
   const colorScheme = useColorScheme(storage);
   const [phase, setPhase] = useState<Phase>({ name: "loading" });
   // When the data on screen is from: for a live load, now less the age of its oldest cached page; for a snapshot, when it was taken.
@@ -266,6 +270,67 @@ export function App({ load, messages, language, storage, markStore, starterCompa
     changeMarks((current) => (removing ? unmarkPosting(current, row.id) : markPosting(current, row, kind, day)));
   };
 
+  // The ratings stay unset until they are read. Ratings that cannot be read are never replaced: the list works without them.
+  const [labels, setLabels] = useState<readonly Label[] | undefined>();
+  const [labelsUnreadable, setLabelsUnreadable] = useState<string | undefined>();
+  // Like the other problems, a rating problem keeps how to word itself, so that it is worded in the current language.
+  const [ratingProblem, setRatingProblem] = useState<{ text: (texts: Messages) => string } | undefined>();
+  useEffect(() => {
+    if (!labelStore) return;
+    let current = true;
+    labelStore.list().then(
+      (loaded) => current && setLabels(loaded),
+      (error: unknown) => current && setLabelsUnreadable(messageOf(error)),
+    );
+    return () => {
+      current = false;
+    };
+  }, [labelStore]);
+  /**
+   * Rates the posting for the variant. The first rating freezes the posting's fields and full text, which are loaded on
+   * demand when the detail page has not loaded them; where they cannot be loaded nothing is saved and the user is told
+   * why. Changing a rating needs no text: the store keeps the first snapshot.
+   */
+  const rate = async (posting: Posting, variantId: string, rating: Rating) => {
+    if (!labelStore || !labels) return;
+    const { row } = posting;
+    const day = today(now());
+    let snapshot;
+    if (labelOf(labels, variantId, row.id) === undefined) {
+      let fullText: string;
+      if (text.name === "ready" && detail?.row.id === row.id) fullText = text.text;
+      else if (!loadText) {
+        setRatingProblem({ text: (t: Messages) => t.ratings.noText });
+        return;
+      } else {
+        try {
+          fullText = await loadText(row.id);
+        } catch (error) {
+          setRatingProblem({ text: (t: Messages) => t.ratings.textFailed(messageOf(error)) });
+          return;
+        }
+      }
+      snapshot = snapshotOf(row, fullText);
+    }
+    try {
+      const saved = await labelStore.rate({ variantId, postingId: row.id, rating, ratedOn: day, ...(snapshot ? { snapshot } : {}) });
+      setLabels((current) => withLabel(current ?? [], saved));
+      setRatingProblem(undefined);
+    } catch (error) {
+      setRatingProblem({ text: (t: Messages) => t.ratings.saveFailed(messageOf(error)) });
+    }
+  };
+  const removeRating = async ({ row }: Posting, variantId: string) => {
+    if (!labelStore) return;
+    try {
+      await labelStore.remove(variantId, row.id);
+      setLabels((current) => withoutLabel(current ?? [], variantId, row.id));
+      setRatingProblem(undefined);
+    } catch (error) {
+      setRatingProblem({ text: (t: Messages) => t.ratings.saveFailed(messageOf(error)) });
+    }
+  };
+
   // The selected region goes to the sources, so that those which filter by place ask for the region's jobs
   // instead of the first pages of every region. Reloads within the freshness window come from the cache.
   const region = findRegion(settings.filters.region);
@@ -410,7 +475,38 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   const marking: MarkActions | undefined = canMark
     ? { onToggle: toggle, onAppliedOn: (id: string, date: string) => changeMarks((current) => setAppliedOn(current, id, date)) }
     : undefined;
-  const actions = marking && ((posting: Posting) => <MarkControls posting={posting} messages={messages} marking={marking} />);
+  const rating: RatingActions | undefined = labelStore && labels && labelsUnreadable === undefined ? { variants, labels, onRate: rate, onRemove: removeRating } : undefined;
+  // The list rates for the variant the user chose, or for the only one; with several and none chosen it offers no rating.
+  const listVariant = selectedVariant ?? (variants.length === 1 ? variants[0] : undefined);
+  const listActions =
+    marking || (rating && listVariant)
+      ? (posting: Posting) => (
+          <>
+            {marking && <MarkControls posting={posting} messages={messages} marking={marking} />}
+            {rating && listVariant && <RatingControl posting={posting} variant={listVariant} label={labelOf(rating.labels, listVariant.id, posting.row.id)} messages={messages} actions={rating} />}
+          </>
+        )
+      : undefined;
+  // The detail page rates for every variant of the profile, one control each.
+  const detailActions =
+    marking || rating
+      ? (posting: Posting) => (
+          <>
+            {marking && <MarkControls posting={posting} messages={messages} marking={marking} />}
+            {rating &&
+              (rating.variants.length === 0 ? (
+                <p class="detail-note">{messages.ratings.noVariants}</p>
+              ) : (
+                <section class="detail-ratings" aria-label={messages.ratings.heading}>
+                  <h3>{messages.ratings.heading}</h3>
+                  {rating.variants.map((variant) => (
+                    <RatingControl key={variant.id} posting={posting} variant={variant} label={labelOf(rating.labels, variant.id, posting.row.id)} messages={messages} actions={rating} showVariant />
+                  ))}
+                </section>
+              ))}
+          </>
+        )
+      : undefined;
   const menu = <MenuButton messages={messages} open={drawer.open} controls={sidebarId} onToggle={drawer.toggle} />;
   return (
     <div class="shell">
@@ -475,6 +571,16 @@ export function App({ load, messages, language, storage, markStore, starterCompa
             {backup.notice.text(messages.setup.backup)}
           </p>
         )}
+        {labelsUnreadable !== undefined && (
+          <p class="problem" role="alert">
+            {messages.ratings.loadFailed(labelsUnreadable)}
+          </p>
+        )}
+        {ratingProblem !== undefined && (
+          <p class="problem" role="alert">
+            {ratingProblem.text(messages)}
+          </p>
+        )}
         {(unreadable ?? saveProblem) !== undefined && (
           <p class="problem" role="alert">
             {unreadable === undefined ? messages.marks.saveFailed(saveProblem ?? "") : messages.marks.loadFailed(unreadable)}
@@ -484,7 +590,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
             posting={detail}
             messages={messages}
             text={text}
-            actions={actions}
+            actions={detailActions}
             listName={messages.marks.viewNames[settings.markView]}
             stepper={{ position: position < 0 ? undefined : position + 1, total: shown.length, onStep: stepTo }}
             menu={menu}
@@ -503,7 +609,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
               postings={shown}
               sort={settings.sort}
               messages={messages}
-              actions={actions}
+              actions={listActions}
               onOpen={openDetail}
               onSort={(key: SortKey) => changeSettings((current) => ({ ...current, sort: toggleSort(current.sort, key) }))}
             />
