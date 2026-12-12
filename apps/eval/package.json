@@ -1,0 +1,22 @@
+{
+  "name": "@job-radar/eval",
+  "version": "0.0.0",
+  "private": true,
+  "description": "job-radar evaluation runner: ranks a rating dataset with a matching stage and reports Recall, Precision, nDCG and MRR.",
+  "license": "MIT",
+  "type": "module",
+  "files": [
+    "dist",
+    "src",
+    "thresholds"
+  ],
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "vitest run --passWithNoTests",
+    "build": "tsc --build tsconfig.build.json",
+    "eval": "node --conditions=job-radar-source --import tsx src/eval.ts"
+  },
+  "dependencies": {
+    "@job-radar/core": "0.0.0"
+  }
+}
