@@ -9,25 +9,48 @@ import {
   type WebSearchRequest,
   type WebSearchResult,
 } from "./ai-provider.js";
+import { AI_PRICE_TABLE_VERSION, costOfTokens } from "./ai-prices.js";
+import type { AiTaskId } from "./ai-tasks.js";
 import { JobRadarError, type JobRadarErrorCode } from "./errors.js";
 
 export type AiOperation = "structured" | "embeddings" | "webSearch";
 
 /**
- * What is reported about one call. Deliberately only numbers and names: never the prompt, the answer, a document
- * or a key, and no error message (which could quote any of them).
+ * The estimated cost of a call. `unknown` is not zero: the model has no price in the table, or the provider reported
+ * no token usage. A call answered from a cache is `estimated` with `usd: 0`, because nothing was sent. For a web
+ * search call the figure covers the tokens only; the per-search charge is not included.
+ */
+export type AiCallCost = { status: "estimated"; usd: number } | { status: "unknown" };
+
+/**
+ * What is reported about one call, whether it went to a provider or was answered from a cache. Deliberately only
+ * numbers, names and versions: never the prompt, the answer, a document or a key, and no error message (which could
+ * quote any of them). A new field must be a name, a number, a flag or a version, never content; the privacy test of
+ * the telemetry lists every allowed field.
  */
 export interface AiCallRecord {
+  /** When the call started, as an ISO 8601 UTC time. */
+  timestamp: string;
   provider: string;
   operation: AiOperation;
   model: string;
+  /** The registry task the call served, when the caller says so. */
+  task?: AiTaskId;
+  /** The version of the prompt, such as `reranking@1`, when the caller says so; never the prompt itself. */
+  promptVersion?: string;
+  /** 0 for a call answered from a cache. */
   latencyMs: number;
-  /** Summed over all requests of the call; absent when the provider reported none. */
+  /** Summed over all requests of the call; absent when the provider reported none and for a cache hit. */
   usage?: AiUsage;
+  cost: AiCallCost;
+  /** The version of the price table the cost was taken from (`AI_PRICE_TABLE_VERSION`). */
+  priceTableVersion: string;
   /** Answers that were not JSON or did not follow the schema (structured calls only). */
   schemaFailures: number;
   /** Requests sent again after the first one (the repair attempt of a structured call). */
   retries: number;
+  /** True when a cache answered and nothing was sent to the provider; the cost is then 0. */
+  cacheHit: boolean;
   /** Set when the call failed: the error's code, or `UNEXPECTED_RESPONSE` for anything that is not a `JobRadarError`. */
   failure?: JobRadarErrorCode;
 }
@@ -40,20 +63,83 @@ export interface AiTelemetrySink {
 /** The default sink: does nothing. */
 export const noopTelemetrySink: AiTelemetrySink = { record: () => undefined };
 
+/** Who is calling: the task and prompt version are written into every record of the instrumented provider. */
+export interface AiCallContext {
+  task?: AiTaskId;
+  promptVersion?: string;
+}
+
 interface CallStats {
   usage: AiUsage | undefined;
+  /** Sum of the priced attempts; undefined while no attempt with usage and a price was seen. */
+  costUsd: number | undefined;
+  /** True when an attempt reported usage for a model that has no price. */
+  unpriced: boolean;
   schemaFailures: number;
   requests: number;
 }
 
-export interface InstrumentOptions {
+export interface InstrumentOptions extends AiCallContext {
   /** Milliseconds from any fixed origin; replace in tests. Defaults to `performance.now`. */
   now?: () => number;
+  /** The current time as an ISO 8601 UTC string; replace in tests. Defaults to the system clock. */
+  timestamp?: () => string;
+}
+
+function systemTimestamp(): string {
+  return new Date().toISOString();
+}
+
+function reportSafely(sink: AiTelemetrySink, call: AiCallRecord): void {
+  try {
+    sink.record(call);
+  } catch {
+    // Telemetry must never break a call.
+  }
+}
+
+function contextFields({ task, promptVersion }: AiCallContext): AiCallContext {
+  return { ...(task === undefined ? {} : { task }), ...(promptVersion === undefined ? {} : { promptVersion }) };
+}
+
+export interface AiCacheHit extends AiCallContext {
+  provider: string;
+  operation: AiOperation;
+  model: string;
+}
+
+/**
+ * Records a call that a cache answered: no request was sent, so latency and retries are 0 and the cost is 0, not
+ * unknown. Does nothing with the default sink; a sink that throws is ignored.
+ */
+export function reportAiCacheHit(sink: AiTelemetrySink, hit: AiCacheHit, options: Pick<InstrumentOptions, "timestamp"> = {}): void {
+  if (sink === noopTelemetrySink) return;
+  reportSafely(sink, {
+    timestamp: (options.timestamp ?? systemTimestamp)(),
+    provider: hit.provider,
+    operation: hit.operation,
+    model: hit.model,
+    ...contextFields(hit),
+    latencyMs: 0,
+    cost: { status: "estimated", usd: 0 },
+    priceTableVersion: AI_PRICE_TABLE_VERSION,
+    schemaFailures: 0,
+    retries: 0,
+    cacheHit: true,
+  });
 }
 
 function addUsage(total: AiUsage | undefined, more: AiUsage | undefined): AiUsage | undefined {
   if (!more) return total;
   return { inputTokens: (total?.inputTokens ?? 0) + more.inputTokens, outputTokens: (total?.outputTokens ?? 0) + more.outputTokens };
+}
+
+/** Adds the cost of one request to the call. Priced per request, because a long-prompt price applies to one request, not to the sum. */
+function addCost(stats: CallStats, model: string, usage: AiUsage | undefined): void {
+  if (!usage) return;
+  const usd = costOfTokens(model, usage);
+  if (usd === undefined) stats.unpriced = true;
+  else stats.costUsd = (stats.costUsd ?? 0) + usd;
 }
 
 function failureCode(error: unknown): JobRadarErrorCode {
@@ -70,22 +156,17 @@ function failureCode(error: unknown): JobRadarErrorCode {
 export function instrumentAiProvider(provider: AiProvider, sink: AiTelemetrySink = noopTelemetrySink, options: InstrumentOptions = {}): AiProvider {
   if (sink === noopTelemetrySink) return provider;
   const now = options.now ?? (() => performance.now());
-
-  function report(call: AiCallRecord): void {
-    try {
-      sink.record(call);
-    } catch {
-      // Telemetry must never break a call.
-    }
-  }
+  const timestamp = options.timestamp ?? systemTimestamp;
+  const context = contextFields(options);
 
   async function measure<T>(
     operation: AiOperation,
     model: string,
     run: (stats: CallStats) => Promise<T>,
   ): Promise<T> {
-    const stats: CallStats = { usage: undefined, schemaFailures: 0, requests: 0 };
+    const stats: CallStats = { usage: undefined, costUsd: undefined, unpriced: false, schemaFailures: 0, requests: 0 };
     const started = now();
+    const startedAt = timestamp();
     let failure: JobRadarErrorCode | undefined;
     try {
       return await run(stats);
@@ -93,14 +174,19 @@ export function instrumentAiProvider(provider: AiProvider, sink: AiTelemetrySink
       failure = failureCode(error);
       throw error;
     } finally {
-      report({
+      reportSafely(sink, {
+        timestamp: startedAt,
         provider: provider.id,
         operation,
         model,
+        ...context,
         latencyMs: Math.max(0, now() - started),
         ...(stats.usage ? { usage: stats.usage } : {}),
+        cost: stats.costUsd === undefined || stats.unpriced ? { status: "unknown" } : { status: "estimated", usd: stats.costUsd },
+        priceTableVersion: AI_PRICE_TABLE_VERSION,
         schemaFailures: stats.schemaFailures,
         retries: Math.max(0, stats.requests - 1),
+        cacheHit: false,
         ...(failure ? { failure } : {}),
       });
     }
@@ -124,6 +210,7 @@ export function instrumentAiProvider(provider: AiProvider, sink: AiTelemetrySink
         };
         const result = await generateStructuredObserved(counted, request, (attempt) => {
           stats.usage = addUsage(stats.usage, attempt.answer.usage);
+          addCost(stats, request.model, attempt.answer.usage);
           if (!attempt.valid) stats.schemaFailures += 1;
         });
         return { text: JSON.stringify(result.value), ...(stats.usage ? { usage: stats.usage } : {}) };
@@ -135,6 +222,7 @@ export function instrumentAiProvider(provider: AiProvider, sink: AiTelemetrySink
         stats.requests = 1;
         const result = await embed.call(provider, request);
         stats.usage = result.usage;
+        addCost(stats, request.model, result.usage);
         return result;
       });
   }
@@ -144,6 +232,7 @@ export function instrumentAiProvider(provider: AiProvider, sink: AiTelemetrySink
         stats.requests = 1;
         const result = await searchWeb.call(provider, request);
         stats.usage = result.usage;
+        addCost(stats, request.model, result.usage);
         return result;
       });
   }
