@@ -263,3 +263,14 @@ describe("telemetry privacy", () => {
     }
   });
 });
+
+describe("the cost of a call whose answers are not all counted", () => {
+  it("is unknown when one of two answers reported no usage, not a partial sum", async () => {
+    const fake = fakeAiProvider({ structured: ["not json", { text: '{"ok":true}', usage: { inputTokens: 1_000, outputTokens: 10 } }] });
+    const { records, sink } = fakeSink();
+
+    await generateStructured(instrumentAiProvider(fake.provider, sink, context), { model: "claude-sonnet-5-5", prompt: "p", schema: SCHEMA });
+
+    expect(records[0]).toMatchObject({ retries: 1, cost: { status: "unknown" } });
+  });
+});

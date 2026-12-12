@@ -73,8 +73,8 @@ interface CallStats {
   usage: AiUsage | undefined;
   /** Sum of the priced attempts; undefined while no attempt with usage and a price was seen. */
   costUsd: number | undefined;
-  /** True when an attempt reported usage for a model that has no price. */
-  unpriced: boolean;
+  /** True when an answer reported no usage or its model has no price: the sum would be partial, so the cost is unknown. */
+  incomplete: boolean;
   schemaFailures: number;
   requests: number;
 }
@@ -136,9 +136,8 @@ function addUsage(total: AiUsage | undefined, more: AiUsage | undefined): AiUsag
 
 /** Adds the cost of one request to the call. Priced per request, because a long-prompt price applies to one request, not to the sum. */
 function addCost(stats: CallStats, model: string, usage: AiUsage | undefined): void {
-  if (!usage) return;
-  const usd = costOfTokens(model, usage);
-  if (usd === undefined) stats.unpriced = true;
+  const usd = usage ? costOfTokens(model, usage) : undefined;
+  if (usd === undefined) stats.incomplete = true;
   else stats.costUsd = (stats.costUsd ?? 0) + usd;
 }
 
@@ -164,7 +163,7 @@ export function instrumentAiProvider(provider: AiProvider, sink: AiTelemetrySink
     model: string,
     run: (stats: CallStats) => Promise<T>,
   ): Promise<T> {
-    const stats: CallStats = { usage: undefined, costUsd: undefined, unpriced: false, schemaFailures: 0, requests: 0 };
+    const stats: CallStats = { usage: undefined, costUsd: undefined, incomplete: false, schemaFailures: 0, requests: 0 };
     const started = now();
     const startedAt = timestamp();
     let failure: JobRadarErrorCode | undefined;
@@ -182,7 +181,7 @@ export function instrumentAiProvider(provider: AiProvider, sink: AiTelemetrySink
         ...context,
         latencyMs: Math.max(0, now() - started),
         ...(stats.usage ? { usage: stats.usage } : {}),
-        cost: stats.costUsd === undefined || stats.unpriced ? { status: "unknown" } : { status: "estimated", usd: stats.costUsd },
+        cost: stats.costUsd === undefined || stats.incomplete ? { status: "unknown" } : { status: "estimated", usd: stats.costUsd },
         priceTableVersion: AI_PRICE_TABLE_VERSION,
         schemaFailures: stats.schemaFailures,
         retries: Math.max(0, stats.requests - 1),
