@@ -2,6 +2,7 @@ import type { JsonSchema } from "../json-schema.js";
 import type { RankableJob } from "../hard-filters.js";
 import type { ProfileMaster, ProfileVariant } from "../profile.js";
 import { withoutTags } from "./cv-extraction.js";
+import { factTexts } from "./fact-text.js";
 
 /**
  * The reranking prompt: scores a batch of postings against one role variant. Raise the version id with every change to
@@ -94,11 +95,7 @@ const oneLine = (text: string, tag: string): string => withoutTags(text, tag).re
 
 /** One line per fact the variant builds on, in the order of `factIds`. Contact details and languages are left out: they do not say what the job is. */
 function factLines(variant: ProfileVariant, master: ProfileMaster): string[] {
-  const facts = new Map<string, string>();
-  for (const p of master.positions) facts.set(p.id, `position ${p.title}, ${p.company}, ${p.start} to ${p.end ?? "now"}${p.summary ? `. ${p.summary}` : ""}${p.achievements.length > 0 ? `. ${p.achievements.join("; ")}` : ""}`);
-  for (const s of master.skills) facts.set(s.id, `skill ${s.name}${s.years === undefined ? "" : `, ${s.years} years`}${s.lastUsedYear === undefined ? "" : `, last used ${s.lastUsedYear}`}`);
-  for (const e of master.education) facts.set(e.id, `education ${e.degree}, ${e.institution}`);
-  for (const c of master.certifications) facts.set(c.id, `certification ${c.name}`);
+  const facts = factTexts(master);
   return variant.factIds.flatMap((id) => {
     const text = facts.get(id);
     return text === undefined ? [] : [`- ${oneLine(text, "profile")}`];

@@ -125,6 +125,43 @@ export const en = {
     /** Said when some stored labels cannot be read; the readable ones still work. */
     someUnreadable: (count: number, message: string) => `Some of your ratings could not be read and stay untouched (${count}): ${message}`,
   },
+  explanation: {
+    heading: "Fit explanation",
+    /** The button of one role variant; with several variants it names the variant. */
+    button: "Explain fit",
+    buttonFor: (variant: string) => `Explain fit: ${variant}`,
+    running: "Explaining …",
+    needsText: "The full text of the posting has to be loaded first.",
+    noText: "This view has no full text of the posting, so it cannot be explained here.",
+    noVariants: "Add a role variant in the settings to explain how a posting fits it.",
+    noProfile: "Save a profile in the settings first: the explanation relies on its facts.",
+    /** Why the explanation does not run; the first one is said when the user presses the button. */
+    off: 'The explanation task is switched off. Switch it on under "AI tasks" in the settings.',
+    notSetUp: (provider: string) => `${provider} is not set up. Add its key under "AI providers" in the settings.`,
+    noKey: (provider: string) => `${provider} has no key in this visit. Enter it again under "AI providers" in the settings.`,
+    missingCapability: (provider: string) => `${provider} cannot do structured output, which the explanation needs. Choose another provider under "AI tasks".`,
+    /** Said before the first result: what is sent where. */
+    sends: (provider: string, model: string) => `Pressing the button sends this posting's text and the facts of the role variant to ${provider} (${model}).`,
+    failed: (message: string) => `The explanation failed: ${message}`,
+    result: (variant: string) => `Fit for ${variant}`,
+    score: (score: number) => `Score ${score} of 100`,
+    mustHavesMet: "Must-haves that fit",
+    mustHavesMissing: "Must-haves that are missing",
+    niceToHavesMet: "Nice-to-haves that fit",
+    niceToHavesMissing: "Nice-to-haves that are missing",
+    none: "None",
+    impression: "Impression",
+    quote: "Posting",
+    fact: "Profile",
+    factUnknown: "Not in your profile",
+    unsupported: "Unsupported",
+    unsupportedReasons: {
+      "quote-not-in-posting": "The quote is not in the posting.",
+      "fact-not-in-profile": "The fact is not in your profile.",
+    },
+    /** Said under the verdict: statements without a flag are not confirmed either. */
+    unchecked: "Statements without a flag were not found to be wrong, but they are not confirmed: a check for support is not built yet.",
+  },
   companies: {
     open: "Companies",
     title: "Your companies",

@@ -14,6 +14,8 @@ interface JobDetailProps {
   text: TextState;
   /** The posting's controls (its marks, later its rating); without it the card has none. */
   actions?: ((posting: Posting) => ComponentChildren) | undefined;
+  /** The fit explanation, shown between the title and the text; without it the page has none. */
+  explanation?: ComponentChildren;
   /** The name of the list the posting was opened from, for the breadcrumb. */
   listName: string;
   stepper: StepperProps;
@@ -114,7 +116,7 @@ function TextBody({ text, messages }: { text: TextState; messages: Messages }) {
  * text on the left, and on the right a card with "Open posting", the marks, the application date and the facts (above
  * the text on narrow screens).
  */
-export function JobDetail({ posting, messages, text, actions, listName, stepper, menu, onBack, onCompany }: JobDetailProps) {
+export function JobDetail({ posting, messages, text, actions, explanation, listName, stepper, menu, onBack, onCompany }: JobDetailProps) {
   const { row, status } = posting;
   const back = useRef<HTMLButtonElement>(null);
   const derived = useMemo(() => derivedFacts(posting, text, messages), [row.title, row.employmentType, text, messages]);
@@ -168,6 +170,7 @@ export function JobDetail({ posting, messages, text, actions, listName, stepper,
               {messages.detail.gone}
             </p>
           )}
+          {explanation}
           <section aria-label={messages.detail.text}>
             <TextBody text={text} messages={messages} />
           </section>
