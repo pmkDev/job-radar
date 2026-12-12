@@ -44,9 +44,10 @@ interface Options {
   now?: () => number;
   requestPersistence?: () => Promise<"granted" | "denied" | "unsupported">;
   reload?: () => void;
+  noSaveFile?: boolean;
 }
 
-async function mount({ profileStore, storage, messages = en, now = () => NOW, requestPersistence, reload }: Options = {}) {
+async function mount({ profileStore, storage, messages = en, now = () => NOW, requestPersistence, reload, noSaveFile }: Options = {}) {
   const files: { name: string; text: string }[] = [];
   const store = storage ?? memoryStorage({ [VIEW_STORAGE_KEY]: "{}", [SETTINGS_STORAGE_KEY]: JSON.stringify({ setupDone: true }) });
   container = document.createElement("div");
@@ -59,7 +60,7 @@ async function mount({ profileStore, storage, messages = en, now = () => NOW, re
       storage={store}
       markStore={memoryMarkStore()}
       plugins={plugins}
-      saveFile={(name, text) => void files.push({ name, text })}
+      {...(noSaveFile ? {} : { saveFile: (name: string, text: string) => void files.push({ name, text }) })}
       now={now}
       {...(profileStore ? { profileStore } : {})}
       {...(requestPersistence ? { requestPersistence } : {})}
@@ -146,6 +147,19 @@ describe("the export reminder", () => {
   });
 });
 
+describe("the export reminder when the export fails", () => {
+  it("tells why on the page, not only in the settings", async () => {
+    const profileStore = await storeWithProfile();
+    const { root } = await mount({ profileStore, noSaveFile: true });
+    await vi.waitFor(() => expect(reminder(root)).not.toBeNull());
+
+    await press(root, en.setup.backup.reminder.action);
+
+    await vi.waitFor(() => expect(root.querySelector('.problem[role="alert"]')?.textContent).toContain(en.setup.backup.noFiles));
+    expect(reminder(root)).not.toBeNull();
+  });
+});
+
 describe("persistent storage", () => {
   it("explains a denial in the settings, and the app keeps working", async () => {
     const persist = vi.fn(async () => false);
@@ -203,14 +217,15 @@ describe("export and import in the settings", () => {
     await vi.waitFor(() => expect(target.textContent).toContain(en.setup.backup.imported(["profile", "settings"], []).slice(0, 12)));
     await expect(freshStore.load()).resolves.toEqual(await profileStore.load());
     expect(JSON.parse(fresh.storage.getItem(SETTINGS_STORAGE_KEY)!)).toMatchObject({ sources: ["fakeboard"] });
-    await press(target, en.setup.backup.reload);
+    // The app starts again from the restored data instead of writing its old state over it.
     expect(reload).toHaveBeenCalledOnce();
   });
 
   it("reports why a damaged or newer file was not imported and keeps everything", async () => {
     const profileStore = await storeWithProfile();
     const before = await profileStore.load();
-    const { root, storage } = await mount({ profileStore });
+    const reload = vi.fn();
+    const { root, storage } = await mount({ profileStore, reload });
     const dialog = await openSettings(root, "data");
     const settingsBefore = storage.getItem(SETTINGS_STORAGE_KEY);
 
@@ -221,7 +236,7 @@ describe("export and import in the settings", () => {
 
     await expect(profileStore.load()).resolves.toEqual(before);
     expect(storage.getItem(SETTINGS_STORAGE_KEY)).toBe(settingsBefore);
-    expect(dialog.textContent).not.toContain(en.setup.backup.reload);
+    expect(reload).not.toHaveBeenCalled();
   });
 
   it("saves the profile alone in the format of the CLI's profile file and loads it again", async () => {
@@ -235,11 +250,13 @@ describe("export and import in the settings", () => {
     expect(parseProfileText(files[0]!.text)).toEqual(await profileStore.load());
 
     const target = indexedDbProfileStore(new IDBFactory());
-    const fresh = await mount({ profileStore: target });
+    const reload = vi.fn();
+    const fresh = await mount({ profileStore: target, reload });
     const freshDialog = await openSettings(fresh.root, "data");
     await chooseFile(fileInput(freshDialog, en.setup.backup.profileImport), files[0]!.text);
     await vi.waitFor(() => expect(freshDialog.textContent).toContain(en.setup.backup.profileLoaded));
     await expect(target.load()).resolves.toEqual(await profileStore.load());
+    expect(reload).toHaveBeenCalledOnce();
   });
 
   it("does not load a damaged profile file", async () => {

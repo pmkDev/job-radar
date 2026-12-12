@@ -141,8 +141,6 @@ export const enSetup = {
       `Restored: ${restored.length === 0 ? "nothing (the file holds no data of this app)" : restored.map(enStoreName).join(", ")}.${ignored.length > 0 ? ` Ignored, this version does not know them: ${ignored.join(", ")}.` : ""}`,
     importFailed: (message: string) => `Nothing was imported: ${message}`,
     fileUnreadable: "The file could not be read.",
-    reload: "Reload now",
-    reloadHint: "Reload the page to use the restored data.",
     profileTitle: "Profile file",
     profileHint: "Only the profile and its variants, in the format of the CLI's local profile file (profile.local.json). It holds personal data: keep it private.",
     profileExport: "Save profile file",

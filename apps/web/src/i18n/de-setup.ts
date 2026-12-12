@@ -142,8 +142,6 @@ export const deSetup: typeof enSetup = {
       `Wiederhergestellt: ${restored.length === 0 ? "nichts (die Datei enthält keine Daten dieser App)" : restored.map(deStoreName).join(", ")}.${ignored.length > 0 ? ` Ignoriert, diese Version kennt sie nicht: ${ignored.join(", ")}.` : ""}`,
     importFailed: (message: string) => `Es wurde nichts importiert: ${message}`,
     fileUnreadable: "Die Datei konnte nicht gelesen werden.",
-    reload: "Jetzt neu laden",
-    reloadHint: "Lade die Seite neu, um die wiederhergestellten Daten zu verwenden.",
     profileTitle: "Profildatei",
     profileHint: "Nur das Profil und seine Varianten, im Format der lokalen Profildatei der CLI (profile.local.json). Sie enthält persönliche Daten: Halte sie privat.",
     profileExport: "Profildatei speichern",

@@ -25,7 +25,7 @@ interface UseBackupOptions {
   hasProfile: boolean;
   /** Asks the browser to keep the data; without it nothing is asked and no status is shown. */
   requestPersistence?: (() => Promise<PersistentStorage>) | undefined;
-  /** Reloads the page after a restore, so that the app starts from the restored data; defaults to the browser's reload. */
+  /** Reloads the page right after a restore, so that the app starts from the restored data and does not overwrite it; defaults to the browser's reload. */
   reload?: (() => void) | undefined;
 }
 
@@ -44,7 +44,6 @@ export function useBackup({ storage, markStore, profileStore, customEndpoints, s
   const stores = useMemo(() => webLocalDataStores({ storage, markStore, profileStore, customEndpoints }), [storage, markStore, profileStore, customEndpoints]);
   const [lastExport, setLastExport] = useState(() => loadLastExport(storage));
   const [notice, setNotice] = useState<{ kind: "info" | "problem"; text: (texts: BackupTexts) => string } | undefined>();
-  const [restored, setRestored] = useState(false);
   const [persistence, setPersistence] = useState<PersistentStorage | "pending" | undefined>(requestPersistence ? "pending" : undefined);
   const ask = useRef(requestPersistence);
 
@@ -62,15 +61,14 @@ export function useBackup({ storage, markStore, profileStore, customEndpoints, s
   const info = (text: (texts: BackupTexts) => string) => setNotice({ kind: "info", text });
   const problem = (text: (texts: BackupTexts) => string) => setNotice({ kind: "problem", text });
 
+  /** Starts the app again from the stored data after a restore. */
+  const restart = reload ?? (() => window.location.reload());
   const reminderDue = exportReminderDue({ hasProfile, lastExport, now: now() });
   return {
     persistence,
     notice,
-    /** Whether a restore happened that the page has not reloaded for yet. */
-    restored,
     reminder: reminderDue ? { days: lastExport === undefined ? undefined : Math.floor((now() - lastExport) / DAY_MS) } : undefined,
     hasProfileStore: profileStore !== undefined,
-    reload: reload ?? (() => window.location.reload()),
     async exportAll() {
       if (!saveFile) return problem((t) => t.exportFailed(t.noFiles));
       try {
@@ -87,8 +85,9 @@ export function useBackup({ storage, markStore, profileStore, customEndpoints, s
     async importAll(text: string) {
       try {
         const result = await importLocalData(stores, text);
-        if (result.restored.length > 0) setRestored(true);
         info((t) => t.imported(result.restored, result.ignored));
+        // The app holds settings, marks and the company list in memory and would write them over the restored data.
+        if (result.restored.length > 0) restart();
       } catch (error) {
         problem((t) => t.importFailed(messageOf(error)));
       }
@@ -109,8 +108,8 @@ export function useBackup({ storage, markStore, profileStore, customEndpoints, s
       if (!profileStore) return;
       try {
         await profileStore.replace(parseProfileFile(text));
-        setRestored(true);
         info((t) => t.profileLoaded);
+        restart();
       } catch (error) {
         problem((t) => t.profileFailed(messageOf(error)));
       }

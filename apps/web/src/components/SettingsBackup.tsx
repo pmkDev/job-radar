@@ -48,14 +48,6 @@ export function SettingsBackup({ messages, backup }: SettingsBackupProps) {
           {notice.text(text)}
         </p>
       )}
-      {backup.restored && (
-        <p class="notice" role="status">
-          {text.reloadHint}{" "}
-          <button type="button" onClick={backup.reload}>
-            {text.reload}
-          </button>
-        </p>
-      )}
       {backup.persistence !== undefined && <SettingRow title={text.storageTitle} hint={text.storage[backup.persistence]}>{null}</SettingRow>}
     </>
   );

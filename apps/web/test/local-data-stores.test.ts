@@ -115,6 +115,14 @@ describe("the local data of the web app", () => {
     expect(stored?.profileVersion).toBeGreaterThan(newest.profileVersion);
   });
 
+  it("does not report a section as restored when the browser storage refuses it", async () => {
+    const browser = await filledBrowser();
+    const text = await exportLocalData(storesOf(browser), NOW);
+    const full = { getItem: () => null, setItem: () => { throw new Error("quota"); } };
+
+    await expect(importLocalData(webLocalDataStores({ storage: full, markStore: memoryMarkStore() }), text)).rejects.toThrow(/"view" could not be written/);
+  });
+
   it("keeps a custom AI endpoint out where none is allowed", async () => {
     const browser = await filledBrowser();
     const text = await exportLocalData(webLocalDataStores({ storage: browser.storage, markStore: browser.marks, customEndpoints: false }), NOW);

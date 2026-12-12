@@ -20,7 +20,7 @@ export interface ProfileStore {
    * Stores `profile` in place of whatever is stored, as an explicit import: unlike `save` it also replaces a stored value
    * that is damaged or from a newer schema version. The profile keeps its `profileVersion`, except that it is raised to
    * one above the stored version when that is not lower, so the version never goes back and results cached for the
-   * replaced profile are not reused. Into an empty store the profile is stored as it is. Returns it as stored.
+   * replaced profile are not reused. Into an empty store, or over a value that cannot be read (its version is unknown), the profile is stored as it is. Returns it as stored.
    */
   replace(profile: Profile): Promise<Profile>;
 }

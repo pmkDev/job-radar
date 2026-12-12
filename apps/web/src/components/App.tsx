@@ -469,6 +469,11 @@ export function App({ load, messages, language, storage, markStore, starterCompa
         )}
         {banner}
         {!detail && backup.reminder && <ExportReminder messages={messages} days={backup.reminder.days} onExport={() => void backup.exportAll()} />}
+        {settingsClosed && backup.notice?.kind === "problem" && (
+          <p class="problem" role="alert">
+            {backup.notice.text(messages.setup.backup)}
+          </p>
+        )}
         {(unreadable ?? saveProblem) !== undefined && (
           <p class="problem" role="alert">
             {unreadable === undefined ? messages.marks.saveFailed(saveProblem ?? "") : messages.marks.loadFailed(unreadable)}
