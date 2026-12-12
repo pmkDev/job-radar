@@ -6,6 +6,12 @@ const formats = formatsFor("en");
 /** Why a provider lacks a capability, by provider; a capability that is not listed has no specific reason. */
 export type CapabilityReasons = Record<"anthropic" | "gemini" | "openai" | "ollama", Partial<Record<keyof AiCapabilities, string>>>;
 
+/** The name of a local data store in the text of an import. */
+function enStoreName(id: string): string {
+  const names: Record<string, string> = { profile: "profile and variants", marks: "marks", view: "filters and sort order", settings: "source settings", "ai-tasks": "AI task settings", "ai-endpoints": "AI endpoints", companies: "company list" };
+  return names[id] ?? id;
+}
+
 /** English texts of the setup assistant and the settings. */
 export const enSetup = {
   settingsOpen: "Settings",
@@ -122,6 +128,42 @@ export const enSetup = {
     language: "Language",
     languageAuto: "Same as the browser",
   },
+  /** Export and import of all local data, the profile file, persistent storage and the export reminder. */
+  backup: {
+    title: "Back up all data",
+    hint: "One file with your profile, role variants, marks, filters and settings. It never contains API keys: enter them again after a restore.",
+    export: "Export all data",
+    import: "Import all data",
+    exported: (name: string) => `Saved ${name}.`,
+    exportFailed: (message: string) => `Nothing was exported: ${message}`,
+    noFiles: "This page cannot save files.",
+    imported: (restored: readonly string[], ignored: readonly string[]) =>
+      `Restored: ${restored.length === 0 ? "nothing (the file holds no data of this app)" : restored.map(enStoreName).join(", ")}.${ignored.length > 0 ? ` Ignored, this version does not know them: ${ignored.join(", ")}.` : ""}`,
+    importFailed: (message: string) => `Nothing was imported: ${message}`,
+    fileUnreadable: "The file could not be read.",
+    reload: "Reload now",
+    reloadHint: "Reload the page to use the restored data.",
+    profileTitle: "Profile file",
+    profileHint: "Only the profile and its variants, in the format of the CLI's local profile file (profile.local.json). It holds personal data: keep it private.",
+    profileExport: "Save profile file",
+    profileImport: "Load profile file",
+    profileSaved: (name: string) => `Saved ${name}.`,
+    noProfile: "There is no saved profile yet.",
+    profileLoaded: "The profile was loaded and replaces the saved one.",
+    profileFailed: (message: string) => `The profile file was not loaded: ${message}`,
+    storageTitle: "Browser storage",
+    storage: {
+      pending: "Asking the browser to keep your data.",
+      granted: "The browser keeps your data until you clear it.",
+      denied: "The browser did not promise to keep your data and may delete it when space runs low. Export your data regularly to keep a copy.",
+      unsupported: "This browser cannot promise to keep your data. Export your data regularly to keep a copy.",
+    },
+    reminder: {
+      never: "You have not exported your data yet. Export it to keep a copy outside the browser.",
+      old: (days: number) => `Your last export is ${formats.counted(days, { one: "day", other: "days" })} old. Export your data again to keep a copy outside the browser.`,
+      action: "Export now",
+    },
+  },
   /** The settings dialog: its sections and the rows in them. */
   dialog: {
     searchLabel: "Search settings",
@@ -140,7 +182,7 @@ export const enSetup = {
       profile: "profile cv resume import paste text extract review facts positions skills languages education certifications contact seniority uncertain",
       variants: "role variants variant target role presets skill weights conditions region work model salary hours part-time employment languages seniority wish limit",
       companies: "company companies list find add remove import export",
-      data: "data setup assistant settings file export import",
+      data: "data setup assistant settings file export import backup profile restore persistent storage reminder",
     },
     ai: {
       intro: "AI providers do the work that needs a language model. You pay your provider directly; job-radar has no server and sees nothing.",

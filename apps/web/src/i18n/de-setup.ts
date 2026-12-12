@@ -4,6 +4,12 @@ import { formatsFor } from "./formats.js";
 
 const formats = formatsFor("de");
 
+/** Der Name eines lokalen Datenspeichers im Text eines Imports. */
+function deStoreName(id: string): string {
+  const names: Record<string, string> = { profile: "Profil und Varianten", marks: "Markierungen", view: "Filter und Sortierung", settings: "Quelleneinstellungen", "ai-tasks": "KI-Aufgabeneinstellungen", "ai-endpoints": "KI-Endpunkte", companies: "Firmenliste" };
+  return names[id] ?? id;
+}
+
 /** German texts of the setup assistant and the settings; the type makes the type checker report every missing text. */
 export const deSetup: typeof enSetup = {
   settingsOpen: "Einstellungen",
@@ -123,6 +129,42 @@ export const deSetup: typeof enSetup = {
     language: "Sprache",
     languageAuto: "Wie der Browser",
   },
+  /** Export und Import aller lokalen Daten, die Profildatei, dauerhafter Speicher und die Export-Erinnerung. */
+  backup: {
+    title: "Alle Daten sichern",
+    hint: "Eine Datei mit Profil, Rollenvarianten, Markierungen, Filtern und Einstellungen. Sie enthält nie API-Schlüssel: Gib sie nach einer Wiederherstellung neu ein.",
+    export: "Alle Daten exportieren",
+    import: "Alle Daten importieren",
+    exported: (name: string) => `${name} gespeichert.`,
+    exportFailed: (message: string) => `Es wurde nichts exportiert: ${message}`,
+    noFiles: "Diese Seite kann keine Dateien speichern.",
+    imported: (restored: readonly string[], ignored: readonly string[]) =>
+      `Wiederhergestellt: ${restored.length === 0 ? "nichts (die Datei enthält keine Daten dieser App)" : restored.map(deStoreName).join(", ")}.${ignored.length > 0 ? ` Ignoriert, diese Version kennt sie nicht: ${ignored.join(", ")}.` : ""}`,
+    importFailed: (message: string) => `Es wurde nichts importiert: ${message}`,
+    fileUnreadable: "Die Datei konnte nicht gelesen werden.",
+    reload: "Jetzt neu laden",
+    reloadHint: "Lade die Seite neu, um die wiederhergestellten Daten zu verwenden.",
+    profileTitle: "Profildatei",
+    profileHint: "Nur das Profil und seine Varianten, im Format der lokalen Profildatei der CLI (profile.local.json). Sie enthält persönliche Daten: Halte sie privat.",
+    profileExport: "Profildatei speichern",
+    profileImport: "Profildatei laden",
+    profileSaved: (name: string) => `${name} gespeichert.`,
+    noProfile: "Es ist noch kein Profil gespeichert.",
+    profileLoaded: "Das Profil wurde geladen und ersetzt das gespeicherte.",
+    profileFailed: (message: string) => `Die Profildatei wurde nicht geladen: ${message}`,
+    storageTitle: "Browser-Speicher",
+    storage: {
+      pending: "Der Browser wird gebeten, deine Daten zu behalten.",
+      granted: "Der Browser behält deine Daten, bis du sie löschst.",
+      denied: "Der Browser hat nicht zugesagt, deine Daten zu behalten, und kann sie löschen, wenn der Platz knapp wird. Exportiere deine Daten regelmäßig, um eine Kopie zu haben.",
+      unsupported: "Dieser Browser kann nicht zusagen, deine Daten zu behalten. Exportiere deine Daten regelmäßig, um eine Kopie zu haben.",
+    },
+    reminder: {
+      never: "Du hast deine Daten noch nicht exportiert. Exportiere sie, um eine Kopie außerhalb des Browsers zu haben.",
+      old: (days: number) => `Dein letzter Export ist ${formats.counted(days, { one: "Tag", other: "Tage" })} alt. Exportiere deine Daten erneut, um eine Kopie außerhalb des Browsers zu haben.`,
+      action: "Jetzt exportieren",
+    },
+  },
   /** Der Einstellungsdialog: seine Bereiche und die Zeilen darin. */
   dialog: {
     searchLabel: "Einstellungen durchsuchen",
@@ -139,7 +181,7 @@ export const deSetup: typeof enSetup = {
       profile: "profil lebenslauf cv import einfügen text extrahieren prüfen fakten stationen berufserfahrung kenntnisse sprachen ausbildung zertifikate kontakt seniorität unsicher",
       variants: "rollenvarianten variante zielrolle rollenvorlagen kenntnisse gewichtung bedingungen region arbeitsmodell gehalt mindestgehalt stunden teilzeit beschäftigung sprachen seniorität wunsch grenze",
       companies: "firma firmen unternehmen liste suchen hinzufügen entfernen import export",
-      data: "daten einrichtung assistent einstellungen datei export import",
+      data: "daten einrichtung assistent einstellungen datei export import sicherung backup profil wiederherstellen dauerhaft speicher erinnerung",
     },
     ai: {
       intro: "KI-Anbieter übernehmen die Arbeit, die ein Sprachmodell braucht. Du bezahlst deinen Anbieter direkt; job-radar hat keinen Server und sieht nichts.",

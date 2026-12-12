@@ -394,7 +394,7 @@ describe("the profile page: import a pasted CV", () => {
   it("does not start while the saved profile cannot be read, and leaves it as it is", async () => {
     const damaged = new JobRadarError("INVALID_PROFILE", "The stored profile cannot be read and was left untouched.");
     const save = vi.fn();
-    const store: ProfileStore = { load: async () => Promise.reject(damaged), save };
+    const store: ProfileStore = { load: async () => Promise.reject(damaged), save, replace: save };
     const { dialog } = await mount({ store, factory: scripted().factory });
 
     await vi.waitFor(() => expect(dialog.querySelector('[role="alert"]')?.textContent).toContain("cannot be read"));

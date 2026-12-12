@@ -1,0 +1,99 @@
+import { JobRadarError, type ProfileStore } from "@job-radar/core";
+import { parseCompanyList } from "@job-radar/sources";
+import { AI_ENDPOINTS_STORAGE_KEY, loadAiEndpoints, saveAiEndpoints } from "./ai-endpoints.js";
+import { AI_TASKS_STORAGE_KEY, loadAiTaskSettings, saveAiTaskSettings } from "./ai-task-settings.js";
+import { loadCompanies, saveCompanies } from "./company-store.js";
+import { localDataStore, type LocalDataStore } from "./local-data.js";
+import { parseMarks, serializeMarks } from "./marks.js";
+import type { MarkStore } from "./marks-store.js";
+import { parseProfileData } from "./profile-file.js";
+import { loadRadarSettings, saveRadarSettings, SETTINGS_STORAGE_KEY } from "./radar-settings.js";
+import { loadViewSettings, saveViewSettings, VIEW_STORAGE_KEY, type KeyValueStore } from "./view-settings.js";
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** A storage in memory, to run a loader over data that is not in the browser's storage yet. */
+function scratch(key: string, data: unknown): KeyValueStore {
+  const values = new Map([[key, JSON.stringify(data)]]);
+  return { getItem: (name) => values.get(name) ?? null, setItem: (name, value) => void values.set(name, value) };
+}
+
+/**
+ * Data kept as one JSON entry of the browser's `localStorage`, read and checked by the loader of its module. The loader
+ * is the allowlist: what it does not know (a field a careless writer left in the entry) never reaches the file. Needs an
+ * object; whatever the loader cannot use falls back to its default, as it does on start.
+ */
+function storageEntry<T>(id: string, key: string, storage: KeyValueStore | undefined, load: (from: KeyValueStore | undefined) => T, save: (to: KeyValueStore | undefined, data: T) => unknown): LocalDataStore {
+  return localDataStore<T>({
+    id,
+    async read() {
+      return storage?.getItem(key) == null ? undefined : load(storage);
+    },
+    parse(data) {
+      if (!isRecord(data)) throw new JobRadarError("INVALID_CONFIG", "Expected an object");
+      return load(scratch(key, data));
+    },
+    async write(data) {
+      if (!storage) throw new JobRadarError("INVALID_CONFIG", "Browser storage is not available");
+      if (save(storage, data) === false) throw new JobRadarError("INVALID_CONFIG", "Browser storage is not available or full");
+    },
+  });
+}
+
+/** What the local data stores are made of. */
+export interface LocalDataSources {
+  /** The browser's storage, which holds the settings, the view, the AI task settings and the company list. */
+  storage: KeyValueStore | undefined;
+  markStore: MarkStore;
+  /** Without it the export has no profile. */
+  profileStore?: ProfileStore | undefined;
+  /** Whether a custom AI endpoint is allowed here (the local web app); on the published page none is kept. */
+  customEndpoints?: boolean;
+}
+
+/**
+ * Every local store of the web app that an export carries: the profile with its variants, marks, view settings, source
+ * settings, AI task settings, custom AI endpoints and the company list. The API keys (source keys and AI keys) are no
+ * store and never part of it. A store a later spec adds is registered by adding it here; the file's structure stays.
+ */
+export function webLocalDataStores({ storage, markStore, profileStore, customEndpoints = false }: LocalDataSources): LocalDataStore[] {
+  const stores: LocalDataStore[] = [];
+  if (profileStore) {
+    stores.push(
+      localDataStore({
+        id: "profile",
+        read: () => profileStore.load(),
+        parse: parseProfileData,
+        write: async (profile) => void (await profileStore.replace(profile)),
+      }),
+    );
+  }
+  stores.push(
+    localDataStore({
+      id: "marks",
+      async read() {
+        const marks = await markStore.load();
+        return marks.marks.length === 0 ? undefined : marks;
+      },
+      parse: (data) => parseMarks(JSON.stringify(data)),
+      write: (marks) => markStore.save(marks),
+    }),
+    storageEntry("view", VIEW_STORAGE_KEY, storage, loadViewSettings, saveViewSettings),
+    storageEntry("settings", SETTINGS_STORAGE_KEY, storage, loadRadarSettings, saveRadarSettings),
+    storageEntry("ai-tasks", AI_TASKS_STORAGE_KEY, storage, loadAiTaskSettings, saveAiTaskSettings),
+    storageEntry("ai-endpoints", AI_ENDPOINTS_STORAGE_KEY, storage, (from) => loadAiEndpoints(from, customEndpoints), saveAiEndpoints),
+    localDataStore({
+      id: "companies",
+      async read() {
+        const { list, problem } = loadCompanies(storage);
+        if (problem !== undefined) throw new JobRadarError("INVALID_CONFIG", `The company list cannot be read: ${problem}`);
+        return list;
+      },
+      parse: parseCompanyList,
+      write: async (list) => saveCompanies(storage, list),
+    }),
+  );
+  return stores;
+}
