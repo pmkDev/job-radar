@@ -137,8 +137,8 @@ export const en = {
     noProfile: "Save a profile in the settings first: the explanation relies on its facts.",
     /** Why the explanation does not run; the first one is said when the user presses the button. */
     off: 'The explanation task is switched off. Switch it on under "AI tasks" in the settings.',
-    notSetUp: (provider: string) => `Employer research is unavailable: ${provider} is not set up. Add its key under "AI providers" in the settings.`,
-    noKey: (provider: string) => `Employer research is unavailable: ${provider} has no key in this visit. Enter it again under "AI providers" in the settings.`,
+    notSetUp: (provider: string) => `${provider} is not set up. Add its key under "AI providers" in the settings.`,
+    noKey: (provider: string) => `${provider} has no key in this visit. Enter it again under "AI providers" in the settings.`,
     missingCapability: (provider: string) => `${provider} cannot do structured output, which the explanation needs. Choose another provider under "AI tasks".`,
     /** Said before the first result: what is sent where. */
     sends: (provider: string, model: string) => `Pressing the button sends this posting's text and the facts of the role variant to ${provider} (${model}).`,
@@ -461,8 +461,8 @@ export const en = {
       sends: (provider: string, model: string) => `Pressing "Classify mail" sends this text, as shown above, to ${provider} (${model}). Nothing else of the mail is sent.`,
       sendsLocal: (provider: string, model: string) => `Pressing "Classify mail" sends this text, as shown above, to ${provider} (${model}), which runs on this device: nothing leaves it.`,
       off: 'The mail classification task is switched off. Switch it on under "AI tasks" in the settings.',
-      notSetUp: (provider: string) => `Employer research is unavailable: ${provider} is not set up. Add it under "AI providers" in the settings.`,
-      noKey: (provider: string) => `Employer research is unavailable: ${provider} has no key in this visit. Enter it again under "AI providers" in the settings.`,
+      notSetUp: (provider: string) => `${provider} is not set up. Add it under "AI providers" in the settings.`,
+      noKey: (provider: string) => `${provider} has no key in this visit. Enter it again under "AI providers" in the settings.`,
       missingCapability: (provider: string) => `${provider} cannot do structured output, which mail classification needs. Choose another provider under "AI tasks".`,
       moreRemoved: "More was removed from the text: it still held something that redaction takes out. Check the text and press the button again.",
       running: "Classifying …",
