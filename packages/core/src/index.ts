@@ -275,6 +275,7 @@ export { WORK_MODELS, type JobPosting, type JobSummary, type WorkModel } from ".
 export { findRegion, genericRegionId, inRegion, parseRegionDefinitions, REGIONS, type RegionDefinition } from "./regions.js";
 export { matchesRole, matchingRoles, parseRolePresets, ROLE_PRESETS, searchTermsOf, type RolePreset } from "./roles.js";
 export { resolveWith, type ResolveOptions } from "./resolve.js";
+export { dataQuality, type DataQuality } from "./data-quality.js";
 export {
   DEFAULT_MAX_PAGES,
   limitConcurrency,
