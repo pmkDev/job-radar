@@ -1,6 +1,7 @@
+import { isDay } from "@job-radar/core";
 import type { Messages } from "../i18n/en.js";
 import type { Posting } from "../mark-views.js";
-import { isDay, type MarkKind } from "../marks.js";
+import type { MarkKind } from "../marks.js";
 import { Icon, type IconName } from "./Icon.js";
 
 /** What the marks do; a view without them only lists the postings. */

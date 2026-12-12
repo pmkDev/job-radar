@@ -261,6 +261,7 @@ export {
   type SetupState,
   type TestOutcome,
 } from "./setup-flow.js";
+export { isDay, today } from "./day.js";
 export { SECTION_KINDS, splitSections, type PostingSection, type SectionKind } from "./sections.js";
 export { firstPathSegment } from "./url.js";
 export { parseXml, xmlChild, xmlChildren, xmlText, type XmlElement } from "./xml.js";

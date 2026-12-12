@@ -1,4 +1,4 @@
-import { JobRadarError, WORK_MODELS } from "@job-radar/core";
+import { isDay, JobRadarError, WORK_MODELS } from "@job-radar/core";
 import { isWebUrl, type JobRow } from "./radar.js";
 
 /** How a user marked a posting. A posting carries at most one mark. */
@@ -39,11 +39,26 @@ export function unmarkPosting(marks: Marks, id: string): Marks {
   return markOf(marks, id) ? { ...marks, marks: marks.marks.filter((mark) => mark.id !== id) } : marks;
 }
 
-/** The date `now` (milliseconds) falls on in the user's time zone, as `YYYY-MM-DD`. */
-export function today(now: number): string {
-  const date = new Date(now);
-  const pad = (value: number, width = 2) => String(value).padStart(width, "0");
-  return `${pad(date.getFullYear(), 4)}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+/** One change of the marks. */
+export type MarkChange =
+  | { type: "mark"; posting: JobRow; kind: MarkKind; day: string }
+  | { type: "unmark"; id: string }
+  | { type: "appliedOn"; id: string; appliedOn: string };
+
+/**
+ * `marks` after `change`. The one place that decides what a mark does to the marks, among them what happens when a
+ * posting becomes applied (it gets its day) or its application date changes. A change means the same on any marks it
+ * is applied to, so that it can be replayed on the stored ones.
+ */
+export function changeMark(marks: Marks, change: MarkChange): Marks {
+  switch (change.type) {
+    case "mark":
+      return markPosting(marks, change.posting, change.kind, change.day);
+    case "unmark":
+      return unmarkPosting(marks, change.id);
+    case "appliedOn":
+      return setAppliedOn(marks, change.id, change.appliedOn);
+  }
 }
 
 /** `marks` with another application date on the applied posting `id`; the same object for any other posting or a date that is no `YYYY-MM-DD` day. */
@@ -89,13 +104,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isText(value: unknown): value is string {
   return typeof value === "string";
-}
-
-/** Whether `value` is a real calendar day written `YYYY-MM-DD`. */
-export function isDay(value: unknown): value is string {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const time = Date.parse(`${value}T00:00:00Z`);
-  return !Number.isNaN(time) && new Date(time).toISOString().startsWith(value);
 }
 
 /** An optional text field of `value`: absent or text. */

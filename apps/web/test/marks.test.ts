@@ -1,6 +1,6 @@
 import { JobRadarError } from "@job-radar/core";
 import { describe, expect, it } from "vitest";
-import { markOf, markPosting, NO_MARKS, parseMarks, refreshPostings, serializeMarks, setAppliedOn, today, unmarkPosting } from "../src/marks.js";
+import { changeMark, markOf, markPosting, NO_MARKS, parseMarks, refreshPostings, serializeMarks, setAppliedOn, unmarkPosting } from "../src/marks.js";
 import { jobs } from "./support/job-rows.js";
 
 const TODAY = "2026-12-06";
@@ -50,14 +50,6 @@ describe("marking", () => {
   });
 });
 
-describe("today", () => {
-  it("is the date of the clock in the user's time zone", () => {
-    const noon = Date.UTC(2026, 11, 6, 12);
-
-    expect(today(noon)).toBe("2026-12-06");
-  });
-});
-
 describe("refreshing kept postings", () => {
   it("replaces the kept copy of a posting the source still advertises", () => {
     const marked = markPosting(NO_MARKS, jobs.backend, "interesting", TODAY);
@@ -79,6 +71,18 @@ describe("refreshing kept postings", () => {
 
     expect(refreshPostings(marked, [{ ...jobs.backend }, jobs.designer])).toBe(marked);
     expect(refreshPostings(marked, [jobs.designer])).toBe(marked);
+  });
+});
+
+describe("changing a mark", () => {
+  it("marks, unmarks and re-dates through one entry, as the single functions do", () => {
+    const applied = changeMark(NO_MARKS, { type: "mark", posting: jobs.backend, kind: "applied", day: TODAY });
+    expect(markOf(applied, "1")).toMatchObject({ kind: "applied", appliedOn: TODAY });
+
+    const redated = changeMark(applied, { type: "appliedOn", id: "1", appliedOn: "2026-11-28" });
+    expect(markOf(redated, "1")?.appliedOn).toBe("2026-11-28");
+
+    expect(changeMark(redated, { type: "unmark", id: "1" }).marks).toEqual([]);
   });
 });
 
