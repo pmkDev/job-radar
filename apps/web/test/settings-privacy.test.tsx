@@ -140,7 +140,7 @@ describe("the Data and privacy page", () => {
     const root = await mount();
     const dialog = await openSettings(root);
     const search = dialog.querySelector<HTMLInputElement>('input[type="search"]')!;
-    search.value = "telemetry";
+    search.value = "tracking";
     search.dispatchEvent(new Event("input", { bubbles: true }));
 
     await vi.waitFor(() => expect([...dialog.querySelectorAll("nav button")].map((item) => item.textContent)).toEqual(["Data and privacy"]));
@@ -182,6 +182,21 @@ describe("the link from the CV import notice", () => {
     [...dialog.querySelectorAll<HTMLButtonElement>("nav button")].find((item) => item.textContent === messages.setup.dialog.sections.profile)!.click();
     await vi.waitFor(() => expect(dialog.querySelector('.profile-import[data-stage="confirm"]')).not.toBeNull());
     expect(fake.requests).toHaveLength(0);
+  });
+
+  it("still opens the page when the settings search had hidden it", async () => {
+    const fake = fakeAiProvider({ capabilities: TEXT_ONLY, structured: [] });
+    const root = await mount(en, () => fake.provider);
+    const dialog = await askToSend(root, en);
+    const search = dialog.querySelector<HTMLInputElement>('input[type="search"]')!;
+    search.value = "uncertain";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+    await vi.waitFor(() => expect([...dialog.querySelectorAll("nav button")].map((item) => item.textContent)).toEqual(["Profile"]));
+
+    dialog.querySelector<HTMLButtonElement>('[data-action="privacy"]')!.click();
+
+    await vi.waitFor(() => expect(dialog.querySelector('[data-section="privacy"]')).not.toBeNull());
+    expect(search.value).toBe("");
   });
 
   it("is offered only where a notice is shown", async () => {

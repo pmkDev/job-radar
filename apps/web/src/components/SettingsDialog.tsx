@@ -124,7 +124,7 @@ export function SettingsDialog({ messages, initial, plugins, setup, language, co
   const words = plain(query).split(/\s+/).filter((word) => word !== "");
   const visible = available.filter((id) => words.every((word) => searchable(id).includes(word)));
   const shown = visible.includes(selected) ? selected : visible[0];
-  const notice = shown !== undefined && shown !== "companies" ? setup.notice : undefined;
+  const notice = shown !== undefined && shown !== "companies" && shown !== "privacy" ? setup.notice : undefined;
 
   return (
     <div
@@ -211,7 +211,11 @@ export function SettingsDialog({ messages, initial, plugins, setup, language, co
                   {notice.text}
                 </p>
               )}
-              <SettingsProfile messages={messages} store={profile.store} tasks={setup.aiTasks} onOpenPrivacy={() => setSelected("privacy")} {...(profile.newId ? { newId: profile.newId } : {})} />
+              <SettingsProfile messages={messages} store={profile.store} tasks={setup.aiTasks} onOpenPrivacy={() => {
+                  // A search that hides the page would keep the dialog on the profile section.
+                  setQuery("");
+                  setSelected("privacy");
+                }} {...(profile.newId ? { newId: profile.newId } : {})} />
             </section>
           )}
         </div>

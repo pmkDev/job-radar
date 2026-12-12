@@ -181,7 +181,7 @@ export const enSetup = {
       variants: "role variants variant target role presets skill weights conditions region work model salary hours part-time employment languages seniority wish limit",
       companies: "company companies list find add remove import export",
       data: "data setup assistant settings file export import backup profile restore persistent storage reminder",
-      privacy: "data privacy server browser storage localstorage indexeddb key keys sent provider cv export content security policy csp telemetry tracking",
+      privacy: "data privacy server browser storage localstorage indexeddb key keys sent provider cv export content security policy csp tracking analytics",
     },
     ai: {
       intro: "AI providers do the work that needs a language model. You pay your provider directly; job-radar has no server and sees nothing.",
