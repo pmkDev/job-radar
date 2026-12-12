@@ -162,3 +162,45 @@ export function findLocalDataPathIssues(trackedPaths: readonly string[]): string
     return kind ? [`${path}: ${kind} must not be tracked`] : [];
   });
 }
+
+/** The only keys a committed eval baseline may hold at the top level: aggregate numbers, models, versions and the date. */
+const BASELINE_KEYS = ["schemaVersion", "date", "stage", "ks", "runSchemaVersion", "labelSchema", "profileSchema", "models", "embeddingModel", "promptVersion", "dataset", "metrics"];
+const BASELINE_DATASET_KEYS = ["labels", "postings", "sha256"];
+const BASELINE_METRIC_KEYS = ["recall", "precision", "ndcg", "mrr"];
+
+function isFiniteNumber(value: unknown): boolean {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+/**
+ * Reports a committed eval baseline (`apps/eval/baselines/*.json`, not the deviation thresholds beside it) that holds more than
+ * aggregate numbers, models and dates, or that was not measured on the invented golden dataset (`goldenSha256`, the hash of its labels file).
+ */
+export function findBaselineIssues(path: string, content: string, goldenSha256: string): string[] {
+  const value = parseJson(content);
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return [`${path}: baseline is not a JSON object`];
+  const baseline = value as Record<string, unknown>;
+  const issues = Object.keys(baseline).filter((key) => !BASELINE_KEYS.includes(key)).map((key) => `${path}: baseline key ${key} is not allowed`);
+  const dataset = baseline["dataset"];
+  if (typeof dataset !== "object" || dataset === null) {
+    issues.push(`${path}: baseline has no dataset`);
+  } else {
+    const fields = dataset as Record<string, unknown>;
+    issues.push(...Object.keys(fields).filter((key) => !BASELINE_DATASET_KEYS.includes(key)).map((key) => `${path}: baseline dataset key ${key} is not allowed`));
+    if (fields["sha256"] !== goldenSha256) issues.push(`${path}: baseline was not measured on the invented golden dataset`);
+  }
+  const metrics = baseline["metrics"];
+  if (typeof metrics !== "object" || metrics === null || Array.isArray(metrics)) {
+    issues.push(`${path}: baseline has no metrics`);
+  } else {
+    for (const [id, entry] of Object.entries(metrics)) {
+      const fields = typeof entry === "object" && entry !== null ? (entry as Record<string, unknown>) : {};
+      for (const [key, number] of Object.entries(fields)) {
+        if (!BASELINE_METRIC_KEYS.includes(key) || !isFiniteNumber(number)) issues.push(`${path}: baseline metric ${id}.${key} is not a number of a known metric`);
+      }
+    }
+  }
+  const models = baseline["models"];
+  if (!Array.isArray(models) || models.some((model) => typeof model !== "string" || model.length > 80 || /\s/.test(model))) issues.push(`${path}: baseline models must be short model names`);
+  return issues;
+}

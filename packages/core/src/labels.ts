@@ -1,7 +1,9 @@
-import { isDay } from "./day.js";
 import type { DocumentStore } from "./document-store.js";
 import { JobRadarError } from "./errors.js";
-import { WORK_MODELS, type WorkModel } from "./posting.js";
+import { fieldParser } from "./field-parser.js";
+import { parsePostingSnapshot, type PostingSnapshot } from "./posting-snapshot.js";
+
+export type { PostingSnapshot };
 
 /** The version of the label and dataset format; raised when the format changes so that older readers refuse newer data. */
 export const LABEL_SCHEMA_VERSION = 1;
@@ -10,30 +12,6 @@ export const LABEL_SCHEMA_VERSION = 1;
 export const RATINGS = [0, 1, 2, 3] as const;
 
 export type Rating = (typeof RATINGS)[number];
-
-/** The posting as it was when the user rated it: its fields and its full text, so that the label survives the posting disappearing. */
-export interface PostingSnapshot {
-  /** The job id of the posting. */
-  id: string;
-  /** The id of the source the job came from. */
-  sourceId: string;
-  /** The label of that source. */
-  source: string;
-  company: string;
-  title: string;
-  department?: string;
-  team?: string;
-  employmentType?: string;
-  locations: string[];
-  workModel: WorkModel;
-  remote: boolean;
-  /** `YYYY-MM-DD`. */
-  postedOn?: string;
-  compensation?: string;
-  url?: string;
-  /** The full text of the posting. */
-  text: string;
-}
 
 /** One rating of one posting for one role variant, with the frozen snapshot of the posting. */
 export interface Label {
@@ -61,80 +39,13 @@ export interface LabelDataset {
   labels: Label[];
 }
 
-type Fields = Record<string, unknown>;
-
-function invalid(where: string, detail: string): JobRadarError {
-  return new JobRadarError("INVALID_LABEL", `Invalid label data: ${where}: ${detail}`);
-}
-
-function isRecord(value: unknown): value is Fields {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function objectAt(where: string, value: unknown, allowed: readonly string[]): Fields {
-  if (!isRecord(value)) throw invalid(where, "expected an object");
-  for (const field of Object.keys(value)) if (!allowed.includes(field)) throw invalid(where, `unknown field "${field}"`);
-  return value;
-}
-
-function textAt(where: string, fields: Fields, name: string, { empty = false } = {}): string {
-  const value = fields[name];
-  if (typeof value !== "string" || (!empty && value.trim() === "")) throw invalid(`${where}.${name}`, empty ? "expected a text" : "expected a non-empty text");
-  return value;
-}
-
-function optionalTextAt(where: string, fields: Fields, name: string): string | undefined {
-  return fields[name] === undefined ? undefined : textAt(where, fields, name, { empty: true });
-}
-
-function dayAt(where: string, fields: Fields, name: string): string {
-  const value = textAt(where, fields, name);
-  if (!isDay(value)) throw invalid(`${where}.${name}`, "expected a day as YYYY-MM-DD");
-  return value;
-}
-
-function parseSnapshot(where: string, value: unknown): PostingSnapshot {
-  const fields = objectAt(where, value, ["id", "sourceId", "source", "company", "title", "department", "team", "employmentType", "locations", "workModel", "remote", "postedOn", "compensation", "url", "text"]);
-  const { locations, workModel, remote } = fields;
-  if (!Array.isArray(locations) || !locations.every((place) => typeof place === "string")) throw invalid(`${where}.locations`, "expected a list of texts");
-  if (typeof workModel !== "string" || !WORK_MODELS.some((model) => model === workModel)) throw invalid(`${where}.workModel`, `expected one of ${WORK_MODELS.join(", ")}`);
-  if (typeof remote !== "boolean") throw invalid(`${where}.remote`, "expected true or false");
-  const optional = (name: "department" | "team" | "employmentType" | "compensation" | "url") => {
-    const text = optionalTextAt(where, fields, name);
-    return text === undefined ? {} : { [name]: text };
-  };
-  return {
-    id: textAt(where, fields, "id"),
-    sourceId: textAt(where, fields, "sourceId"),
-    // A source may leave a name empty; the snapshot keeps the posting as it was, so only the ids must be there.
-    source: textAt(where, fields, "source", { empty: true }),
-    company: textAt(where, fields, "company", { empty: true }),
-    title: textAt(where, fields, "title", { empty: true }),
-    ...optional("department"),
-    ...optional("team"),
-    ...optional("employmentType"),
-    locations: [...(locations as string[])],
-    workModel: workModel as WorkModel,
-    remote,
-    ...(fields["postedOn"] === undefined ? {} : { postedOn: dayAt(where, fields, "postedOn") }),
-    ...optional("compensation"),
-    ...optional("url"),
-    text: textAt(where, fields, "text", { empty: true }),
-  };
-}
-
-function readSchemaVersion(where: string, fields: Fields): void {
-  const version = fields["schemaVersion"];
-  if (typeof version === "number" && version > LABEL_SCHEMA_VERSION) {
-    throw invalid(where, `written by a newer version of job-radar (schema version ${version}; this one reads up to ${LABEL_SCHEMA_VERSION}): update the app`);
-  }
-  if (version !== LABEL_SCHEMA_VERSION) throw invalid(`${where}.schemaVersion`, `expected ${LABEL_SCHEMA_VERSION}`);
-}
+const snapshotParser = fieldParser("INVALID_LABEL", "label data");
+const { invalid, isRecord, objectAt, textAt, dayAt, schemaVersionAt } = snapshotParser;
 
 /** A label from untrusted data. Throws `INVALID_LABEL` with a message that names the field at fault. */
 export function parseLabel(value: unknown, where = "label"): Label {
   const fields = objectAt(where, value, ["schemaVersion", "variantId", "rating", "ratedOn", "snapshot"]);
-  readSchemaVersion(where, fields);
+  schemaVersionAt(where, fields, LABEL_SCHEMA_VERSION);
   const { rating } = fields;
   if (!RATINGS.some((allowed) => allowed === rating)) throw invalid(`${where}.rating`, "expected 0, 1, 2 or 3");
   return {
@@ -142,7 +53,7 @@ export function parseLabel(value: unknown, where = "label"): Label {
     variantId: textAt(where, fields, "variantId"),
     rating: rating as Rating,
     ratedOn: dayAt(where, fields, "ratedOn"),
-    snapshot: parseSnapshot(`${where}.snapshot`, fields["snapshot"]),
+    snapshot: parsePostingSnapshot(snapshotParser, `${where}.snapshot`, fields["snapshot"]),
   };
 }
 
@@ -156,7 +67,7 @@ export function parseCriteria(value: unknown, where = "criteria"): string {
 /** A dataset from untrusted data. Throws `INVALID_LABEL`, also for two labels of the same posting and variant. */
 export function parseLabelDataset(value: unknown): LabelDataset {
   const fields = objectAt("dataset", value, ["schemaVersion", "criteria", "labels"]);
-  readSchemaVersion("dataset", fields);
+  schemaVersionAt("dataset", fields, LABEL_SCHEMA_VERSION);
   const criteria = fields["criteria"] === undefined ? undefined : parseCriteria(fields["criteria"], "dataset.criteria");
   const { labels } = fields;
   if (!Array.isArray(labels)) throw invalid("dataset.labels", "expected a list");

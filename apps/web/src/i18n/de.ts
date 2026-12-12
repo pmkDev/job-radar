@@ -193,6 +193,16 @@ export const de: Messages = {
     importFailed: (message: string) => `Die Datei konnte nicht importiert werden: ${message}`,
   },
   setup: deSetup,
+  applications: {
+    textMissing: (title: string) => `Als beworben markiert. Der Text von "${title}" konnte nicht geladen werden, die Bewerbung enthält die Stelle daher ohne Text.`,
+    saveFailed: (message: string) => `Deine Bewerbung konnte nicht gespeichert werden: ${message}`,
+    discardTitle: "Bewerbung verwerfen?",
+    discardBody: (posting: { title: string; company: string }) =>
+      `Die Bewerbung auf ${posting.title} bei ${posting.company} enthält mehr als das Datum: Ereignisse nach "beworben" oder Notizen. Beim Entfernen der Markierung kann sie samt Inhalt verworfen werden.`,
+    discard: "Bewerbung verwerfen",
+    keep: "Bewerbung behalten",
+    cancel: "Abbrechen",
+  },
   rerankConfirmation: {
     title: "Mit dem KI-Modell neu bewerten?",
     reasons: {

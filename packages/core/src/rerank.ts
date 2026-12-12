@@ -1,6 +1,7 @@
 import { planBulkOperation, type BulkOperationPlan } from "./ai-cost-guard.js";
 import type { AiTaskSetting } from "./ai-tasks.js";
 import { generateStructuredObserved, type AiProvider, type AiUsage } from "./ai-provider.js";
+import { noopTelemetrySink, reportAiCacheHit, type AiTelemetrySink } from "./ai-telemetry.js";
 import { JobRadarError, type JobRadarErrorCode } from "./errors.js";
 import type { RankableJob } from "./hard-filters.js";
 import type { ProfileMaster, ProfileVariant } from "./profile.js";
@@ -78,6 +79,12 @@ export interface RerankOptions {
    * postings it holds no result for. The cache is an optimisation: when it fails, the run goes on as if it held nothing.
    */
   cache?: RerankCacheOptions;
+  /**
+   * Receives a record, marked as a cache hit with zero cost, for each request that cached results made unnecessary
+   * (the cached postings counted in batches of `batchSize`). The requests that are sent are recorded by the
+   * instrumented provider, not here. Without it nothing is recorded.
+   */
+  telemetry?: AiTelemetrySink;
   /**
    * The user declined the cost estimate: nothing is sent and nothing is read from the cache, so every score follows the
    * fallback rule, and the run says so (`reason: "declined"`).
@@ -167,6 +174,9 @@ export async function rerankJobs(jobs: readonly RankableJob[], ranks: readonly n
     if (result === undefined) pending.push(index);
     else matches[index] = { score: result.score, label: result.label, source: "reranker" };
   }
+  const cachedCount = window - pending.length;
+  const hit = { provider: provider.id, operation: "structured", model, task: "reranking", promptVersion: RERANKING_PROMPT_VERSION } as const;
+  batchSizes(cachedCount, options.batchSize ?? DEFAULT_RERANK_BATCH_SIZE).forEach(() => reportAiCacheHit(options.telemetry ?? noopTelemetrySink, hit));
   const cachePrefix = buildRerankingPrefix({ variant, ...(options.master === undefined ? {} : { master: options.master }) });
   let usage: AiUsage | undefined;
   let batches = 0;

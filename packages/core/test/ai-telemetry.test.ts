@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  AI_PRICE_TABLE_VERSION,
   embed,
   fakeAiProvider,
   generateStructured,
@@ -40,7 +41,19 @@ describe("instrumentAiProvider", () => {
 
     expect(result.value).toEqual({ name: "Alex Example" });
     expect(records).toEqual([
-      { provider: "fake", operation: "structured", model: "m-1", latencyMs: 25, usage: { inputTokens: 120, outputTokens: 8 }, schemaFailures: 0, retries: 0 },
+      {
+        timestamp: expect.any(String),
+        provider: "fake",
+        operation: "structured",
+        model: "m-1",
+        latencyMs: 25,
+        usage: { inputTokens: 120, outputTokens: 8 },
+        cost: { status: "unknown" },
+        priceTableVersion: AI_PRICE_TABLE_VERSION,
+        schemaFailures: 0,
+        retries: 0,
+        cacheHit: false,
+      },
     ]);
   });
 
@@ -138,6 +151,19 @@ describe("instrumentAiProvider", () => {
     const fake = fakeAiProvider();
     expect(instrumentAiProvider(fake.provider)).toBe(fake.provider);
     expect(instrumentAiProvider(fake.provider, noopTelemetrySink)).toBe(fake.provider);
-    expect(noopTelemetrySink.record({ provider: "x", operation: "structured", model: "m", latencyMs: 1, schemaFailures: 0, retries: 0 })).toBeUndefined();
+    expect(
+      noopTelemetrySink.record({
+        timestamp: "2026-01-01T00:00:00.000Z",
+        provider: "x",
+        operation: "structured",
+        model: "m",
+        latencyMs: 1,
+        cost: { status: "unknown" },
+        priceTableVersion: AI_PRICE_TABLE_VERSION,
+        schemaFailures: 0,
+        retries: 0,
+        cacheHit: false,
+      }),
+    ).toBeUndefined();
   });
 });

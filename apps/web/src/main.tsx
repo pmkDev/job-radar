@@ -3,7 +3,7 @@ import { render } from "preact";
 import { RuntimeApp } from "./components/RuntimeApp.js";
 import { applyColorScheme, loadColorSchemeChoice, resolveColorScheme, systemPrefersDark } from "./color-scheme.js";
 import { indexedDbCacheStore } from "./indexeddb-cache-store.js";
-import { indexedDbLabelStore, indexedDbOpenPositionStore, indexedDbProfileStore } from "./indexeddb-profile-store.js";
+import { indexedDbApplicationStore, indexedDbLabelStore, indexedDbOpenPositionStore, indexedDbProfileStore } from "./indexeddb-profile-store.js";
 import { requestPersistentStorage } from "./persistent-storage.js";
 import { claudeRuntimeOf } from "./runtime.js";
 import "./styles.css";
@@ -70,6 +70,8 @@ if (root) {
       labelStore={indexedDbLabelStore()}
       // The open positions per company board stay there too, and go into the backup.
       openPositionStore={indexedDbOpenPositionStore()}
+      // Applications (a frozen posting each) stay there as well and go into the backup; the artifact ignores them.
+      applicationStore={indexedDbApplicationStore()}
       // Asks the browser not to delete the profile and the other local data when space runs low.
       requestPersistence={() => requestPersistentStorage()}
     />,

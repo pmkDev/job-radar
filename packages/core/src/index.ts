@@ -29,6 +29,10 @@ export {
 export {
   instrumentAiProvider,
   noopTelemetrySink,
+  reportAiCacheHit,
+  type AiCacheHit,
+  type AiCallContext,
+  type AiCallCost,
   type AiCallRecord,
   type AiOperation,
   type AiTelemetrySink,
@@ -37,6 +41,7 @@ export {
 export {
   AI_PRICES,
   AI_PRICE_TABLE_VERSION,
+  costOfTokens,
   DEFAULT_SEARCHES_PER_CALL,
   estimateAiCost,
   WEB_SEARCH_USD_PER_SEARCH,
@@ -146,6 +151,22 @@ export {
   type Rating,
   type RatingRequest,
 } from "./labels.js";
+export {
+  APPLICATION_EVENT_KINDS,
+  APPLICATION_SCHEMA_VERSION,
+  applicationFor,
+  applicationStoreOn,
+  hasProgress,
+  parseApplication,
+  parseApplicationDataset,
+  withAppliedOn,
+  type Application,
+  type ApplicationDataset,
+  type ApplicationEvent,
+  type ApplicationEventKind,
+  type ApplicationStore,
+  type NewApplication,
+} from "./applications.js";
 export { PROFILE_DOCUMENT_ID, profileStoreOn, type ProfileStore } from "./profile-store.js";
 export { redactingStore, withoutSecrets } from "./secrets.js";
 export { testCredential, type CredentialTestResult } from "./credential-test.js";

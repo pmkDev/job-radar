@@ -21,6 +21,7 @@ A dataset folder holds `labels.json` and `profile.json`; for a single file the p
 - `--thresholds <file>`: fail (exit code 1) when a metric of a variant is below its minimum. Without it the committed thresholds are checked for the golden dataset, and only when stage and K are the ones they were picked for.
 - `--search`: split the ratings by the fixed rule below, search the parameters on the training part only and report them with the training and the test metrics apart (see "Parameter search"). It takes no `--query-builder` (the search picks it) and no `--thresholds`.
 - `--no-record`: write no run record.
+- `--update-baseline <file>`: write the metrics of this run (aggregate numbers, models, versions, date) as a baseline, e.g. `apps/eval/baselines/bm25-golden.json`. Commit it only from the invented golden dataset and in a pull request; the privacy guard checks the file. The tolerances (`*.thresholds.json` beside it) say how far a metric may move before `compareToBaseline` (`src/baseline.ts`) reports it: worse beyond the tolerance is a deviation, better is an improvement, a run on another dataset or schema version is not comparable. It takes no `--search` and no `--local`.
 
 Exit codes: 0 success, 1 a threshold is not met, 2 wrong usage or invalid input.
 
