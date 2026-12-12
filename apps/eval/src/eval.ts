@@ -2,12 +2,15 @@ import { mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "no
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { JobRadarError, LABEL_SCHEMA_VERSION, PROFILE_SCHEMA_VERSION, QUERY_BUILDERS, summarizeAiCalls, type AiCallRecord, type AiTelemetrySink, type QueryBuilderName } from "@job-radar/core";
+import { JobRadarError, LABEL_SCHEMA_VERSION, PROFILE_SCHEMA_VERSION, QUERY_BUILDERS, summarizeAiCalls, type AiCallRecord, type AiTelemetrySink, type QueryBuilderName, type Transport } from "@job-radar/core";
 import { jsonlTelemetrySink } from "@job-radar/core/node";
 import { buildBaseline } from "./baseline.js";
 import { loadDataset, localDatasetPath } from "./dataset-files.js";
 import { DEFAULT_KS, EVAL_STAGES, evaluateDataset, type EvalKs, type EvalStage } from "./evaluate.js";
 import { GOLDEN_EXPLANATION_DATASET, GOLDEN_EXPLANATION_THRESHOLDS, runExplanationTask } from "./explanation-task.js";
+import { fakeMailClassifier } from "./mail-eval.js";
+import { MAIL_EVAL_PROVIDERS, realMailClassifier } from "./mail-provider.js";
+import { GOLDEN_MAIL_DATASET, GOLDEN_MAIL_THRESHOLDS, runMailTask } from "./mail-task.js";
 import { formatReport, formatSearchReport } from "./report.js";
 import { searchAndMeasure } from "./search.js";
 import { buildRunRecord, runRecordFileName, runTelemetryFileName } from "./run-record.js";
@@ -31,10 +34,10 @@ export const GOLDEN_FUSED_THRESHOLDS = fileURLToPath(new URL("../thresholds/fuse
 /** The thresholds picked from the first measurement of the reranked stage (the fused ranking reranked by the fake reranker) on the golden dataset. */
 export const GOLDEN_RERANKED_THRESHOLDS = fileURLToPath(new URL("../thresholds/reranked-golden.json", import.meta.url));
 
-export { GOLDEN_EXPLANATION_DATASET, GOLDEN_EXPLANATION_THRESHOLDS };
+export { GOLDEN_EXPLANATION_DATASET, GOLDEN_EXPLANATION_THRESHOLDS, GOLDEN_MAIL_DATASET, GOLDEN_MAIL_THRESHOLDS };
 
-/** The tasks the runner measures: the matching stages (the default) and the explanation of a posting's fit. */
-export const EVAL_TASKS = ["matching", "explanation"] as const;
+/** The tasks the runner measures: the matching stages (the default), the explanation of a posting's fit and the classification of a mail. */
+export const EVAL_TASKS = ["matching", "explanation", "mail-classification"] as const;
 
 /** Where run records go: inside `.job-radar/`, which git ignores. */
 export const DEFAULT_RECORD_DIRECTORY = join(".job-radar", "eval-runs");
@@ -47,14 +50,24 @@ export interface EvalIo {
   /** Replaces the repository root that `--local` resolves in. */
   root?: string;
   now?: () => Date;
+  /** Where a real mail run reads its key from; defaults to `process.env`. */
+  env?: Readonly<Record<string, string | undefined>>;
+  /** Replaces the network of a real mail run. */
+  transport?: Transport;
 }
 
 const USAGE = `usage: eval [--task ${EVAL_TASKS.join("|")}] [--dataset <folder or file> | --local <name>] [--profile <file>] [--stage ${EVAL_STAGES.join("|")}]
             [--recall-k <n>] [--precision-k <n>] [--ndcg-k <n>] [--query-builder ${QUERY_BUILDERS.join("|")}]
             [--fusion-constant <n>] [--thresholds <file>] [--search] [--no-record] [--update-baseline <file>]
+            [--provider ${MAIL_EVAL_PROVIDERS.join("|")} --model <pinned model id>]
   --task explanation asks the explanation task for every posting of an explanation dataset (a folder with cases.json and profile.json) three times with a fake explainer that gives scripted answers (no network, no cost),
   and prints the schema validity, the share of unsupported statements and the score spread over the three runs, with the model, prompt version and answer schema version. Without --dataset and --local it measures the
   invented explanation dataset against the committed thresholds (thresholds/explanation-golden.json); --thresholds names another file. It takes no stage, K, query builder, fusion constant, --search or --update-baseline.
+  --task mail-classification classifies every invented mail of a mail dataset (a folder with mails.json) through the app's own classifyMail, checks that redaction leaves no address or number in what would be sent, matches the
+  answer to the dataset's applications and prints the class accuracy with a confusion table, the company and role accuracy and the match accuracy. Without --provider the classifier is fake (scripted answers, no network, no cost):
+  the numbers then guard the checks and measure no model. With --provider and --model a real model answers (the key is read from JOB_RADAR_<PROVIDER>_API_KEY; Ollama needs none); only redacted text is sent, and the run
+  record says that it measures a model. Without --dataset and --local it uses the invented mail dataset; the committed thresholds (thresholds/mail-golden.json) are checked for the fake classifier on it only, --thresholds names another file.
+  It takes no stage, K, query builder, fusion constant, --search, --update-baseline or --profile.
   Ranks the rated postings of every variant with the stage and prints Recall@K, Precision@K, nDCG@K and MRR.
   The fused stages rank with the Reciprocal Rank Fusion of BM25 and dense and print BM25, dense and fused metrics side by side.
   The reranked stages rerank the fused top 100 with a fake reranker (it scores each posting from its rating; no network, no cost) and add the reranked metrics to that table.
@@ -108,12 +121,16 @@ async function run(args: readonly string[], io: EvalIo): Promise<number> {
       search: { type: "boolean" },
       "no-record": { type: "boolean" },
       "update-baseline": { type: "string" },
+      provider: { type: "string" },
+      model: { type: "string" },
     },
     allowPositionals: false,
   });
   if (values.dataset !== undefined && values.local !== undefined) throw new JobRadarError("INVALID_OPTION", "Give --dataset or --local, not both");
   const task = oneOf("task", values.task, EVAL_TASKS, "matching");
   if (task === "explanation") return runExplanation(values, io);
+  if (task === "mail-classification") return runMail(values, io);
+  for (const name of MAIL_ONLY_OPTIONS) if (values[name] !== undefined) throw new JobRadarError("INVALID_OPTION", `--${name} is an option of the mail-classification task; drop it`);
   const stage: EvalStage = oneOf("stage", values.stage, EVAL_STAGES, "bm25");
   const queryBuilder: QueryBuilderName = oneOf("query-builder", values["query-builder"], QUERY_BUILDERS, "goals-and-facts");
   const ks: EvalKs = {
@@ -203,15 +220,46 @@ async function run(args: readonly string[], io: EvalIo): Promise<number> {
 /** The options that only the matching task knows. */
 const MATCHING_ONLY_OPTIONS = ["stage", "recall-k", "precision-k", "ndcg-k", "query-builder", "fusion-constant", "search", "update-baseline"] as const;
 
+/** The options that only the mail classification task knows: a real provider and its model. */
+const MAIL_ONLY_OPTIONS = ["provider", "model"] as const;
+
 async function runExplanation(values: Record<string, string | boolean | undefined>, io: EvalIo): Promise<number> {
   const foreign = MATCHING_ONLY_OPTIONS.find((name) => values[name] !== undefined);
   if (foreign !== undefined) throw new JobRadarError("INVALID_OPTION", `--${foreign} is an option of the matching task; drop it for --task explanation`);
+  const mailOnly = MAIL_ONLY_OPTIONS.find((name) => values[name] !== undefined);
+  if (mailOnly !== undefined) throw new JobRadarError("INVALID_OPTION", `--${mailOnly} is an option of the mail-classification task; drop it for --task explanation`);
   const dataset = typeof values["dataset"] === "string" ? values["dataset"] : typeof values["local"] === "string" ? localDatasetPath(io.root ?? REPOSITORY_ROOT, values["local"] === "" ? undefined : values["local"]) : undefined;
   return runExplanationTask(
     {
       ...(dataset === undefined ? {} : { dataset }),
       ...(typeof values["profile"] === "string" ? { profile: values["profile"] } : {}),
       ...(typeof values["thresholds"] === "string" ? { thresholds: values["thresholds"] } : {}),
+      writeRecord: values["no-record"] !== true,
+      recordDirectory: io.recordDirectory ?? DEFAULT_RECORD_DIRECTORY,
+      date: (io.now ?? (() => new Date()))(),
+      evalApp: appVersion(),
+    },
+    io.stdout,
+  );
+}
+
+async function runMail(values: Record<string, string | boolean | undefined>, io: EvalIo): Promise<number> {
+  const foreign = [...MATCHING_ONLY_OPTIONS, "profile" as const].find((name) => values[name] !== undefined);
+  if (foreign !== undefined) throw new JobRadarError("INVALID_OPTION", `--${foreign} is an option of another task; drop it for --task mail-classification`);
+  const provider = typeof values["provider"] === "string" ? values["provider"] : undefined;
+  const model = typeof values["model"] === "string" ? values["model"] : undefined;
+  if (provider === undefined && model !== undefined) throw new JobRadarError("INVALID_OPTION", "--model needs --provider: without one the classifier is the fake one");
+  if (provider !== undefined && model === undefined) throw new JobRadarError("INVALID_OPTION", "--provider needs --model, a pinned model id");
+  const dataset = typeof values["dataset"] === "string" ? values["dataset"] : typeof values["local"] === "string" ? localDatasetPath(io.root ?? REPOSITORY_ROOT, values["local"] === "" ? undefined : values["local"]) : undefined;
+  const classifier =
+    provider === undefined || model === undefined
+      ? fakeMailClassifier()
+      : realMailClassifier({ provider: oneOf("provider", provider, MAIL_EVAL_PROVIDERS, "anthropic"), model, ...(io.env === undefined ? {} : { env: io.env }), ...(io.transport === undefined ? {} : { transport: io.transport }) });
+  return runMailTask(
+    {
+      ...(dataset === undefined ? {} : { dataset }),
+      ...(typeof values["thresholds"] === "string" ? { thresholds: values["thresholds"] } : {}),
+      classifier,
       writeRecord: values["no-record"] !== true,
       recordDirectory: io.recordDirectory ?? DEFAULT_RECORD_DIRECTORY,
       date: (io.now ?? (() => new Date()))(),
@@ -234,7 +282,7 @@ export async function runEval(args: readonly string[], io: EvalIo): Promise<numb
   } catch (error) {
     if (error instanceof JobRadarError) {
       io.stderr(`${error.code}: ${error.message}\n`);
-      return error.code === "INVALID_OPTION" || error.code === "INVALID_CONFIG" || error.code === "INVALID_LABEL" || error.code === "INVALID_PROFILE" ? 2 : 1;
+      return error.code === "INVALID_OPTION" || error.code === "INVALID_CONFIG" || error.code === "UNAUTHORIZED" || error.code === "INVALID_LABEL" || error.code === "INVALID_PROFILE" ? 2 : 1;
     }
     if (error instanceof TypeError && "code" in error && typeof error.code === "string" && error.code.startsWith("ERR_PARSE_ARGS")) {
       io.stderr(`${error.message}\n${USAGE}`);

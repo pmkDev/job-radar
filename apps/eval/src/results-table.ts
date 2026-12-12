@@ -91,7 +91,7 @@ function variantRows(where: string, value: unknown): Array<{ variant: string; me
   });
 }
 
-/** The rows of one run record text (none for a record of the explanation task). Throws `INVALID_CONFIG` naming the field at fault. */
+/** The rows of one run record text (none for a record of the explanation or the mail classification task). Throws `INVALID_CONFIG` naming the field at fault. */
 export function parseRunRecordRows(text: string): ResultsRow[] {
   let value: unknown;
   try {
@@ -100,8 +100,8 @@ export function parseRunRecordRows(text: string): ResultsRow[] {
     throw invalid("record", "the file is not valid JSON");
   }
   const record = fieldsAt("record", value);
-  // The record of the explanation task has no ranking metrics: it adds no row.
-  if (record["task"] === "explanation") return [];
+  // The records of the explanation and the mail classification tasks have no ranking metrics: they add no row.
+  if (record["task"] === "explanation" || record["task"] === "mail-classification") return [];
   const date = dateAt("date", record["date"]);
   const stageName = EVAL_STAGES.find((candidate) => candidate === record["stage"]);
   if (stageName === undefined) throw invalid("stage", `expected one of ${EVAL_STAGES.join(", ")}`);
