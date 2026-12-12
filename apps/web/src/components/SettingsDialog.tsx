@@ -13,6 +13,7 @@ import { SettingsAiTasks } from "./SettingsAiTasks.js";
 import { SettingsAppearance } from "./SettingsAppearance.js";
 import { SettingsBackup } from "./SettingsBackup.js";
 import { SettingsData } from "./SettingsData.js";
+import { SettingsPrivacy } from "./SettingsPrivacy.js";
 import { SettingsProfile } from "./SettingsProfile.js";
 import { SettingsVariants } from "./SettingsVariants.js";
 import { SettingsKeys } from "./SettingsKeys.js";
@@ -20,7 +21,7 @@ import { SettingsSources } from "./SettingsSources.js";
 import type { Backup } from "./use-backup.js";
 import type { useSetup } from "./use-setup.js";
 
-export const SETTINGS_SECTIONS = ["appearance", "sources", "keys", "ai", "aiTasks", "profile", "variants", "companies", "data"] as const;
+export const SETTINGS_SECTIONS = ["appearance", "sources", "keys", "ai", "aiTasks", "profile", "variants", "companies", "data", "privacy"] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 interface SettingsDialogProps {
@@ -198,6 +199,7 @@ export function SettingsDialog({ messages, initial, plugins, setup, language, co
                 <SettingsData messages={messages} onExport={setup.exportFile} onImport={setup.importFile} onImportUnreadable={setup.importUnreadable} onReopenSetup={onReopenSetup} />
               )}
               {shown === "data" && backup && <SettingsBackup messages={messages} backup={backup} />}
+              {shown === "privacy" && <SettingsPrivacy messages={messages} />}
             </section>
           )}
           {/* Stays mounted while another section is shown, so that a review in progress is not lost on the way to check a key. */}
@@ -209,7 +211,7 @@ export function SettingsDialog({ messages, initial, plugins, setup, language, co
                   {notice.text}
                 </p>
               )}
-              <SettingsProfile messages={messages} store={profile.store} tasks={setup.aiTasks} {...(profile.newId ? { newId: profile.newId } : {})} />
+              <SettingsProfile messages={messages} store={profile.store} tasks={setup.aiTasks} onOpenPrivacy={() => setSelected("privacy")} {...(profile.newId ? { newId: profile.newId } : {})} />
             </section>
           )}
         </div>

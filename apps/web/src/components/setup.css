@@ -600,3 +600,26 @@ input.switch:checked::after {
   align-items: flex-end;
   gap: 0.5rem;
 }
+
+.privacy-page ul {
+  margin-block: 8px;
+  padding-inline-start: 20px;
+}
+
+.privacy-page li {
+  margin-block: 4px;
+}
+
+.privacy-providers {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.privacy-providers th,
+.privacy-providers td {
+  padding: 6px 8px;
+  text-align: start;
+  vertical-align: top;
+  border-block-end: 1px solid var(--line);
+}

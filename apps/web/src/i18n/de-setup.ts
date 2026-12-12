@@ -169,7 +169,7 @@ export const deSetup: typeof enSetup = {
     searchPlaceholder: "Einstellungen durchsuchen",
     sectionsLabel: "Bereiche der Einstellungen",
     noMatch: "Keine Einstellung passt.",
-    sections: { appearance: "Darstellung", sources: "Quellen", keys: "API-Schlüssel", ai: "KI-Anbieter", aiTasks: "KI-Aufgaben", profile: "Profil", variants: "Rollenvarianten", companies: "Firmen", data: "Daten & Einrichtung" },
+    sections: { appearance: "Darstellung", sources: "Quellen", keys: "API-Schlüssel", ai: "KI-Anbieter", aiTasks: "KI-Aufgaben", profile: "Profil", variants: "Rollenvarianten", companies: "Firmen", data: "Daten & Einrichtung", privacy: "Daten und Datenschutz" },
     keywords: {
       appearance: "farbe farbschema design thema hell dunkel papier system sprache",
       sources: "jobbörsen jobseiten stellenbörsen schalter an aus aktualität neu laden höchstalter seitenlimit",
@@ -180,6 +180,7 @@ export const deSetup: typeof enSetup = {
       variants: "rollenvarianten variante zielrolle rollenvorlagen kenntnisse gewichtung bedingungen region arbeitsmodell gehalt mindestgehalt stunden teilzeit beschäftigung sprachen seniorität wunsch grenze",
       companies: "firma firmen unternehmen liste suchen hinzufügen entfernen import export",
       data: "daten einrichtung assistent einstellungen datei export import sicherung backup profil wiederherstellen dauerhaft speicher erinnerung",
+      privacy: "daten datenschutz privatsphäre server browser speicher localstorage indexeddb schlüssel gesendet anbieter lebenslauf export content security policy csp telemetrie tracking",
     },
     ai: {
       intro: "KI-Anbieter übernehmen die Arbeit, die ein Sprachmodell braucht. Du bezahlst deinen Anbieter direkt; job-radar hat keinen Server und sieht nichts.",
@@ -235,7 +236,7 @@ export const deSetup: typeof enSetup = {
           linux: { name: "Linux (systemd)", note: "Führe das in einem Terminal aus; der Dienst startet mit der neuen Einstellung neu." },
           windows: {
             name: "Windows",
-            note: "Führe das in einem Terminal aus. setx wirkt nur auf danach gestartete Programme, also beende den laufenden Ollama-Prozess (den auf Port 11434, zum Beispiel im Task-Manager); die Tray-App startet ihn neu.",
+            note: "Führe das in einem Terminal aus. setx wirkt nur auf danach gestartete Programme, also beende Ollama vollständig: wähle im Tray-Symbol „Quit“ und stelle sicher, dass kein Prozess mehr auf Port 11434 lauscht (zum Beispiel im Task-Manager), weil die Tray-App sonst den alten Prozess neu startet. Starte Ollama danach wieder.",
           },
         },
         permission: "Chrome und Firefox fragen einmal nach der Erlaubnis, auf Geräte in deinem lokalen Netzwerk zuzugreifen, wenn diese Seite Ollama zum ersten Mal aufruft. Erlaube es. Hast du abgelehnt, erlaube es in den Website-Einstellungen dieser Seite.",
@@ -268,6 +269,61 @@ export const deSetup: typeof enSetup = {
         },
       } as CapabilityReasons,
       noReason: "Der Anbieter bietet es nicht an.",
+    },
+    privacy: {
+      intro: "job-radar hat keinen eigenen Server. Diese Seite sagt, was in deinem Browser bleibt, was an die Dienste geht, die du wählst, und wo deine Schlüssel liegen. Sie beschreibt, was die App heute tut.",
+      noServer: {
+        title: "Kein job-radar-Server",
+        body: "job-radar besteht aus statischen Dateien, die dein Browser ausführt. Es gibt keinen job-radar-Server, kein Konto und keine Datenbank, und die App enthält keinen Analyse- oder Tracking-Code. Deine Daten gehen von diesem Browser direkt an die Dienste, die auf dieser Seite genannt sind, und an sonst niemanden.",
+      },
+      browser: {
+        title: "Was in deinem Browser bleibt",
+        items: [
+          "Dein Profil und deine Rollenvarianten, in der IndexedDB des Browsers (Datenbank job-radar-data).",
+          "Die Antworten der Jobquellen als Zwischenspeicher, in der IndexedDB (Datenbank job-radar-cache).",
+          "Markierungen, Filter, Sortierung, Quelleneinstellungen, KI-Aufgabeneinstellungen, die Wahl des KI-Endpunkts, deine Firmenliste und der Zeitpunkt deines letzten Exports, im localStorage des Browsers. Im claude.ai-Artifact liegen die Markierungen stattdessen in der eigenen Datenbank des Artifacts.",
+        ],
+        keep: "Diese Daten liegen nur in diesem Browser auf diesem Gerät, unter dieser Adresse: die veröffentlichte Seite und eine lokale Kopie haben getrennte Daten. Löschst du die Websitedaten im Browser, sind sie weg. Die App bittet den Browser, sie zu behalten (dauerhafter Speicher); die Antwort steht unter „Daten & Einrichtung“, wo du auch alles exportieren kannst. Ist ein Profil gespeichert und hast du noch nie exportiert oder liegt dein letzter Export mehr als 14 Tage zurück, erinnert dich die App an den Export.",
+      },
+      sent: {
+        title: "Was an andere Dienste geht",
+        intro: "Nur diese Dienste erhalten Daten, und nur für das, was du startest:",
+        items: [
+          "Jobquellen, die du einschaltest: die Anfragen, die ihre Jobs auflisten. Sie enthalten je nach Quelle die Firmen deiner Liste oder Suchbegriffe aus den gewählten Rollen und den Schlüssel einer Quelle, die einen braucht. Die Anfragen an die Bundesagentur laufen über den Proxy des Builds, wenn er einen nennt; der Proxy behält nichts (kein Cache, keine Logs, keine Schlüssel).",
+          "Dein KI-Anbieter, wenn du eine KI-Aktion startest und ihren Hinweis bestätigst: dein Lebenslauf als eingefügter Text oder als PDF-Datei (Profil, Lebenslauf importieren), Text, den du über dich schreibst (Profil, Fakten ergänzen), oder die Fakten deines Profils ohne Kontaktdaten (Rollenvarianten, Vorschläge), zusammen mit den Anweisungen, die job-radar hinzufügt. Der Hinweis nennt zuerst Anbieter und Modell, und gesendet wird erst, wenn du ihn bestätigst.",
+          "Dein KI-Anbieter erhält außerdem die Testanfrage eines Schlüsseltests: wenige Token, ohne personenbezogene Daten.",
+        ],
+        direct: "Was an einen KI-Anbieter geht, geht von diesem Browser direkt an den Anbieter, den du gewählt hast (bei Ollama unter seiner Standardadresse, also an deinen eigenen Rechner). Es gelten die Bedingungen des Anbieters, und du bezahlst den Anbieter selbst. job-radar sieht nichts davon.",
+        nothingElse: "Keine Stellenanzeige, keine Markierung und kein Filter geht an einen KI-Anbieter, und keine andere Funktion ruft bisher einen auf. Die Seite „KI-Aufgaben“ listet auch Aufgaben für spätere Funktionen (etwa Reranking und Erklärung); sie sind noch nicht gebaut.",
+      },
+      keys: {
+        title: "Wo deine Schlüssel liegen",
+        items: [
+          "KI-Schlüssel bleiben standardmäßig für diesen Besuch im Arbeitsspeicher; ein Neuladen vergisst sie. Nur „Schlüssel in diesem Browser merken“ schreibt einen Schlüssel im Klartext in den localStorage dieses Browsers, bis du es ausschaltest oder den Schlüssel entfernst.",
+          "Schlüssel von Jobquellen (zum Beispiel Adzuna) liegen im selben localStorage-Eintrag, sobald du sie speicherst.",
+          "Ein Schlüssel geht nur an seinen eigenen Anbieter oder seine eigene Quelle, in einem Anfrage-Header (bei Adzuna in der Adresse, weil die API ihn dort erwartet), bei der Bundesagentur über den Proxy. Er ist nie Teil eines Exports, des Zwischenspeichers, eines Status oder einer Meldung.",
+        ],
+        risk: "Ein Schlüssel im Browser kann von jedem Skript gelesen werden, das auf dieser Seite läuft, und von jedem, der dieses Browserprofil nutzt. job-radar kann ihn nicht vor dem Browser selbst schützen.",
+        dedicated: "Nimm einen eigenen Schlüssel mit Ausgabenlimit, zum Beispiel aus einem Workspace mit Limit, damit ein abgeflossener Schlüssel wenig kostet.",
+      },
+      backup: {
+        title: "Export und Sicherung",
+        body: "„Alle Daten exportieren“ schreibt eine Datei mit deinem Profil und deinen Rollenvarianten, Markierungen, Filtern, Quelleneinstellungen, KI-Aufgabeneinstellungen, KI-Endpunkten und deiner Firmenliste. API-Schlüssel sind nie darin; gib sie nach einer Wiederherstellung neu ein. Die Datei ist nicht verschlüsselt und enthält, was in deinem Lebenslauf stand, also halte sie privat. Die separate Profildatei (profile.local.json) enthält das Profil mit seinen Varianten.",
+      },
+      connections: {
+        title: "Wohin die Seite sich verbinden darf",
+        body: "Die Seite trägt eine Content Security Policy, die sie nur Anfragen an die Jobquellen, den Proxy des Builds (falls es einen gibt) und die KI-Anbieter in der Tabelle unten senden und Skripte nur von sich selbst ausführen lässt. Das begrenzt, wohin die Seite Daten senden kann; es macht einen Schlüssel im Browser nicht sicher.",
+        devServer: "Der lokale Entwicklungsserver (npm run dev) setzt keine Richtlinie; nur dort kannst du einen anderen KI-Endpunkt wählen.",
+        docs: "Einzelheiten zur Richtlinie",
+      },
+      providers: {
+        title: "KI-Anbieter",
+        hint: "Heute rufen drei Funktionen einen KI-Anbieter auf: den Lebenslauf importieren, Fakten ergänzen und Rollenvarianten vorschlagen. Sie nutzen Anbieter und Modell der Aufgabe „Lebenslauf auslesen“ und brauchen strukturierte Ausgabe; eine Lebenslauf-Datei braucht außerdem PDF-Eingabe. Die letzte Spalte zeigt, was der jeweilige Adapter kann, nicht was eine Funktion nutzt.",
+        columns: { provider: "Anbieter", address: "Anfragen gehen an", key: "Schlüssel", capabilities: "Kann" },
+        keyRequired: "nötig",
+        keyOptional: "optional",
+        yourComputer: "dein Rechner",
+      },
     },
     profile: {
       intro: "Füge deinen Lebenslauf als Text ein oder wähle eine PDF-Datei. Ein KI-Modell zieht daraus ein Profil; du prüfst und korrigierst jedes Feld, bevor etwas gespeichert wird. Das Profil bleibt in diesem Browser.",
@@ -307,6 +363,7 @@ export const deSetup: typeof enSetup = {
         `Deine Lebenslauf-Datei „${fileName}“ wird als PDF an ${provider} gesendet (Modell ${model}). job-radar hat keinen Server: Die Datei geht direkt von diesem Browser zu ${provider}. Gespeichert wird erst, wenn du das Ergebnis geprüft und bestätigt hast.`,
       noticeFacts: (provider: string, model: string) =>
         `Dein Text wird an ${provider} gesendet (Modell ${model}). job-radar hat keinen Server: Der Text geht direkt von diesem Browser zu ${provider}. Gespeichert wird erst, wenn du das Ergebnis geprüft und bestätigt hast.`,
+      privacyLink: "Daten und Datenschutz",
       confirmSend: (provider: string) => `Lebenslauf an ${provider} senden`,
       confirmSendFile: (provider: string) => `Lebenslauf-Datei an ${provider} senden`,
       confirmSendFacts: (provider: string) => `Text an ${provider} senden`,

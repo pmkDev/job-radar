@@ -169,7 +169,7 @@ export const enSetup = {
     /** The accessible name of the list of sections. */
     sectionsLabel: "Settings sections",
     noMatch: "No settings match.",
-    sections: { appearance: "Appearance", sources: "Sources", keys: "API keys", ai: "AI providers", aiTasks: "AI tasks", profile: "Profile", variants: "Role variants", companies: "Companies", data: "Data & setup" },
+    sections: { appearance: "Appearance", sources: "Sources", keys: "API keys", ai: "AI providers", aiTasks: "AI tasks", profile: "Profile", variants: "Role variants", companies: "Companies", data: "Data & setup", privacy: "Data and privacy" },
     /** Words the search also finds a section by, besides its name and the names inside it. */
     keywords: {
       appearance: "colour color theme scheme light dark paper system language",
@@ -181,6 +181,7 @@ export const enSetup = {
       variants: "role variants variant target role presets skill weights conditions region work model salary hours part-time employment languages seniority wish limit",
       companies: "company companies list find add remove import export",
       data: "data setup assistant settings file export import backup profile restore persistent storage reminder",
+      privacy: "data privacy server browser storage localstorage indexeddb key keys sent provider cv export content security policy csp telemetry tracking",
     },
     ai: {
       intro: "AI providers do the work that needs a language model. You pay your provider directly; job-radar has no server and sees nothing.",
@@ -237,7 +238,7 @@ export const enSetup = {
           linux: { name: "Linux (systemd)", note: "Run this in a terminal; the service restarts with the new setting." },
           windows: {
             name: "Windows",
-            note: "Run this in a terminal. setx only affects programs started afterwards, so end the running Ollama process (the one on port 11434, for example in Task Manager); the tray app starts it again.",
+            note: "Run this in a terminal. setx only affects programs started afterwards, so quit Ollama completely: choose Quit in its tray icon, and make sure no process still listens on port 11434 (for example in Task Manager), because the tray app otherwise restarts the old process. Then start Ollama again.",
           },
         },
         permission: "Chrome and Firefox ask once for permission to access devices on your local network when this page first calls Ollama. Allow it. If you refused, allow it in the site settings of this page.",
@@ -271,6 +272,62 @@ export const enSetup = {
         },
       } as CapabilityReasons,
       noReason: "The provider does not offer it.",
+    },
+    /** The "Data and privacy" page: what the app does with the user's data today. */
+    privacy: {
+      intro: "job-radar has no server of its own. This page says what stays in your browser, what is sent to the services you choose and where your keys live. It describes what the app does today.",
+      noServer: {
+        title: "No job-radar server",
+        body: "job-radar is a set of static files that your browser runs. There is no job-radar server, account or database, and the app contains no analytics or tracking code. Your data goes from this browser straight to the services named on this page and to nowhere else.",
+      },
+      browser: {
+        title: "What stays in your browser",
+        items: [
+          "Your profile and role variants, in the browser's IndexedDB (database job-radar-data).",
+          "The answers of the job sources, as a cache, in IndexedDB (database job-radar-cache).",
+          "Marks, filters, sort order, source settings, AI task settings, the AI endpoint choice, your company list and the time of your last export, in the browser's localStorage. In the claude.ai artifact, marks go to the artifact's own database instead.",
+        ],
+        keep: "This data lives only in this browser on this device, under this address: the published page and a local copy keep separate data. Clearing the site's data in the browser deletes it. The app asks the browser to keep it (persistent storage); the answer is shown under \"Data & setup\", where you can also export everything. When a profile is saved and you have never exported, or your last export is more than 14 days old, the app reminds you to export.",
+      },
+      sent: {
+        title: "What is sent to other services",
+        intro: "Only these services receive data, and only for what you start:",
+        items: [
+          "Job sources you switch on: the requests that list their jobs, which carry the companies of your list or search terms from the roles you chose (depending on the source), and the key of a source that needs one. The Bundesagentur's requests go through the proxy of the build when it names one; the proxy keeps nothing (no cache, no logs, no keys).",
+          "Your AI provider, when you start an AI action and confirm its notice: your CV as pasted text or as a PDF file (Profile, import a CV), text you write about yourself (Profile, add facts), or the facts of your profile without contact details (Role variants, suggestions), together with the instructions job-radar adds. The notice names the provider and the model first, and nothing is sent until you confirm it.",
+          "Your AI provider also receives the test request of a key test: a few tokens, with no personal data.",
+        ],
+        direct: "What goes to an AI provider goes from this browser straight to the provider you chose (to Ollama at its standard address, that is to your own computer). The provider's terms apply to it, and you pay the provider yourself. job-radar sees none of it.",
+        nothingElse: "No job posting, mark or filter is sent to an AI provider, and no other feature calls one yet. The AI tasks page also lists tasks for later features (such as reranking and explanation); they are not built yet.",
+      },
+      keys: {
+        title: "Where your keys live",
+        items: [
+          "AI keys stay in memory for this visit by default; a reload forgets them. Only \"Remember the key in this browser\" writes a key, in plain text, to this browser's localStorage, until you turn it off or remove the key.",
+          "Keys of job sources (for example Adzuna) are kept in the same localStorage entry once you save them.",
+          "A key is sent only to its own provider or source, in a request header (in the address for Adzuna, whose API takes it there), and for the Bundesagentur through the proxy. It is never part of an export, the cache, a status or a message.",
+        ],
+        risk: "A key in a browser can be read by any script that runs on this page and by anyone who uses this browser profile. job-radar cannot protect it from the browser itself.",
+        dedicated: "Use a dedicated key with a spending limit, for example from a workspace with a limit, so that a leaked key costs little.",
+      },
+      backup: {
+        title: "Export and backup",
+        body: "\"Export all data\" writes one file with your profile and role variants, marks, filters, source settings, AI task settings, AI endpoints and company list. API keys are never part of it; enter them again after a restore. The file is not encrypted and holds what your CV contained, so keep it private. The separate profile file (profile.local.json) holds the profile and its variants.",
+      },
+      connections: {
+        title: "Where the page may connect",
+        body: "The page carries a Content Security Policy that lets it send requests only to the job sources, the proxy of the build (if there is one) and the AI providers in the table below, and run scripts only from itself. That limits where the page can send data; it does not make a key in the browser safe.",
+        devServer: "The local development server (npm run dev) sets no policy; only there can you choose another AI endpoint.",
+        docs: "Details of the policy",
+      },
+      providers: {
+        title: "AI providers",
+        hint: "Today three features call an AI provider: importing a CV, adding facts and suggesting role variants. They use the provider and model of the task \"CV extraction\" and need structured output; a CV file also needs PDF input. The last column is what each adapter can do, not what a feature uses.",
+        columns: { provider: "Provider", address: "Requests go to", key: "Key", capabilities: "Can do" },
+        keyRequired: "required",
+        keyOptional: "optional",
+        yourComputer: "your computer",
+      },
     },
     profile: {
       intro: "Paste your CV as text or choose a PDF file. An AI model extracts a profile from it; you review and correct every field before anything is saved. The profile stays in this browser.",
@@ -310,6 +367,7 @@ export const enSetup = {
         `Your CV file "${fileName}" will be sent to ${provider} (model ${model}) as a PDF. job-radar has no server: the file goes from this browser straight to ${provider}. Nothing is saved until you have reviewed and confirmed the result.`,
       noticeFacts: (provider: string, model: string) =>
         `Your text will be sent to ${provider} (model ${model}). job-radar has no server: the text goes from this browser straight to ${provider}. Nothing is saved until you have reviewed and confirmed the result.`,
+      privacyLink: "Data and privacy",
       confirmSend: (provider: string) => `Send CV text to ${provider}`,
       confirmSendFile: (provider: string) => `Send CV file to ${provider}`,
       confirmSendFacts: (provider: string) => `Send text to ${provider}`,

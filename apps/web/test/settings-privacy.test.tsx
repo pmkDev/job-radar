@@ -1,0 +1,193 @@
+// @vitest-environment happy-dom
+import { render } from "preact";
+import { fakeAiProvider, type AiCapabilities } from "@job-radar/core";
+import { IDBFactory } from "fake-indexeddb";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { AI_KEY_VARS, type AiProviderFactory } from "../src/ai-keys.js";
+import { App } from "../src/components/App.js";
+import { POLICY_DOCS_URL } from "../src/components/SettingsPrivacy.js";
+import { de } from "../src/i18n/de.js";
+import { en, type Messages } from "../src/i18n/en.js";
+import { indexedDbProfileStore } from "../src/indexeddb-profile-store.js";
+import { KEYS_STORAGE_KEY } from "../src/key-store.js";
+import { radarView } from "../src/radar.js";
+import { SETTINGS_STORAGE_KEY } from "../src/radar-settings.js";
+import { VIEW_STORAGE_KEY } from "../src/view-settings.js";
+import { fakeBoard } from "./support/fake-plugins.js";
+import { memoryMarkStore } from "./support/memory-mark-store.js";
+import { memoryStorage } from "./support/memory-storage.js";
+import { openSettings } from "./support/settings-dialog.js";
+
+const plugins = [fakeBoard("fakeboard", "Fake Board")];
+const TEXT_ONLY: AiCapabilities = { structuredOutput: true, pdfInput: false, embeddings: false, webSearch: false };
+
+let container: HTMLElement | undefined;
+
+async function mount(messages: Messages = en, factory?: AiProviderFactory) {
+  if (container) render(null, container);
+  container?.remove();
+  container = document.createElement("div");
+  document.body.append(container);
+  const storage = memoryStorage({
+    [VIEW_STORAGE_KEY]: JSON.stringify({ filters: { region: "" } }),
+    [SETTINGS_STORAGE_KEY]: JSON.stringify({ setupDone: true }),
+    [KEYS_STORAGE_KEY]: JSON.stringify({ [AI_KEY_VARS.anthropic]: "placeholder-ai-key" }),
+  });
+  render(
+    <App
+      load={async () => radarView(plugins, { jobs: [], sources: [] })}
+      messages={messages}
+      storage={storage}
+      markStore={memoryMarkStore()}
+      plugins={plugins}
+      profileStore={indexedDbProfileStore(new IDBFactory())}
+      {...(factory ? { createAiProvider: factory } : {})}
+    />,
+    container,
+  );
+  await vi.waitFor(() => expect(container?.querySelector("h1")).not.toBeNull());
+  return container;
+}
+
+afterEach(() => {
+  if (container) render(null, container);
+  container?.remove();
+  container = undefined;
+});
+
+const rowOf = (page: HTMLElement, provider: string) => page.querySelector<HTMLElement>(`tr[data-provider="${provider}"]`)!;
+const cells = (row: HTMLElement) => [...row.querySelectorAll("th, td")].map((cell) => cell.textContent);
+
+describe("the Data and privacy page", () => {
+  it("is a section of the settings and says there is no server and what stays in the browser", async () => {
+    const root = await mount();
+    const dialog = await openSettings(root, "privacy");
+
+    expect(dialog.querySelector("h3")?.textContent).toBe("Data and privacy");
+    const page = dialog.querySelector<HTMLElement>(".privacy-page")!;
+    const text = page.textContent ?? "";
+    expect(text).toContain("There is no job-radar server, account or database");
+    expect(text).toContain("IndexedDB (database job-radar-data)");
+    expect(text).toContain("localStorage");
+    expect(text).toContain("persistent storage");
+    expect(text).toContain("more than 14 days old");
+  });
+
+  it("says where keys live: memory by default, plain text only when remembered, never exported", async () => {
+    const root = await mount();
+    const dialog = await openSettings(root, "privacy");
+    const text = dialog.querySelector(".privacy-page")?.textContent ?? "";
+
+    expect(text).toContain("AI keys stay in memory for this visit by default; a reload forgets them.");
+    expect(text).toContain("in plain text, to this browser's localStorage");
+    expect(text).toContain("never part of an export, the cache, a status or a message");
+    expect(text).toContain("API keys are never part of it");
+    expect(text).toContain("dedicated key with a spending limit");
+    // The page names the button that exists in the AI providers section.
+    expect(text).toContain(`"${en.setup.dialog.ai.remember}"`);
+  });
+
+  it("says what goes to the AI provider, and when", async () => {
+    const root = await mount();
+    const dialog = await openSettings(root, "privacy");
+    const text = dialog.querySelector(".privacy-page")?.textContent ?? "";
+
+    expect(text).toContain("your CV as pasted text or as a PDF file");
+    expect(text).toContain("the facts of your profile without contact details");
+    expect(text).toContain("nothing is sent until you confirm it");
+    expect(text).toContain("straight to the provider you chose");
+    expect(text).toContain("No job posting, mark or filter is sent to an AI provider");
+  });
+
+  it("lists every AI provider with where its requests go, whether it needs a key and what its adapter can do", async () => {
+    const root = await mount();
+    const dialog = await openSettings(root, "privacy");
+    const page = dialog.querySelector<HTMLElement>(".privacy-page")!;
+
+    expect(cells(rowOf(page, "anthropic"))).toEqual(["Anthropic", "api.anthropic.com", "required", "Structured output, PDF input, Web search"]);
+    expect(cells(rowOf(page, "gemini"))).toEqual(["Gemini", "generativelanguage.googleapis.com", "required", "Structured output, PDF input, Embeddings, Web search"]);
+    expect(cells(rowOf(page, "openai"))).toEqual(["OpenAI", "api.openai.com", "required", "Structured output, Embeddings"]);
+    expect(cells(rowOf(page, "ollama"))).toEqual(["Ollama", "localhost:11434 (your computer)", "optional", "Structured output, Embeddings"]);
+  });
+
+  it("mentions the Content Security Policy and links to its documentation instead of repeating it", async () => {
+    const root = await mount();
+    const dialog = await openSettings(root, "privacy");
+    const link = dialog.querySelector<HTMLAnchorElement>(`.privacy-page a[href="${POLICY_DOCS_URL}"]`);
+
+    expect(link?.textContent).toBe(en.setup.dialog.privacy.connections.docs);
+    expect(link?.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(dialog.querySelector(".privacy-page")?.textContent).toContain("Content Security Policy");
+  });
+
+  it("exists in German with the same providers and facts", async () => {
+    const root = await mount(de);
+    const dialog = await openSettings(root, "privacy", de);
+    const page = dialog.querySelector<HTMLElement>(".privacy-page")!;
+    const text = page.textContent ?? "";
+
+    expect(dialog.querySelector("h3")?.textContent).toBe("Daten und Datenschutz");
+    expect(text).toContain("Es gibt keinen job-radar-Server");
+    expect(text).toContain("IndexedDB des Browsers (Datenbank job-radar-data)");
+    expect(text).toContain("im Klartext in den localStorage");
+    expect(text).toContain("API-Schlüssel sind nie darin");
+    expect(text).toContain(`„${de.setup.dialog.ai.remember}“`);
+    expect(cells(rowOf(page, "ollama"))).toEqual(["Ollama", "localhost:11434 (dein Rechner)", "optional", "Strukturierte Ausgabe, Embeddings"]);
+    expect(cells(rowOf(page, "anthropic"))[1]).toBe("api.anthropic.com");
+  });
+
+  it("is found by the search in the settings", async () => {
+    const root = await mount();
+    const dialog = await openSettings(root);
+    const search = dialog.querySelector<HTMLInputElement>('input[type="search"]')!;
+    search.value = "telemetry";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+
+    await vi.waitFor(() => expect([...dialog.querySelectorAll("nav button")].map((item) => item.textContent)).toEqual(["Data and privacy"]));
+  });
+});
+
+describe("the link from the CV import notice", () => {
+  const CV = "Jordan Beispiel, Teamleiter, TypeScript";
+
+  async function askToSend(root: HTMLElement, messages: Messages) {
+    const dialog = await openSettings(root, "profile", messages);
+    const area = dialog.querySelector<HTMLTextAreaElement>(".profile-cv textarea")!;
+    area.value = CV;
+    area.dispatchEvent(new Event("input", { bubbles: true }));
+    const extract = () => [...dialog.querySelectorAll<HTMLButtonElement>("button")].find((item) => item.textContent === messages.setup.dialog.profile.extract)!;
+    await vi.waitFor(() => expect(extract().disabled).toBe(false));
+    extract().click();
+    await vi.waitFor(() => expect(dialog.querySelector(".profile-import")?.getAttribute("data-stage")).toBe("confirm"));
+    return dialog;
+  }
+
+  it.each([
+    ["English", en],
+    ["German", de],
+  ])("opens the privacy page from the notice before anything is sent (%s) and keeps the import where it was", async (_name, messages) => {
+    const fake = fakeAiProvider({ capabilities: TEXT_ONLY, structured: [] });
+    const root = await mount(messages, () => fake.provider);
+    const dialog = await askToSend(root, messages);
+
+    const link = dialog.querySelector<HTMLButtonElement>('[data-action="privacy"]')!;
+    expect(link.textContent).toBe(messages.setup.dialog.profile.privacyLink);
+    link.click();
+
+    await vi.waitFor(() => expect(dialog.querySelector('[data-section="privacy"]')).not.toBeNull());
+    expect(dialog.querySelector(".privacy-page")).not.toBeNull();
+    expect(fake.requests).toHaveLength(0);
+
+    // Back on the profile page the notice is still waiting for the user's decision.
+    [...dialog.querySelectorAll<HTMLButtonElement>("nav button")].find((item) => item.textContent === messages.setup.dialog.sections.profile)!.click();
+    await vi.waitFor(() => expect(dialog.querySelector('.profile-import[data-stage="confirm"]')).not.toBeNull());
+    expect(fake.requests).toHaveLength(0);
+  });
+
+  it("is offered only where a notice is shown", async () => {
+    const root = await mount();
+    const dialog = await openSettings(root, "profile");
+
+    expect(dialog.querySelector('[data-action="privacy"]')).toBeNull();
+  });
+});
