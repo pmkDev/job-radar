@@ -1,4 +1,4 @@
-import { JobRadarError, parseApplicationDataset, parseLabelDataset, parseOpenPositionDataset, type ApplicationStore, type LabelStore, type OpenPositionStore, type ProfileStore } from "@job-radar/core";
+import { JobRadarError, parseApplicationDataset, parseLabelDataset, parseOpenPositionDataset, parseTelemetryDataset, type ApplicationStore, type LabelStore, type OpenPositionStore, type ProfileStore, type TelemetryStore } from "@job-radar/core";
 import { parseCompanyList } from "@job-radar/sources";
 import { AI_ENDPOINTS_STORAGE_KEY, loadAiEndpoints, saveAiEndpoints } from "./ai-endpoints.js";
 import { AI_TASKS_STORAGE_KEY, loadAiTaskSettings, saveAiTaskSettings } from "./ai-task-settings.js";
@@ -87,16 +87,18 @@ export interface LocalDataSources {
   openPositionStore?: OpenPositionStore | undefined;
   /** Without it the export has no applications. */
   applicationStore?: ApplicationStore | undefined;
+  /** Without it the export has no telemetry. */
+  telemetryStore?: TelemetryStore | undefined;
   /** Whether a custom AI endpoint is allowed here (the local web app); on the published page none is kept. */
   customEndpoints?: boolean;
 }
 
 /**
- * Every local store of the web app that an export carries: the profile with its variants, the ratings with their criteria, the open-position history, the applications, marks, view settings, source
+ * Every local store of the web app that an export carries: the profile with its variants, the ratings with their criteria, the open-position history, the applications, the telemetry, marks, view settings, source
  * settings, AI task settings, custom AI endpoints and the company list. The API keys (source keys and AI keys) are no
  * store and never part of it. A store a later spec adds is registered by adding it here; the file's structure stays.
  */
-export function webLocalDataStores({ storage, markStore, profileStore, labelStore, openPositionStore, applicationStore, customEndpoints = false }: LocalDataSources): LocalDataStore[] {
+export function webLocalDataStores({ storage, markStore, profileStore, labelStore, openPositionStore, applicationStore, telemetryStore, customEndpoints = false }: LocalDataSources): LocalDataStore[] {
   const stores: LocalDataStore[] = [];
   if (profileStore) {
     stores.push(
@@ -147,6 +149,20 @@ export function webLocalDataStores({ storage, markStore, profileStore, labelStor
         },
         parse: parseApplicationDataset,
         write: (dataset) => applicationStore.replaceDataset(dataset),
+      }),
+    );
+  }
+  if (telemetryStore) {
+    // One record per AI call: names, numbers and versions only, never a prompt, an answer or a key. The section is read back field by field, so the import replaces all records or none.
+    stores.push(
+      localDataStore({
+        id: "telemetry",
+        async read() {
+          const dataset = await telemetryStore.dataset();
+          return dataset.records.length === 0 ? undefined : dataset;
+        },
+        parse: parseTelemetryDataset,
+        write: (dataset) => telemetryStore.replaceDataset(dataset),
       }),
     );
   }

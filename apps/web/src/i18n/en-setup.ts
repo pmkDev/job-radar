@@ -300,6 +300,7 @@ export const enSetup = {
         title: "What stays in your browser",
         items: [
           "Your profile and role variants, in the browser's IndexedDB (database job-radar-data).",
+          "A record of each AI call (time, provider, model, task, duration, tokens, estimated cost, retries and error code; never the text of a request or an answer), in the same IndexedDB database. Nothing is sent anywhere.",
           "The answers of the job sources, as a cache, in IndexedDB (database job-radar-cache).",
           "Marks, filters, sort order, source settings, AI task settings, the AI endpoint choice, your company list and the time of your last export, in the browser's localStorage. In the claude.ai artifact, marks go to the artifact's own database instead.",
         ],
@@ -329,7 +330,7 @@ export const enSetup = {
       },
       backup: {
         title: "Export and backup",
-        body: "\"Export all data\" writes one file with your profile and role variants, marks, filters, source settings, AI task settings, AI endpoints and company list. API keys are never part of it; enter them again after a restore. The file is not encrypted and holds what your CV contained, so keep it private. The separate profile file (profile.local.json) holds the profile and its variants.",
+        body: "\"Export all data\" writes one file with your profile and role variants, the records of your AI calls, marks, filters, source settings, AI task settings, AI endpoints and company list. API keys are never part of it; enter them again after a restore. The file is not encrypted and holds what your CV contained, so keep it private. The separate profile file (profile.local.json) holds the profile and its variants.",
       },
       connections: {
         title: "Where the page may connect",

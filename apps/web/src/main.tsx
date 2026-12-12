@@ -3,7 +3,7 @@ import { render } from "preact";
 import { RuntimeApp } from "./components/RuntimeApp.js";
 import { applyColorScheme, loadColorSchemeChoice, resolveColorScheme, systemPrefersDark } from "./color-scheme.js";
 import { indexedDbCacheStore } from "./indexeddb-cache-store.js";
-import { indexedDbApplicationStore, indexedDbLabelStore, indexedDbOpenPositionStore, indexedDbProfileStore } from "./indexeddb-profile-store.js";
+import { indexedDbApplicationStore, indexedDbLabelStore, indexedDbOpenPositionStore, indexedDbProfileStore, indexedDbTelemetryStore } from "./indexeddb-profile-store.js";
 import { requestPersistentStorage } from "./persistent-storage.js";
 import { claudeRuntimeOf } from "./runtime.js";
 import "./styles.css";
@@ -72,6 +72,8 @@ if (root) {
       openPositionStore={indexedDbOpenPositionStore()}
       // Applications (a frozen posting each) stay there as well and go into the backup; the artifact ignores them.
       applicationStore={indexedDbApplicationStore()}
+      // One record per AI call (no prompt, no answer) stays there too and goes into the backup; nothing is sent anywhere.
+      telemetryStore={indexedDbTelemetryStore()}
       // Asks the browser not to delete the profile and the other local data when space runs low.
       requestPersistence={() => requestPersistentStorage()}
     />,
