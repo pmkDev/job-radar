@@ -1,7 +1,10 @@
+import { bm25ParametersOf, bm25Scores, type Bm25Parameters } from "./bm25.js";
 import { JobRadarError } from "./errors.js";
 import { judgeHardConditions, regionsOfVariant, type HardCondition, type RankableJob } from "./hard-filters.js";
-import type { ProfileVariant } from "./profile.js";
+import type { ProfileMaster, ProfileVariant } from "./profile.js";
+import { buildQuery, DEFAULT_QUERY_BUILDER, type QueryBuilderName } from "./query-builders.js";
 import { REGIONS, type RegionDefinition } from "./regions.js";
+import { tokenize, tokenizeQuery } from "./tokenize.js";
 
 export { HARD_CONDITIONS, type HardCondition, type RankableJob } from "./hard-filters.js";
 
@@ -10,13 +13,13 @@ export const DEFAULT_MAX_TEXT_LOADS = 50;
 
 /**
  * The matching pipeline: pure staged functions over postings and one role variant. Each stage takes the candidates
- * the previous one kept and returns the ones it keeps, and the result records what each stage did. Today there are two
- * stages, the hard filters and the full-text load; later stages (retrieval, fusion, rerank) are added to `STAGES` in
- * order and switched through `RankOptions.stages`, without changing the shape of the result.
+ * the previous one kept and returns the ones it keeps, and the result records what each stage did. Today there are three
+ * stages, the hard filters, the full-text load and the lexical (BM25) ranking; later stages (retrieval, fusion, rerank)
+ * are added to `STAGES` in order and switched through `RankOptions.stages`, without changing the shape of the result.
  */
 
 /** The stages, in the order they run. */
-export const RANK_STAGES = ["hard-filters", "full-text"] as const;
+export const RANK_STAGES = ["hard-filters", "full-text", "bm25"] as const;
 
 export type RankStage = (typeof RANK_STAGES)[number];
 
@@ -36,8 +39,17 @@ export interface FullTextOptions {
   maxLoads?: number;
 }
 
+export interface Bm25Options extends Bm25Parameters {
+  /** The named way the query text is built from the variant and the master profile; `DEFAULT_QUERY_BUILDER` by default. */
+  queryBuilder?: QueryBuilderName;
+  /** The master profile the variant's fact ids refer to; the builders that use facts need it. */
+  master?: ProfileMaster;
+}
+
 export interface RankOptions {
   stages?: RankStageSwitches;
+  /** Without it the lexical stage has no query to build and does not run. `{}` runs it with the defaults (which need `master`). */
+  bm25?: Bm25Options;
   /** Without it the full-text stage has nothing to load with and does not run. */
   fullText?: FullTextOptions;
   /** The region definitions the variant's region ids refer to; the core's `REGIONS` by default. */
@@ -46,6 +58,13 @@ export interface RankOptions {
 
 /** Why a posting that needed a full text has none: the run's limit was used up, or the loader failed. */
 export type TextMissingReason = "over-limit" | "load-failed";
+
+/** Where the lexical stage put a job: rank 1 is the best match for the variant's query. */
+export interface LexicalScore {
+  rank: number;
+  /** The BM25 score; 0 for a job that shares no term with the query. */
+  score: number;
+}
 
 /** A job that a stage kept. */
 export interface RankedJob {
@@ -58,6 +77,8 @@ export interface RankedJob {
   unknownConditions: HardCondition[];
   /** Set when the posting needed a full text and has none. The job is kept with its listing data. */
   textMissing?: TextMissingReason;
+  /** Set when the lexical stage ran. Jobs with equal scores are ranked in the order they came in. */
+  lexical?: LexicalScore;
 }
 
 /** A job that a stage removed, with the condition that removed it. */
@@ -99,6 +120,7 @@ interface StageContext {
   /** Whether the hard filters are on, so that stages that change what the filters read judge the jobs again. */
   hardFilters: boolean;
   fullText: FullTextOptions | undefined;
+  bm25: Bm25Options | undefined;
 }
 
 interface StageOutcome {
@@ -185,7 +207,28 @@ const fullText: StageDefinition = {
   },
 };
 
-const STAGES: readonly StageDefinition[] = [hardFilters, fullText];
+/** The text of a job the lexical stage reads: the title and the full text; a job without a text is judged on its title alone. */
+const lexicalText = (job: RankableJob): string => `${job.title}\n${job.descriptionText ?? ""}`;
+
+/**
+ * Ranks the candidates by BM25 against the query built for the variant. The corpus for the term statistics is the
+ * candidates it receives, so a job's score depends on the others. Nothing is dropped; the kept jobs come back in rank order.
+ */
+const bm25: StageDefinition = {
+  id: "bm25",
+  available: ({ bm25: options }) => options !== undefined,
+  async run(candidates, { variant, bm25: options }) {
+    if (options === undefined) return { kept: [...candidates], dropped: [] };
+    const parameters = bm25ParametersOf(options);
+    const query = tokenizeQuery(buildQuery(options.queryBuilder ?? DEFAULT_QUERY_BUILDER, { variant, ...(options.master === undefined ? {} : { master: options.master }) }));
+    const scores = bm25Scores(candidates.map(({ job }) => tokenize(lexicalText(job))), query, parameters);
+    const order = candidates.map((_, index) => index).sort((a, z) => (scores[z] ?? 0) - (scores[a] ?? 0) || a - z);
+    const kept = order.map((index, position): Candidate => ({ ...(candidates[index] as Candidate), lexical: { rank: position + 1, score: scores[index] ?? 0 } }));
+    return { kept, dropped: [] };
+  },
+};
+
+const STAGES: readonly StageDefinition[] = [hardFilters, fullText, bm25];
 
 /**
  * Ranks `jobs` for `variant`. Hard filters check the variant's conditions (region, work model, minimum salary, hours,
@@ -201,17 +244,23 @@ const STAGES: readonly StageDefinition[] = [hardFilters, fullText];
  * a posting that now clearly fails drops out. A posting beyond the limit, or whose text fails to load, is kept with
  * its listing data and carries `textMissing` (also listed in the stage report); a failed load never fails the run.
  *
- * Apart from the loader it is given, the function reads nothing but its arguments, and keeps the order of `jobs`. A region id of the variant
+ * With `options.bm25`, the jobs that remain are then ranked by BM25 against a query built from the variant and
+ * `options.bm25.master` (see `QUERY_BUILDERS`); each job carries its `lexical` rank and score and the jobs come back in
+ * rank order. Without it the order of `jobs` is kept.
+ *
+ * Apart from the loader it is given, the function reads nothing but its arguments. A region id of the variant
  * that no definition has throws a `JobRadarError` with the code `INVALID_CONFIG` when the hard filters run.
  */
 export async function rankJobs(jobs: readonly RankableJob[], variant: ProfileVariant, options: RankOptions = {}): Promise<RankResult> {
   // Checked before any stage runs, so that a bad limit fails the call whatever the stages do.
   if (options.fullText !== undefined) maxLoadsOf(options.fullText);
+  if (options.bm25 !== undefined) bm25ParametersOf(options.bm25);
   const context: StageContext = {
     variant,
     regionDefinitions: options.regions ?? REGIONS,
     hardFilters: options.stages?.["hard-filters"] !== false,
     fullText: options.fullText,
+    bm25: options.bm25,
   };
   let candidates: Candidate[] = jobs.map((job) => ({ job, unknownConditions: [] }));
   const stages: RankStageReport[] = [];

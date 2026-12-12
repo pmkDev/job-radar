@@ -6,6 +6,7 @@ import {
   JobRadarError,
   parseLabelDatasetText,
   parseProfileText,
+  RANK_STAGES,
   rankJobs,
   type HardCondition,
   type ProfileVariant,
@@ -140,7 +141,7 @@ describe("rankJobs with only the hard filters, on the golden dataset", () => {
 
       it("reports what the stage did", async () => {
         expect(result.variantId).toBe(variant.id);
-        expect(result.stages).toHaveLength(2);
+        expect(result.stages).toHaveLength(RANK_STAGES.length);
         expect(result.stages[0]).toMatchObject({
           stage: "hard-filters",
           ran: true,
