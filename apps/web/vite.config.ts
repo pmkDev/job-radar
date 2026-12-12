@@ -14,6 +14,7 @@ const conditions = ["job-radar-source", ...defaultClientConditions];
  */
 async function policyFromSources(proxyUrl: string | undefined): Promise<string> {
   const server = await createServer({
+    root: fileURLToPath(new URL(".", import.meta.url)),
     configFile: false,
     logLevel: "silent",
     appType: "custom",

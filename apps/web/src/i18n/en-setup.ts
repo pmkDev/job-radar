@@ -231,7 +231,7 @@ export const enSetup = {
         title: "Use Ollama from this page",
         intro: "Ollama runs on your own computer. This page can talk to it once Ollama allows the page's origin and your browser lets the page reach your local network.",
         originSetting: (origin: string) =>
-          `Allow the origin ${origin} in Ollama's setting OLLAMA_ORIGINS and restart Ollama completely. In the local web app, allow its own address instead, for example http://localhost:5173. Without it Ollama answers 403, which the browser shows as a failed connection (a CORS error).`,
+          `Allow the origin ${origin} in Ollama's setting OLLAMA_ORIGINS and restart Ollama completely. In the development server (npm run dev), or on any page served from your machine, allow that page's own address instead, for example http://localhost:5173. Without it Ollama answers 403, which the browser shows as a failed connection (a CORS error).`,
         systems: {
           macos: { name: "macOS", note: "Run this in Terminal, then quit Ollama from the menu bar and start it again." },
           linux: { name: "Linux (systemd)", note: "Run this in a terminal; the service restarts with the new setting." },

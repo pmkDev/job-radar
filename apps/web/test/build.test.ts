@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defaultPlugins } from "@job-radar/sources";
-import { build, createServer } from "vite";
+import { build, createServer, loadEnv } from "vite";
 import { afterAll, describe, expect, it } from "vitest";
 import { contentSecurityPolicy } from "../src/content-security-policy.js";
 
@@ -19,10 +19,12 @@ function filesUnder(folder: string): string[] {
 afterAll(() => rmSync(outDir, { recursive: true, force: true }));
 
 describe("production build", () => {
-  const built = build({ root: appRoot, configFile: join(appRoot, "vite.config.ts"), logLevel: "silent", build: { outDir, emptyOutDir: true } });
+  let building: Promise<unknown> | undefined;
+  /** Builds once, for the first test that needs the page. */
+  const built = () => (building ??= build({ root: appRoot, configFile: join(appRoot, "vite.config.ts"), logLevel: "silent", build: { outDir, emptyOutDir: true } }));
 
   it("is static HTML, JavaScript and CSS only, with relative asset paths", { timeout: 60_000 }, async () => {
-    await built;
+    await built();
 
     const files = filesUnder(outDir);
     expect(files).toContain("index.html");
@@ -33,10 +35,10 @@ describe("production build", () => {
   });
 
   it("carries the content security policy of its sources and AI providers", { timeout: 60_000 }, async () => {
-    await built;
+    await built();
     const html = readFileSync(join(outDir, "index.html"), "utf8");
     const policies = [...html.matchAll(/<meta http-equiv="Content-Security-Policy" content="([^"]*)"/g)].map(([, content]) => (content ?? "").replaceAll("&amp;", "&"));
-    expect(policies).toEqual([contentSecurityPolicy({ plugins: defaultPlugins, proxyUrl: process.env.VITE_JOB_RADAR_PROXY_URL })]);
+    expect(policies).toEqual([contentSecurityPolicy({ plugins: defaultPlugins, proxyUrl: loadEnv("production", appRoot, "VITE_").VITE_JOB_RADAR_PROXY_URL })]);
     const [policy = ""] = policies;
     expect(policy).toContain("script-src 'self';");
     const connect = /connect-src ([^;]*)/.exec(policy)?.[1]?.split(" ") ?? [];

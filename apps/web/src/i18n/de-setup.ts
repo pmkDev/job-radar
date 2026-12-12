@@ -229,7 +229,7 @@ export const deSetup: typeof enSetup = {
         title: "Ollama von dieser Seite aus nutzen",
         intro: "Ollama läuft auf deinem eigenen Rechner. Diese Seite kann es erreichen, sobald Ollama den Origin der Seite zulässt und dein Browser der Seite den Zugriff auf dein lokales Netzwerk erlaubt.",
         originSetting: (origin: string) =>
-          `Erlaube den Origin ${origin} in Ollamas Einstellung OLLAMA_ORIGINS und starte Ollama vollständig neu. In der lokalen Web-App erlaubst du stattdessen deren eigene Adresse, zum Beispiel http://localhost:5173. Ohne das antwortet Ollama mit 403, was der Browser als fehlgeschlagene Verbindung (CORS-Fehler) anzeigt.`,
+          `Erlaube den Origin ${origin} in Ollamas Einstellung OLLAMA_ORIGINS und starte Ollama vollständig neu. Im Entwicklungsserver (npm run dev) oder auf einer Seite, die von deinem Rechner ausgeliefert wird, erlaubst du stattdessen die Adresse dieser Seite, zum Beispiel http://localhost:5173. Ohne das antwortet Ollama mit 403, was der Browser als fehlgeschlagene Verbindung (CORS-Fehler) anzeigt.`,
         systems: {
           macos: { name: "macOS", note: "Führe das im Terminal aus, beende Ollama dann über die Menüleiste und starte es neu." },
           linux: { name: "Linux (systemd)", note: "Führe das in einem Terminal aus; der Dienst startet mit der neuen Einstellung neu." },
