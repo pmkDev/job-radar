@@ -104,7 +104,7 @@ describe("the Data and privacy page", () => {
     const dialog = await openSettings(root, "privacy");
     const text = dialog.querySelector(".privacy-page")?.textContent ?? "";
 
-    expect(text).toContain('when you press "Explain fit" on a posting: the text of that one posting and the facts of the role variant you chose, without contact details');
+    expect(text).toContain('when you press "Explain fit" on a posting: the text of that one posting (its first 12,000 characters) and the facts of the role variant you chose, without contact details');
     expect(text).toContain("Nothing is sent before you press the button, and the list never sends a posting.");
     expect(text).toContain("no posting text other than the one you explain");
   });
