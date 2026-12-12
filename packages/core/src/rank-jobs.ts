@@ -10,7 +10,7 @@ export const DEFAULT_MAX_TEXT_LOADS = 50;
 
 /**
  * The matching pipeline: pure staged functions over postings and one role variant. Each stage takes the candidates
- * the previous one kept and returns the ones it keeps, and the result records what each stage did. Today there is one
+ * the previous one kept and returns the ones it keeps, and the result records what each stage did. Today there are two
  * stages, the hard filters and the full-text load; later stages (retrieval, fusion, rerank) are added to `STAGES` in
  * order and switched through `RankOptions.stages`, without changing the shape of the result.
  */
@@ -163,7 +163,9 @@ const fullText: StageDefinition = {
         continue;
       }
       attempts += 1;
-      const text = await options.load(candidate.job).catch(() => undefined);
+      const text = await Promise.resolve()
+        .then(() => options.load(candidate.job))
+        .catch(() => undefined);
       if (text === undefined || text.trim() === "") {
         kept.push({ ...candidate, textMissing: "load-failed" });
         continue;
@@ -203,6 +205,8 @@ const STAGES: readonly StageDefinition[] = [hardFilters, fullText];
  * that no definition has throws a `JobRadarError` with the code `INVALID_CONFIG` when the hard filters run.
  */
 export async function rankJobs(jobs: readonly RankableJob[], variant: ProfileVariant, options: RankOptions = {}): Promise<RankResult> {
+  // Checked before any stage runs, so that a bad limit fails the call whatever the stages do.
+  if (options.fullText !== undefined) maxLoadsOf(options.fullText);
   const context: StageContext = {
     variant,
     regionDefinitions: options.regions ?? REGIONS,

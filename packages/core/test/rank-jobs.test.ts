@@ -542,11 +542,23 @@ describe("rankJobs full-text stage", () => {
     expect(skipped.jobs.every((ranked) => ranked.textMissing === "over-limit")).toBe(true);
   });
 
-  it("refuses a maximum that is not a whole number of 0 or more", async () => {
+  it("refuses a maximum that is not a whole number of 0 or more, even when the stage is off", async () => {
     const loader = fakeLoader({});
+    await expect(rankJobs([], variantWith({}), { fullText: { load: loader.load, maxLoads: -1 }, stages: { "full-text": false } })).rejects.toThrow(JobRadarError);
     for (const maxLoads of [-1, 1.5, Number.NaN]) {
       await expect(rankJobs([listed("a")], variantWith({}), { fullText: { load: loader.load, maxLoads } })).rejects.toThrow(JobRadarError);
     }
+  });
+
+  it("flags a posting whose loader throws before returning a promise", async () => {
+    const result = await rankJobs([listed("a")], variantWith({}), {
+      fullText: {
+        load: () => {
+          throw new JobRadarError("POSTING_NOT_FOUND", "no url");
+        },
+      },
+    });
+    expect(result.jobs[0]?.textMissing).toBe("load-failed");
   });
 
   it("drops a posting whose loaded text now clearly violates a condition", async () => {
