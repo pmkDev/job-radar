@@ -122,10 +122,14 @@ export const de: Messages = {
     scale: { 0: "Passt nicht", 1: "Passt etwas", 2: "Passt gut", 3: "Passt sehr gut" },
     heading: "Bewertung je Rolle",
     noVariants: "Lege in den Einstellungen eine Rollenvariante an, um Stellen zu bewerten.",
+    /** The tooltip of the rating buttons where a first rating cannot be saved. */
+    noTextTitle: "Hier nicht möglich: Eine Bewertung hält den vollen Text fest, den diese Ansicht nicht laden kann",
     noText: "Die Bewertung wurde nicht gespeichert: Der volle Text dieser Stelle lässt sich in dieser Ansicht nicht laden, und eine Bewertung hält ihn fest.",
     textFailed: (message: string) => `Die Bewertung wurde nicht gespeichert: Der volle Text konnte nicht geladen werden: ${message}`,
     saveFailed: (message: string) => `Die Bewertung konnte nicht gespeichert werden: ${message}`,
     loadFailed: (message: string) => `Deine Bewertungen konnten nicht gelesen werden und bleiben unverändert: ${message}`,
+    /** Said when some stored labels cannot be read; the readable ones still work. */
+    someUnreadable: (count: number, message: string) => `Einige deiner Bewertungen konnten nicht gelesen werden und bleiben unverändert (${count}): ${message}`,
   },
   companies: {
     open: "Firmen",

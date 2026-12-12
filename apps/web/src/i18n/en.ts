@@ -115,11 +115,15 @@ export const en = {
     heading: "Rating per role",
     /** Said in the detail view when the profile has no role variant to rate for. */
     noVariants: "Add a role variant in the settings to rate postings.",
+    /** The tooltip of the rating buttons where a first rating cannot be saved. */
+    noTextTitle: "Not available here: a rating keeps the full text, which this view cannot load",
     /** Said when a first rating needs the full text and the view has no way to load it. */
     noText: "The rating was not saved: the full text of this posting cannot be loaded in this view, and a rating keeps it.",
     textFailed: (message: string) => `The rating was not saved: the full text could not be loaded: ${message}`,
     saveFailed: (message: string) => `The rating could not be saved: ${message}`,
     loadFailed: (message: string) => `Your ratings could not be read and stay untouched: ${message}`,
+    /** Said when some stored labels cannot be read; the readable ones still work. */
+    someUnreadable: (count: number, message: string) => `Some of your ratings could not be read and stay untouched (${count}): ${message}`,
   },
   companies: {
     open: "Companies",

@@ -107,6 +107,15 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+/** A first rating that cannot be saved because the posting's full text is not available; nothing was written. */
+class TextUnavailable extends Error {
+  readonly text: (texts: Messages) => string;
+  constructor(text: (texts: Messages) => string) {
+    super("The full text is not available");
+    this.text = text;
+  }
+}
+
 /** The radar: the sidebar (lists, sources, companies, settings), the top bar with the search and the filter card, the active filters and the job table. */
 export function App({ load, messages, language, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, plugins, loadText, testKey = untested, testAiKey, customEndpoints = false, createAiProvider, profileStore, labelStore, newProfileId, credits = [], now = Date.now, reach = "browser", banner, requestPersistence, reload }: AppProps) {
   const colorScheme = useColorScheme(storage);
@@ -273,15 +282,37 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   // The ratings stay unset until they are read. Ratings that cannot be read are never replaced: the list works without them.
   const [labels, setLabels] = useState<readonly Label[] | undefined>();
   const [labelsUnreadable, setLabelsUnreadable] = useState<string | undefined>();
+  // Single labels that cannot be read are skipped and reported; the other ratings keep working.
+  const [labelsSkipped, setLabelsSkipped] = useState<{ count: number; message: string } | undefined>();
   // Like the other problems, a rating problem keeps how to word itself, so that it is worded in the current language.
   const [ratingProblem, setRatingProblem] = useState<{ text: (texts: Messages) => string } | undefined>();
+  // The labels as the last finished write left them: a queued write decides from these, not from a stale render.
+  const latestLabels = useRef<readonly Label[] | undefined>(undefined);
+  const ratingWrites = useRef<Promise<unknown>>(Promise.resolve());
+  const changeLabels = (change: (current: readonly Label[]) => readonly Label[]) => {
+    latestLabels.current = change(latestLabels.current ?? []);
+    setLabels(latestLabels.current);
+  };
+  const readLabels = async (store: LabelStore) => {
+    const { labels: readable, unreadable } = await store.listReadable();
+    latestLabels.current = readable;
+    setLabels(readable);
+    setLabelsSkipped(unreadable.length === 0 ? undefined : { count: unreadable.length, message: unreadable[0] ?? "" });
+  };
   useEffect(() => {
     setLabels(undefined);
+    latestLabels.current = undefined;
     setLabelsUnreadable(undefined);
+    setLabelsSkipped(undefined);
     if (!labelStore) return;
     let current = true;
-    labelStore.list().then(
-      (loaded) => current && setLabels(loaded),
+    labelStore.listReadable().then(
+      ({ labels: readable, unreadable }) => {
+        if (!current) return;
+        latestLabels.current = readable;
+        setLabels(readable);
+        if (unreadable.length > 0) setLabelsSkipped({ count: unreadable.length, message: unreadable[0] ?? "" });
+      },
       (error: unknown) => current && setLabelsUnreadable(messageOf(error)),
     );
     return () => {
@@ -289,48 +320,59 @@ export function App({ load, messages, language, storage, markStore, starterCompa
     };
   }, [labelStore]);
   /**
+   * Runs the rating writes one after another, so that a quick rate-then-remove reaches the store in the order of the
+   * clicks and each write decides from the labels the one before left. After a failed write the labels are read again,
+   * so that the screen shows what the store holds.
+   */
+  const writeRating = (write: (labels: readonly Label[]) => Promise<void>) => {
+    if (!labelStore || !latestLabels.current) return;
+    const store = labelStore;
+    ratingWrites.current = ratingWrites.current.then(async () => {
+      try {
+        await write(latestLabels.current ?? []);
+        setRatingProblem(undefined);
+      } catch (error) {
+        if (error instanceof TextUnavailable) {
+          setRatingProblem({ text: error.text });
+          return;
+        }
+        setRatingProblem({ text: (t: Messages) => t.ratings.saveFailed(messageOf(error)) });
+        await readLabels(store).catch(() => undefined);
+      }
+    });
+  };
+  /**
    * Rates the posting for the variant. The first rating freezes the posting's fields and full text, which are loaded on
    * demand when the detail page has not loaded them; where they cannot be loaded nothing is saved and the user is told
    * why. Changing a rating needs no text: the store keeps the first snapshot.
    */
-  const rate = async (posting: Posting, variantId: string, rating: Rating) => {
-    if (!labelStore || !labels) return;
+  const rate = (posting: Posting, variantId: string, rating: Rating) => {
     const { row } = posting;
     const day = today(now());
-    let snapshot;
-    if (labelOf(labels, variantId, row.id) === undefined) {
-      let fullText: string;
-      if (text.name === "ready" && detail?.row.id === row.id) fullText = text.text;
-      else if (!loadText) {
-        setRatingProblem({ text: (t: Messages) => t.ratings.noText });
-        return;
-      } else {
-        try {
-          fullText = await loadText(row.id);
-        } catch (error) {
-          setRatingProblem({ text: (t: Messages) => t.ratings.textFailed(messageOf(error)) });
-          return;
+    writeRating(async (current) => {
+      let snapshot;
+      if (labelOf(current, variantId, row.id) === undefined) {
+        let fullText: string;
+        if (text.name === "ready" && detail?.row.id === row.id) fullText = text.text;
+        else if (!loadText) throw new TextUnavailable((t) => t.ratings.noText);
+        else {
+          try {
+            fullText = await loadText(row.id);
+          } catch (error) {
+            throw new TextUnavailable((t) => t.ratings.textFailed(messageOf(error)));
+          }
         }
+        snapshot = snapshotOf(row, fullText);
       }
-      snapshot = snapshotOf(row, fullText);
-    }
-    try {
-      const saved = await labelStore.rate({ variantId, postingId: row.id, rating, ratedOn: day, ...(snapshot ? { snapshot } : {}) });
-      setLabels((current) => withLabel(current ?? [], saved));
-      setRatingProblem(undefined);
-    } catch (error) {
-      setRatingProblem({ text: (t: Messages) => t.ratings.saveFailed(messageOf(error)) });
-    }
+      const saved = await labelStore?.rate({ variantId, postingId: row.id, rating, ratedOn: day, ...(snapshot ? { snapshot } : {}) });
+      if (saved) changeLabels((labelsNow) => withLabel(labelsNow, saved));
+    });
   };
-  const removeRating = async ({ row }: Posting, variantId: string) => {
-    if (!labelStore) return;
-    try {
-      await labelStore.remove(variantId, row.id);
-      setLabels((current) => withoutLabel(current ?? [], variantId, row.id));
-      setRatingProblem(undefined);
-    } catch (error) {
-      setRatingProblem({ text: (t: Messages) => t.ratings.saveFailed(messageOf(error)) });
-    }
+  const removeRating = ({ row }: Posting, variantId: string) => {
+    writeRating(async () => {
+      await labelStore?.remove(variantId, row.id);
+      changeLabels((labelsNow) => withoutLabel(labelsNow, variantId, row.id));
+    });
   };
 
   // The selected region goes to the sources, so that those which filter by place ask for the region's jobs
@@ -477,7 +519,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   const marking: MarkActions | undefined = canMark
     ? { onToggle: toggle, onAppliedOn: (id: string, date: string) => changeMarks((current) => setAppliedOn(current, id, date)) }
     : undefined;
-  const rating: RatingActions | undefined = labelStore && labels && labelsUnreadable === undefined ? { variants, labels, onRate: rate, onRemove: removeRating } : undefined;
+  const rating: RatingActions | undefined = labelStore && labels && labelsUnreadable === undefined ? { variants, labels, canStart: loadText !== undefined, onRate: rate, onRemove: removeRating } : undefined;
   // The list rates for the variant the user chose, or for the only one; with several and none chosen it offers no rating.
   const listVariant = selectedVariant ?? (variants.length === 1 ? variants[0] : undefined);
   const listActions =
@@ -576,6 +618,11 @@ export function App({ load, messages, language, storage, markStore, starterCompa
         {labelsUnreadable !== undefined && (
           <p class="problem" role="alert">
             {messages.ratings.loadFailed(labelsUnreadable)}
+          </p>
+        )}
+        {labelsSkipped !== undefined && (
+          <p class="problem" role="alert">
+            {messages.ratings.someUnreadable(labelsSkipped.count, labelsSkipped.message)}
           </p>
         )}
         {ratingProblem !== undefined && (

@@ -205,6 +205,8 @@ export interface RatingRequest {
 export interface LabelStore {
   /** Every stored label. A stored value that cannot be read rejects with `INVALID_LABEL` and stays as it is. */
   list(): Promise<Label[]>;
+  /** Like `list`, but a stored value that cannot be read is reported in `unreadable` and left as it is, instead of rejecting. */
+  listReadable(): Promise<{ labels: Label[]; unreadable: string[] }>;
   /**
    * Stores the rating. When the posting is already rated for the variant, only the rating and the date change and the
    * first snapshot is kept; a given `request.snapshot` is then not used. Returns the label as stored.
@@ -254,6 +256,22 @@ export function labelStoreOn(documents: DocumentStore): LabelStore {
     }
     return labels;
   };
+  const listReadable = async (): Promise<{ labels: Label[]; unreadable: string[] }> => {
+    const ids = (await documents.ids()).filter((id) => id !== CRITERIA_ID);
+    const labels: Label[] = [];
+    const unreadable: string[] = [];
+    for (const id of ids) {
+      const stored = await documents.get(id);
+      if (stored === undefined) continue;
+      try {
+        labels.push(read(stored, id));
+      } catch (error) {
+        if (!(error instanceof JobRadarError)) throw error;
+        unreadable.push(error.message);
+      }
+    }
+    return { labels, unreadable };
+  };
   const readCriteria = async (): Promise<string> => {
     const stored = await documents.get(CRITERIA_ID);
     if (stored === undefined) return "";
@@ -274,6 +292,7 @@ export function labelStoreOn(documents: DocumentStore): LabelStore {
   };
   return {
     list,
+    listReadable,
     rate: (request) =>
       enqueue(async () => {
         const id = labelDocumentId(request.variantId, request.postingId);
