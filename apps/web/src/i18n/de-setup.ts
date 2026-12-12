@@ -370,6 +370,7 @@ export const deSetup: typeof enSetup = {
         hoursPerWeek: { "hours-range": "Die Stunden pro Woche müssen eine Zahl von 1 bis 80 sein." },
         languagesOfWork: { "language-code": (code: string) => `„${code}“ ist kein Sprachkürzel. Nutze Kürzel wie en oder de.` },
       },
+      gone: "Diese Variante wurde inzwischen gelöscht, die Änderung wurde nicht gespeichert. Schließe das Formular und lege sie neu an, falls du sie noch brauchst.",
       invalid: (message: string) => `Die Variante lässt sich nicht speichern: ${message}`,
       saveFailed: (message: string) => `Die Variante wurde nicht gespeichert: ${message}`,
       saved: (version: number) => `Rollenvariante gespeichert (Profilversion ${version}).`,

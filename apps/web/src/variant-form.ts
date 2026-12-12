@@ -87,7 +87,7 @@ export function formOfVariant(variant: ProfileVariant): VariantForm {
 
 /** An id for a new variant: the label in lower case letters and hyphens, made unique among `taken`. */
 function idFor(label: string, taken: ReadonlySet<string>): string {
-  const base = label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "variant";
+  const base = label.toLowerCase().replace(/ß/g, "ss").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "variant";
   let id = base;
   for (let number = 2; taken.has(id); number += 1) id = `${base}-${number}`;
   return id;

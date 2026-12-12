@@ -132,16 +132,21 @@ describe("changeProfile and changeVariant", () => {
     expect(changed.master).toEqual(profile.master);
   });
 
-  it("holds at most MAX_PROFILE_VARIANTS variants: a further one is refused, in a file as well as by changeVariant", () => {
+  it("limits changes to MAX_PROFILE_VARIANTS variants but still reads and shrinks a profile that holds more", () => {
     const profile = example();
     const extra = (id: string): ProfileVariant => ({ id, label: id, targetRole: "Role", rolePresets: [], skillWeights: [], conditions: {}, factIds: [] });
     const full = changeProfile(profile, { variants: Array.from({ length: MAX_PROFILE_VARIANTS }, (_, at) => extra(`variant-${at}`)) });
     expect(full.variants).toHaveLength(MAX_PROFILE_VARIANTS);
 
     expect(() => changeVariant(full, extra("one-too-many"))).toThrow(expect.objectContaining({ code: "INVALID_PROFILE", message: expect.stringContaining(`at most ${MAX_PROFILE_VARIANTS}`) }));
-    expect(() => parseProfile({ ...full, variants: [...full.variants, extra("one-too-many")] })).toThrow(expect.objectContaining({ code: "INVALID_PROFILE" }));
     // A change to a variant that exists is not an addition.
     expect(changeVariant(full, { ...extra("variant-0"), label: "Renamed" }).variants).toHaveLength(MAX_PROFILE_VARIANTS);
+
+    // A file from before the limit loads; its variants can be edited and deleted, not added to.
+    const over = parseProfile({ ...full, variants: [...full.variants, extra("one-too-many")] });
+    expect(over.variants).toHaveLength(MAX_PROFILE_VARIANTS + 1);
+    expect(changeProfile(over, { variants: over.variants.slice(1) }).variants).toHaveLength(MAX_PROFILE_VARIANTS);
+    expect(() => changeVariant(over, extra("another"))).toThrow(expect.objectContaining({ code: "INVALID_PROFILE" }));
   });
 
   it("adds a variant with a new id at the end", () => {

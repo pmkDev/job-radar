@@ -251,6 +251,22 @@ describe.each([
   });
 });
 
+describe("a variant deleted in another tab", () => {
+  it("is not added back by saving an edit of it", async () => {
+    const { store } = await seeded([variant("management", "Management"), variant("tech", "Tech")]);
+    const dialog = await mount(store);
+    button(dialog, en.setup.dialog.variants.edit("Management")).click();
+    await vi.waitFor(() => expect(form(dialog)).not.toBeNull());
+    await type(field(dialog, "targetRole"), "Changed");
+    const current = await stored(store);
+    const afterOtherTab = await store.save({ ...current, variants: current.variants.filter(({ id }) => id !== "management") });
+
+    button(dialog, en.setup.dialog.variants.save).click();
+    await vi.waitFor(() => expect(form(dialog).querySelector('[role="alert"]')?.textContent).toContain(en.setup.dialog.variants.gone));
+    expect(await stored(store)).toEqual(afterOtherTab);
+  });
+});
+
 describe("the role variants page without a usable profile", () => {
   it("asks for a profile first when none is saved", async () => {
     const dialog = await mount(indexedDbProfileStore(new IDBFactory()));
@@ -265,7 +281,7 @@ describe("the role variants page without a usable profile", () => {
     await vi.waitFor(() => expect(form(dialog)).not.toBeNull());
     // Another tab replaces the facts; the variant still refers to the removed one.
     const current = await stored(store);
-    await store.save({ ...current, master: { ...current.master, skills: [] }, variants: [] });
+    await store.save({ ...current, master: { ...current.master, skills: [] }, variants: current.variants.map((other) => ({ ...other, factIds: [] })) });
     const afterOtherTab = await stored(store);
 
     button(dialog, en.setup.dialog.variants.save).click();

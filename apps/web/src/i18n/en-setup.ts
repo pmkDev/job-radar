@@ -373,6 +373,7 @@ export const enSetup = {
         hoursPerWeek: { "hours-range": "Hours per week must be a number from 1 to 80." },
         languagesOfWork: { "language-code": (code: string) => `"${code}" is not a language code. Use codes such as en or de.` },
       },
+      gone: "This variant was deleted in the meantime, so the change was not saved. Close the form and create it again if you still need it.",
       invalid: (message: string) => `The variant cannot be saved: ${message}`,
       saveFailed: (message: string) => `The variant was not saved: ${message}`,
       saved: (version: number) => `Role variant saved (profile version ${version}).`,

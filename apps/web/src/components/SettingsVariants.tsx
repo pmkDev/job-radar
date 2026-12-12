@@ -93,7 +93,15 @@ export function SettingsVariants({ messages, store }: SettingsVariantsProps) {
     const built = variantFromForm(form, taken);
     if ("problems" in built) return setProblems(built.problems);
     setProblems([]);
-    void apply((current) => changeVariant(current, built.variant), (saved) => text.saved(saved.profileVersion));
+    const editedId = form.id;
+    void apply(
+      (current) => {
+        // A variant deleted in another tab since the form was opened is not added back by an edit.
+        if (editedId !== undefined && !current.variants.some(({ id }) => id === editedId)) throw new JobRadarError("INVALID_PROFILE", text.gone);
+        return changeVariant(current, built.variant);
+      },
+      (saved) => text.saved(saved.profileVersion),
+    );
   };
 
   const remove = (id: string) => void apply((current) => profileWithoutVariant(current, id), (saved) => text.removed(saved.profileVersion));
@@ -204,7 +212,7 @@ export function SettingsVariants({ messages, store }: SettingsVariantsProps) {
           <div class="variant-salary">
             <label class="profile-field">
               <span>{text.salaryAmount}</span>
-              <input type="number" data-field="salaryAmount" step="any" value={current.salaryAmount} onInput={(event) => change((form) => ({ ...form, salaryAmount: (event.currentTarget as HTMLInputElement).value }))} />
+              <input type="text" inputmode="decimal" data-field="salaryAmount" autocomplete="off" value={current.salaryAmount} onInput={(event) => change((form) => ({ ...form, salaryAmount: (event.currentTarget as HTMLInputElement).value }))} />
             </label>
             <label class="profile-field">
               <span>{text.salaryCurrency}</span>
@@ -229,7 +237,7 @@ export function SettingsVariants({ messages, store }: SettingsVariantsProps) {
           </label>
           <label class="profile-field">
             <span>{text.hoursPerWeek}</span>
-            <input type="number" data-field="hoursPerWeek" step="any" value={current.hoursPerWeek} onInput={(event) => change((form) => ({ ...form, hoursPerWeek: (event.currentTarget as HTMLInputElement).value }))} />
+            <input type="text" inputmode="decimal" data-field="hoursPerWeek" autocomplete="off" value={current.hoursPerWeek} onInput={(event) => change((form) => ({ ...form, hoursPerWeek: (event.currentTarget as HTMLInputElement).value }))} />
           </label>
           {problemLines("hoursPerWeek")}
           <div class="variant-checks" data-group="employmentTypes">
