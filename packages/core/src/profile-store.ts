@@ -13,7 +13,7 @@ export interface ProfileStore {
    * Stores `profile` and returns it as stored, with `profileVersion` raised: one above the higher of the stored
    * version and the given one, so the version never goes back and results cached for an older version are not reused.
    * Rejects with `INVALID_PROFILE` and writes nothing when the stored value cannot be read, so a damaged or newer value
-   * is not overwritten by accident. Saves through one store run one after another; two browser tabs are not coordinated.
+   * is not overwritten by accident. The write is atomic in the document store, so saves from two stores on the same database (two tabs) never write the same version. Rejects with `INVALID_PROFILE` too when a profile with another `profileId` is stored: that needs `replace`.
    */
   save(profile: Profile): Promise<Profile>;
   /**
@@ -48,40 +48,39 @@ function readStored(stored: unknown): Profile {
 
 /** The profile store on a document store; the profile is one document under `PROFILE_DOCUMENT_ID`. */
 export function profileStoreOn(documents: DocumentStore): ProfileStore {
-  const load = async (): Promise<Profile | undefined> => {
-    const stored = await documents.get(PROFILE_DOCUMENT_ID);
-    return stored === undefined ? undefined : readStored(stored);
-  };
-  const saveOne = async (profile: Profile): Promise<Profile> => {
-    const stored = await load();
-    const profileVersion = Math.max(stored?.profileVersion ?? 0, profile.profileVersion) + 1;
-    const saved = parseProfile({ ...structuredClone(profile), profileVersion });
-    await documents.put(PROFILE_DOCUMENT_ID, saved);
-    return saved;
-  };
-  const replaceOne = async (profile: Profile): Promise<Profile> => {
-    let stored: Profile | undefined;
-    try {
-      stored = await load();
-    } catch (error) {
-      // A damaged or newer stored profile is what an import replaces; any other failure (the store itself) is not.
-      if (!(error instanceof JobRadarError) || error.code !== "INVALID_PROFILE") throw error;
-    }
-    const profileVersion = stored === undefined ? profile.profileVersion : Math.max(profile.profileVersion, stored.profileVersion + 1);
-    const replaced = parseProfile({ ...structuredClone(profile), profileVersion });
-    await documents.put(PROFILE_DOCUMENT_ID, replaced);
-    return replaced;
-  };
-  // Saves of this store run one after another, so two overlapping saves never write the same version.
-  let queue: Promise<unknown> = Promise.resolve();
-  const enqueue = (write: () => Promise<Profile>): Promise<Profile> => {
-    const result = queue.then(write);
-    queue = result.catch(() => undefined);
-    return result;
-  };
   return {
-    load,
-    save: (profile) => enqueue(() => saveOne(profile)),
-    replace: (profile) => enqueue(() => replaceOne(profile)),
+    async load() {
+      const stored = await documents.get(PROFILE_DOCUMENT_ID);
+      return stored === undefined ? undefined : readStored(stored);
+    },
+    async save(profile) {
+      // One atomic update: two stores on the same database (two tabs) never write the same version.
+      const saved = await documents.update(PROFILE_DOCUMENT_ID, (current) => {
+        const stored = current === undefined ? undefined : readStored(current);
+        if (stored !== undefined && stored.profileId !== profile.profileId) {
+          throw new JobRadarError(
+            "INVALID_PROFILE",
+            `The stored profile has another profileId ("${stored.profileId}") than the one to save ("${profile.profileId}"): use replace to store a different profile. The stored profile was left untouched.`,
+          );
+        }
+        const profileVersion = Math.max(stored?.profileVersion ?? 0, profile.profileVersion) + 1;
+        return parseProfile({ ...structuredClone(profile), profileVersion });
+      });
+      return parseProfile(saved);
+    },
+    async replace(profile) {
+      const replaced = await documents.update(PROFILE_DOCUMENT_ID, (current) => {
+        let stored: Profile | undefined;
+        try {
+          stored = current === undefined ? undefined : readStored(current);
+        } catch (error) {
+          // A damaged or newer stored profile is what an import replaces.
+          if (!(error instanceof JobRadarError) || error.code !== "INVALID_PROFILE") throw error;
+        }
+        const profileVersion = stored === undefined ? profile.profileVersion : Math.max(profile.profileVersion, stored.profileVersion + 1);
+        return parseProfile({ ...structuredClone(profile), profileVersion });
+      });
+      return parseProfile(replaced);
+    },
   };
 }
