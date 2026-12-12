@@ -2,7 +2,8 @@ import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseLabelDatasetText } from "@job-radar/core";
+import { parseLabelDatasetText, summarizeAiCalls } from "@job-radar/core";
+import { readTelemetryFile } from "@job-radar/core/node";
 import { runEval } from "../src/eval.js";
 import type { RunRecord } from "../src/run-record.js";
 import { goldenFile, goldenFolder } from "./support.js";
@@ -210,7 +211,7 @@ describe("eval command: the reranked stage", () => {
 
   it("puts the model and the prompt version of the reranker in the run record", async () => {
     const { files, recordDirectory } = await run(["--stage", "reranked"]);
-    expect(files).toEqual(["2026-12-12T08-30-00-000Z-reranked.json"]);
+    expect(files).toEqual(["2026-12-12T08-30-00-000Z-reranked.json", "2026-12-12T08-30-00-000Z-reranked.telemetry.jsonl"]);
     const record = JSON.parse(readFileSync(join(recordDirectory, files[0] ?? ""), "utf8")) as RunRecord;
     expect(record).toMatchObject({
       stage: "reranked",
@@ -345,5 +346,45 @@ describe("eval command: wrong usage", () => {
     const { exitCode, stderr } = await run(args);
     expect(exitCode).toBe(2);
     expect(stderr).toContain(message);
+  });
+});
+
+describe("eval command: telemetry", () => {
+  it("writes one telemetry line per AI call and a run record whose totals equal the sum of the lines", async () => {
+    const { exitCode, files, recordDirectory, stdout } = await run(["--stage", "reranked"]);
+    expect(exitCode).toBe(0);
+    const [recordFile, telemetryFile] = files;
+    expect(recordFile).toMatch(/-reranked\.json$/);
+    expect(telemetryFile).toMatch(/-reranked\.telemetry\.jsonl$/);
+    expect(stdout).toContain("Telemetry:");
+    const record = JSON.parse(readFileSync(join(recordDirectory, recordFile ?? ""), "utf8")) as RunRecord;
+    const calls = await readTelemetryFile(join(recordDirectory, telemetryFile ?? ""));
+    expect(calls.length).toBeGreaterThan(0);
+    expect(record.reranking?.sent).toBeGreaterThan(0);
+    expect(calls).toHaveLength(record.reranking?.batches ?? -1);
+    for (const call of calls) expect(call).toMatchObject({ provider: "fake-reranker", operation: "structured", model: "fake-reranker-v1", task: "reranking", promptVersion: "reranking@1", cacheHit: false });
+    expect(record.ai).toEqual(summarizeAiCalls(calls));
+    expect(record.ai.calls).toBe(calls.length);
+    expect(record.ai.inputTokens).toBeGreaterThan(0);
+    // The fake model has no price: the cost is unknown, not zero.
+    expect(record.ai.unknownCostCalls).toBe(calls.length);
+  });
+
+  it("holds no posting text in the telemetry lines", async () => {
+    const { files, recordDirectory } = await run(["--stage", "reranked"]);
+    const text = readFileSync(join(recordDirectory, files[1] ?? ""), "utf8");
+    for (const line of text.trim().split("\n")) expect(Object.keys(JSON.parse(line) as object).sort()).toEqual(["cacheHit", "cost", "latencyMs", "model", "operation", "priceTableVersion", "promptVersion", "provider", "retries", "schemaFailures", "task", "timestamp", "usage"]);
+  });
+
+  it("records zero calls for a stage without an AI model, and writes no telemetry file", async () => {
+    const { files, recordDirectory } = await run([]);
+    expect(files).toHaveLength(1);
+    const record = JSON.parse(readFileSync(join(recordDirectory, files[0] ?? ""), "utf8")) as RunRecord;
+    expect(record.ai).toEqual({ calls: 0, cacheHits: 0, inputTokens: 0, outputTokens: 0, estimatedUsd: 0, unknownCostCalls: 0, failedCalls: 0 });
+  });
+
+  it("writes no telemetry file with --no-record", async () => {
+    const { files } = await run(["--stage", "reranked", "--no-record"]);
+    expect(files).toEqual([]);
   });
 });

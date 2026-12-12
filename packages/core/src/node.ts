@@ -3,9 +3,11 @@
  * here, so that the main entry stays usable in browsers and never imports this file.
  */
 import { createHash } from "node:crypto";
+import { appendFileSync, mkdirSync } from "node:fs";
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { isAbsolute, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, resolve } from "node:path";
+import { parseAiCallRecord, type AiCallRecord, type AiTelemetrySink } from "./ai-telemetry.js";
 import type { CacheStore } from "./cache.js";
 import { JobRadarError } from "./errors.js";
 import { fetchTransport, type FetchTransportOptions, type Transport } from "./transport.js";
@@ -111,4 +113,47 @@ export function loadEnvFile(path: string): void {
     if (isMissingFile(error)) return;
     throw new JobRadarError("INVALID_CONFIG", `Could not read the environment file ${path}`);
   }
+}
+
+/**
+ * A telemetry sink that appends each record as one JSON line to `file`, creating its folder when needed. Put the file
+ * in an ignored folder (such as `.job-radar/`), never in a tracked one. The records hold no prompt, answer or key (see
+ * `AiCallRecord`). Each record is one `appendFileSync` that starts a new line, so a crash can leave at most one line partly
+ * written and the next record still starts on a fresh line; `readTelemetryFile` skips the damaged line and blank lines. A write that fails throws, which the instrumented provider
+ * ignores, so telemetry never breaks a call.
+ */
+export function jsonlTelemetrySink(file: string): AiTelemetrySink {
+  return {
+    record(call) {
+      mkdirSync(dirname(file), { recursive: true });
+      appendFileSync(file, `\n${JSON.stringify(call)}`);
+    },
+  };
+}
+
+/**
+ * Reads the records of a telemetry file, in order. A line that is not a complete record (a partly written last line, a
+ * stray line) is skipped. A missing file holds no records.
+ */
+export async function readTelemetryFile(file: string): Promise<AiCallRecord[]> {
+  let text: string;
+  try {
+    text = await readFile(file, "utf8");
+  } catch (error) {
+    if (isMissingFile(error)) return [];
+    throw error;
+  }
+  const records: AiCallRecord[] = [];
+  for (const line of text.split("\n")) {
+    if (line.trim() === "") continue;
+    let value: unknown;
+    try {
+      value = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    const record = parseAiCallRecord(value);
+    if (record) records.push(record);
+  }
+  return records;
 }

@@ -9,6 +9,8 @@ import {
   memoryVectorStore,
   rankJobs,
   RERANKING_PROMPT_VERSION,
+  instrumentAiProvider,
+  type AiTelemetrySink,
   type RerankRun,
   type Bm25Parameters,
   type ChunkingOptions,
@@ -77,6 +79,8 @@ export interface EvalOptions {
   fusion?: { constant: number };
   /** The embedding model of the dense stages; the runner's fake hashing model when left out (real providers come later). */
   embedder?: Embedder;
+  /** Receives one record per AI call of the run (the fake reranker's requests); nothing is recorded when left out. */
+  telemetry?: AiTelemetrySink;
 }
 
 /** The four metrics of one variant. Recall and nDCG are undefined when the variant has no posting rated high enough. */
@@ -183,7 +187,7 @@ export async function evaluateDataset(dataset: LabelDataset, profile: Profile, o
     if (labels === undefined) continue;
     const judgments: Judgments = new Map(labels.map((label) => [label.snapshot.id, label.rating]));
     const jobs = labels.map((label) => jobOf(label.snapshot));
-    const rerank = reranked ? { reranker: { provider: fakeRerankerProvider(labels.map((label, index) => ({ job: jobs[index] as RankableJob, rating: label.rating }))), model: FAKE_RERANKER_MODEL }, master: profile.master } : undefined;
+    const rerank = reranked ? { reranker: { provider: instrumentAiProvider(fakeRerankerProvider(labels.map((label, index) => ({ job: jobs[index] as RankableJob, rating: label.rating }))), options.telemetry, { task: "reranking", promptVersion: RERANKING_PROMPT_VERSION }), model: FAKE_RERANKER_MODEL }, master: profile.master } : undefined;
     const result = await rankJobs(jobs, variant, { ...rankOptions, ...(rerank === undefined ? {} : { rerank }) });
     if (result.reranking !== undefined) rerankRuns.push(result.reranking);
     const measure = (ranking: readonly string[]): VariantResult => measureVariant(variant.id, labels, judgments, ranking, ks);

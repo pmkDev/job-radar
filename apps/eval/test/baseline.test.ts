@@ -29,6 +29,7 @@ async function goldenRecord(): Promise<RunRecord> {
     versions: { evalApp: "0.0.0", node: "v22", labelSchema: LABEL_SCHEMA_VERSION, profileSchema: PROFILE_SCHEMA_VERSION },
     profile: golden.profile,
     dataset: { labels: golden.dataset.labels.length, postings: 114, sha256: golden.sha256 },
+    ai: { calls: 0, cacheHits: 0, inputTokens: 0, outputTokens: 0, estimatedUsd: 0, unknownCostCalls: 0, failedCalls: 0 },
   });
 }
 

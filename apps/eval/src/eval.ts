@@ -1,14 +1,15 @@
-import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { JobRadarError, LABEL_SCHEMA_VERSION, PROFILE_SCHEMA_VERSION, QUERY_BUILDERS, type QueryBuilderName } from "@job-radar/core";
+import { JobRadarError, LABEL_SCHEMA_VERSION, PROFILE_SCHEMA_VERSION, QUERY_BUILDERS, summarizeAiCalls, type AiCallRecord, type AiTelemetrySink, type QueryBuilderName } from "@job-radar/core";
+import { jsonlTelemetrySink } from "@job-radar/core/node";
 import { buildBaseline } from "./baseline.js";
 import { loadDataset, localDatasetPath } from "./dataset-files.js";
 import { DEFAULT_KS, EVAL_STAGES, evaluateDataset, type EvalKs, type EvalStage } from "./evaluate.js";
 import { formatReport, formatSearchReport } from "./report.js";
 import { searchAndMeasure } from "./search.js";
-import { buildRunRecord, runRecordFileName } from "./run-record.js";
+import { buildRunRecord, runRecordFileName, runTelemetryFileName } from "./run-record.js";
 import { parseThresholdsText, thresholdFailures, thresholdsApply, type Thresholds } from "./thresholds.js";
 
 /** The repository root, whether this file runs from `src` or from the build in `dist`. */
@@ -56,7 +57,7 @@ const USAGE = `usage: eval [--dataset <folder or file> | --local <name>] [--prof
   --local reads datasets/local/<name> (the ignored folder for real datasets; an empty name, --local "", reads datasets/local itself).
   A dataset folder holds labels.json and profile.json; for a single file the profile is --profile or profile.json beside it.
   --update-baseline writes the metrics of this run (aggregate numbers, models, date; no dataset content) as the new baseline file; commit it in a pull request. Only for the invented golden dataset: it takes no --local and no --search.
-  A run record (no dataset content) is written to .job-radar/eval-runs/ unless --no-record is given.
+  A run record (no dataset content) is written to .job-radar/eval-runs/ unless --no-record is given, with the run's AI calls, tokens and estimated cost; each AI call (the fake reranker's) is also one line of a .telemetry.jsonl file beside it.
   Exit code: 0 success, 1 a threshold is not met, 2 wrong usage or invalid input.
 `;
 
@@ -120,8 +121,22 @@ async function run(args: readonly string[], io: EvalIo): Promise<number> {
   const useGolden = values.dataset === undefined && values.local === undefined;
   const path = values.dataset ?? (values.local === undefined ? GOLDEN_DATASET : localDatasetPath(io.root ?? REPOSITORY_ROOT, values.local === "" ? undefined : values.local));
   const loaded = loadDataset(path, values.profile);
-  const searchRun = search ? await searchAndMeasure(loaded.dataset, loaded.profile, { stage, ks }) : undefined;
-  const result = searchRun?.test ?? (await evaluateDataset(loaded.dataset, loaded.profile, { stage, ks, queryBuilder, ...(fusionConstant === undefined ? {} : { fusion: { constant: fusionConstant } }) }));
+  const date = (io.now ?? (() => new Date()))();
+  const writeRecord = values["no-record"] !== true;
+  // Every AI call of the run is collected for the totals of the record; with a record, the same calls go to a JSONL file beside it, the way the app writes its telemetry.
+  const calls: AiCallRecord[] = [];
+  const recordDirectory = resolve(io.recordDirectory ?? DEFAULT_RECORD_DIRECTORY);
+  const telemetryFile = writeRecord ? join(recordDirectory, runTelemetryFileName({ date: date.toISOString(), stage, search })) : undefined;
+  if (telemetryFile !== undefined) rmSync(telemetryFile, { force: true });
+  const fileSink = telemetryFile === undefined ? undefined : jsonlTelemetrySink(telemetryFile);
+  const telemetry: AiTelemetrySink = {
+    record(call) {
+      calls.push(call);
+      fileSink?.record(call);
+    },
+  };
+  const searchRun = search ? await searchAndMeasure(loaded.dataset, loaded.profile, { stage, ks, telemetry }) : undefined;
+  const result = searchRun?.test ?? (await evaluateDataset(loaded.dataset, loaded.profile, { stage, ks, queryBuilder, telemetry, ...(fusionConstant === undefined ? {} : { fusion: { constant: fusionConstant } }) }));
 
   // Thresholds the user names must apply; the committed ones are checked only when the run is the one they were picked for (a fusion constant of the user's is not).
   const goldenThresholds = stage === "dense" ? GOLDEN_DENSE_THRESHOLDS : stage === "fused" ? GOLDEN_FUSED_THRESHOLDS : stage === "reranked" ? GOLDEN_RERANKED_THRESHOLDS : GOLDEN_THRESHOLDS;
@@ -142,11 +157,10 @@ async function run(args: readonly string[], io: EvalIo): Promise<number> {
   const problems = thresholds === undefined ? undefined : applies ? thresholdFailures(result, thresholds) : "not applicable";
   io.stdout(searchRun === undefined ? formatReport(result, problems) : formatSearchReport(searchRun));
 
-  const writeRecord = values["no-record"] !== true;
   if (writeRecord || baselineFile !== undefined) {
     const record = buildRunRecord({
       result,
-      date: (io.now ?? (() => new Date()))(),
+      date,
       versions: { evalApp: appVersion(), node: process.version, labelSchema: LABEL_SCHEMA_VERSION, profileSchema: PROFILE_SCHEMA_VERSION },
       profile: loaded.profile,
       dataset: {
@@ -155,13 +169,14 @@ async function run(args: readonly string[], io: EvalIo): Promise<number> {
         sha256: loaded.sha256,
       },
       search: searchRun,
+      ai: summarizeAiCalls(calls),
     });
     if (writeRecord) {
-      const directory = resolve(io.recordDirectory ?? DEFAULT_RECORD_DIRECTORY);
-      mkdirSync(directory, { recursive: true });
-      const file = join(directory, runRecordFileName(record));
+      mkdirSync(recordDirectory, { recursive: true });
+      const file = join(recordDirectory, runRecordFileName(record));
       writeFileSync(file, `${JSON.stringify(record, null, 2)}\n`);
       io.stdout(`Run record: ${file}\n`);
+      if (telemetryFile !== undefined && calls.length > 0) io.stdout(`Telemetry: ${telemetryFile}\n`);
     }
     if (baselineFile !== undefined) {
       const file = resolve(baselineFile);
