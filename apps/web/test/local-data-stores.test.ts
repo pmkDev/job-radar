@@ -115,6 +115,40 @@ describe("the local data of the web app", () => {
     expect(stored?.profileVersion).toBeGreaterThan(newest.profileVersion);
   });
 
+  it("rejects a malformed view, settings, ai-tasks or ai-endpoints section by name and changes nothing", async () => {
+    const browser = await filledBrowser();
+    const good = JSON.parse(await exportLocalData(storesOf(browser), NOW));
+    const before = JSON.stringify([...browser.storage.values]);
+    const cases: [string, unknown][] = [
+      ["view", { ...good.stores.view, markView: "nonsense" }],
+      ["view", { ...good.stores.view, filters: { ...good.stores.view.filters, maxAgeDays: -3 } }],
+      ["view", { ...good.stores.view, sort: { key: "bogus", direction: "asc" } }],
+      ["settings", { ...good.stores.settings, setupDone: "yes" }],
+      ["settings", { ...good.stores.settings, freshnessHours: { fakeboard: 9999 } }],
+      ["settings", { ...good.stores.settings, sourceSettings: "broken" }],
+      ["ai-tasks", { ...good.stores["ai-tasks"], extraction: { provider: "no-such-provider", model: "x", enabled: true, costLimitUsd: 1 } }],
+      ["ai-tasks", { ...good.stores["ai-tasks"], extraction: { ...good.stores["ai-tasks"].extraction, costLimitUsd: -1 } }],
+      ["ai-endpoints", { ollama: 42 }],
+      ["ai-endpoints", { ollama: "not a url" }],
+    ];
+    for (const [id, section] of cases) {
+      const file = JSON.stringify({ ...good, stores: { ...good.stores, companies: [], [id]: section } });
+      await expect(importLocalData(storesOf(browser), file)).rejects.toThrow(new RegExp(`The data "${id}" in the file cannot be used, nothing was changed`));
+    }
+
+    expect(JSON.stringify([...browser.storage.values])).toBe(before);
+  });
+
+  it("still takes a custom AI endpoint on the published page and leaves it out", async () => {
+    const browser = await filledBrowser();
+    const file = JSON.stringify({ format: "job-radar-export", formatVersion: 1, exportedAt: "2026-12-06T12:00:00.000Z", stores: { "ai-endpoints": { ollama: "http://localhost:11500/v1" } } });
+
+    const result = await importLocalData(webLocalDataStores({ storage: browser.storage, markStore: browser.marks, customEndpoints: false }), file);
+
+    expect(result.restored).toEqual(["ai-endpoints"]);
+    expect(JSON.parse(browser.storage.getItem(AI_ENDPOINTS_STORAGE_KEY) ?? "null")).toEqual({});
+  });
+
   it("does not report a section as restored when the browser storage refuses it", async () => {
     const browser = await filledBrowser();
     const text = await exportLocalData(storesOf(browser), NOW);
