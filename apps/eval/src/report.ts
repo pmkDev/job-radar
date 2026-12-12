@@ -28,10 +28,17 @@ const targetLines = (result: EvalResult): string[] =>
 const ratingScaleLine = `Rating scale 0 to 3: a rating of ${RATING_MAPPING.interesting} or ${RATING_MAPPING.clearlyFitting} is "interesting" and counts as a hit in Recall, Precision and MRR; only a rating of ${RATING_MAPPING.clearlyFitting} is "clearly fitting". nDCG uses the rating itself as the gain.`;
 const successTargetLine = `Success target per variant: at least half of the top ${SUCCESS_TARGET.topK} rated interesting, and no clearly fitting posting missing from the top ${SUCCESS_TARGET.clearlyFittingWithin}.`;
 
+/** The settings of the stage that ranked, as a phrase. */
+function settingsOf(result: EvalResult): string {
+  const { dense } = result;
+  if (dense === undefined) return `query builder ${result.queryBuilder}, BM25 k1 ${result.bm25.k1}, b ${result.bm25.b}`;
+  return `query builder ${result.queryBuilder}, embedding model ${dense.embeddingModel}, chunks of ${dense.chunkSize} words overlapping by ${dense.chunkOverlap}, best ${dense.bestChunks} chunks`;
+}
+
 /** The report of a run as text: the metrics per variant, the mapping of the rating scale and the success target. */
 export function formatReport(result: EvalResult, thresholdProblems?: readonly string[] | "not applicable"): string {
   const lines = [
-    `stage: ${result.stage} (query builder ${result.queryBuilder}, BM25 k1 ${result.bm25.k1}, b ${result.bm25.b})`,
+    `stage: ${result.stage} (${settingsOf(result)})`,
     "",
     metricsTable(result),
     "",

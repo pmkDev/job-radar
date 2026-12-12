@@ -1,10 +1,13 @@
 import { bm25ParametersOf, bm25Scores, type Bm25Parameters } from "./bm25.js";
+import { checkChunking, chunkText, DEFAULT_CHUNKING, type ChunkingOptions } from "./chunking.js";
+import { checkBestChunks, chunkVectorKey, DEFAULT_BEST_CHUNKS, queryVectorKey, scoreFromChunks, vectorsOf, type Embedder } from "./dense.js";
 import { JobRadarError } from "./errors.js";
 import { judgeHardConditions, regionsOfVariant, type HardCondition, type RankableJob } from "./hard-filters.js";
 import type { ProfileMaster, ProfileVariant } from "./profile.js";
 import { buildQuery, DEFAULT_QUERY_BUILDER, type QueryBuilderName } from "./query-builders.js";
 import { REGIONS, type RegionDefinition } from "./regions.js";
 import { tokenize, tokenizeQuery } from "./tokenize.js";
+import { memoryVectorStore, type VectorStore } from "./vector-store.js";
 
 export { HARD_CONDITIONS, type HardCondition, type RankableJob } from "./hard-filters.js";
 
@@ -16,13 +19,13 @@ const TEXT_LOAD_CONCURRENCY = 4;
 
 /**
  * The matching pipeline: pure staged functions over postings and one role variant. Each stage takes the candidates
- * the previous one kept and returns the ones it keeps, and the result records what each stage did. Today there are three
- * stages, the hard filters, the full-text load and the lexical (BM25) ranking; later stages (retrieval, fusion, rerank)
+ * the previous one kept and returns the ones it keeps, and the result records what each stage did. Today there are four
+ * stages, the hard filters, the full-text load, the lexical (BM25) ranking and the dense (embedding) ranking; later stages (retrieval, fusion, rerank)
  * are added to `STAGES` in order and switched through `RankOptions.stages`, without changing the shape of the result.
  */
 
 /** The stages, in the order they run. */
-export const RANK_STAGES = ["hard-filters", "full-text", "bm25"] as const;
+export const RANK_STAGES = ["hard-filters", "full-text", "bm25", "dense"] as const;
 
 export type RankStage = (typeof RANK_STAGES)[number];
 
@@ -53,10 +56,27 @@ export interface Bm25Options extends Bm25Parameters {
   master?: ProfileMaster;
 }
 
+export interface DenseOptions {
+  /** Embeds the chunks and the query. Its `model` is part of every cache key. */
+  embedder: Embedder;
+  /** Where the vectors are kept between runs; a store of its own for this call (nothing is cached across calls) when left out. */
+  store?: VectorStore;
+  /** How the posting texts are cut into chunks; `DEFAULT_CHUNKING` by default. */
+  chunking?: ChunkingOptions;
+  /** How many of a posting's best chunks make its score (their mean); `DEFAULT_BEST_CHUNKS` by default. */
+  bestChunks?: number;
+  /** The named way the query text is built from the variant and the master profile; `DEFAULT_QUERY_BUILDER` by default. */
+  queryBuilder?: QueryBuilderName;
+  /** The master profile the variant's fact ids refer to; the builders that use facts need it. */
+  master?: ProfileMaster;
+}
+
 export interface RankOptions {
   stages?: RankStageSwitches;
   /** Without it the lexical stage has no query to build and does not run. `{}` runs it with the defaults (which need `master`). */
   bm25?: Bm25Options;
+  /** Without it the dense stage has no embedder and does not run. */
+  dense?: DenseOptions;
   /** Without it the full-text stage has nothing to load with and does not run. */
   fullText?: FullTextOptions;
   /** The region definitions the variant's region ids refer to; the core's `REGIONS` by default. */
@@ -89,6 +109,17 @@ export interface RankedJob {
   textMissing?: TextMissingReason;
   /** Set when the lexical stage ran. Jobs with equal scores are ranked in the order they came in. */
   lexical?: LexicalScore;
+  /** Set when the dense stage ran. */
+  dense?: DenseScore;
+}
+
+/** Where the dense stage put a job: rank 1 is the job whose best chunks are closest to the variant's query. */
+export interface DenseScore {
+  rank: number;
+  /** The mean cosine similarity of the job's best chunks to the query, from -1 to 1; 0 for a job without text. */
+  score: number;
+  /** How many chunks the job's text has; 0 for a job with neither title nor text, which is ranked last. */
+  chunks: number;
 }
 
 /** A job that a stage removed, with the condition that removed it. */
@@ -110,6 +141,8 @@ export interface RankStageReport {
   textMissing: { job: RankableJob; reason: TextMissingReason }[];
   /** How many full texts this stage loaded. */
   textLoaded: number;
+  /** Set by the dense stage: how many chunks and queries it sent to the embedder; the ones found in the vector store are not counted. */
+  embedded?: number;
 }
 
 export interface RankResult {
@@ -131,12 +164,14 @@ interface StageContext {
   hardFilters: boolean;
   fullText: FullTextOptions | undefined;
   bm25: Bm25Options | undefined;
+  dense: DenseOptions | undefined;
 }
 
 interface StageOutcome {
   kept: Candidate[];
   dropped: DroppedJob[];
   textLoaded?: number;
+  embedded?: number;
 }
 
 interface StageDefinition {
@@ -262,7 +297,53 @@ const bm25: StageDefinition = {
   },
 };
 
-const STAGES: readonly StageDefinition[] = [hardFilters, fullText, bm25];
+/**
+ * Ranks the candidates by the similarity of their best chunks to the query embedding. The title and the full text are
+ * cut into chunks, every chunk and the query are embedded (what the vector store holds is not embedded again), and a
+ * job's score is the mean cosine similarity of its best chunks. Nothing is dropped; the kept jobs come back in rank
+ * order, ties in the order they came in. This stage orders by the dense score alone, so when the lexical stage ran
+ * before, its `lexical` data stays on the job but its order is replaced; combining both is a later stage's work.
+ */
+const dense: StageDefinition = {
+  id: "dense",
+  available: ({ dense: options }) => options !== undefined,
+  async run(candidates, { variant, dense: options }) {
+    if (options === undefined) return { kept: [...candidates], dropped: [] };
+    const { embedder } = options;
+    const store = options.store ?? memoryVectorStore();
+    const chunking = checkChunking(options.chunking ?? DEFAULT_CHUNKING);
+    const best = checkBestChunks(options.bestChunks ?? DEFAULT_BEST_CHUNKS);
+    const queryText = buildQuery(options.queryBuilder ?? DEFAULT_QUERY_BUILDER, { variant, ...(options.master === undefined ? {} : { master: options.master }) });
+    const queryKey = queryVectorKey(queryText, embedder.model);
+
+    const chunked = candidates.map(({ job }) => {
+      const text = lexicalText(job);
+      return chunkText(text, chunking).map((chunk, index) => ({ key: chunkVectorKey({ postingId: job.id, text, model: embedder.model, chunking, index }), text: chunk }));
+    });
+    const { vectors, embedded } = await vectorsOf(store, embedder, [{ key: queryKey, text: queryText }, ...chunked.flat()]);
+    const query = vectors.get(queryKey) as readonly number[];
+    // Searches only the chunks of these candidates: the store may hold the vectors of other postings and runs.
+    const hits = await store.search(query, { among: chunked.flat().map(({ key }) => key) });
+    const scoreOfKey = new Map(hits.map(({ key, score }) => [key, score]));
+    const scored = candidates.map((candidate, index) => {
+      const keys = (chunked[index] ?? []).map(({ key }) => key);
+      return { candidate, chunks: keys.length, score: scoreFromChunks(keys.map((key) => scoreOfKey.get(key) ?? 0), best) };
+    });
+    const order = scored.map((_, index) => index).sort((a, z) => {
+      const first = scored[a] as (typeof scored)[number];
+      const second = scored[z] as (typeof scored)[number];
+      // A job without any chunk has no similarity to speak of; it goes after every job that has one.
+      return Number(second.chunks > 0) - Number(first.chunks > 0) || second.score - first.score || a - z;
+    });
+    const kept = order.map((index, position): Candidate => {
+      const { candidate, chunks, score } = scored[index] as (typeof scored)[number];
+      return { ...candidate, dense: { rank: position + 1, score, chunks } };
+    });
+    return { kept, dropped: [], embedded };
+  },
+};
+
+const STAGES: readonly StageDefinition[] = [hardFilters, fullText, bm25, dense];
 
 /**
  * Ranks `jobs` for `variant`. Hard filters check the variant's conditions (region, work model, minimum salary, hours,
@@ -285,19 +366,28 @@ const STAGES: readonly StageDefinition[] = [hardFilters, fullText, bm25];
  * `options.bm25.master` (see `QUERY_BUILDERS`); each job carries its `lexical` rank and score and the jobs come back in
  * rank order. Without it the order of `jobs` is kept.
  *
- * Apart from the loader it is given, the function reads nothing but its arguments. A region id of the variant
+ * With `options.dense`, the jobs that remain are ranked by the similarity of their best chunks to the embedded query
+ * (see the dense stage above): each job carries its `dense` rank and score and the jobs come back in that rank order,
+ * after the lexical order if both run. Vectors are cached in `options.dense.store` by posting, text, model and chunking.
+ *
+ * Apart from the loader and the embedder (and the vector store) it is given, the function reads nothing but its arguments. A region id of the variant
  * that no definition has throws a `JobRadarError` with the code `INVALID_CONFIG` when the hard filters run.
  */
 export async function rankJobs(jobs: readonly RankableJob[], variant: ProfileVariant, options: RankOptions = {}): Promise<RankResult> {
   // Checked before any stage runs, so that a bad limit fails the call whatever the stages do.
   if (options.fullText !== undefined) maxLoadsOf(options.fullText);
   if (options.bm25 !== undefined) bm25ParametersOf(options.bm25);
+  if (options.dense !== undefined) {
+    checkChunking(options.dense.chunking ?? DEFAULT_CHUNKING);
+    checkBestChunks(options.dense.bestChunks ?? DEFAULT_BEST_CHUNKS);
+  }
   const context: StageContext = {
     variant,
     regionDefinitions: options.regions ?? REGIONS,
     hardFilters: options.stages?.["hard-filters"] !== false,
     fullText: options.fullText,
     bm25: options.bm25,
+    dense: options.dense,
   };
   let candidates: Candidate[] = jobs.map((job) => ({ job, unknownConditions: [] }));
   const stages: RankStageReport[] = [];
@@ -310,7 +400,7 @@ export async function rankJobs(jobs: readonly RankableJob[], variant: ProfileVar
     const outcome = await stage.run(candidates, context);
     candidates = outcome.kept;
     const textMissing = candidates.flatMap(({ job, textMissing: reason }) => (reason === undefined ? [] : [{ job, reason }]));
-    stages.push({ stage: stage.id, ran: true, received, kept: candidates.length, dropped: outcome.dropped, textMissing, textLoaded: outcome.textLoaded ?? 0 });
+    stages.push({ stage: stage.id, ran: true, received, kept: candidates.length, dropped: outcome.dropped, textMissing, textLoaded: outcome.textLoaded ?? 0, ...(outcome.embedded === undefined ? {} : { embedded: outcome.embedded }) });
   }
   return { variantId: variant.id, jobs: candidates, stages };
 }

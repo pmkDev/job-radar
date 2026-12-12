@@ -19,6 +19,9 @@ export const GOLDEN_DATASET = join(REPOSITORY_ROOT, "packages", "core", "test", 
 /** The thresholds picked from the first BM25 measurement on the golden dataset. */
 export const GOLDEN_THRESHOLDS = fileURLToPath(new URL("../thresholds/bm25-golden.json", import.meta.url));
 
+/** The thresholds picked from the first measurement of the dense stage with the fake hashing model on the golden dataset. */
+export const GOLDEN_DENSE_THRESHOLDS = fileURLToPath(new URL("../thresholds/dense-golden.json", import.meta.url));
+
 /** Where run records go: inside `.job-radar/`, which git ignores. */
 export const DEFAULT_RECORD_DIRECTORY = join(".job-radar", "eval-runs");
 
@@ -36,7 +39,8 @@ const USAGE = `usage: eval [--dataset <folder or file> | --local <name>] [--prof
             [--recall-k <n>] [--precision-k <n>] [--ndcg-k <n>] [--query-builder ${QUERY_BUILDERS.join("|")}]
             [--thresholds <file>] [--search] [--no-record]
   Ranks the rated postings of every variant with the stage and prints Recall@K, Precision@K, nDCG@K and MRR.
-  --search splits the ratings by a fixed rule, picks the BM25 parameters and the query builder on the training part only, and prints the chosen
+  The dense stages embed with a fake hashing model (no network, no cost) until real embedding providers are wired in.
+  --search splits the ratings by a fixed rule, picks the stage's parameters (BM25 k1 and b, or the dense chunk size, overlap and best chunks, and the query builder) on the training part only, and prints the chosen
   parameters with the training and the test metrics apart; it takes no --query-builder and no --thresholds.
   Without --dataset and --local it measures the invented golden dataset against the committed thresholds.
   --local reads datasets/local/<name> (the ignored folder for real datasets; an empty name, --local "", reads datasets/local itself).
@@ -94,7 +98,8 @@ async function run(args: readonly string[], io: EvalIo): Promise<number> {
   const result = searchRun?.test ?? (await evaluateDataset(loaded.dataset, loaded.profile, { stage, ks, queryBuilder }));
 
   // Thresholds the user names must apply; the committed ones are checked only when the run is the one they were picked for.
-  const thresholdFile = values.thresholds ?? (useGolden && !search ? GOLDEN_THRESHOLDS : undefined);
+  const goldenThresholds = stage === "dense" ? GOLDEN_DENSE_THRESHOLDS : GOLDEN_THRESHOLDS;
+  const thresholdFile = values.thresholds ?? (useGolden && !search ? goldenThresholds : undefined);
   let thresholds: Thresholds | undefined;
   if (thresholdFile !== undefined) {
     try {

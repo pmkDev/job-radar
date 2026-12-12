@@ -38,7 +38,7 @@ export interface SearchRecord {
 /**
  * What one run leaves behind: when, with what versions, models and prompts, and the metrics. It holds no posting,
  * title, text or company of the dataset, only counts and the variant ids of the profile. A matching stage that uses
- * no AI model (BM25) has no models, prompt version or embedding model; later stages fill these in.
+ * no AI model (BM25) has no models, prompt version or embedding model; the dense stage records its embedding model.
  */
 export interface RunRecord {
   schemaVersion: typeof RUN_RECORD_SCHEMA_VERSION;
@@ -52,6 +52,8 @@ export interface RunRecord {
   profile: { profileId: string; profileVersion: number };
   queryBuilder: string;
   bm25: { k1: number; b: number };
+  /** The settings of the dense stage; null for the stages that rank with BM25. */
+  dense: { chunkSize: number; chunkOverlap: number; bestChunks: number } | null;
   ks: EvalResult["ks"];
   ratingMapping: typeof RATING_MAPPING;
   successTarget: typeof SUCCESS_TARGET;
@@ -71,10 +73,11 @@ export function buildRunRecord({ result, date, versions, profile, dataset, searc
     versions,
     models: [],
     promptVersion: null,
-    embeddingModel: null,
+    embeddingModel: result.dense?.embeddingModel ?? null,
     profile: { profileId: profile.profileId, profileVersion: profile.profileVersion },
     queryBuilder: result.queryBuilder,
     bm25: result.bm25,
+    dense: result.dense === undefined ? null : { chunkSize: result.dense.chunkSize, chunkOverlap: result.dense.chunkOverlap, bestChunks: result.dense.bestChunks },
     ks: result.ks,
     ratingMapping: RATING_MAPPING,
     successTarget: SUCCESS_TARGET,

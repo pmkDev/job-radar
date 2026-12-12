@@ -1,4 +1,4 @@
-import { JobRadarError, QUERY_BUILDERS, type LabelDataset, type Profile, type QueryBuilderName } from "@job-radar/core";
+import { JobRadarError, QUERY_BUILDERS, type Embedder, type LabelDataset, type Profile, type QueryBuilderName } from "@job-radar/core";
 import { DEFAULT_KS, evaluateDataset, type EvalKs, type EvalOptions, type EvalResult, type EvalStage } from "./evaluate.js";
 import { splitDataset, SPLIT_RULE, type DatasetSplit, type SplitRule } from "./split.js";
 
@@ -16,7 +16,7 @@ export interface SearchDimension {
 /** What a stage lets the search vary, and how a candidate becomes the options of a run. */
 export interface SearchSpace {
   dimensions: readonly SearchDimension[];
-  optionsOf: (candidate: Candidate) => Pick<EvalOptions, "bm25" | "queryBuilder">;
+  optionsOf: (candidate: Candidate) => Pick<EvalOptions, "bm25" | "queryBuilder" | "dense">;
 }
 
 const numberOf = (candidate: Candidate, name: string): number => {
@@ -41,10 +41,29 @@ const BM25_SPACE: SearchSpace = {
   optionsOf: (candidate) => ({ bm25: { k1: numberOf(candidate, "k1"), b: numberOf(candidate, "b") }, queryBuilder: queryBuilderOf(candidate) }),
 };
 
+/**
+ * The dense stage: the chunk size in words (so that a posting is one chunk or several), the overlap of the chunks, how
+ * many best chunks make a posting's score, and the query builder.
+ */
+const DENSE_SPACE: SearchSpace = {
+  dimensions: [
+    { name: "chunkSize", values: [40, 80, 160, 320] },
+    { name: "chunkOverlap", values: [0, 20] },
+    { name: "bestChunks", values: [1, 2, 3] },
+    { name: "queryBuilder", values: QUERY_BUILDERS },
+  ],
+  optionsOf: (candidate) => ({
+    dense: { chunking: { size: numberOf(candidate, "chunkSize"), overlap: numberOf(candidate, "chunkOverlap") }, bestChunks: numberOf(candidate, "bestChunks") },
+    queryBuilder: queryBuilderOf(candidate),
+  }),
+};
+
 /** The search space of every stage. A later stage adds its own entry with its parameters. */
 export const SEARCH_SPACES: Readonly<Record<EvalStage, SearchSpace>> = {
   bm25: BM25_SPACE,
   "hard-filters+bm25": BM25_SPACE,
+  dense: DENSE_SPACE,
+  "hard-filters+dense": DENSE_SPACE,
 };
 
 /** Every combination of the dimensions' values; the first dimension changes slowest. Deterministic. */
@@ -65,6 +84,8 @@ const IMPROVEMENT_EPSILON = 1e-12;
 export interface SearchOptions {
   stage: EvalStage;
   ks?: EvalKs;
+  /** The embedding model of the dense stages; the runner's fake model when left out. */
+  embedder?: Embedder;
 }
 
 export interface SearchOutcome {
@@ -88,7 +109,7 @@ export async function searchParameters(train: LabelDataset, profile: Profile, op
   const candidates = enumerateCandidates(space);
   let best: { candidate: Candidate; objective: number; result: EvalResult } | undefined;
   for (const candidate of candidates) {
-    const result = await evaluateDataset(train, profile, { stage: options.stage, ks, ...space.optionsOf(candidate) });
+    const result = await evaluateDataset(train, profile, { stage: options.stage, ks, ...(options.embedder === undefined ? {} : { embedder: options.embedder }), ...space.optionsOf(candidate) });
     const objective = result.mean.ndcg;
     if (objective !== undefined && (best === undefined || objective > best.objective + IMPROVEMENT_EPSILON)) best = { candidate, objective, result };
   }
@@ -113,9 +134,9 @@ export interface SearchRun {
 export async function searchOnSplit(split: DatasetSplit, profile: Profile, options: SearchOptions): Promise<SearchRun> {
   if (split.test.labels.length === 0) throw new JobRadarError("INVALID_CONFIG", "The dataset is too small to split: the test set would be empty");
   const ks = options.ks ?? DEFAULT_KS;
-  const outcome = await searchParameters(split.train, profile, { stage: options.stage, ks });
+  const outcome = await searchParameters(split.train, profile, { ...options, ks });
   const space = SEARCH_SPACES[options.stage];
-  const test = await evaluateDataset(split.test, profile, { stage: options.stage, ks, ...space.optionsOf(outcome.chosen) });
+  const test = await evaluateDataset(split.test, profile, { stage: options.stage, ks, ...(options.embedder === undefined ? {} : { embedder: options.embedder }), ...space.optionsOf(outcome.chosen) });
   return {
     rule: SPLIT_RULE,
     trainLabels: split.train.labels.length,

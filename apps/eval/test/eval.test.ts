@@ -109,6 +109,35 @@ describe("eval command: the golden dataset", () => {
   });
 });
 
+describe("eval command: the dense stage", () => {
+  it("measures the dense stage on the golden dataset against its committed thresholds and says which fake model it used", async () => {
+    const { exitCode, stdout } = await run(["--stage", "dense", "--no-record"]);
+    expect(exitCode).toBe(0);
+    expect(stdout).toContain("stage: dense (query builder goals-and-facts, embedding model fake-hashing-v1, chunks of 120 words overlapping by 20, best 2 chunks)");
+    expect(stdout).toContain("Thresholds: all met.");
+  });
+
+  it("records the embedding model and the dense settings in the run record", async () => {
+    const { files, recordDirectory } = await run(["--stage", "dense"]);
+    expect(files).toEqual(["2026-12-12T08-30-00-000Z-dense.json"]);
+    const record = JSON.parse(readFileSync(join(recordDirectory, files[0] ?? ""), "utf8")) as RunRecord;
+    expect(record).toMatchObject({ stage: "dense", embeddingModel: "fake-hashing-v1", dense: { chunkSize: 120, chunkOverlap: 20, bestChunks: 2 } });
+  });
+
+  it("does not check the BM25 thresholds for the dense stage with the hard filters", async () => {
+    const { exitCode, stdout } = await run(["--stage", "hard-filters+dense", "--no-record"]);
+    expect(exitCode).toBe(0);
+    expect(stdout).toContain("Thresholds: not checked");
+  });
+
+  it("searches the chunk size and reports the chosen one", async () => {
+    const { exitCode, stdout } = await run(["--stage", "dense", "--search", "--no-record"]);
+    expect(exitCode).toBe(0);
+    expect(stdout).toMatch(/chunkSize: 40, 80, 160, 320/);
+    expect(stdout).toMatch(/Chosen parameters: chunkSize \d+, chunkOverlap \d+, bestChunks \d, queryBuilder/);
+  });
+});
+
 describe("eval command: parameter search", () => {
   it("prints the split, the chosen parameters and the training and test metrics apart", async () => {
     const { exitCode, stdout } = await run(["--search", "--no-record"]);

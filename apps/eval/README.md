@@ -13,7 +13,7 @@ A dataset folder holds `labels.json` and `profile.json`; for a single file the p
 
 ## Options
 
-- `--stage bm25|hard-filters+bm25` (default `bm25`): BM25 alone over every posting rated for the variant, or the hard filters first and then BM25 (postings the filters drop are missing from the ranking).
+- `--stage bm25|hard-filters+bm25|dense|hard-filters+dense` (default `bm25`): BM25 alone over every posting rated for the variant, or the hard filters first and then BM25 (postings the filters drop are missing from the ranking). The dense stages rank by the cosine similarity of the posting's best chunks to the query instead of by BM25. Until real embedding providers are wired in they embed with a fake hashing model (`fake-hashing-v1`: hashed word counts, no network, no cost), so the numbers guard the stage's chunking, caching and scoring and say nothing about the quality of a real model.
 - `--recall-k`, `--precision-k`, `--ndcg-k` (defaults 100, 20, 20), `--query-builder` (default `goals-and-facts`).
 - `--thresholds <file>`: fail (exit code 1) when a metric of a variant is below its minimum. Without it the committed thresholds are checked for the golden dataset, and only when stage and K are the ones they were picked for.
 - `--search`: split the ratings by the fixed rule below, search the parameters on the training part only and report them with the training and the test metrics apart (see "Parameter search"). It takes no `--query-builder` (the search picks it) and no `--thresholds`.
@@ -43,14 +43,14 @@ Recall and nDCG are undefined (shown as `n/a`) for a variant with no posting rat
 - Labels are grouped by variant and rating. Within a group they are ordered by the SHA-256 of variant id, rating and posting id; the first `round(25% of the group)` labels are the test set, the rest the training set (a group of one label stays in training).
 - No random numbers and no dependence on the order of the file: the same dataset always gives the same split. Each set is ranked on its own, so the text of a test posting never enters the training corpus.
 
-The search space is declared per stage (`SEARCH_SPACES` in `src/search.ts`); a later stage adds its own entry. For BM25 (and for hard-filters+BM25) it is the grid `k1` in 0.6, 0.9, 1.2, 1.6, 2, `b` in 0.25, 0.5, 0.75, 0.9 and the three query builders: 60 candidates. The search receives the training labels only, picks the candidate with the best mean nDCG over the variants (the earlier candidate of the grid on a tie) and measures it once on the test set.
+The search space is declared per stage (`SEARCH_SPACES` in `src/search.ts`); a later stage adds its own entry. For BM25 (and for hard-filters+BM25) it is the grid `k1` in 0.6, 0.9, 1.2, 1.6, 2, `b` in 0.25, 0.5, 0.75, 0.9 and the three query builders: 60 candidates. For the dense stages it is the chunk size in words (40, 80, 160, 320), the chunk overlap (0, 20), how many best chunks make a posting's score (1, 2, 3) and the three query builders: 72 candidates. The search receives the training labels only, picks the candidate with the best mean nDCG over the variants (the earlier candidate of the grid on a tie) and measures it once on the test set.
 
 The report prints the split, the chosen parameters, the training metrics and the test metrics as separate tables; only the test table says how the parameters do on ratings the search never read. The run record holds the test metrics as its headline `variants` and `mean`, and under `search` the split rule, the space, the chosen parameters and the training metrics.
 
 ## Run record
 
-Each run writes a JSON record to `.job-radar/eval-runs/` (ignored by git) with the date, the versions (this app, Node, label and profile schema), the models, prompt version and embedding model (none for BM25), the profile id and version, the stage settings, K, the mapping and the metrics. It holds counts and a hash of the dataset file, never a posting, title, text or company.
+Each run writes a JSON record to `.job-radar/eval-runs/` (ignored by git) with the date, the versions (this app, Node, label and profile schema), the models, prompt version and embedding model (none for BM25; the dense stages record their embedding model and chunk settings), the profile id and version, the stage settings, K, the mapping and the metrics. It holds counts and a hash of the dataset file, never a posting, title, text or company.
 
 ## Thresholds
 
-`thresholds/bm25-golden.json` holds the minimum of each metric per variant for BM25 on the golden dataset, picked from the first measurement (the measured value rounded down to two decimals, minus 0.02). A test fails when a metric drops below it.
+`thresholds/bm25-golden.json` holds the minimum of each metric per variant for BM25 on the golden dataset, picked from the first measurement (the measured value rounded down to two decimals, minus 0.02). `thresholds/dense-golden.json` does the same for the dense stage with the fake hashing model and the default settings (chunks of 120 words overlapping by 20, best 2 chunks). A test fails when a metric drops below it.

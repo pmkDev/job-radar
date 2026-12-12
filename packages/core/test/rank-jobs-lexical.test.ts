@@ -57,13 +57,13 @@ const variant: ProfileVariant = {
 };
 
 describe("rankJobs: the lexical stage", () => {
-  it("is the last stage and does not run without options.bm25", async () => {
-    expect(RANK_STAGES.at(-1)).toBe("bm25");
+  it("follows the full-text stage and does not run without options.bm25", async () => {
+    expect(RANK_STAGES.slice(-2)).toEqual(["bm25", "dense"]);
     const jobs = [job("t1", "Cook"), job("t2", "Rust Backend Engineer")];
     const result = await rankJobs(jobs, variant);
     expect(result.jobs.map((entry) => entry.job.id)).toEqual(["t1", "t2"]);
     expect(result.jobs[0]?.lexical).toBeUndefined();
-    expect(result.stages.at(-1)).toMatchObject({ stage: "bm25", ran: false, received: 2, kept: 2 });
+    expect(result.stages.find((stage) => stage.stage === "bm25")).toMatchObject({ stage: "bm25", ran: false, received: 2, kept: 2 });
   });
 
   it("returns every job with its rank and score, best first", async () => {
@@ -79,7 +79,7 @@ describe("rankJobs: the lexical stage", () => {
     expect(scores[0]).toBeGreaterThan(scores[1]!);
     expect(scores[1]).toBeGreaterThan(0);
     expect(scores[2]).toBe(0);
-    expect(result.stages.at(-1)).toMatchObject({ stage: "bm25", ran: true, received: 3, kept: 3, dropped: [] });
+    expect(result.stages.find((stage) => stage.stage === "bm25")).toMatchObject({ stage: "bm25", ran: true, received: 3, kept: 3, dropped: [] });
   });
 
   it("ranks jobs with equal scores in the order they came in", async () => {
@@ -140,7 +140,7 @@ describe("rankJobs: the lexical stage", () => {
   it("can be switched off", async () => {
     const result = await rankJobs([job("t1", "Cook"), job("t2", "Rust")], variant, { bm25: { master }, stages: { bm25: false } });
     expect(result.jobs.map((entry) => entry.job.id)).toEqual(["t1", "t2"]);
-    expect(result.stages.at(-1)?.ran).toBe(false);
+    expect(result.stages.find((stage) => stage.stage === "bm25")?.ran).toBe(false);
   });
 });
 
