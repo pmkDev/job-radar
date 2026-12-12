@@ -82,7 +82,7 @@ describe("the dense stage with the embedding task settings and the persistent ve
         const { transport, requests, texts } = embeddingTransport();
         const first = await run(factory, setting(provider, model), transport);
         expect(first.jobs.map((entry) => entry.job.id)).toEqual(["t2", "t1", "t3"]);
-        expect(first.stages.at(-1)).toMatchObject({ stage: "dense", ran: true, embedded: 4 });
+        expect(first.stages.find((s) => s.stage === "dense")).toMatchObject({ stage: "dense", ran: true, embedded: 4 });
         expect(requests.every((request) => request.url.includes(urlPart))).toBe(true);
         expect(texts).toHaveLength(4);
 
@@ -90,7 +90,7 @@ describe("the dense stage with the embedding task settings and the persistent ve
         requests.length = 0;
         const second = await run(factory, setting(provider, model), transport);
         expect(second.jobs.map((entry) => entry.job.id)).toEqual(["t2", "t1", "t3"]);
-        expect(second.stages.at(-1)).toMatchObject({ embedded: 0 });
+        expect(second.stages.find((s) => s.stage === "dense")).toMatchObject({ embedded: 0 });
         expect(requests).toEqual([]);
       });
 
@@ -100,7 +100,7 @@ describe("the dense stage with the embedding task settings and the persistent ve
         await run(factory, setting(provider, model), transport);
         requests.length = 0;
         const changed = await run(factory, setting(provider, `${model}-other`), transport);
-        expect(changed.stages.at(-1)).toMatchObject({ embedded: 4 });
+        expect(changed.stages.find((s) => s.stage === "dense")).toMatchObject({ embedded: 4 });
         expect(requests.length).toBeGreaterThan(0);
       });
     });

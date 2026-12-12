@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { loadDataset } from "../src/dataset-files.js";
 import { DEFAULT_KS, evaluateDataset, METRIC_NAMES } from "../src/evaluate.js";
-import { GOLDEN_DENSE_THRESHOLDS, GOLDEN_THRESHOLDS } from "../src/eval.js";
+import { GOLDEN_DENSE_THRESHOLDS, GOLDEN_FUSED_THRESHOLDS, GOLDEN_THRESHOLDS } from "../src/eval.js";
 import { parseThresholdsText, thresholdFailures, thresholdsApply } from "../src/thresholds.js";
 import { goldenFolder } from "./support.js";
 
@@ -72,6 +72,36 @@ describe("the dense stage on the invented golden dataset", () => {
     const filtered = await evaluateDataset(golden.dataset, golden.profile, { stage: "hard-filters+dense" });
     expect(dense.variants.map((variant) => variant.metrics)).not.toEqual(bm25.variants.map((variant) => variant.metrics));
     expect(filtered.variants.map((variant) => variant.metrics)).not.toEqual(dense.variants.map((variant) => variant.metrics));
+  });
+});
+
+describe("the fused stage on the invented golden dataset", () => {
+  const fusedThresholds = parseThresholdsText(readFileSync(GOLDEN_FUSED_THRESHOLDS, "utf8"));
+
+  it("keeps every fused metric of every variant at or above the committed threshold", async () => {
+    const result = await evaluateDataset(golden.dataset, golden.profile, { stage: "fused" });
+    expect(result.fusion).toEqual({ constant: 60 });
+    expect(thresholdsApply(fusedThresholds, result)).toBe(true);
+    expect(thresholdFailures(result, fusedThresholds)).toEqual([]);
+  });
+
+  it("has a threshold for every variant of the profile and every metric, and does not apply to BM25 or dense", async () => {
+    expect(Object.keys(fusedThresholds.minimums).sort()).toEqual(golden.profile.variants.map((variant) => variant.id).sort());
+    for (const minimum of Object.values(fusedThresholds.minimums)) expect(Object.keys(minimum).sort()).toEqual([...METRIC_NAMES].sort());
+    expect(fusedThresholds.stage).toBe("fused");
+    for (const stage of ["bm25", "dense"] as const) expect(thresholdsApply(fusedThresholds, await evaluateDataset(golden.dataset, golden.profile, { stage }))).toBe(false);
+  });
+
+  it("measures BM25 and dense on the same run exactly as their own stages do, and fusion adds to both on the golden dataset", async () => {
+    const fused = await evaluateDataset(golden.dataset, golden.profile, { stage: "fused" });
+    const bm25 = await evaluateDataset(golden.dataset, golden.profile, { stage: "bm25" });
+    const dense = await evaluateDataset(golden.dataset, golden.profile, { stage: "dense" });
+    const [fromBm25, fromDense, fromFusion] = fused.rankings ?? [];
+    expect(fromBm25?.ranking).toBe("bm25");
+    expect(fromBm25?.variants).toEqual(bm25.variants);
+    expect(fromDense?.variants).toEqual(dense.variants);
+    expect(fromFusion?.variants).toEqual(fused.variants);
+    expect(fromFusion?.mean.ndcg ?? 0).toBeGreaterThan(Math.max(bm25.mean.ndcg ?? 0, dense.mean.ndcg ?? 0));
   });
 });
 
