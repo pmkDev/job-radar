@@ -1,0 +1,179 @@
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { parseLabelDatasetText } from "@job-radar/core";
+import { runEval } from "../src/eval.js";
+import type { RunRecord } from "../src/run-record.js";
+import { goldenFile, goldenFolder } from "./support.js";
+
+const temporary = (): string => mkdtempSync(join(tmpdir(), "job-radar-eval-"));
+
+async function run(args: string[], extra: { root?: string } = {}) {
+  const recordDirectory = join(temporary(), "runs");
+  let stdout = "";
+  let stderr = "";
+  const exitCode = await runEval(args, {
+    stdout: (text) => (stdout += text),
+    stderr: (text) => (stderr += text),
+    recordDirectory,
+    now: () => new Date("2026-12-12T08:30:00.000Z"),
+    ...extra,
+  });
+  const files = (() => {
+    try {
+      return readdirSync(recordDirectory);
+    } catch {
+      return [];
+    }
+  })();
+  return { exitCode, stdout, stderr, recordDirectory, files };
+}
+
+describe("eval command: the golden dataset", () => {
+  it("prints the four metrics per variant, the rating mapping and the success target", async () => {
+    const { exitCode, stdout } = await run([]);
+    expect(exitCode).toBe(0);
+    expect(stdout).toMatch(/variant\s+postings\s+Recall@100\s+Precision@20\s+nDCG@20\s+MRR/);
+    for (const variantId of ["backend-platform", "data-platform"]) expect(stdout).toMatch(new RegExp(`${variantId}\\s+114\\s+\\d\\.\\d{3}`));
+    expect(stdout).toContain('a rating of 2 or 3 is "interesting"');
+    expect(stdout).toContain('only a rating of 3 is "clearly fitting"');
+    expect(stdout).toContain("at least half of the top 20 rated interesting, and no clearly fitting posting missing from the top 100");
+    expect(stdout).toContain("Thresholds: all met.");
+  });
+
+  it("writes one run record with the versions, models, prompt version, embedding model, profile version and metrics", async () => {
+    const { files, recordDirectory } = await run([]);
+    expect(files).toEqual(["2026-12-12T08-30-00-000Z-bm25.json"]);
+    const record = JSON.parse(readFileSync(join(recordDirectory, files[0] ?? ""), "utf8")) as RunRecord;
+    expect(record).toMatchObject({
+      schemaVersion: 1,
+      date: "2026-12-12T08:30:00.000Z",
+      stage: "bm25",
+      models: [],
+      promptVersion: null,
+      embeddingModel: null,
+      profile: { profileId: "golden-profile", profileVersion: 1 },
+      ks: { recall: 100, precision: 20, ndcg: 20 },
+      ratingMapping: { interesting: 2, clearlyFitting: 3 },
+      versions: { labelSchema: 1, profileSchema: 1 },
+      dataset: { labels: 228, postings: 114 },
+    });
+    expect(record.versions.node).toBe(process.version);
+    expect(record.variants.map((variant) => variant.variantId)).toEqual(["backend-platform", "data-platform"]);
+    expect(record.variants[0]?.metrics.precision).toBeGreaterThan(0);
+    expect(record.dataset.sha256).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it("never writes a posting, a title, a text or a company of the dataset into the record", async () => {
+    const { files, recordDirectory } = await run([]);
+    const text = readFileSync(join(recordDirectory, files[0] ?? ""), "utf8");
+    const { labels } = parseLabelDatasetText(goldenFile("labels.json"));
+    for (const { snapshot } of labels) {
+      expect(text).not.toContain(snapshot.id);
+      expect(text).not.toContain(snapshot.title);
+      expect(text).not.toContain(snapshot.company);
+      expect(text).not.toContain(snapshot.text.slice(0, 40));
+    }
+  });
+
+  it("writes no record with --no-record", async () => {
+    const { exitCode, files } = await run(["--no-record"]);
+    expect(exitCode).toBe(0);
+    expect(files).toEqual([]);
+  });
+
+  it("takes K from the options and then no longer checks the committed thresholds", async () => {
+    const { exitCode, stdout } = await run(["--recall-k", "50", "--precision-k", "10", "--ndcg-k", "5", "--no-record"]);
+    expect(exitCode).toBe(0);
+    expect(stdout).toMatch(/Recall@50\s+Precision@10\s+nDCG@5\s+MRR/);
+    expect(stdout).toContain("Thresholds: not checked");
+  });
+
+  it("measures the stage after the hard filters on request", async () => {
+    const { stdout, files } = await run(["--stage", "hard-filters+bm25"]);
+    expect(stdout).toContain("stage: hard-filters+bm25");
+    expect(files[0]).toMatch(/hard-filters-bm25\.json$/);
+  });
+
+  it("exits with 1 and names the metric when a threshold is not met", async () => {
+    const thresholds = join(temporary(), "strict.json");
+    writeFileSync(
+      thresholds,
+      JSON.stringify({ stage: "bm25", ks: { recall: 100, precision: 20, ndcg: 20 }, minimums: Object.fromEntries(["backend-platform", "data-platform"].map((id) => [id, { recall: 1, precision: 1, ndcg: 1, mrr: 1 }])) }),
+    );
+    const { exitCode, stdout } = await run(["--thresholds", thresholds, "--no-record"]);
+    expect(exitCode).toBe(1);
+    expect(stdout).toContain("Thresholds: NOT met");
+    expect(stdout).toMatch(/backend-platform: precision 0\.7000 is below the threshold 1/);
+  });
+});
+
+describe("eval command: where the dataset comes from", () => {
+  /** A repository root with the golden dataset copied into the ignored local folder, as a real dataset would be. */
+  function rootWithLocalDataset(name: string): string {
+    const root = temporary();
+    cpSync(goldenFolder, join(root, "datasets", "local", name), { recursive: true });
+    return root;
+  }
+
+  it("reads a dataset from a given folder", async () => {
+    const { exitCode, stdout } = await run(["--dataset", goldenFolder, "--no-record"]);
+    expect(exitCode).toBe(0);
+    expect(stdout).toContain("backend-platform");
+    expect(stdout).not.toContain("Thresholds: not checked");
+  });
+
+  it("reads a dataset file with the profile next to it, or the one given", async () => {
+    const folder = temporary();
+    writeFileSync(join(folder, "ratings.json"), goldenFile("labels.json"));
+    expect((await run(["--dataset", join(folder, "ratings.json"), "--no-record"])).stderr).toContain("profile");
+    writeFileSync(join(folder, "profile.json"), goldenFile("profile.json"));
+    expect((await run(["--dataset", join(folder, "ratings.json"), "--no-record"])).exitCode).toBe(0);
+    const elsewhere = temporary();
+    writeFileSync(join(elsewhere, "mine.json"), goldenFile("profile.json"));
+    expect((await run(["--dataset", join(folder, "ratings.json"), "--profile", join(elsewhere, "mine.json"), "--no-record"])).exitCode).toBe(0);
+  });
+
+  it("reads a dataset from the ignored local folder by name, and the folder itself without a name", async () => {
+    const root = rootWithLocalDataset("mine");
+    const named = await run(["--local", "mine", "--no-record"], { root });
+    expect(named.exitCode).toBe(0);
+    expect(named.stdout).toContain("backend-platform");
+    mkdirSync(join(root, "datasets", "local"), { recursive: true });
+    cpSync(goldenFolder, join(root, "datasets", "local"), { recursive: true });
+    expect((await run(["--local", "", "--no-record"], { root })).exitCode).toBe(0);
+  });
+
+  it("refuses a local name that leaves the folder", async () => {
+    const { exitCode, stderr } = await run(["--local", "../elsewhere", "--no-record"], { root: temporary() });
+    expect(exitCode).toBe(2);
+    expect(stderr).toContain("INVALID_OPTION");
+  });
+
+  it("reports a missing dataset and an unreadable one with exit code 2", async () => {
+    const missing = await run(["--dataset", join(temporary(), "nope"), "--no-record"]);
+    expect(missing.exitCode).toBe(2);
+    expect(missing.stderr).toContain("does not exist");
+    const folder = temporary();
+    writeFileSync(join(folder, "labels.json"), "{}");
+    writeFileSync(join(folder, "profile.json"), goldenFile("profile.json"));
+    const broken = await run(["--dataset", folder, "--no-record"]);
+    expect(broken.exitCode).toBe(2);
+    expect(broken.stderr).toContain("INVALID_LABEL");
+  });
+});
+
+describe("eval command: wrong usage", () => {
+  it.each([
+    [["--stage", "rerank"], "--stage must be one of"],
+    [["--recall-k", "0"], "--recall-k must be a whole number"],
+    [["--query-builder", "magic"], "--query-builder must be one of"],
+    [["--dataset", "a", "--local", "b"], "not both"],
+    [["--unknown"], "usage:"],
+  ])("exits with 2 for %j", async (args, message) => {
+    const { exitCode, stderr } = await run(args);
+    expect(exitCode).toBe(2);
+    expect(stderr).toContain(message);
+  });
+});

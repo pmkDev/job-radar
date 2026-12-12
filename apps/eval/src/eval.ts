@@ -1,0 +1,156 @@
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { parseArgs } from "node:util";
+import { JobRadarError, LABEL_SCHEMA_VERSION, PROFILE_SCHEMA_VERSION, QUERY_BUILDERS, type QueryBuilderName } from "@job-radar/core";
+import { loadDataset, localDatasetPath } from "./dataset-files.js";
+import { DEFAULT_KS, EVAL_STAGES, evaluateDataset, type EvalKs, type EvalStage } from "./evaluate.js";
+import { formatReport } from "./report.js";
+import { buildRunRecord, runRecordFileName } from "./run-record.js";
+import { parseThresholdsText, thresholdFailures, thresholdsApply, type Thresholds } from "./thresholds.js";
+
+/** The repository root, whether this file runs from `src` or from the build in `dist`. */
+const REPOSITORY_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
+
+/** The invented golden dataset of the core's tests: the default dataset, measured against the committed thresholds. */
+export const GOLDEN_DATASET = join(REPOSITORY_ROOT, "packages", "core", "test", "fixtures", "golden-dataset");
+
+/** The thresholds picked from the first BM25 measurement on the golden dataset. */
+export const GOLDEN_THRESHOLDS = fileURLToPath(new URL("../thresholds/bm25-golden.json", import.meta.url));
+
+/** Where run records go: inside `.job-radar/`, which git ignores. */
+export const DEFAULT_RECORD_DIRECTORY = join(".job-radar", "eval-runs");
+
+export interface EvalIo {
+  stdout: (text: string) => void;
+  stderr: (text: string) => void;
+  /** Replaces the folder the run record is written to. */
+  recordDirectory?: string;
+  /** Replaces the repository root that `--local` resolves in. */
+  root?: string;
+  now?: () => Date;
+}
+
+const USAGE = `usage: eval [--dataset <folder or file> | --local [<name>]] [--profile <file>] [--stage ${EVAL_STAGES.join("|")}]
+            [--recall-k <n>] [--precision-k <n>] [--ndcg-k <n>] [--query-builder ${QUERY_BUILDERS.join("|")}]
+            [--thresholds <file>] [--no-record]
+  Ranks the rated postings of every variant with the stage and prints Recall@K, Precision@K, nDCG@K and MRR.
+  Without --dataset and --local it measures the invented golden dataset against the committed thresholds.
+  --local reads datasets/local/<name> (the ignored folder for real datasets; without a name, datasets/local itself).
+  A dataset folder holds labels.json and profile.json; for a single file the profile is --profile or profile.json beside it.
+  A run record (no dataset content) is written to .job-radar/eval-runs/ unless --no-record is given.
+  Exit code: 0 success, 1 a threshold is not met, 2 wrong usage or invalid input.
+`;
+
+function positiveInteger(name: string, value: string | undefined, fallback: number): number {
+  if (value === undefined) return fallback;
+  if (!/^[1-9]\d*$/.test(value)) throw new JobRadarError("INVALID_OPTION", `--${name} must be a whole number of 1 or more, not "${value}"`);
+  return Number(value);
+}
+
+function oneOf<T extends string>(name: string, value: string | undefined, allowed: readonly T[], fallback: T): T {
+  if (value === undefined) return fallback;
+  const found = allowed.find((candidate) => candidate === value);
+  if (found === undefined) throw new JobRadarError("INVALID_OPTION", `--${name} must be one of ${allowed.join(", ")}, not "${value}"`);
+  return found;
+}
+
+async function run(args: readonly string[], io: EvalIo): Promise<number> {
+  const { values } = parseArgs({
+    args: [...args],
+    options: {
+      dataset: { type: "string" },
+      local: { type: "string" },
+      profile: { type: "string" },
+      stage: { type: "string" },
+      "recall-k": { type: "string" },
+      "precision-k": { type: "string" },
+      "ndcg-k": { type: "string" },
+      "query-builder": { type: "string" },
+      thresholds: { type: "string" },
+      "no-record": { type: "boolean" },
+    },
+    allowPositionals: false,
+  });
+  if (values.dataset !== undefined && values.local !== undefined) throw new JobRadarError("INVALID_OPTION", "Give --dataset or --local, not both");
+  const stage: EvalStage = oneOf("stage", values.stage, EVAL_STAGES, "bm25");
+  const queryBuilder: QueryBuilderName = oneOf("query-builder", values["query-builder"], QUERY_BUILDERS, "goals-and-facts");
+  const ks: EvalKs = {
+    recall: positiveInteger("recall-k", values["recall-k"], DEFAULT_KS.recall),
+    precision: positiveInteger("precision-k", values["precision-k"], DEFAULT_KS.precision),
+    ndcg: positiveInteger("ndcg-k", values["ndcg-k"], DEFAULT_KS.ndcg),
+  };
+  const useGolden = values.dataset === undefined && values.local === undefined;
+  const path = values.dataset ?? (values.local === undefined ? GOLDEN_DATASET : localDatasetPath(io.root ?? REPOSITORY_ROOT, values.local === "" ? undefined : values.local));
+  const loaded = loadDataset(path, values.profile);
+  const result = await evaluateDataset(loaded.dataset, loaded.profile, { stage, ks, queryBuilder });
+
+  // Thresholds the user names must apply; the committed ones are checked only when the run is the one they were picked for.
+  const thresholdFile = values.thresholds ?? (useGolden ? GOLDEN_THRESHOLDS : undefined);
+  let thresholds: Thresholds | undefined;
+  if (thresholdFile !== undefined) {
+    try {
+      thresholds = parseThresholdsText(readFileSync(resolve(thresholdFile), "utf8"));
+    } catch (error) {
+      if (error instanceof JobRadarError) throw error;
+      throw new JobRadarError("INVALID_CONFIG", `Cannot read the thresholds at ${thresholdFile}`, { cause: error });
+    }
+  }
+  const applies = thresholds !== undefined && thresholdsApply(thresholds, result);
+  if (thresholds !== undefined && !applies && values.thresholds !== undefined) {
+    throw new JobRadarError("INVALID_CONFIG", `The thresholds are for stage ${thresholds.stage} with K ${thresholds.ks.recall}/${thresholds.ks.precision}/${thresholds.ks.ndcg}, not for this run`);
+  }
+  const problems = thresholds === undefined ? undefined : applies ? thresholdFailures(result, thresholds) : "not applicable";
+  io.stdout(formatReport(result, problems));
+
+  if (values["no-record"] !== true) {
+    const record = buildRunRecord({
+      result,
+      date: (io.now ?? (() => new Date()))(),
+      versions: { evalApp: appVersion(), node: process.version, labelSchema: LABEL_SCHEMA_VERSION, profileSchema: PROFILE_SCHEMA_VERSION },
+      profile: loaded.profile,
+      dataset: {
+        labels: loaded.dataset.labels.length,
+        postings: new Set(loaded.dataset.labels.map((label) => label.snapshot.id)).size,
+        sha256: loaded.sha256,
+      },
+    });
+    const directory = resolve(io.recordDirectory ?? DEFAULT_RECORD_DIRECTORY);
+    mkdirSync(directory, { recursive: true });
+    const file = join(directory, runRecordFileName(record));
+    writeFileSync(file, `${JSON.stringify(record, null, 2)}\n`);
+    io.stdout(`Run record: ${file}\n`);
+  }
+  return Array.isArray(problems) && problems.length > 0 ? 1 : 0;
+}
+
+function appVersion(): string {
+  const text = readFileSync(new URL("../package.json", import.meta.url), "utf8");
+  const version: unknown = (JSON.parse(text) as { version?: unknown }).version;
+  return typeof version === "string" ? version : "unknown";
+}
+
+/** Runs the evaluation and returns the exit code. */
+export async function runEval(args: readonly string[], io: EvalIo): Promise<number> {
+  try {
+    return await run(args, io);
+  } catch (error) {
+    if (error instanceof JobRadarError) {
+      io.stderr(`${error.code}: ${error.message}\n`);
+      return error.code === "INVALID_OPTION" || error.code === "INVALID_CONFIG" || error.code === "INVALID_LABEL" || error.code === "INVALID_PROFILE" ? 2 : 1;
+    }
+    if (error instanceof TypeError && "code" in error && typeof error.code === "string" && error.code.startsWith("ERR_PARSE_ARGS")) {
+      io.stderr(`${error.message}\n${USAGE}`);
+      return 2;
+    }
+    throw error;
+  }
+}
+
+const entry = process.argv[1];
+if (entry && import.meta.url === pathToFileURL(realpathSync(entry)).href) {
+  process.exitCode = await runEval(process.argv.slice(2), {
+    stdout: (text) => process.stdout.write(text),
+    stderr: (text) => process.stderr.write(text),
+  });
+}

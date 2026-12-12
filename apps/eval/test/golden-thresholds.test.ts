@@ -1,0 +1,60 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { loadDataset } from "../src/dataset-files.js";
+import { DEFAULT_KS, evaluateDataset, METRIC_NAMES } from "../src/evaluate.js";
+import { GOLDEN_THRESHOLDS } from "../src/eval.js";
+import { parseThresholdsText, thresholdFailures, thresholdsApply } from "../src/thresholds.js";
+import { goldenFolder } from "./support.js";
+
+const golden = loadDataset(goldenFolder);
+const thresholds = parseThresholdsText(readFileSync(GOLDEN_THRESHOLDS, "utf8"));
+
+describe("BM25 on the invented golden dataset", () => {
+  it("keeps every metric of every variant at or above the committed threshold", async () => {
+    const result = await evaluateDataset(golden.dataset, golden.profile, { stage: "bm25" });
+    expect(thresholdsApply(thresholds, result)).toBe(true);
+    expect(thresholdFailures(result, thresholds)).toEqual([]);
+  });
+
+  it("has a threshold for every variant of the profile and every metric", () => {
+    expect(Object.keys(thresholds.minimums).sort()).toEqual(golden.profile.variants.map((variant) => variant.id).sort());
+    for (const minimum of Object.values(thresholds.minimums)) expect(Object.keys(minimum).sort()).toEqual([...METRIC_NAMES].sort());
+    expect(thresholds.ks).toEqual(DEFAULT_KS);
+  });
+
+  it("fails when a metric drops below its threshold", async () => {
+    const result = await evaluateDataset(golden.dataset, golden.profile, { stage: "bm25" });
+    const first = result.variants[0];
+    if (first === undefined) throw new Error("the golden dataset rates no variant");
+    const dropped = { ...result, variants: [{ ...first, metrics: { ...first.metrics, ndcg: 0.1 } }, ...result.variants.slice(1)] };
+    expect(thresholdFailures(dropped, thresholds)).toEqual([expect.stringContaining(`${first.variantId}: ndcg 0.1000 is below the threshold`)]);
+  });
+
+  it("fails for a variant without thresholds and for thresholds without a variant", async () => {
+    const result = await evaluateDataset(golden.dataset, golden.profile, { stage: "bm25" });
+    const [first] = Object.keys(thresholds.minimums);
+    const { [first ?? ""]: _removed, ...rest } = thresholds.minimums;
+    expect(thresholdFailures(result, { ...thresholds, minimums: rest })).toEqual([`${first}: no thresholds for this variant`]);
+    const extra = { ...thresholds, minimums: { ...thresholds.minimums, "other-variant": thresholds.minimums[first ?? ""]! } };
+    expect(thresholdFailures(result, extra)).toEqual(["other-variant: thresholds exist but the dataset does not rate this variant"]);
+  });
+
+  it("measures the success target on the golden dataset, and the hard filters change the ranking", async () => {
+    const bm25 = await evaluateDataset(golden.dataset, golden.profile, { stage: "bm25" });
+    const filtered = await evaluateDataset(golden.dataset, golden.profile, { stage: "hard-filters+bm25" });
+    expect(bm25.variants.every((variant) => variant.postings === 114)).toBe(true);
+    expect(filtered.variants.map((variant) => variant.metrics)).not.toEqual(bm25.variants.map((variant) => variant.metrics));
+    expect(thresholdsApply(thresholds, filtered)).toBe(false);
+  });
+});
+
+describe("thresholds file", () => {
+  it.each([
+    ["not JSON", "{", /not valid JSON/],
+    ["an unknown stage", '{"stage":"x","ks":{},"minimums":{}}', /stage/],
+    ["a missing K", '{"stage":"bm25","ks":{"recall":100},"minimums":{}}', /ks\.precision/],
+    ["a minimum above 1", '{"stage":"bm25","ks":{"recall":1,"precision":1,"ndcg":1},"minimums":{"v":{"recall":2,"precision":0,"ndcg":0,"mrr":0}}}', /minimums\.v\.recall/],
+  ])("refuses %s", (_label, text, message) => {
+    expect(() => parseThresholdsText(text)).toThrow(message);
+  });
+});

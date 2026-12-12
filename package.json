@@ -18,6 +18,7 @@
     "setup": "node --conditions=job-radar-source --import tsx apps/cli/src/cli.ts setup",
     "find": "node --conditions=job-radar-source --import tsx apps/cli/src/cli.ts find",
     "status": "node --conditions=job-radar-source --import tsx apps/cli/src/cli.ts status",
+    "eval": "node --conditions=job-radar-source --import tsx apps/eval/src/eval.ts",
     "typecheck": "tsc && npm run typecheck --workspaces",
     "test": "vitest run --passWithNoTests",
     "build": "npm run build --workspaces --if-present",

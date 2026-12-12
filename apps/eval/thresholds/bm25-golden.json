@@ -1,0 +1,23 @@
+{
+  "note": "Minimums for BM25 alone on the invented golden dataset (packages/core/test/fixtures/golden-dataset). Picked from the first measurement: each value is the measured one rounded down to two decimals, minus 0.02. Raise them when a better stage or query builder is adopted; lower them only with a reason in the pull request.",
+  "stage": "bm25",
+  "ks": {
+    "recall": 100,
+    "precision": 20,
+    "ndcg": 20
+  },
+  "minimums": {
+    "backend-platform": {
+      "recall": 0.98,
+      "precision": 0.68,
+      "ndcg": 0.76,
+      "mrr": 0.98
+    },
+    "data-platform": {
+      "recall": 0.98,
+      "precision": 0.68,
+      "ndcg": 0.69,
+      "mrr": 0.98
+    }
+  }
+}
