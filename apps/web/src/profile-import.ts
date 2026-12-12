@@ -1,23 +1,16 @@
 import { changeProfile, parseProfile, PROFILE_SCHEMA_VERSION, type AiPdfDocument, type AiProviderId, type AiTaskSettings, type Profile, type ProfileMaster } from "@job-radar/core";
-import { aiChoiceProblem, capabilitiesOfProvider } from "./ai-task-settings.js";
+import { aiTaskPlan, capabilitiesOfProvider, type AiTaskPlan } from "./ai-task-settings.js";
 
 /** The lists of facts of a profile, in the order the review shows them. */
 export const FACT_LISTS = ["positions", "skills", "languages", "education", "certifications", "contact"] as const satisfies readonly (keyof ProfileMaster)[];
 export type FactList = (typeof FACT_LISTS)[number];
 
 /** What the CV import can run with: the provider and model of the CV extraction task, or why it cannot run. */
-export type CvExtractionPlan =
-  | { ready: true; provider: Exclude<AiProviderId, "browser">; model: string }
-  | { ready: false; reason: "off" | "not-set-up" | "missing-capability" };
+export type CvExtractionPlan = AiTaskPlan;
 
 /** Whether the CV extraction task, as the user set it up on the AI tasks page, can run now. */
 export function cvExtractionPlan(settings: AiTaskSettings, configured: ReadonlySet<AiProviderId>): CvExtractionPlan {
-  const { enabled, provider, model } = settings["cv-extraction"];
-  if (!enabled) return { ready: false, reason: "off" };
-  const problem = aiChoiceProblem("cv-extraction", provider, configured);
-  if (problem) return { ready: false, reason: problem.reason };
-  // The browser model only embeds; it is already excluded by the capability check above.
-  return provider === "browser" ? { ready: false, reason: "missing-capability" } : { ready: true, provider, model };
+  return aiTaskPlan("cv-extraction", settings, configured);
 }
 
 /** The facts as the user confirmed them: the `uncertain` marks of the review are gone. */

@@ -1,5 +1,5 @@
 import type { PersistentStorage } from "../persistent-storage.js";
-import { findRegion, openPositionsKey, today, type Label, type ApplicationStore, type LabelStore, type OpenPositionStore, type Rating, type ProfileStore, type ProfileVariant, type FindResult, type FoundBoard, type RegionDefinition, type SourcePlugin } from "@job-radar/core";
+import { findRegion, openPositionsKey, today, type Label, type ApplicationStore, type LabelStore, type OpenPositionStore, type Rating, type ProfileMaster, type ProfileStore, type ProfileVariant, type FindResult, type FoundBoard, type RegionDefinition, type SourcePlugin } from "@job-radar/core";
 import type { CompanyEntry } from "@job-radar/sources";
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
@@ -30,6 +30,8 @@ import { MenuButton } from "./MenuButton.js";
 import { MarkControls, type MarkActions } from "./MarkControls.js";
 import { RatingControl, type RatingActions } from "./RatingControl.js";
 import type { AiKeyTester, AiProviderFactory } from "../ai-keys.js";
+import { aiTaskPlan } from "../ai-task-settings.js";
+import { ExplainFit, type ExplainActions } from "./ExplainFit.js";
 import { ExportReminder } from "./ExportReminder.js";
 import { SettingsDialog, type SettingsSection } from "./SettingsDialog.js";
 import { SetupPanels } from "./SetupPanels.js";
@@ -149,6 +151,8 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   // The role variants of the saved profile, read on start and again whenever the settings dialog closes, where they are
   // managed. A profile that cannot be read has no variants to offer; the settings report why.
   const [variants, setVariants] = useState<readonly ProfileVariant[]>([]);
+  // The facts the variants point at, for the explanation of a posting.
+  const [master, setMaster] = useState<ProfileMaster | undefined>();
   const [hasProfile, setHasProfile] = useState(false);
   const settingsClosed = settingsSection === undefined;
   useEffect(() => {
@@ -159,6 +163,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
         if (!current) return;
         const loaded = profile?.variants ?? [];
         setVariants(loaded);
+        setMaster(profile?.master);
         setHasProfile(profile !== undefined);
         // A selection whose variant is gone (deleted in the settings) is dropped, so that a new variant with the same id does not appear selected without its preset.
         if (latest.current.variantId !== undefined && !loaded.some(({ id }) => id === latest.current.variantId)) changeSettings(({ variantId: _gone, ...rest }) => rest);
@@ -166,6 +171,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
       () => {
         if (!current) return;
         setVariants([]);
+        setMaster(undefined);
         setHasProfile(false);
       },
     );
@@ -582,6 +588,10 @@ export function App({ load, messages, language, storage, markStore, starterCompa
           </>
         )
       : undefined;
+  // The explanation runs on the explanation task as the user set it up, for the variants and facts of the saved profile.
+  const explain: ExplainActions | undefined = profileStore
+    ? { variants, master, setting: setup.aiTasks.settings.explanation, plan: aiTaskPlan("explanation", setup.aiTasks.settings, setup.aiTasks.configured), providerFor: setup.aiTasks.providerFor }
+    : undefined;
   const menu = <MenuButton messages={messages} open={drawer.open} controls={sidebarId} onToggle={drawer.toggle} />;
   return (
     <div class="shell">
@@ -673,6 +683,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
             text={text}
             openPositions={openPositions}
             actions={detailActions}
+            explanation={explain && <ExplainFit key={detail.row.id} posting={detail} text={text} messages={messages} actions={explain} />}
             listName={messages.marks.viewNames[settings.markView]}
             stepper={{ position: position < 0 ? undefined : position + 1, total: shown.length, onStep: stepTo }}
             menu={menu}

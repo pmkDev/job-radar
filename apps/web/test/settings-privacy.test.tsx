@@ -96,7 +96,17 @@ describe("the Data and privacy page", () => {
     expect(text).toContain("the facts of your profile without contact details");
     expect(text).toContain("nothing is sent until you confirm it");
     expect(text).toContain("straight to the provider you chose");
-    expect(text).toContain("No job posting, mark or filter is sent to an AI provider");
+    expect(text).toContain("No mark or filter is sent to an AI provider");
+  });
+
+  it("says that the text of one posting and the facts of a variant go to the provider when you press Explain fit", async () => {
+    const root = await mount();
+    const dialog = await openSettings(root, "privacy");
+    const text = dialog.querySelector(".privacy-page")?.textContent ?? "";
+
+    expect(text).toContain('when you press "Explain fit" on a posting: the text of that one posting (its first 12,000 characters) and the facts of the role variant you chose, without contact details');
+    expect(text).toContain("Nothing is sent before you press the button, and the list never sends a posting.");
+    expect(text).toContain("no posting text other than the one you explain");
   });
 
   it("lists every AI provider with where its requests go, whether it needs a key and what its adapter can do", async () => {

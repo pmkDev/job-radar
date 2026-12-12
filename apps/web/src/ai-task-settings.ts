@@ -103,3 +103,18 @@ export type AiOffCause = AiChoiceProblem | { reason: "second-family" };
 export function aiOffCause(task: AiTaskId, setting: AiTaskSetting, inUse: ReadonlySet<AiProviderId>): AiOffCause {
   return aiChoiceProblem(task, setting.provider, new Set([...inUse, "browser" as const])) ?? { reason: "second-family" };
 }
+
+/** What a task that needs a provider adapter can run with: its provider and model, or why it cannot run. */
+export type AiTaskPlan =
+  | { ready: true; provider: Exclude<AiProviderId, "browser">; model: string }
+  | { ready: false; reason: "off" | "not-set-up" | "missing-capability" };
+
+/** Whether `task`, as the user set it up on the AI tasks page, can run now: it is on, its provider is set up and declares what the task needs. */
+export function aiTaskPlan(task: AiTaskId, settings: AiTaskSettings, configured: ReadonlySet<AiProviderId>): AiTaskPlan {
+  const { enabled, provider, model } = settings[task];
+  if (!enabled) return { ready: false, reason: "off" };
+  const problem = aiChoiceProblem(task, provider, configured);
+  if (problem) return { ready: false, reason: problem.reason };
+  // The browser model only embeds; it is already excluded by the capability check above.
+  return provider === "browser" ? { ready: false, reason: "missing-capability" } : { ready: true, provider, model };
+}

@@ -1498,6 +1498,77 @@ button.rate[aria-pressed="true"] {
   margin: 4px 0 0;
 }
 
+/* The fit explanation of a posting: one button per variant and the verdict below. A statement without support carries a text flag, so that the state does not rest on colour alone. */
+.explanation {
+  display: grid;
+  gap: 8px;
+  margin-block: 16px;
+}
+
+.explanation h3,
+.explanation h4 {
+  margin: 4px 0 0;
+}
+
+.explanation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.explanation-result {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.explanation-score {
+  margin: 0;
+  font-weight: 700;
+}
+
+.statements {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.statement {
+  padding: 8px 12px;
+  border-inline-start: 3px solid var(--line);
+  background: var(--surface);
+}
+
+.statement[data-status="unsupported"] {
+  border-inline-start-color: var(--ink);
+}
+
+.statement p {
+  margin: 2px 0;
+}
+
+.statement-requirement {
+  font-weight: 700;
+}
+
+.statement-label {
+  color: var(--muted);
+  font-size: 0.85em;
+}
+
+.flag.unsupported {
+  margin-inline-start: 8px;
+  padding: 1px 6px;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius-s);
+  font-size: 0.8em;
+  font-weight: 700;
+}
+
 @media (max-width: 720px) {
   button.rate,
   button.rate-remove {

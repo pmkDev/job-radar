@@ -1,0 +1,115 @@
+import { generateStructuredObserved, type AiProvider, type AiUsage } from "./ai-provider.js";
+import { JobRadarError } from "./errors.js";
+import { findQuote, type QuoteRange } from "./find-quote.js";
+import { LANGUAGE_CODE, languageName } from "./language.js";
+import type { ProfileMaster, ProfileVariant } from "./profile.js";
+import { buildExplanationPrompt, explanationFacts, explanationPostingText, explanationSchema, EXPLANATION_PROMPT_VERSION } from "./prompts/explanation.js";
+
+/** Why a statement is not backed by the posting or the profile. */
+export type EvidenceProblem = "quote-not-in-posting" | "fact-not-in-profile";
+
+/**
+ * What is known about a statement. `unsupported`: its quote is not in the posting or its fact id is not in the profile.
+ * `unchecked`: nothing contradicts it, and nothing confirms it either; no later check has run yet, so no statement is
+ * called supported.
+ */
+export type StatementStatus = "unsupported" | "unchecked";
+
+/** A requirement the profile meets, with the posting's quote and the profile fact the model relies on. */
+export interface ExplainedStatement {
+  requirement: string;
+  quote: string;
+  factId: string;
+  /** The text of the fact, when the profile has it. */
+  factText?: string;
+  /** Where the quote is in the text that was sent, when it is there. */
+  quoteRange?: QuoteRange;
+  status: StatementStatus;
+  /** Empty exactly when the status is `unchecked`. */
+  problems: EvidenceProblem[];
+}
+
+/** The verdict on one posting for one role variant. */
+export interface FitExplanation {
+  mustHavesMet: ExplainedStatement[];
+  mustHavesMissing: string[];
+  niceToHavesMet: ExplainedStatement[];
+  niceToHavesMissing: string[];
+  impression: string;
+  /** 0 to 100, a whole number. */
+  score: number;
+  promptVersion: string;
+  model: string;
+  /** The tokens of every answer that reached the provider, when it reports them. */
+  usage?: AiUsage;
+}
+
+export interface ExplainFitOptions {
+  model: string;
+  variant: ProfileVariant;
+  /** The master profile the variant's fact ids refer to. */
+  master: ProfileMaster;
+  posting: { title: string; company: string; text: string };
+  /** The language of the UI as a code such as `en` or `de`; what the model composes itself is in this language, quotes stay in the posting's. */
+  uiLanguage: string;
+}
+
+interface RawStatement {
+  requirement: string;
+  quote: string;
+  factId: string;
+}
+
+interface RawVerdict {
+  mustHavesMet: RawStatement[];
+  mustHavesMissing: string[];
+  niceToHavesMet: RawStatement[];
+  niceToHavesMissing: string[];
+  impression: string;
+  score: number;
+}
+
+function checkStatement(statement: RawStatement, sent: string, facts: ReadonlyMap<string, string>): ExplainedStatement {
+  const range = findQuote(sent, statement.quote);
+  const factText = facts.get(statement.factId);
+  const problems: EvidenceProblem[] = [...(range === null ? ["quote-not-in-posting" as const] : []), ...(factText === undefined ? ["fact-not-in-profile" as const] : [])];
+  return {
+    ...statement,
+    ...(factText === undefined ? {} : { factText }),
+    ...(range === null ? {} : { quoteRange: range }),
+    status: problems.length === 0 ? "unchecked" : "unsupported",
+    problems,
+  };
+}
+
+/**
+ * Asks the provider why the posting fits the variant, and checks the evidence of every statement: a quote that is not
+ * in the posting, or a fact id that is not in the profile, makes the statement `unsupported`. The answer is validated
+ * against the schema; an invalid answer gets one repair attempt, and a second one fails with `INVALID_MODEL_OUTPUT`.
+ * Fails with `UNSUPPORTED_CAPABILITY` when the provider cannot do structured output and with `INVALID_OPTION` for an
+ * UI language that is no code. Nothing of the posting or the profile appears in an error.
+ */
+export async function explainFit(provider: AiProvider, options: ExplainFitOptions): Promise<FitExplanation> {
+  const { model, variant, master, posting, uiLanguage } = options;
+  if (!LANGUAGE_CODE.test(uiLanguage)) throw new JobRadarError("INVALID_OPTION", "The UI language must be a language code such as en or de");
+  const uiLanguageName = languageName(uiLanguage);
+  const prompt = buildExplanationPrompt({ variant, master, posting, uiLanguage, ...(uiLanguageName ? { uiLanguageName } : {}) });
+  let usage: AiUsage | undefined;
+  const { value } = await generateStructuredObserved(provider, { model, prompt, schema: explanationSchema() }, ({ answer }) => {
+    if (answer.usage) usage = { inputTokens: (usage?.inputTokens ?? 0) + answer.usage.inputTokens, outputTokens: (usage?.outputTokens ?? 0) + answer.usage.outputTokens };
+  });
+  const verdict = value as RawVerdict;
+  const sent = explanationPostingText(posting.text);
+  const facts = explanationFacts(master);
+  return {
+    mustHavesMet: verdict.mustHavesMet.map((statement) => checkStatement(statement, sent, facts)),
+    mustHavesMissing: verdict.mustHavesMissing,
+    niceToHavesMet: verdict.niceToHavesMet.map((statement) => checkStatement(statement, sent, facts)),
+    niceToHavesMissing: verdict.niceToHavesMissing,
+    impression: verdict.impression,
+    score: verdict.score,
+    promptVersion: EXPLANATION_PROMPT_VERSION,
+    model,
+    ...(usage ? { usage } : {}),
+  };
+}
