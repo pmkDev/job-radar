@@ -653,7 +653,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
       />
       {logOpen ? (
         <main class="radar">
-          <ApplicationLog store={applicationStore} messages={messages} route={applicationLog} clock={{ today: today(now()), periodDays: setup.settings.noAnswerDays }} variants={variants} menu={menu} />
+          <ApplicationLog store={applicationStore} messages={messages} route={applicationLog} clock={{ today: today(now()), periodDays: setup.settings.noAnswerDays }} variants={variants} classify={{ setting: setup.aiTasks.settings["mail-classification"], plan: aiTaskPlan("mail-classification", setup.aiTasks.settings, setup.aiTasks.configured), providerFor: setup.aiTasks.providerFor }} menu={menu} />
         </main>
       ) : (
       <main class="radar">

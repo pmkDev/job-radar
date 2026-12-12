@@ -1695,6 +1695,18 @@ button.rate[aria-pressed="true"] {
   gap: 8px;
 }
 
+.mail-result {
+  display: grid;
+  gap: 4px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.mail-result h4 {
+  margin: 0;
+}
+
 .application-notes textarea {
   inline-size: 100%;
   max-inline-size: 70ch;

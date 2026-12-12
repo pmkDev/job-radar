@@ -89,7 +89,7 @@ describe("the paste-a-mail dialog", () => {
     expect(dialogText).toContain("Redaction is best effort");
     expect(dialogText).toContain("Check the text below");
     expect(dialogText).toContain("Removed: 1 email address, 1 phone number, signature.");
-    expect(dialogText).toContain("Nothing is sent anywhere and nothing is stored in this step.");
+    expect(dialogText).toContain("Nothing is stored in this step, and nothing is sent until you press the button below.");
   });
 
   it("lets the user edit the shown text, and keeps the edit until the dialog closes", async () => {
