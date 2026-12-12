@@ -2,11 +2,13 @@ import { mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "no
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { JobRadarError, LABEL_SCHEMA_VERSION, PROFILE_SCHEMA_VERSION, QUERY_BUILDERS, summarizeAiCalls, type AiCallRecord, type AiTelemetrySink, type QueryBuilderName } from "@job-radar/core";
+import { DEFAULT_NO_ANSWER_DAYS, exportOutcomes, isDay, JobRadarError, LABEL_SCHEMA_VERSION, PROFILE_SCHEMA_VERSION, QUERY_BUILDERS, serializeOutcomeDataset, summarizeAiCalls, today, type AiCallRecord, type AiTelemetrySink, type QueryBuilderName } from "@job-radar/core";
 import { jsonlTelemetrySink } from "@job-radar/core/node";
 import { buildBaseline } from "./baseline.js";
-import { loadDataset, localDatasetPath } from "./dataset-files.js";
+import { loadApplications, loadDataset, loadOutcomes, localDatasetPath, OUTCOMES_FILE_NAME } from "./dataset-files.js";
 import { DEFAULT_KS, EVAL_STAGES, evaluateDataset, type EvalKs, type EvalStage } from "./evaluate.js";
+import { evaluateOutcomes } from "./outcomes.js";
+import { formatOutcomeReport } from "./outcomes-report.js";
 import { formatReport, formatSearchReport } from "./report.js";
 import { searchAndMeasure } from "./search.js";
 import { buildRunRecord, runRecordFileName, runTelemetryFileName } from "./run-record.js";
@@ -46,6 +48,8 @@ export interface EvalIo {
 const USAGE = `usage: eval [--dataset <folder or file> | --local <name>] [--profile <file>] [--stage ${EVAL_STAGES.join("|")}]
             [--recall-k <n>] [--precision-k <n>] [--ndcg-k <n>] [--query-builder ${QUERY_BUILDERS.join("|")}]
             [--fusion-constant <n>] [--thresholds <file>] [--search] [--no-record] [--update-baseline <file>]
+       eval --export-outcomes <applications file or backup> --local-outcomes <name> [--today <YYYY-MM-DD>] [--no-answer-days <n>]
+       eval (--outcomes <folder or file> | --local-outcomes <name>) [--profile <file>]
   Ranks the rated postings of every variant with the stage and prints Recall@K, Precision@K, nDCG@K and MRR.
   The fused stages rank with the Reciprocal Rank Fusion of BM25 and dense and print BM25, dense and fused metrics side by side.
   The reranked stages rerank the fused top 100 with a fake reranker (it scores each posting from its rating; no network, no cost) and add the reranked metrics to that table.
@@ -58,6 +62,8 @@ const USAGE = `usage: eval [--dataset <folder or file> | --local <name>] [--prof
   A dataset folder holds labels.json and profile.json; for a single file the profile is --profile or profile.json beside it.
   --update-baseline writes the metrics of this run (aggregate numbers, models, date; no dataset content) as the new baseline file; commit it in a pull request. Only for the invented golden dataset: it takes no --local and no --search.
   A run record (no dataset content) is written to .job-radar/eval-runs/ unless --no-record is given, with the run's AI calls, tokens and estimated cost; each AI call (the fake reranker's) is also one line of a .telemetry.jsonl file beside it.
+  --export-outcomes reads the applications (the application store's file or an export of all data) and writes datasets/local/<name>/outcomes.json: per finished application only the role variant, the outcome (offer, invited, rejected, no answer) and the frozen posting, no notes, dates or mails. Pending applications and applications without a variant are left out. Copy the profile.json of the variants beside it.
+  --outcomes or --local-outcomes (datasets/local/<name>, the ignored folder) reads such a file and reports where BM25, dense and fused placed the postings of each outcome class, with the sample size. It takes no dataset, stage or search option and writes no run record.
   Exit code: 0 success, 1 a threshold is not met, 2 wrong usage or invalid input.
 `;
 
@@ -98,9 +104,16 @@ async function run(args: readonly string[], io: EvalIo): Promise<number> {
       search: { type: "boolean" },
       "no-record": { type: "boolean" },
       "update-baseline": { type: "string" },
+      outcomes: { type: "string" },
+      "local-outcomes": { type: "string" },
+      "export-outcomes": { type: "string" },
+      today: { type: "string" },
+      "no-answer-days": { type: "string" },
     },
     allowPositionals: false,
   });
+  if (values.outcomes !== undefined || values["local-outcomes"] !== undefined || values["export-outcomes"] !== undefined) return runOutcomes(values, io);
+  if (values.today !== undefined || values["no-answer-days"] !== undefined) throw new JobRadarError("INVALID_OPTION", "--today and --no-answer-days belong to --export-outcomes");
   if (values.dataset !== undefined && values.local !== undefined) throw new JobRadarError("INVALID_OPTION", "Give --dataset or --local, not both");
   const stage: EvalStage = oneOf("stage", values.stage, EVAL_STAGES, "bm25");
   const queryBuilder: QueryBuilderName = oneOf("query-builder", values["query-builder"], QUERY_BUILDERS, "goals-and-facts");
@@ -186,6 +199,51 @@ async function run(args: readonly string[], io: EvalIo): Promise<number> {
     }
   }
   return Array.isArray(problems) && problems.length > 0 ? 1 : 0;
+}
+
+/** The options of a run that exports or reports outcomes; the dataset options of the other runs do not apply to it. */
+interface OutcomeOptions {
+  outcomes?: string | undefined;
+  "local-outcomes"?: string | undefined;
+  "export-outcomes"?: string | undefined;
+  profile?: string | undefined;
+  today?: string | undefined;
+  "no-answer-days"?: string | undefined;
+  [other: string]: string | boolean | undefined;
+}
+
+/** The options a run of outcomes understands; any other option the user gave is refused. */
+const OUTCOME_OPTIONS = ["outcomes", "local-outcomes", "export-outcomes", "profile", "today", "no-answer-days"];
+
+/** Exports the outcomes of the applications to the ignored local folder, or reports how the stages' scores relate to the outcomes in a file there. */
+async function runOutcomes(values: OutcomeOptions, io: EvalIo): Promise<number> {
+  const foreign = Object.keys(values).filter((name) => !OUTCOME_OPTIONS.includes(name));
+  if (foreign.length > 0) throw new JobRadarError("INVALID_OPTION", `--outcomes, --local-outcomes and --export-outcomes take no ${foreign.map((name) => `--${name}`).join(", ")}`);
+  const exportFrom = values["export-outcomes"];
+  const localName = values["local-outcomes"];
+  if (values.outcomes !== undefined && localName !== undefined) throw new JobRadarError("INVALID_OPTION", "Give --outcomes or --local-outcomes, not both");
+  if (exportFrom !== undefined) {
+    if (values.outcomes !== undefined) throw new JobRadarError("INVALID_OPTION", "--export-outcomes writes to datasets/local/<name> only; use --local-outcomes <name>, not --outcomes");
+    if (localName === undefined) throw new JobRadarError("INVALID_OPTION", "--export-outcomes needs --local-outcomes <name>: the export goes to datasets/local/<name>, the ignored folder for real data");
+    if (values.profile !== undefined) throw new JobRadarError("INVALID_OPTION", "--export-outcomes takes no --profile; copy the profile.json beside the exported file");
+    const day = values.today ?? today((io.now ?? (() => new Date()))().getTime());
+    if (!isDay(day)) throw new JobRadarError("INVALID_OPTION", `--today must be a day as YYYY-MM-DD, not "${day}"`);
+    const period = positiveInteger("no-answer-days", values["no-answer-days"], DEFAULT_NO_ANSWER_DAYS);
+    const folder = localDatasetPath(io.root ?? REPOSITORY_ROOT, localName);
+    const { dataset, excluded } = exportOutcomes(loadApplications(exportFrom), day, period);
+    const file = join(folder, OUTCOMES_FILE_NAME);
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(file, serializeOutcomeDataset(dataset));
+    io.stdout(`${dataset.outcomes.length} applications exported on ${day} (no answer after ${period} days) to ${file}\n`);
+    io.stdout(`Left out: ${excluded.pending} pending, ${excluded.withoutVariant} without a role variant, ${excluded.duplicate} duplicate\n`);
+    io.stdout("The file holds the role variant, the outcome and the frozen posting of each application, no notes, dates or mails. It stays in the ignored folder: never commit it. Copy the profile.json of the variants beside it to run the report.\n");
+    return 0;
+  }
+  if (values.today !== undefined || values["no-answer-days"] !== undefined) throw new JobRadarError("INVALID_OPTION", "--today and --no-answer-days belong to --export-outcomes; the outcomes in the file are settled already");
+  const path = values.outcomes ?? localDatasetPath(io.root ?? REPOSITORY_ROOT, localName === "" ? undefined : localName);
+  const loaded = loadOutcomes(path, values.profile);
+  io.stdout(formatOutcomeReport(await evaluateOutcomes(loaded.dataset, loaded.profile)));
+  return 0;
 }
 
 function appVersion(): string {

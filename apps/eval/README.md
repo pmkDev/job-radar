@@ -25,6 +25,21 @@ A dataset folder holds `labels.json` and `profile.json`; for a single file the p
 
 Exit codes: 0 success, 1 a threshold is not met, 2 wrong usage or invalid input.
 
+## Outcomes as a reality check
+
+The ratings say what the user thinks fits; the application log says what happened. The runner relates its scores to the outcomes of the applications, as a long-term check on whether a better ranking also meant more invitations. Real application data never enters the repository: the export and the report work in the ignored `datasets/local/` folder, and the tests use an invented history (`packages/core/test/fixtures/application-history.json`).
+
+```
+npm run eval -- --export-outcomes <applications file or backup> --local-outcomes <name>   # writes datasets/local/<name>/outcomes.json
+npm run eval -- --local-outcomes <name>                                                   # the report (copy the profile.json of the variants beside outcomes.json first)
+npm run eval -- --outcomes <folder or file> [--profile <file>]                            # the report for a file elsewhere
+```
+
+- **Export** (`--export-outcomes`): reads the applications from the application store's file or from an export of all data (its `stores.applications`) and writes, per finished application, the role variant, the outcome and the frozen posting: no notes, no dates, no events, no CV link, no mail excerpts. The outcome is the furthest step: `offer`, `invited` (an invitation or an interview, also when a rejection followed), `rejected`, or `no-answer` (silence beyond the period, no invitation; the same rule as the application log). Applications that are still pending are left out, and so are those made without a role variant (no ranking can be measured for them); of several applications for one posting and variant the latest is kept. The export says how many it left out. `--today <YYYY-MM-DD>` (default: today) and `--no-answer-days <n>` (default 30) settle which silent applications count as "no answer"; the export only writes into `datasets/local/<name>`.
+- **Report** (`--local-outcomes` or `--outcomes`): ranks the postings of each variant's applications with BM25, the dense stage and their fusion (no hard filters, the same defaults as the label evaluation, the dense stage with the fake hashing model) and prints the sample size, the size of each outcome class, the mean place of its postings in the ranking (1.00 = top, 0.00 = bottom) per stage, and how often a posting with an offer or an invitation was placed above one with a rejection or no answer of the same variant. A variant with a single application is not ranked. The reranked stage is not measured (its fake reranker reads ratings). A sample under 30 applications is reported with the warning that it says little. The report writes no run record and takes no dataset, stage or search option.
+
+The numbers describe how scores and outcomes go together for one person's applications; outcomes depend on much that no posting text shows (referrals, timing, the pool of other candidates), so a weak relation is no verdict on a stage.
+
 ## Metrics
 
 Per variant, with the ranking as the stage returns it (ties in BM25 score keep the order of the labels):

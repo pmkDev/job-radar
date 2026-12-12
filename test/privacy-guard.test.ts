@@ -9,6 +9,7 @@ import {
   findLocalDataPathIssues,
   findPrivacyIssues,
   findSecretIssues,
+  isApplicationHistoryText,
   sampleDataPaths,
   scanForPrivacyIssues,
   scanForSecretIssues,
@@ -191,6 +192,32 @@ describe("privacy guard: rating datasets", () => {
   it("flags an export of all data that carries the ratings", () => {
     const backup = JSON.stringify({ format: "job-radar-export", formatVersion: 1, stores: { labels: JSON.parse(dataset) } });
     expect(findDatasetIssues(["job-radar-export-2026-12-06.json"], () => backup)).toEqual(["job-radar-export-2026-12-06.json: label dataset outside the invented fixtures"]);
+  });
+
+  describe("application histories", () => {
+    const snapshot = { id: "fakeboard:p1", text: "t" };
+    const applications = JSON.stringify({ schemaVersion: 1, applications: [{ schemaVersion: 1, id: "fakeboard:p1", appliedOn: "2026-12-01", snapshot, notes: "n", events: [{ kind: "applied", on: "2026-12-01" }] }] });
+    const outcomes = JSON.stringify({ schemaVersion: 1, outcomes: [{ variantId: "a", outcome: "invited", snapshot }] });
+
+    it.each([["the applications", applications], ["the outcomes", outcomes]])("flags %s outside the invented fixtures", (_name, content) => {
+      expect(findDatasetIssues(["applications.json"], () => content)).toEqual(["applications.json: application history outside the invented fixtures"]);
+      expect(findDatasetIssues(["docs/outcomes-2026.json"], () => content)).toEqual(["docs/outcomes-2026.json: application history outside the invented fixtures"]);
+    });
+
+    it("flags an export of all data that carries the applications", () => {
+      const backup = JSON.stringify({ format: "job-radar-export", formatVersion: 1, stores: { applications: JSON.parse(applications) } });
+      expect(findDatasetIssues(["job-radar-export-2026-12-12.json"], () => backup)).toEqual(["job-radar-export-2026-12-12.json: application history outside the invented fixtures"]);
+    });
+
+    it("allows them in the invented fixtures", () => {
+      expect(findDatasetIssues(["packages/core/test/fixtures/application-history.json"], () => applications)).toEqual([]);
+    });
+
+    it("does not take other JSON for an application history", () => {
+      expect(isApplicationHistoryText(JSON.stringify({ schemaVersion: 1, applications: [] }))).toBe(false);
+      expect(isApplicationHistoryText(JSON.stringify({ schemaVersion: 1, applications: ["a"], name: "package" }))).toBe(false);
+      expect(isApplicationHistoryText("{ not json")).toBe(false);
+    });
   });
 
   it("does not take other JSON for a dataset", () => {

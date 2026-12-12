@@ -129,15 +129,39 @@ export function isLabelDatasetText(content: string): boolean {
   return typeof stores === "object" && stores !== null && isLabelDataset((stores as Record<string, unknown>)["labels"]);
 }
 
+function isApplicationHistory(value: unknown): boolean {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const { schemaVersion, applications, outcomes } = value as Record<string, unknown>;
+  if (typeof schemaVersion !== "number") return false;
+  // Applications hold their events and a frozen posting; outcomes hold an outcome class and a frozen posting. An empty list is no evidence.
+  const holds = (list: unknown, ...keys: string[]): boolean =>
+    Array.isArray(list) && list.length > 0 && list.every((item) => typeof item === "object" && item !== null && keys.every((key) => key in item));
+  return holds(applications, "events", "snapshot") || holds(outcomes, "outcome", "snapshot");
+}
+
 /**
- * Reports a tracked label dataset (the export of the user's ratings) outside the invented fixtures, and anything tracked in
- * the local dataset folder. `read` returns the text of a tracked file.
+ * Whether the text of a file holds the user's application history: the applications (the file of the application store, or the
+ * `applications` section of an export of all data) or the outcome dataset made from them. Both hold frozen postings and what
+ * became of each application.
+ */
+export function isApplicationHistoryText(content: string): boolean {
+  const value = parseJson(content);
+  if (isApplicationHistory(value)) return true;
+  const stores = typeof value === "object" && value !== null ? (value as Record<string, unknown>)["stores"] : undefined;
+  return typeof stores === "object" && stores !== null && isApplicationHistory((stores as Record<string, unknown>)["applications"]);
+}
+
+/**
+ * Reports a tracked label dataset (the export of the user's ratings) or application history (applications, outcomes) outside
+ * the invented fixtures, and anything tracked in the local dataset folder. `read` returns the text of a tracked file.
  */
 export function findDatasetIssues(trackedPaths: readonly string[], read: (path: string) => string): string[] {
   return trackedPaths.flatMap((path) => {
     if (path.startsWith("datasets/local/")) return [`${path}: local dataset must not be tracked`];
     if (!path.endsWith(".json") || isFixturePath(path)) return [];
-    return isLabelDatasetText(read(path)) ? [`${path}: label dataset outside the invented fixtures`] : [];
+    const content = read(path);
+    if (isLabelDatasetText(content)) return [`${path}: label dataset outside the invented fixtures`];
+    return isApplicationHistoryText(content) ? [`${path}: application history outside the invented fixtures`] : [];
   });
 }
 

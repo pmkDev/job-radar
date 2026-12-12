@@ -4,7 +4,8 @@ import type { SearchRun } from "./search.js";
 
 const number = (value: number | undefined): string => (value === undefined ? "n/a" : value.toFixed(3));
 
-function pad(rows: string[][]): string {
+/** Rows of cells as a table with aligned columns: the first column left, the others right. */
+export function pad(rows: string[][]): string {
   const widths = (rows[0] ?? []).map((_, column) => Math.max(...rows.map((row) => (row[column] ?? "").length)));
   return rows.map((row) => row.map((cell, column) => (column === 0 ? cell.padEnd(widths[column] ?? 0) : cell.padStart(widths[column] ?? 0))).join("  ").trimEnd()).join("\n");
 }
