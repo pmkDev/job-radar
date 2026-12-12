@@ -42,6 +42,14 @@ export {
   type InstrumentOptions,
 } from "./ai-telemetry.js";
 export {
+  callQuality,
+  costByMonthAndTask,
+  qualityByTaskAndProvider,
+  type CallQuality,
+  type MonthlyTaskCost,
+  type TaskProviderQuality,
+} from "./telemetry-aggregates.js";
+export {
   memoryTelemetryStore,
   normalizeTelemetryRange,
   parseTelemetryDataset,
