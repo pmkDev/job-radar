@@ -9,9 +9,24 @@ npm run eval -- --local <name>                 # datasets/local/<name>, the igno
 npm run eval -- --search                       # split the ratings, pick BM25 parameters on the training part, report the test part
 npm run eval -- --stage fused                  # BM25, dense and their Reciprocal Rank Fusion side by side
 npm run eval -- --stage reranked               # the fused top 100 reranked by a fake reranker, next to the three rankings it builds on
+npm run eval -- --task explanation             # the explanation task on the invented explanation dataset, checked against the committed thresholds
 ```
 
 A dataset folder holds `labels.json` and `profile.json`; for a single file the profile is `--profile <file>` or the `profile.json` beside it. Real datasets are personal data: keep them in `datasets/local/` (git ignores it) and never commit them or their results.
+
+## Explanation task
+
+`--task explanation` measures the explanation of a posting's fit (`explainFit` of the core) instead of a ranking. It reads an explanation dataset (`--dataset <folder>`, or `--local <name>`): a folder with `profile.json` (the profile format) and `cases.json`, which holds invented postings, each for one variant of the profile, and for every posting the scripted answers of three runs (a run lists the answers to the request and to its repair request, so an invalid first answer can be scripted). Without `--dataset` and `--local` it measures the invented dataset in `packages/core/test/fixtures/explanation-dataset/`. The model is a fake explainer (`fake-explainer-v1`) that gives the scripted answers: no network, no cost, so the numbers guard the schema check, the evidence check and the metrics, and say nothing about a real model. The matching options (`--stage`, the K options, `--query-builder`, `--fusion-constant`, `--search`, `--update-baseline`) are refused with this task.
+
+Every posting is explained three times, and the report prints:
+
+- **Schema validity**: the share of requests whose first answer follows the schema. An answer that needs the repair attempt is counted as `repaired` and does not count as valid; a request whose answers never follow the schema is `failed` and adds no statements and no score.
+- **Unsupported statements**: the share of the met must-haves and nice-to-haves (every run) whose quote is not in the posting or whose fact id is not in the profile; the target is zero. A statement the skill and synonym list cannot decide stays `unchecked` and is reported apart, not counted as unsupported.
+- **Score spread**: per posting the highest minus the lowest score over its three runs (0 to 100), then the mean and the maximum over postings.
+
+The report and the run record (`<date>-explanation.json` in `.job-radar/eval-runs/`, with the AI calls of the run beside it as `.telemetry.jsonl`) name the model, the prompt version (`EXPLANATION_PROMPT_VERSION`) and the version of the answer schema (`EXPLANATION_ANSWER_SCHEMA_VERSION`, raised with every change to the schema), and hold counts only, no posting, quote or statement. The results table skips these records.
+
+`thresholds/explanation-golden.json` holds the limits for the invented dataset: schema validity at least 0.9, unsupported rate at most 0, and no posting whose score spread is above 10 points. The run exits with 1 when a limit is missed (`--thresholds <file>` names another file; the committed ones are checked only for the invented dataset). `npm test` runs the task against the invented dataset (`test/explanation-eval.test.ts`), so CI fails when a limit is missed or a metric changes. The metrics have tests with hand-computed examples (`test/explanation-metrics.test.ts`). Agreement with the user's labels and the LLM judge's agreement are not measured yet.
 
 ## Options
 

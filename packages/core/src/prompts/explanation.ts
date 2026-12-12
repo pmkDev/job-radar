@@ -13,6 +13,12 @@ import { factTexts } from "./fact-text.js";
 export const EXPLANATION_PROMPT_VERSION = "explanation@2";
 
 /**
+ * The version of the model's answer schema (`explanationSchema()`; not the stored explanations' file format), recorded by the evals next to the prompt version. Raise it
+ * with every change to the schema; a test pins the schema so that a change cannot go unnoticed.
+ */
+export const EXPLANATION_ANSWER_SCHEMA_VERSION = 1;
+
+/**
  * The most characters of the posting's text that go into the prompt; a quote is checked against the text that was sent.
  * A longer text is cut here, and both the model (in the prompt) and the user (`FitExplanation.textCut`) are told.
  */

@@ -1,0 +1,151 @@
+{
+  "schemaVersion": 1,
+  "profileId": "explanation-profile",
+  "profileVersion": 1,
+  "master": {
+    "positions": [
+      {
+        "id": "pos-platform",
+        "title": "Platform Engineer",
+        "company": "Lumenfield Example GmbH",
+        "start": "2019-04",
+        "summary": "Invented: ran the Kubernetes clusters and the deployment pipeline for twelve teams.",
+        "achievements": [
+          "Invented: led a team of five engineers"
+        ]
+      },
+      {
+        "id": "pos-data",
+        "title": "Data Engineer",
+        "company": "Tidewater Example AG",
+        "start": "2015-06",
+        "end": "2019-03",
+        "summary": "Invented: built the nightly batch pipelines of a retail analytics team.",
+        "achievements": [
+          "Invented: cut the nightly load from six hours to ninety minutes"
+        ]
+      }
+    ],
+    "skills": [
+      {
+        "id": "skill-typescript",
+        "name": "TypeScript",
+        "years": 7,
+        "lastUsedYear": 2026
+      },
+      {
+        "id": "skill-kubernetes",
+        "name": "Kubernetes",
+        "years": 5,
+        "lastUsedYear": 2026
+      },
+      {
+        "id": "skill-python",
+        "name": "Python",
+        "years": 9,
+        "lastUsedYear": 2026
+      },
+      {
+        "id": "skill-sql",
+        "name": "SQL",
+        "years": 10,
+        "lastUsedYear": 2026
+      },
+      {
+        "id": "skill-airflow",
+        "name": "Airflow",
+        "years": 4,
+        "lastUsedYear": 2025
+      }
+    ],
+    "languages": [
+      {
+        "id": "lang-en",
+        "name": "English",
+        "level": "C1"
+      },
+      {
+        "id": "lang-de",
+        "name": "German",
+        "level": "native"
+      }
+    ],
+    "education": [
+      {
+        "id": "edu-bsc",
+        "degree": "BSc Informatics",
+        "institution": "Example Institute of Technology",
+        "year": 2015
+      }
+    ],
+    "certifications": [],
+    "contact": []
+  },
+  "variants": [
+    {
+      "id": "platform",
+      "label": "Platform engineering",
+      "targetRole": "Senior Platform Engineer",
+      "rolePresets": [
+        "backend"
+      ],
+      "skillWeights": [
+        {
+          "skill": "Kubernetes",
+          "weight": 5
+        },
+        {
+          "skill": "TypeScript",
+          "weight": 4
+        }
+      ],
+      "conditions": {},
+      "seniority": [
+        "senior",
+        "lead"
+      ],
+      "factIds": [
+        "pos-platform",
+        "skill-typescript",
+        "skill-kubernetes",
+        "lang-en",
+        "lang-de"
+      ]
+    },
+    {
+      "id": "data",
+      "label": "Data engineering",
+      "targetRole": "Senior Data Engineer",
+      "rolePresets": [
+        "data"
+      ],
+      "skillWeights": [
+        {
+          "skill": "Python",
+          "weight": 5
+        },
+        {
+          "skill": "SQL",
+          "weight": 5
+        },
+        {
+          "skill": "Airflow",
+          "weight": 4
+        }
+      ],
+      "conditions": {},
+      "seniority": [
+        "mid",
+        "senior"
+      ],
+      "factIds": [
+        "pos-data",
+        "skill-python",
+        "skill-sql",
+        "skill-airflow",
+        "lang-en",
+        "lang-de"
+      ]
+    }
+  ]
+}
