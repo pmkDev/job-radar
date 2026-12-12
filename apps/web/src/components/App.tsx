@@ -127,22 +127,28 @@ export function App({ load, messages, language, storage, markStore, starterCompa
     if (!profileStore || !settingsClosed) return;
     let current = true;
     profileStore.load().then(
-      (profile) => current && setVariants(profile?.variants ?? []),
+      (profile) => {
+        if (!current) return;
+        const loaded = profile?.variants ?? [];
+        setVariants(loaded);
+        // A selection whose variant is gone (deleted in the settings) is dropped, so that a new variant with the same id does not appear selected without its preset.
+        if (latest.current.variantId !== undefined && !loaded.some(({ id }) => id === latest.current.variantId)) changeSettings(({ variantId: _gone, ...rest }) => rest);
+      },
       () => current && setVariants([]),
     );
     return () => {
       current = false;
     };
   }, [profileStore, settingsClosed]);
-  // Choosing a variant presets the region, work model and role filters once; the filters stay the user's to change. A
+  // Choosing a variant (again) presets the region, work model and role filters; the filters stay the user's to change. A
   // variant that is not in the profile any more is not shown as selected.
   const selectedVariant = variants.find(({ id }) => id === settings.variantId);
   const selectVariant = (id: string) => {
-    drawer.close();
-    leaveForList();
     const chosen = variants.find((candidate) => candidate.id === id);
     if (!chosen) return;
-    changeSettings(({ variantId: previous, ...current }) => (id === previous ? current : { ...current, filters: filtersForVariant(current.filters, chosen), variantId: id }));
+    drawer.close();
+    leaveForList();
+    changeSettings((current) => ({ ...current, filters: filtersForVariant(current.filters, chosen), variantId: id }));
   };
 
   // The company list is the user's own once they change it; until then it is the starter list. A stored list that cannot
@@ -440,7 +446,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
               onRefresh={refresh}
               card={
                 filtersOpen && (
-                  <FilterCard id={filtersId} filters={filters} options={options} rows={everything.map(({ row }) => row)} messages={messages} boards={boards} onChange={changeFilters} onReset={() => { boardSearch.cancel(); changeFilters(DEFAULT_VIEW.filters); }} />
+                  <FilterCard id={filtersId} filters={filters} options={options} rows={everything.map(({ row }) => row)} messages={messages} boards={boards} onChange={changeFilters} onReset={() => { boardSearch.cancel(); changeSettings(({ variantId: _reset, ...rest }) => ({ ...rest, filters: DEFAULT_VIEW.filters })); }} />
                 )
               }
             />

@@ -153,16 +153,24 @@ describe.each([
     expect(titles(reloaded)).toEqual(["Backend Engineer"]);
   });
 
-  it("deselects on a second click and keeps the filters the variant set", async () => {
+  it("presets the filters again when the selected variant is chosen again, and a reset deselects it", async () => {
     const { store } = await seeded();
     const root = await mount(store, anywhere(), messages);
     click(variantButton(root, "berlin-backend"));
-    await vi.waitFor(() => expect(selected(root)).toEqual(["berlin-backend"]));
+    await vi.waitFor(() => expect(titles(root)).toEqual(["Backend Engineer"]));
+    click(root.querySelectorAll<HTMLElement>(".active-filters button")[2]!);
+    await vi.waitFor(() => expect(chips(root)).toHaveLength(2));
 
     click(variantButton(root, "berlin-backend"));
 
+    await vi.waitFor(() => expect(chips(root)).toHaveLength(3));
+    expect(selected(root)).toEqual(["berlin-backend"]);
+
+    click(root.querySelector<HTMLElement>(`button[aria-label="${messages.layout.filtersButton(3)}"]`)!);
+    click([...root.querySelectorAll<HTMLButtonElement>("button")].find((candidate) => candidate.textContent === messages.filters.reset)!);
+
     await vi.waitFor(() => expect(selected(root)).toEqual([]));
-    expect(titles(root)).toEqual(["Backend Engineer"]);
+    expect(titles(root)).toHaveLength(3);
   });
 
   it("shows no variant that is not in the profile any more", async () => {
@@ -171,5 +179,7 @@ describe.each([
     const root = await mount(store, storage, messages);
 
     expect(selected(root)).toEqual([]);
+    // The id is dropped from the stored settings once the profile is known, so a later variant with that id starts unselected.
+    await vi.waitFor(() => expect(JSON.parse(storage.getItem(VIEW_STORAGE_KEY) ?? "{}")).not.toHaveProperty("variantId"));
   });
 });
