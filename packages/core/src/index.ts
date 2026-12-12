@@ -88,6 +88,7 @@ export {
   changeVariant,
   CONTACT_KINDS,
   EMPLOYMENT_TYPES,
+  MAX_PROFILE_VARIANTS,
   parseProfile,
   parseProfileText,
   PROFILE_SCHEMA_VERSION,

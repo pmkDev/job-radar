@@ -573,3 +573,30 @@ input.switch:checked::after {
 .ai-preset-off li {
   color: var(--muted, inherit);
 }
+
+.variant-form,
+.variant-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.variant-group {
+  border: 1px solid var(--rule, currentColor);
+  border-radius: 6px;
+  padding: 0.5rem 0.75rem;
+}
+
+.variant-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.variant-skill,
+.variant-salary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+}

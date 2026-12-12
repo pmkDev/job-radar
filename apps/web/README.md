@@ -117,6 +117,16 @@ If a profile is already saved, a new import replaces its facts only after the us
 
 Tests (`profile-import.test.tsx`, `profile-import-logic.test.ts`) run the whole path with the fake provider, in English and German, and check that nothing is sent or saved before the notice and the review are confirmed.
 
+### Role variants
+
+The settings section "Role variants" keeps two or three search directions beside the master profile, each with a target role, role presets, skill weights (1 to 5), an optional seniority wish and hard conditions (regions, work models, a minimum salary with currency and period, part-time and hours per week, employment types, languages of work). Region ids are the core's (`europe`, `dach`, ...), not free text.
+
+- A profile holds at most `MAX_PROFILE_VARIANTS` (3) variants. The page states the limit and its count and switches "New variant" off at the limit; the profile parser refuses a fourth variant in a file as well.
+- A form that is not valid (a negative salary floor, a currency that is no three letter code, hours outside 1 to 80, a language that is no code, an empty name or target role, a skill listed twice) is not saved; the page says which field is wrong and why, in the language of the app. Anything else the profile parser refuses is shown with its message, and nothing is stored.
+- Saving, editing and deleting a variant apply the change to the stored profile through `changeVariant` (or `changeProfile` for a deletion) and store it, so each change raises `profileVersion`. Deleting asks first. The seniority wish is set by ticking levels and cleared by ticking none; it is then left out of the stored variant.
+- A variant refers to facts by id; the page lists the facts to tick as references and has no input that changes a fact. Tests check that the facts are equal before and after every create, edit and delete, and that a variant that refers to a fact another tab removed is refused without storing anything.
+- Tests (`settings-variants.test.tsx`, `variant-form.test.ts`) run in English and German.
+
 ### Settings file
 
 "Export settings" and "Import settings" in the settings follow the CLI's `presets.json` for what the web app has an equivalent for:

@@ -9,6 +9,9 @@ import { WORK_MODELS, type WorkModel } from "./posting.js";
 /** The version of the file format; raised when a change would break older readers. */
 export const PROFILE_SCHEMA_VERSION = 1;
 
+/** How many role variants a profile may hold: two or three search directions beside the master profile. */
+export const MAX_PROFILE_VARIANTS = 3;
+
 export const SENIORITY_LEVELS = ["junior", "mid", "senior", "lead", "principal"] as const;
 export type SeniorityLevel = (typeof SENIORITY_LEVELS)[number];
 
@@ -407,7 +410,9 @@ export function parseProfile(input: unknown): Profile {
   }
   const master = parseMaster(profile.object["master"]);
   const factIds = new Set(FACT_LISTS.flatMap((list) => master[list].map((fact) => fact.id)));
-  const variants = profile.list("variants").map((entry, index) => parseVariant(entry, index, factIds));
+  const variantList = profile.list("variants");
+  if (variantList.length > MAX_PROFILE_VARIANTS) profile.fail(`"variants" holds ${variantList.length} variants; at most ${MAX_PROFILE_VARIANTS} are allowed`);
+  const variants = variantList.map((entry, index) => parseVariant(entry, index, factIds));
   const seen = new Set<string>();
   for (const [index, variant] of variants.entries()) {
     if (seen.has(variant.id)) throw invalid(`variants[${index}]`, `the variant id "${variant.id}" is used twice`);
