@@ -14,6 +14,7 @@ import {
   type CacheOptions,
   type CacheStore,
 } from "./cache.js";
+import { dataQuality, type DataQuality } from "./data-quality.js";
 import { dedupeJobs } from "./dedupe.js";
 import { JobRadarError, type JobRadarErrorCode } from "./errors.js";
 import { credentialValues, redactingStore, withoutSecrets } from "./secrets.js";
@@ -90,6 +91,8 @@ export interface SourceStatus {
   errors: SourceError[];
   /** Why the source was skipped, or that a request chain hit the page limit. */
   note?: string;
+  /** Shares of the source's jobs without location, date and text; left out when the source has no jobs. */
+  quality?: DataQuality;
 }
 
 export interface RunResult {
@@ -599,6 +602,31 @@ async function runSource(
 }
 
 /**
+ * Tells whether a job of a source has text, for the source's data quality. Only a source whose listing carries the
+ * text can say so, and only when every job's listing was loaded this run (a cached page keeps no body); otherwise the
+ * text is not measured and this is undefined.
+ */
+function textTest(plugin: SourcePlugin, listings: readonly LoadedPage[], jobs: readonly JobSummary[]): ((job: JobSummary) => boolean) | undefined {
+  if (plugin.descriptionRequest || !plugin.parseDescription) return undefined;
+  const parse = plugin.parseDescription;
+  const withText = new Set<string>();
+  const seen = new Set<string>();
+  for (const { body, jobs: page } of listings) {
+    for (const job of page) {
+      seen.add(job.id);
+      try {
+        const text = parse(body, job);
+        if (typeof text === "string" && text.trim() !== "") withText.add(job.id);
+      } catch {
+        // A text the plugin cannot read counts as missing.
+      }
+    }
+  }
+  if (jobs.some((job) => !seen.has(job.id))) return undefined;
+  return (job) => withText.has(job.id);
+}
+
+/**
  * Runs every plugin against its configuration through `transport` and returns the jobs, in plugin
  * order, with one status per plugin. A failing source never fails the run; its status says why.
  */
@@ -643,6 +671,12 @@ export async function runSources(
   for (const [index, plugin] of plugins.entries()) {
     const pageCache = caches[index];
     if (pageCache && pageCache.mode !== "cached") await keepDescriptions(plugin, results[index]?.listings ?? [], keptIds, pageCache);
+  }
+  for (const [index, plugin] of plugins.entries()) {
+    const status = sources[index];
+    const own = unique.filter((job) => job.source === plugin.id);
+    const quality = status && dataQuality(own, textTest(plugin, results[index]?.listings ?? [], own));
+    if (status && quality) status.quality = quality;
   }
   if (options.dedupe === false) return { sources, jobs };
   for (const status of sources) {

@@ -316,5 +316,16 @@ export const de: Messages = {
     cache: (count: number) => `${formats.number(count)} aus dem Zwischenspeicher`,
     old: (count: number) => `${formats.number(count)} alter Stand`,
   },
+  /** The data quality of a source: the share of its jobs that lack a fact. A share under one percent but above zero shows as "<1". */
+  dataQuality: {
+    percent: (share: number) => {
+      const n = share > 0 && share < 0.005 ? "<1" : formats.number(Math.round(share * 100));
+      return `${n} %`;
+    },
+    location: (share: string) => `${share} ohne Ort`,
+    date: (share: string) => `${share} ohne Datum`,
+    text: (share: string) => `${share} ohne Text`,
+    textNotMeasured: "Text: nicht gemessen",
+  },
   cacheAge: (ms: number) => `älteste zwischengespeicherte Daten: ${formats.ago(ms)}`,
 };

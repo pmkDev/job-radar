@@ -334,6 +334,17 @@ export const en = {
     cache: (count: number) => `${formats.number(count)} from cache`,
     old: (count: number) => `${formats.number(count)} old state`,
   },
+  /** The data quality of a source: the share of its jobs that lack a fact. A share under one percent but above zero shows as "<1". */
+  dataQuality: {
+    percent: (share: number) => {
+      const n = share > 0 && share < 0.005 ? "<1" : formats.number(Math.round(share * 100));
+      return `${n}%`;
+    },
+    location: (share: string) => `${share} without location`,
+    date: (share: string) => `${share} without date`,
+    text: (share: string) => `${share} without text`,
+    textNotMeasured: "text: not measured",
+  },
   cacheAge: (ms: number) => `oldest cached data from ${formats.ago(ms)}`,
 };
 

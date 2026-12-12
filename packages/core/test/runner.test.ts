@@ -89,6 +89,7 @@ describe("runSources", () => {
         bytes: 65,
         dropped: 0,
         errors: [],
+        quality: { postings: 3, withoutLocation: 1, withoutDate: 1, withoutText: "not-measured" },
       },
     ]);
   });
