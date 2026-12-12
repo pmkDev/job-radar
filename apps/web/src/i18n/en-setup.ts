@@ -392,7 +392,7 @@ export const enSetup = {
         none: "No usable suggestion came back. Try again, or create a variant yourself.",
         listHeading: (count: number) => `${formats.counted(count, { one: "Suggestion", other: "Suggestions" })} to check`,
         droppedNote: (dropped: number, removed: number) =>
-          `${dropped > 0 ? `${formats.counted(dropped, { one: "suggestion", other: "suggestions" })} left out because they built on no fact of your profile. ` : ""}${removed > 0 ? `${formats.counted(removed, { one: "reference", other: "references" })} to facts that do not exist taken out.` : ""}`.trim(),
+          `${dropped > 0 ? `${formats.counted(dropped, { one: "suggestion", other: "suggestions" })} left out because they were not valid or built on no fact of your profile. ` : ""}${removed > 0 ? `${formats.counted(removed, { one: "reference", other: "references" })} to facts that do not exist taken out.` : ""}`.trim(),
         accept: (label: string) => `Accept ${label}`,
         acceptShort: "Accept",
         edit: (label: string) => `Edit ${label} before accepting`,

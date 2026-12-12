@@ -389,7 +389,7 @@ export const deSetup: typeof enSetup = {
         none: "Es kam kein brauchbarer Vorschlag zurück. Versuche es noch einmal oder lege selbst eine Variante an.",
         listHeading: (count: number) => `${formats.counted(count, { one: "Vorschlag", other: "Vorschläge" })} zur Prüfung`,
         droppedNote: (dropped: number, removed: number) =>
-          `${dropped > 0 ? `${formats.counted(dropped, { one: "Vorschlag", other: "Vorschläge" })} weggelassen, weil sie auf keinem Fakt deines Profils aufbauten. ` : ""}${removed > 0 ? `${formats.counted(removed, { one: "Verweis", other: "Verweise" })} auf nicht vorhandene Fakten entfernt.` : ""}`.trim(),
+          `${dropped > 0 ? `${formats.counted(dropped, { one: "Vorschlag", other: "Vorschläge" })} weggelassen, weil sie nicht gültig waren oder auf keinem Fakt deines Profils aufbauten. ` : ""}${removed > 0 ? `${formats.counted(removed, { one: "Verweis", other: "Verweise" })} auf nicht vorhandene Fakten entfernt.` : ""}`.trim(),
         accept: (label: string) => `${label} annehmen`,
         acceptShort: "Annehmen",
         edit: (label: string) => `${label} vor dem Annehmen bearbeiten`,

@@ -19,7 +19,7 @@ export interface SuggestVariantsOptions {
   model: string;
   /** The facts the suggestions build on. They go to the provider, without contact details, and nowhere else: not into errors, logs or telemetry. */
   master: ProfileMaster;
-  /** The variants the profile has: a suggestion gets an id that none of them uses and does not repeat their direction. */
+  /** The variants the profile has: a suggestion gets an id that none of them uses, and the prompt asks the model not to repeat their direction (not enforced). */
   existing?: readonly ProfileVariant[];
   /** The UI language as a code such as `en` or `de`: the language the model composes its own text in. */
   uiLanguage: string;
@@ -62,7 +62,7 @@ function distinct(values: readonly string[]): string[] {
  * invalid answer gets one repair attempt, then the call fails with `INVALID_MODEL_OUTPUT`. A suggestion is then
  * checked like a stored variant: references to facts the master part does not have are taken out, a suggestion that
  * keeps no fact or does not parse as a variant is dropped, and a suggestion never changes a fact. Region and role
- * preset ids are the core's own ids. Ids are new and free among `existing`; at most as many suggestions come back as
+ * preset ids are the core's own ids. Ids are new and free among `existing` (repeating an existing direction is only discouraged in the prompt); at most as many suggestions come back as
  * the profile has room for.
  *
  * Nothing is saved. The facts appear in no error message of this function.
