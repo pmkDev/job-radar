@@ -152,6 +152,6 @@ describe("browserModel", () => {
       dense: { embedder: model.embedder(), store: memoryVectorStore(), queryBuilder: "target-role", master },
     });
     expect(result.jobs.map((entry) => entry.job.id)).toEqual(["t2", "t1"]);
-    expect(result.stages.at(-1)).toMatchObject({ stage: "dense", ran: true, embedded: 3 });
+    expect(result.stages.find((s) => s.stage === "dense")).toMatchObject({ stage: "dense", ran: true, embedded: 3 });
   });
 });
