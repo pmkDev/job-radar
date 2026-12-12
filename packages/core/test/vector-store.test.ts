@@ -57,6 +57,12 @@ describe("memoryVectorStore", () => {
     await expect(store.search([1, 0], { among: ["a"], limit: 0 })).rejects.toThrow(JobRadarError);
   });
 
+  it("deletes by key and ignores a key it does not hold", async () => {
+    const store = await filled();
+    await store.delete(["a", "missing"]);
+    expect(await store.get(["a", "b"])).toEqual([undefined, [1, 1]]);
+  });
+
   it("returns what was stored per key, replaces a key and does not share the stored array", async () => {
     const store = memoryVectorStore();
     const vector = [1, 2];
