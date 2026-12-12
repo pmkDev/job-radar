@@ -56,6 +56,8 @@ describe("postingSeniority", () => {
     ["Principal Engineer", "lead"],
     ["Senior Team Lead Backend", "lead"],
     ["Senior Entwickler (m/w/divers)", "senior"],
+    ["Marketing Intern (m/w/d)", "intern"],
+    ["Junior Sachbearbeiter (intern)", "junior"],
   ])("reads %j as %s", (title, expected) => {
     expect(postingSeniority(title)).toBe(expected);
   });
@@ -74,6 +76,13 @@ describe("postingSeniority", () => {
     "Junior Team Lead",
   ])("leaves %j unknown", (title) => {
     expect(postingSeniority(title)).toBe("unknown");
+  });
+
+  it("does not read a bare German 'intern' (internal) as the intern level", () => {
+    expect(postingSeniority("Sachbearbeiter (intern)")).toBe("unknown");
+    expect(postingSeniority("Kundenberater intern/extern")).toBe("unknown");
+    expect(postingSeniority("Vertriebsmitarbeiter [intern]")).toBe("unknown");
+    expect(postingSeniority("Data Analyst (Intern)")).toBe("intern");
   });
 });
 
@@ -114,6 +123,21 @@ describe("postingHours", () => {
     expect(postingHours("Vollzeit oder Teilzeit, 100% remote").kind).toBe("flexible");
     expect(postingHours("Teilzeit möglich, 60% Homeoffice").kind).toBe("part-time");
     expect(postingHours("Equal employment opportunity employer; we are 100% committed")).toEqual({ kind: "unknown" });
+  });
+
+  it("does not take a percentage after a working-time word for the workload when another word follows", () => {
+    expect(postingHours("Vollzeit 25% Rabatt auf Produkte").percent).toBeUndefined();
+    expect(postingHours("Teilzeit 30% Weiterbildungsbudget")).toEqual({ kind: "part-time" });
+    expect(postingHours("Teilzeit 60% (m/w/d)")).toEqual({ kind: "part-time", percent: { min: 60, max: 60 } });
+    expect(postingHours("Anstellung: Teilzeit 80%")).toEqual({ kind: "part-time", percent: { min: 80, max: 80 } });
+  });
+
+  it("does not take hours per week of a perk for the working time", () => {
+    expect(postingHours("10 hours per week of learning time")).toEqual({ kind: "unknown" });
+    expect(postingHours("Up to 8 hours per week learning time")).toEqual({ kind: "unknown" });
+    expect(postingHours("Wir bieten eine 40-Stunden-Woche mit flexiblen Zeiten").weeklyHours).toEqual({ min: 40, max: 40 });
+    expect(postingHours("Teilzeit 80% möglich")).toEqual({ kind: "part-time", percent: { min: 80, max: 80 } });
+    expect(postingHours("Vollzeit. 6 Stunden pro Woche für Weiterbildung").weeklyHours).toBeUndefined();
   });
 
   it("reads the first hours per week in range", () => {
