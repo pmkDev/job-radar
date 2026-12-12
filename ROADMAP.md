@@ -51,7 +51,7 @@ Only what is implemented and covered by tests is listed under Done.
 - Cheat sheet generated from the posting, the research and a local profile.
 - MCP tool for company research, once the research exists.
 - Proxy URL in the Pages build: set `VITE_JOB_RADAR_PROXY_URL` in the Pages workflow once the proxy is deployed, so that the Bundesagentur works in the online app.
-- Profile matching: rate jobs against the profile with the AI tasks reranking, explanation and judge, which the task registry lists but no feature runs yet, including finding companies automatically (company discovery) instead of listing them by hand. Also not built: the embedding model in the page, employer research with web search, mail classification and CV generation.
+- Profile matching: rate jobs against the profile with the AI tasks reranking, explanation and judge, which the task registry lists but no feature runs yet, including finding companies automatically (company discovery) instead of listing them by hand. The embedding model in the page has its runtime, download and progress, but its weights are not pinned yet (`npm run pin:browser-model` needs a machine that reaches Hugging Face) and no feature embeds with it. Also not built: employer research with web search, mail classification and CV generation.
 - Adzuna for more countries than Germany (each needs its own link per job to the local Adzuna domain).
 - Self-hosted server mode: a container with the MCP server over HTTP, so that n8n can call the tools remotely, and scheduled runs.
 - Radar in n8n: several sources, de-duplication, a sheet as application tracker, error handling and notifications.

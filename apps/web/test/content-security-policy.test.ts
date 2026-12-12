@@ -1,4 +1,4 @@
-import { type SourcePlugin, type Transport } from "@job-radar/core";
+import { BROWSER_MODEL, BROWSER_MODEL_ORIGINS, browserModelFileUrl, FIXED_AI_ORIGINS, type SourcePlugin, type Transport } from "@job-radar/core";
 import { defaultPlugins } from "@job-radar/sources";
 import { describe, expect, it } from "vitest";
 import { AI_KEY_PROVIDERS, aiKeyTester } from "../src/ai-keys.js";
@@ -69,8 +69,22 @@ describe("content security policy", () => {
     for (const address of addresses) expect(admits(connect, address), address).toBe(true);
   });
 
-  it("admits nothing else: every connect source belongs to a source or an AI adapter", async () => {
-    const reachable = [...defaultPlugins.filter(runsInBrowser).flatMap(addressesOf), ...(await aiAddresses())];
+  it("admits every address of the pinned browser model files, redirect hosts included", () => {
+    expect(BROWSER_MODEL.files.length).toBeGreaterThan(0);
+    for (const file of BROWSER_MODEL.files) expect(admits(connect, browserModelFileUrl(file)), file.path).toBe(true);
+    for (const origin of BROWSER_MODEL_ORIGINS) expect(admits(connect, origin), origin).toBe(true);
+  });
+
+  it("gained only the model hosts for the browser model: connect-src is the sources, the AI providers and the model, and nothing more", () => {
+    const sources = defaultPlugins.filter(runsInBrowser).flatMap(addressesOf);
+    const others = connect.filter((source) => !BROWSER_MODEL_ORIGINS.includes(source));
+    for (const source of others) expect([...sources, ...FIXED_AI_ORIGINS].some((address) => admits([source], address)), source).toBe(true);
+    expect(connect.filter((source) => BROWSER_MODEL_ORIGINS.includes(source))).toEqual([...BROWSER_MODEL_ORIGINS]);
+    expect(connect.filter((source) => source.includes("huggingface") || source.includes("hf.co"))).toEqual([...BROWSER_MODEL_ORIGINS]);
+  });
+
+  it("admits nothing else: every connect source belongs to a source, an AI adapter or the browser model", async () => {
+    const reachable = [...defaultPlugins.filter(runsInBrowser).flatMap(addressesOf), ...(await aiAddresses()), ...BROWSER_MODEL.files.map((file) => browserModelFileUrl(file)), ...BROWSER_MODEL_ORIGINS];
     expect(connect.length).toBeGreaterThan(0);
     for (const source of connect) expect(reachable.some((address) => admits([source], address)), source).toBe(true);
   });

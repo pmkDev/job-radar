@@ -86,6 +86,16 @@ export {
   type AiEndpointOptions,
   type AiEndpointProblem,
 } from "./ai-endpoint.js";
+export {
+  BROWSER_EMBEDDING_MODEL_ID,
+  BROWSER_MODEL,
+  BROWSER_MODEL_ORIGINS,
+  browserModelFileUrl,
+  isBrowserModelPinned,
+  isCommitRevision,
+  type BrowserModelFile,
+  type BrowserModelPin,
+} from "./browser-model.js";
 export { fakeAiProvider, type FakeAiProvider, type FakeAiScript } from "./fake-ai-provider.js";
 export { schemaProblems, type JsonSchema, type JsonSchemaType } from "./json-schema.js";
 export {

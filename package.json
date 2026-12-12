@@ -28,6 +28,7 @@
     "hooks:install": "sh scripts/hooks/install.sh",
     "hooks:remove": "sh scripts/hooks/install.sh --remove",
     "split:local": "node --conditions=job-radar-source --import tsx scripts/split-local.ts",
+    "pin:browser-model": "node --conditions=job-radar-source --import tsx scripts/pin-browser-model.ts",
     "smoke:mcp": "node --conditions=job-radar-source --import tsx apps/mcp/scripts/smoke-mcp.ts"
   },
   "devDependencies": {
