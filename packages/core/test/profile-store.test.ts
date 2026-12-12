@@ -59,6 +59,32 @@ describe("a profile store on a simple in-memory document store", () => {
     expect(saved.profileVersion).toBeGreaterThan(newest.profileVersion);
   });
 
+  it("replaces into an empty store with the profile exactly as given", async () => {
+    const store = profileStoreOn(simpleStore());
+    const replaced = await store.replace(example());
+
+    expect(replaced).toEqual(example());
+    await expect(store.load()).resolves.toEqual(example());
+  });
+
+  it("replaces a stored profile and raises the version above the stored one, never below the given one", async () => {
+    const store = profileStoreOn(simpleStore());
+    const stored = await store.save(await store.save(example()));
+    const replaced = await store.replace(example());
+
+    expect(replaced.profileVersion).toBe(stored.profileVersion + 1);
+    expect((await store.replace({ ...example(), profileVersion: replaced.profileVersion + 10 })).profileVersion).toBe(replaced.profileVersion + 10);
+  });
+
+  it("replaces a damaged or newer stored profile, which a save would leave untouched", async () => {
+    for (const bad of [{ ...JSON.parse(exampleText), profileVersion: "three" }, { ...JSON.parse(exampleText), schemaVersion: 99 }]) {
+      const store = profileStoreOn(simpleStore({ [PROFILE_DOCUMENT_ID]: bad }));
+      await expect(store.save(example())).rejects.toMatchObject({ code: "INVALID_PROFILE" });
+      await expect(store.replace(example())).resolves.toEqual(example());
+      await expect(store.load()).resolves.toEqual(example());
+    }
+  });
+
   it("gives overlapping saves different versions and keeps the last one", async () => {
     const store = profileStoreOn(memoryDocumentStore());
     const base = example();

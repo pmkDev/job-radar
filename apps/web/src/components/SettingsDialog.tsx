@@ -11,11 +11,13 @@ import "./setup.css";
 import { SettingsAi } from "./SettingsAi.js";
 import { SettingsAiTasks } from "./SettingsAiTasks.js";
 import { SettingsAppearance } from "./SettingsAppearance.js";
+import { SettingsBackup } from "./SettingsBackup.js";
 import { SettingsData } from "./SettingsData.js";
 import { SettingsProfile } from "./SettingsProfile.js";
 import { SettingsVariants } from "./SettingsVariants.js";
 import { SettingsKeys } from "./SettingsKeys.js";
 import { SettingsSources } from "./SettingsSources.js";
+import type { Backup } from "./use-backup.js";
 import type { useSetup } from "./use-setup.js";
 
 export const SETTINGS_SECTIONS = ["appearance", "sources", "keys", "ai", "aiTasks", "profile", "variants", "companies", "data"] as const;
@@ -35,6 +37,8 @@ interface SettingsDialogProps {
   companies: Omit<Parameters<typeof CompanyPanel>[0], "messages">;
   /** Where the profile is kept; without it the profile section is left out. */
   profile?: { store: ProfileStore; newId?: () => string } | undefined;
+  /** Export and import of all data and of the profile; without it the data section offers the settings file only. */
+  backup?: Backup | undefined;
   /** Starts the setup assistant, which replaces the dialog. */
   onReopenSetup: () => void;
   onClose: () => void;
@@ -52,7 +56,7 @@ function plain(text: string): string {
  * chosen section on the right. Focus moves into it when it opens, stays inside while it is open and goes back to where
  * it came from when it closes; Esc, the close button and a click beside the dialog close it.
  */
-export function SettingsDialog({ messages, initial, plugins, setup, language, colorScheme, reach, companies, profile, onReopenSetup, onClose }: SettingsDialogProps) {
+export function SettingsDialog({ messages, initial, plugins, setup, language, colorScheme, reach, companies, profile, backup, onReopenSetup, onClose }: SettingsDialogProps) {
   const text = messages.setup.dialog;
   const titleId = useId();
   const headingId = useId();
@@ -193,6 +197,7 @@ export function SettingsDialog({ messages, initial, plugins, setup, language, co
               {shown === "data" && (
                 <SettingsData messages={messages} onExport={setup.exportFile} onImport={setup.importFile} onImportUnreadable={setup.importUnreadable} onReopenSetup={onReopenSetup} />
               )}
+              {shown === "data" && backup && <SettingsBackup messages={messages} backup={backup} />}
             </section>
           )}
           {/* Stays mounted while another section is shown, so that a review in progress is not lost on the way to check a key. */}

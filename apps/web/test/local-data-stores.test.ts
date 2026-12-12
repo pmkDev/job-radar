@@ -1,0 +1,149 @@
+import { parseProfileText, type Profile } from "@job-radar/core";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { IDBFactory } from "fake-indexeddb";
+import { describe, expect, it } from "vitest";
+import { AI_ENDPOINTS_STORAGE_KEY } from "../src/ai-endpoints.js";
+import { AI_KEY_VARS } from "../src/ai-keys.js";
+import { AI_TASKS_STORAGE_KEY } from "../src/ai-task-settings.js";
+import { COMPANIES_STORAGE_KEY } from "../src/company-store.js";
+import { indexedDbProfileStore } from "../src/indexeddb-profile-store.js";
+import { KEYS_STORAGE_KEY } from "../src/key-store.js";
+import { exportLocalData, importLocalData } from "../src/local-data.js";
+import { webLocalDataStores } from "../src/local-data-stores.js";
+import { markPosting, NO_MARKS } from "../src/marks.js";
+import { exportProfileFile, parseProfileFile } from "../src/profile-file.js";
+import { SETTINGS_STORAGE_KEY } from "../src/radar-settings.js";
+import { VIEW_STORAGE_KEY } from "../src/view-settings.js";
+import { jobRow } from "./support/job-rows.js";
+import { KEY, OTHER_KEY } from "./support/keyed-plugin.js";
+import { memoryMarkStore } from "./support/memory-mark-store.js";
+import { memoryStorage } from "./support/memory-storage.js";
+
+const NOW = Date.UTC(2026, 11, 6, 12);
+const AI_KEY = "placeholder-ai-key";
+const example = (): Profile => parseProfileText(readFileSync(fileURLToPath(new URL("../../../profile.example.json", import.meta.url)), "utf8"));
+
+/** A browser with a profile, marks, view, settings and keys, as one visit leaves it. */
+async function filledBrowser() {
+  const storage = memoryStorage({
+    [VIEW_STORAGE_KEY]: JSON.stringify({ filters: { region: "dach", text: "engineer" }, sort: { key: "company", direction: "desc" }, markView: "interesting" }),
+    // A careless writer left a key next to the settings; the allowlist of the settings loader keeps it out of the file.
+    [SETTINGS_STORAGE_KEY]: JSON.stringify({ setupDone: true, sources: ["fakeboard"], sourceSettings: { fakeboard: { maxAgeDays: 7 } }, freshnessHours: { fakeboard: 3 }, apiKey: KEY }),
+    [AI_TASKS_STORAGE_KEY]: JSON.stringify({ extraction: { provider: "browser", enabled: false } }),
+    [AI_ENDPOINTS_STORAGE_KEY]: JSON.stringify({ ollama: "http://localhost:11500" }),
+    [COMPANIES_STORAGE_KEY]: JSON.stringify([{ system: "greenhouse", slug: "globex", name: "Globex" }]),
+    [KEYS_STORAGE_KEY]: JSON.stringify({ JOB_RADAR_FEED_API_KEY: KEY, JOB_RADAR_OTHER_API_KEY: OTHER_KEY, [AI_KEY_VARS.anthropic]: AI_KEY }),
+  });
+  const marks = memoryMarkStore(markPosting(NO_MARKS, jobRow({ id: "fakeboard:a1", title: "Backend Engineer" }), "interesting", "2026-12-01"));
+  const profileStore = indexedDbProfileStore(new IDBFactory());
+  const profile = await profileStore.save(example());
+  return { storage, marks, profileStore, profile };
+}
+
+const storesOf = (browser: { storage: ReturnType<typeof memoryStorage>; marks: ReturnType<typeof memoryMarkStore>; profileStore: ReturnType<typeof indexedDbProfileStore> }) =>
+  webLocalDataStores({ storage: browser.storage, markStore: browser.marks, profileStore: browser.profileStore, customEndpoints: true });
+
+describe("the local data of the web app", () => {
+  it("restores the profile and its variants equal to the original, and the rest, into an empty browser", async () => {
+    const original = await filledBrowser();
+    const text = await exportLocalData(storesOf(original), NOW);
+
+    const empty = { storage: memoryStorage(), marks: memoryMarkStore(), profileStore: indexedDbProfileStore(new IDBFactory()) };
+    const result = await importLocalData(storesOf(empty), text);
+
+    expect(result.restored).toEqual(["profile", "marks", "view", "settings", "ai-tasks", "ai-endpoints", "companies"]);
+    await expect(empty.profileStore.load()).resolves.toEqual(original.profile);
+    expect((await empty.profileStore.load())?.variants).toEqual(original.profile.variants);
+    expect(empty.marks.saved).toEqual(original.marks.saved);
+    expect(JSON.parse(empty.storage.values.get(VIEW_STORAGE_KEY)!)).toMatchObject({ filters: { region: "dach", text: "engineer" }, markView: "interesting" });
+    expect(JSON.parse(empty.storage.values.get(SETTINGS_STORAGE_KEY)!)).toMatchObject({ setupDone: true, sources: ["fakeboard"], sourceSettings: { fakeboard: { maxAgeDays: 7 } } });
+    expect(JSON.parse(empty.storage.values.get(COMPANIES_STORAGE_KEY)!)).toEqual([{ system: "greenhouse", slug: "globex", name: "Globex" }]);
+    expect(JSON.parse(empty.storage.values.get(AI_ENDPOINTS_STORAGE_KEY)!)).toEqual({ ollama: "http://localhost:11500/v1" });
+  });
+
+  it("contains no AI key and no source key, wherever the browser stored one", async () => {
+    const browser = await filledBrowser();
+    const text = await exportLocalData(storesOf(browser), NOW);
+
+    for (const secret of [KEY, OTHER_KEY, AI_KEY]) expect(text).not.toContain(secret);
+    expect(text).not.toContain("JOB_RADAR_");
+    expect(text).not.toContain(KEYS_STORAGE_KEY);
+    // Importing it does not touch the key entry either.
+    const target = memoryStorage({ [KEYS_STORAGE_KEY]: JSON.stringify({ JOB_RADAR_FEED_API_KEY: "placeholder-kept" }) });
+    await importLocalData(webLocalDataStores({ storage: target, markStore: memoryMarkStore() }), text);
+    expect(target.values.get(KEYS_STORAGE_KEY)).toBe(JSON.stringify({ JOB_RADAR_FEED_API_KEY: "placeholder-kept" }));
+  });
+
+  it("has no section for what it holds nothing of", async () => {
+    const text = await exportLocalData(webLocalDataStores({ storage: memoryStorage(), markStore: memoryMarkStore(), profileStore: indexedDbProfileStore(new IDBFactory()) }), NOW);
+
+    expect(JSON.parse(text).stores).toEqual({});
+  });
+
+  it("changes nothing for a file with a damaged profile, a newer profile schema or a damaged section of another store", async () => {
+    const browser = await filledBrowser();
+    const good = JSON.parse(await exportLocalData(storesOf(browser), NOW));
+    const before = JSON.stringify([...browser.storage.values]);
+    const cases: [string, Record<string, unknown>][] = [
+      ["profile", { ...good.stores.profile, profileVersion: "three" }],
+      ["profile", { ...good.stores.profile, schemaVersion: good.stores.profile.schemaVersion + 1 }],
+      ["marks", { version: 1, marks: [{ id: "x" }] }],
+      ["companies", [{ system: "no-such-system", slug: "x" }] as never],
+      ["view", "a text" as never],
+    ];
+    for (const [id, section] of cases) {
+      const file = JSON.stringify({ ...good, stores: { ...good.stores, view: { filters: { text: "changed" } }, [id]: section } });
+      await expect(importLocalData(storesOf(browser), file)).rejects.toMatchObject({ code: "INVALID_CONFIG" });
+    }
+
+    expect(JSON.stringify([...browser.storage.values])).toBe(before);
+    await expect(browser.profileStore.load()).resolves.toEqual(browser.profile);
+    expect(browser.marks.saved.marks).toHaveLength(1);
+  });
+
+  it("replaces an existing profile and never lowers its version", async () => {
+    const browser = await filledBrowser();
+    const text = await exportLocalData(storesOf(browser), NOW);
+    const other = { storage: memoryStorage(), marks: memoryMarkStore(), profileStore: indexedDbProfileStore(new IDBFactory()) };
+    const newest = await other.profileStore.save(await other.profileStore.save(await other.profileStore.save(example())));
+
+    await importLocalData(storesOf(other), text);
+
+    const stored = await other.profileStore.load();
+    expect(stored?.variants).toEqual(browser.profile.variants);
+    expect(stored?.profileVersion).toBeGreaterThan(newest.profileVersion);
+  });
+
+  it("does not report a section as restored when the browser storage refuses it", async () => {
+    const browser = await filledBrowser();
+    const text = await exportLocalData(storesOf(browser), NOW);
+    const full = { getItem: () => null, setItem: () => { throw new Error("quota"); } };
+
+    await expect(importLocalData(webLocalDataStores({ storage: full, markStore: memoryMarkStore() }), text)).rejects.toThrow(/"view" could not be written/);
+  });
+
+  it("keeps a custom AI endpoint out where none is allowed", async () => {
+    const browser = await filledBrowser();
+    const text = await exportLocalData(webLocalDataStores({ storage: browser.storage, markStore: browser.marks, customEndpoints: false }), NOW);
+
+    expect(JSON.parse(text).stores["ai-endpoints"]).toEqual({});
+  });
+});
+
+describe("the profile file", () => {
+  it("parses with the core profile parser and round-trips", async () => {
+    const { profile } = await filledBrowser();
+    const text = exportProfileFile(profile);
+
+    expect(parseProfileText(text)).toEqual(profile);
+    expect(parseProfileFile(text)).toEqual(profile);
+  });
+
+  it("reports a file that is no JSON, damaged or from a newer schema version", () => {
+    const profile = example();
+    expect(() => parseProfileFile("{ nope")).toThrow(/not valid JSON/);
+    expect(() => parseProfileFile(JSON.stringify({ ...profile, profileVersion: "three" }))).toThrow(/profileVersion/);
+    expect(() => parseProfileFile(JSON.stringify({ ...profile, schemaVersion: profile.schemaVersion + 1 }))).toThrow(/newer version/);
+  });
+});

@@ -1,4 +1,5 @@
 import { findCompany, type CacheStore, type ProfileStore, type RegionDefinition, type SourcePlugin } from "@job-radar/core";
+import type { PersistentStorage } from "../persistent-storage.js";
 import type { CompanyEntry } from "@job-radar/sources";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { ClaudeRuntime } from "../artifact-api.js";
@@ -41,6 +42,8 @@ interface RuntimeAppProps {
   customEndpoints?: boolean;
   /** Where the profile is kept; without it the settings have no profile section. */
   profileStore?: ProfileStore;
+  /** Asks the browser to keep the local data; without it nothing is asked. */
+  requestPersistence?: () => Promise<PersistentStorage>;
   /** The clock for filters, marks and the snapshot's age; defaults to `Date.now`. */
   now?: () => number;
 }
@@ -71,7 +74,7 @@ function liveServices({ transport, reach }: LiveQueries, plugins: readonly Sourc
  * The app where it runs (see `detectRuntime`): live queries where the transport allows them, else the snapshot view.
  * In the language the user chose in the settings, or else the one the browser prefers.
  */
-export function RuntimeApp({ claude, storage, plugins, starterCompanies, cacheStore, languages, saveFile, fetch, proxyUrl, customEndpoints = false, profileStore, now = Date.now }: RuntimeAppProps) {
+export function RuntimeApp({ claude, storage, plugins, starterCompanies, cacheStore, languages, saveFile, fetch, proxyUrl, customEndpoints = false, profileStore, requestPersistence, now = Date.now }: RuntimeAppProps) {
   const [choice, setChoice] = useState<LanguageChoice>(() => loadLanguageChoice(storage));
   const messages = messagesFor(languageFor(choice, languages));
   // Set during the render, not in an effect, so that the first paint already has the right `lang`; setting it twice is harmless.
@@ -109,7 +112,7 @@ export function RuntimeApp({ claude, storage, plugins, starterCompanies, cacheSt
   if (!runtime) return <p class="summary">{messages.runtime.starting}</p>;
   const shared = { messages, storage, markStore: runtime.markStore, starterCompanies, systems, credits, now, ...(saveFile ? { saveFile } : {}) };
   if (live && runtime.live) {
-    return <App {...shared} load={live.load} loadText={live.loadText} language={languageSwitch} find={live.find} plugins={plugins} testKey={live.testKey} testAiKey={live.testAiKey} createAiProvider={live.createAiProvider} {...(profileStore ? { profileStore } : {})} customEndpoints={customEndpoints} reach={runtime.live.reach} />;
+    return <App {...shared} load={live.load} loadText={live.loadText} language={languageSwitch} find={live.find} plugins={plugins} testKey={live.testKey} testAiKey={live.testAiKey} createAiProvider={live.createAiProvider} {...(profileStore ? { profileStore } : {})} {...(requestPersistence ? { requestPersistence } : {})} customEndpoints={customEndpoints} reach={runtime.live.reach} />;
   }
   // Without live queries there is nothing to set up: no keys, no sources to switch.
   return (

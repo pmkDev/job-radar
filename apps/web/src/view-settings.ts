@@ -85,11 +85,14 @@ export function loadViewSettings(storage: KeyValueStore | undefined): ViewSettin
   };
 }
 
-/** Saves the view settings; a missing or failing storage only means they are not kept. */
-export function saveViewSettings(storage: KeyValueStore | undefined, view: ViewSettings): void {
+/** Saves the view settings; a missing or failing storage only means they are not kept. Returns whether they were saved. */
+export function saveViewSettings(storage: KeyValueStore | undefined, view: ViewSettings): boolean {
   try {
-    storage?.setItem(VIEW_STORAGE_KEY, JSON.stringify(view));
+    if (!storage) return false;
+    storage.setItem(VIEW_STORAGE_KEY, JSON.stringify(view));
+    return true;
   } catch {
     // Private mode or a full storage: the view works, it just starts from the defaults next time.
+    return false;
   }
 }

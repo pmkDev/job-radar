@@ -16,6 +16,13 @@ export interface ProfileStore {
    * is not overwritten by accident. Saves through one store run one after another; two browser tabs are not coordinated.
    */
   save(profile: Profile): Promise<Profile>;
+  /**
+   * Stores `profile` in place of whatever is stored, as an explicit import: unlike `save` it also replaces a stored value
+   * that is damaged or from a newer schema version. The profile keeps its `profileVersion`, except that it is raised to
+   * one above the stored version when that is not lower, so the version never goes back and results cached for the
+   * replaced profile are not reused. Into an empty store, or over a value that cannot be read (its version is unknown), the profile is stored as it is. Returns it as stored.
+   */
+  replace(profile: Profile): Promise<Profile>;
 }
 
 /** The id under which the profile is kept in the document store. */
@@ -52,14 +59,29 @@ export function profileStoreOn(documents: DocumentStore): ProfileStore {
     await documents.put(PROFILE_DOCUMENT_ID, saved);
     return saved;
   };
+  const replaceOne = async (profile: Profile): Promise<Profile> => {
+    let stored: Profile | undefined;
+    try {
+      stored = await load();
+    } catch (error) {
+      // A damaged or newer stored profile is what an import replaces; any other failure (the store itself) is not.
+      if (!(error instanceof JobRadarError) || error.code !== "INVALID_PROFILE") throw error;
+    }
+    const profileVersion = stored === undefined ? profile.profileVersion : Math.max(profile.profileVersion, stored.profileVersion + 1);
+    const replaced = parseProfile({ ...structuredClone(profile), profileVersion });
+    await documents.put(PROFILE_DOCUMENT_ID, replaced);
+    return replaced;
+  };
   // Saves of this store run one after another, so two overlapping saves never write the same version.
   let queue: Promise<unknown> = Promise.resolve();
+  const enqueue = (write: () => Promise<Profile>): Promise<Profile> => {
+    const result = queue.then(write);
+    queue = result.catch(() => undefined);
+    return result;
+  };
   return {
     load,
-    save(profile) {
-      const result = queue.then(() => saveOne(profile));
-      queue = result.catch(() => undefined);
-      return result;
-    },
+    save: (profile) => enqueue(() => saveOne(profile)),
+    replace: (profile) => enqueue(() => replaceOne(profile)),
   };
 }
