@@ -1,4 +1,4 @@
-import type { KnownCompensation, RegionDefinition, RolePreset } from "@job-radar/core";
+import type { KnownCompensation, OpenPositionTrend, RegionDefinition, RolePreset } from "@job-radar/core";
 import { formatsFor } from "./formats.js";
 import { enSetup } from "./en-setup.js";
 
@@ -278,6 +278,21 @@ export const en = {
     notStated: "Not stated",
     /** Said for a derived fact the title or text does not settle, and while the text loads. */
     unknown: "Unknown",
+    /** The company's open positions over time, from the app's own record of past loads. */
+    openPositions: {
+      heading: "Open positions",
+      loading: "Reading the history …",
+      /** Said until the history holds enough observations over a long enough time. */
+      notEnough: "Not enough data yet: the radar has not recorded this company's open positions often enough or for long enough.",
+      failed: (message: string) => `The history of open positions could not be read: ${message}`,
+      /** The latest count and the earlier one, "12 open positions, 4 weeks ago 7", then the direction. */
+      trend: ({ kind, open, earlier, daysEarlier }: Exclude<OpenPositionTrend, { kind: "not-enough-data" }>) => {
+        const weeks = Math.max(1, Math.round(daysEarlier / 7));
+        const positions = counted(open, { one: "open position", other: "open positions" });
+        const direction = { growing: "The number is growing.", stable: "The number is stable.", shrinking: "The number is shrinking." }[kind];
+        return `${positions}, ${counted(weeks, { one: "week", other: "weeks" })} ago ${formats.number(earlier)}. ${direction}`;
+      },
+    },
     /** What the app derives from the posting's title and text (not stated by the source). */
     derived: {
       language: "Language",

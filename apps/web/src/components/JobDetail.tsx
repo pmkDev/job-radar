@@ -6,12 +6,15 @@ import type { Posting } from "../mark-views.js";
 import { Icon } from "./Icon.js";
 import { PostingText } from "./PostingText.js";
 import type { TextState } from "./use-full-text.js";
+import type { OpenPositionsState } from "./use-open-positions.js";
 
 interface JobDetailProps {
   posting: Posting;
   messages: Messages;
   /** The posting's full text, or why there is none. */
   text: TextState;
+  /** What the history says about the company's open positions; without it (no history, or a posting without a company) the card has no such section. */
+  openPositions?: OpenPositionsState | undefined;
   /** The posting's controls (its marks, later its rating); without it the card has none. */
   actions?: ((posting: Posting) => ComponentChildren) | undefined;
   /** The fit explanation, shown between the title and the text; without it the page has none. */
@@ -111,12 +114,31 @@ function TextBody({ text, messages }: { text: TextState; messages: Messages }) {
   }
 }
 
+/** The trend of the company's open positions, as a plain statement; says so while the history is too short. */
+function OpenPositions({ state, messages }: { state: OpenPositionsState; messages: Messages }) {
+  const texts = messages.detail.openPositions;
+  return (
+    <section class="detail-open-positions" aria-label={texts.heading}>
+      <h3>{texts.heading}</h3>
+      {state.name === "failed" ? (
+        <p class="problem" role="alert">
+          {texts.failed(state.message)}
+        </p>
+      ) : (
+        <p class="detail-note" role="status">
+          {state.name === "loading" ? texts.loading : state.trend.kind === "not-enough-data" ? texts.notEnough : texts.trend(state.trend)}
+        </p>
+      )}
+    </section>
+  );
+}
+
 /**
  * A posting's detail page, shown in place of the table: a sticky bar with "Back", the breadcrumb and the stepper on top, the company, the title and the full
  * text on the left, and on the right a card with "Open posting", the marks, the application date and the facts (above
  * the text on narrow screens).
  */
-export function JobDetail({ posting, messages, text, actions, explanation, listName, stepper, menu, onBack, onCompany }: JobDetailProps) {
+export function JobDetail({ posting, messages, text, openPositions, actions, explanation, listName, stepper, menu, onBack, onCompany }: JobDetailProps) {
   const { row, status } = posting;
   const back = useRef<HTMLButtonElement>(null);
   const derived = useMemo(() => derivedFacts(posting, text, messages), [row.title, row.employmentType, text, messages]);
@@ -195,6 +217,7 @@ export function JobDetail({ posting, messages, text, actions, explanation, listN
               </div>
             ))}
           </dl>
+          {openPositions && <OpenPositions state={openPositions} messages={messages} />}
         </aside>
       </div>
     </div>

@@ -1,4 +1,4 @@
-import type { KnownCompensation, RegionDefinition, RolePreset } from "@job-radar/core";
+import type { KnownCompensation, OpenPositionTrend, RegionDefinition, RolePreset } from "@job-radar/core";
 import { deSetup } from "./de-setup.js";
 import type { Messages } from "./en.js";
 import { formatsFor } from "./formats.js";
@@ -267,6 +267,18 @@ export const de: Messages = {
     position: (place: number, total: number) => `${place} / ${total}`,
     notStated: "Nicht angegeben",
     unknown: "Unbekannt",
+    openPositions: {
+      heading: "Offene Stellen",
+      loading: "Der Verlauf wird gelesen …",
+      notEnough: "Noch zu wenig Daten: Das Radar hat die offenen Stellen dieser Firma noch nicht oft genug oder nicht lange genug erfasst.",
+      failed: (message: string) => `Der Verlauf der offenen Stellen konnte nicht gelesen werden: ${message}`,
+      trend: ({ kind, open, earlier, daysEarlier }: Exclude<OpenPositionTrend, { kind: "not-enough-data" }>) => {
+        const weeks = Math.max(1, Math.round(daysEarlier / 7));
+        const positions = counted(open, { one: "offene Stelle", other: "offene Stellen" });
+        const direction = { growing: "Die Zahl wächst.", stable: "Die Zahl ist stabil.", shrinking: "Die Zahl sinkt." }[kind];
+        return `${positions}, vor ${counted(weeks, { one: "Woche", other: "Wochen" })} ${formats.number(earlier)}. ${direction}`;
+      },
+    },
     derived: {
       language: "Sprache",
       seniority: "Karrierestufe",
