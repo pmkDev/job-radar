@@ -333,6 +333,24 @@ export const en = {
     saveNotes: "Save notes",
     notesSaved: "Notes saved.",
   },
+  /** The statistics section of the application log: rates with the counts behind them, per variant, role preset and source. */
+  applicationStatistics: {
+    title: "Statistics",
+    intro: (days: number) =>
+      `Calculated on this device from your log, without AI. An application without an answer is pending until it is ${formats.number(days)} days old and left out of the rates; "no answer" counts as unanswered, and "overdue" (an invitation, then silence) as answered and invited. The answer rate counts applications with any event beyond "applied"; the invitation rate counts invitations, interviews and offers.`,
+    thinNote: (size: number) => `"Thin" marks groups with fewer than ${formats.number(size)} rated applications: one more application would change their rates a lot.`,
+    roleNote: "A title that names several role presets counts in each of them.",
+    groupings: { variant: "By role variant", role: "By role preset", source: "By source" },
+    columns: { group: "Group", applications: "Applications", answerRate: "Answer rate", invitationRate: "Invitation rate", timeToAnswer: "Median time to answer", pending: "Pending" },
+    /** The group of applications without a variant, role preset or known source. */
+    none: "None",
+    thin: "thin",
+    /** A rate with the counts behind it: "50 % (2 of 4)"; a dash where nothing is rated. */
+    rate: (count: number, of: number) => (of === 0 ? "– (0 of 0)" : `${formats.percent(count / of)} (${formats.number(count)} of ${formats.number(of)})`),
+    days: (days: number) => counted(days, { one: "day", other: "days" }),
+    noTime: "–",
+    count: formats.number,
+  },
   rerankConfirmation: {
     title: "Rerank with the AI model?",
     /** Why the question comes: the reason of the cost guard, in the user's language. */

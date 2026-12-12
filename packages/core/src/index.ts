@@ -210,6 +210,13 @@ export {
   withNotes,
   type ApplicationDisplayStatus,
 } from "./application-timeline.js";
+export {
+  applicationStatistics,
+  THIN_GROUP_SIZE,
+  type ApplicationStatistics,
+  type StatisticsGroup,
+  type StatisticsOptions,
+} from "./application-statistics.js";
 export { redactMail, type MailRedaction } from "./mail-redaction.js";
 export { classifyMail, planMailClassification, type ClassifyMailOptions, type MailClassification } from "./mail-classification.js";
 export { MAIL_CLASSES, MAIL_CLASSIFICATION_PROMPT_VERSION, MAX_MAIL_CHARS, type MailClass } from "./prompts/mail-classification.js";

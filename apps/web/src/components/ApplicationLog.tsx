@@ -15,6 +15,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Messages } from "../i18n/en.js";
 import { isWebUrl } from "../radar.js";
+import { ApplicationStatistics } from "./ApplicationStatistics.js";
 import { MailPasteDialog, type MailClassifyActions } from "./MailPasteDialog.js";
 import { PostingText } from "./PostingText.js";
 import { useApplicationLog, type ApplicationLogState } from "./use-application-log.js";
@@ -282,7 +283,7 @@ function ApplicationDetail({ application, messages, log, variants, route, menu, 
   );
 }
 
-function ApplicationList({ applications, messages, route, menu, clock, classify }: { applications: readonly Application[]; messages: Messages; route: ApplicationLogRoute; menu: ComponentChildren; clock: StatusClock; classify: MailClassifyActions | undefined }) {
+function ApplicationList({ applications, messages, route, menu, clock, classify, variants }: { applications: readonly Application[]; messages: Messages; route: ApplicationLogRoute; menu: ComponentChildren; clock: StatusClock; classify: MailClassifyActions | undefined; variants: readonly ProfileVariant[] }) {
   const text = messages.applicationLog;
   const [pasting, setPasting] = useState(false);
   const pasteButton = useRef<HTMLButtonElement>(null);
@@ -333,6 +334,7 @@ function ApplicationList({ applications, messages, route, menu, clock, classify 
           </tbody>
         </table>
       )}
+      {applications.length > 0 && <ApplicationStatistics applications={applications} messages={messages} variants={variants} today={clock.today} periodDays={clock.periodDays} />}
     </div>
   );
 }
@@ -372,7 +374,7 @@ export function ApplicationLog({ store, messages, route, clock, variants, classi
       {open ? (
         <ApplicationDetail application={open} messages={messages} log={log} variants={variants} route={route} menu={menu} clock={clock} />
       ) : (
-        <ApplicationList applications={log.applications} messages={messages} route={route} menu={menu} clock={clock} classify={classify} />
+        <ApplicationList applications={log.applications} messages={messages} route={route} menu={menu} clock={clock} classify={classify} variants={variants} />
       )}
     </>
   );

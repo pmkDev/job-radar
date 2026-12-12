@@ -1619,6 +1619,20 @@ button.rate[aria-pressed="true"] {
   font-weight: 600;
 }
 
+.application-statistics {
+  margin-block: 28px 16px;
+}
+
+.statistics-table th[scope="row"] {
+  text-align: start;
+  font-weight: 600;
+}
+
+.statistics-table .thin-mark {
+  font-weight: 400;
+  color: var(--muted);
+}
+
 .detail-status {
   margin-block: 0 16px;
   font-weight: 600;
