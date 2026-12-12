@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { JobRadarError, parseProfileText, type Profile } from "@job-radar/core";
+import { JobRadarError, parseProfileText, RATINGS, type Profile, type Rating } from "@job-radar/core";
 import { PROFILE_FILE_NAME } from "./dataset-files.js";
 
 export const EXPLANATION_CASES_FILE_NAME = "cases.json";
@@ -19,6 +19,8 @@ export interface ExplanationCase {
   id: string;
   variantId: string;
   posting: { title: string; company: string; text: string };
+  /** The user's 0-to-3 rating of the posting for the variant; absent when the posting is not labelled. */
+  rating?: Rating;
   /** One entry per run of the same posting; a run lists the answers to the request and to its repair request. */
   runs: ScriptedAnswer[][];
 }
@@ -42,6 +44,13 @@ function stringAt(where: string, fields: Fields, name: string): string {
   const value = fields[name];
   if (typeof value !== "string" || value.trim() === "") throw invalid(`${where}.${name}`, "expected a non-empty string");
   return value;
+}
+
+function ratingAt(where: string, value: unknown): Rating | undefined {
+  if (value === undefined) return undefined;
+  const rating = RATINGS.find((candidate) => candidate === value);
+  if (rating === undefined) throw invalid(where, `expected a rating from ${RATINGS[0]} to ${RATINGS[RATINGS.length - 1]}`);
+  return rating;
 }
 
 /** Cases from the text of a `cases.json`. Throws `INVALID_CONFIG` naming the field at fault. */
@@ -68,9 +77,11 @@ export function parseExplanationCasesText(text: string, profile: Profile): Expla
     const posting = fieldsAt(`${where}.posting`, fields["posting"]);
     const runs = fields["runs"];
     if (!Array.isArray(runs) || runs.length !== EXPLANATION_RUNS) throw invalid(`${where}.runs`, `expected ${EXPLANATION_RUNS} runs of the same posting`);
+    const rating = ratingAt(`${where}.rating`, fields["rating"]);
     return {
       id,
       variantId,
+      ...(rating === undefined ? {} : { rating }),
       posting: { title: stringAt(`${where}.posting`, posting, "title"), company: stringAt(`${where}.posting`, posting, "company"), text: stringAt(`${where}.posting`, posting, "text") },
       runs: runs.map((run: unknown, runIndex) => {
         if (!Array.isArray(run) || run.length === 0 || run.length > 2) throw invalid(`${where}.runs[${runIndex}]`, "expected one or two scripted answers (the answer and its repair)");

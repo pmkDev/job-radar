@@ -43,6 +43,32 @@ describe("the explanation task on the invented explanation dataset", () => {
     expect(explanationThresholdFailures(result, thresholds)).toEqual([]);
   });
 
+  it("measures the agreement of the mean score with the user's ratings, over all postings and per variant", async () => {
+    const { overall, variants } = (await evaluateExplanations(golden)).ratingAgreement;
+    // Mean scores 78, 65, 85, 12.33, 71 against ratings 3, 2, 3, 0, 2: ranks 4/2/5/1/3 against 4.5/2.5/4.5/1/2.5, so 9 / sqrt(90).
+    expect(overall).toMatchObject({ kind: "value", labels: 5 });
+    expect(overall.kind === "value" ? overall.coefficient : undefined).toBeCloseTo(9 / Math.sqrt(90), 10);
+    // Platform: scores 78, 65, 71 against ratings 3, 2, 2, so 0.866. Data has two labels, too few for a number.
+    expect(variants.map((entry) => entry.variantId)).toEqual(["platform", "data"]);
+    const platform = variants[0]?.agreement;
+    expect(platform).toMatchObject({ kind: "value", labels: 3 });
+    expect(platform?.kind === "value" ? platform.coefficient : undefined).toBeCloseTo(Math.sqrt(3) / 2, 10);
+    expect(variants[1]?.agreement).toEqual({ kind: "too-few-labels", labels: 2, needed: 3 });
+  });
+
+  it("leaves unlabelled postings and requests that failed out of the agreement", async () => {
+    const unlabelled = await evaluateExplanations(withCases((cases) => cases.map(({ rating: _rating, ...entry }) => entry)));
+    expect(unlabelled.ratingAgreement.overall).toEqual({ kind: "too-few-labels", labels: 0, needed: 3 });
+    const failing = await evaluateExplanations(withCases((cases) => cases.map((entry) => (entry.id === "case-04" ? { ...entry, runs: [["no"], ["no"], ["no"]].map((run) => run.concat("still no")) } : entry))));
+    expect(failing.schemaValidity.failed).toBe(3);
+    expect(failing.ratingAgreement.overall).toMatchObject({ kind: "value", labels: 4 });
+  });
+
+  it("says that the agreement is not defined when every posting has the same rating", async () => {
+    const same = await evaluateExplanations(withCases((cases) => cases.map((entry) => ({ ...entry, rating: 2 }))));
+    expect(same.ratingAgreement.overall).toEqual({ kind: "no-variation", labels: 5 });
+  });
+
   it("reports one telemetry record per request, with the task, the prompt version and the repair", async () => {
     const calls: AiCallRecord[] = [];
     await evaluateExplanations(golden, { telemetry: { record: (call) => calls.push(call) } });
@@ -92,7 +118,7 @@ describe("the explanation task on the invented explanation dataset", () => {
 
   it("says that a metric is undefined instead of passing it", () => {
     const failures = explanationThresholdFailures(
-      { model: "m", promptVersion: "p", answerSchemaVersion: 1, runsPerPosting: 3, postings: 0, requests: 0, schemaValidity: { rate: undefined, valid: 0, repaired: 0, failed: 0 }, statements: { total: 0, supported: 0, unchecked: 0, unsupported: 0, unsupportedRate: undefined }, scoreSpread: undefined },
+      { model: "m", promptVersion: "p", answerSchemaVersion: 1, runsPerPosting: 3, postings: 0, requests: 0, schemaValidity: { rate: undefined, valid: 0, repaired: 0, failed: 0 }, statements: { total: 0, supported: 0, unchecked: 0, unsupported: 0, unsupportedRate: undefined }, scoreSpread: undefined, ratingAgreement: { overall: { kind: "too-few-labels", labels: 0, needed: 3 }, variants: [] } },
       thresholds,
     );
     expect(failures).toHaveLength(3);
@@ -105,6 +131,7 @@ describe("the explanation dataset files", () => {
     expect(golden.cases.map((entry) => entry.id)).toEqual(["case-01", "case-02", "case-03", "case-04", "case-05"]);
     expect(golden.cases.every((entry) => entry.runs.length === 3)).toBe(true);
     expect(golden.cases.some((entry) => entry.runs.some((run) => run.length === 2))).toBe(true);
+    expect(golden.cases.map((entry) => entry.rating)).toEqual([3, 2, 3, 0, 2]);
     expect(golden.profile.profileId).toBe("explanation-profile");
   });
 
@@ -123,6 +150,8 @@ describe("the explanation dataset files", () => {
     expect(() => parseExplanationCasesText(change((cases) => ((cases[0] as ExplanationCase).runs = [[{}]])), golden.profile)).toThrow(/3 runs/);
     expect(() => parseExplanationCasesText(change((cases) => ((cases[0] as ExplanationCase).runs[0] = [])), golden.profile)).toThrow(/runs\[0\]/);
     expect(() => parseExplanationCasesText(change((cases) => ((cases[0] as ExplanationCase).posting.text = "")), golden.profile)).toThrow(/posting\.text/);
+    expect(() => parseExplanationCasesText(change((cases) => ((cases[0] as { rating: unknown }).rating = 4)), golden.profile)).toThrow(/cases\[0\]\.rating/);
+    expect(() => parseExplanationCasesText(change((cases) => ((cases[2] as { rating: unknown }).rating = "3")), golden.profile)).toThrow(/cases\[2\]\.rating/);
   });
 
   it("refuses a dataset that does not exist", () => {
@@ -155,13 +184,16 @@ describe("eval command: --task explanation", () => {
     return { exitCode, stdout, stderr, recordDirectory, files };
   }
 
-  it("prints the three metrics with the model, prompt version and schema version, and checks the committed thresholds", async () => {
+  it("prints the four metrics with the model, prompt version and schema version, and checks the committed thresholds", async () => {
     const { exitCode, stdout } = await run(["--no-record"]);
     expect(exitCode).toBe(0);
     expect(stdout).toContain(`task: explanation (fake model ${FAKE_EXPLAINER_MODEL}, prompt ${EXPLANATION_PROMPT_VERSION}, answer schema version ${EXPLANATION_ANSWER_SCHEMA_VERSION})`);
     expect(stdout).toContain("Schema validity: 0.933 (14 valid, 1 repaired, 0 failed of 15 requests");
     expect(stdout).toContain("Unsupported statements: 0.000 (0 of 33;");
     expect(stdout).toContain("mean 2.6, max 5 over 5 postings");
+    expect(stdout).toContain("ratings (Spearman rank correlation of score and 0-to-3 rating, from -1 to 1): 0.949 (5 labels)");
+    expect(stdout).toContain("variant platform: 0.866 (3 labels)");
+    expect(stdout).toContain("variant data: too few labels (2 of at least 3 needed)");
     expect(stdout).toContain("Thresholds: all met.");
   });
 
@@ -182,6 +214,7 @@ describe("eval command: --task explanation", () => {
       schemaValidity: { valid: 14, repaired: 1, failed: 0 },
       unsupportedStatements: { total: 33, unsupported: 0, unsupportedRate: 0 },
       scoreSpread: { postings: 5, mean: 2.6, max: 5 },
+      ratingAgreement: { overall: { kind: "value", labels: 5 }, variants: [{ variantId: "platform", agreement: { kind: "value", labels: 3 } }, { variantId: "data", agreement: { kind: "too-few-labels", labels: 2, needed: 3 } }] },
       ai: { calls: 15, failedCalls: 0 },
     });
     for (const entry of golden.cases) {
@@ -192,6 +225,8 @@ describe("eval command: --task explanation", () => {
     const telemetry = readFileSync(join(recordDirectory, files[1] ?? ""), "utf8");
     expect(telemetry.trim().split("\n")).toHaveLength(15);
     expect(telemetry).not.toContain("Kubernetes");
+    expect(record.schemaVersion).toBe(2);
+    expect(record.ratingAgreement.overall.kind === "value" ? record.ratingAgreement.overall.coefficient : undefined).toBeCloseTo(0.9487, 4);
   });
 
   it("leaves no row in the results table", async () => {
