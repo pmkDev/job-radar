@@ -31,12 +31,12 @@ export interface EvalIo {
   now?: () => Date;
 }
 
-const USAGE = `usage: eval [--dataset <folder or file> | --local [<name>]] [--profile <file>] [--stage ${EVAL_STAGES.join("|")}]
+const USAGE = `usage: eval [--dataset <folder or file> | --local <name>] [--profile <file>] [--stage ${EVAL_STAGES.join("|")}]
             [--recall-k <n>] [--precision-k <n>] [--ndcg-k <n>] [--query-builder ${QUERY_BUILDERS.join("|")}]
             [--thresholds <file>] [--no-record]
   Ranks the rated postings of every variant with the stage and prints Recall@K, Precision@K, nDCG@K and MRR.
   Without --dataset and --local it measures the invented golden dataset against the committed thresholds.
-  --local reads datasets/local/<name> (the ignored folder for real datasets; without a name, datasets/local itself).
+  --local reads datasets/local/<name> (the ignored folder for real datasets; an empty name, --local "", reads datasets/local itself).
   A dataset folder holds labels.json and profile.json; for a single file the profile is --profile or profile.json beside it.
   A run record (no dataset content) is written to .job-radar/eval-runs/ unless --no-record is given.
   Exit code: 0 success, 1 a threshold is not met, 2 wrong usage or invalid input.

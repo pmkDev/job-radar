@@ -91,7 +91,11 @@ export async function evaluateDataset(dataset: LabelDataset, profile: Profile, o
   const ks = options.ks ?? DEFAULT_KS;
   const queryBuilder = options.queryBuilder ?? DEFAULT_QUERY_BUILDER;
   const rated = new Map<string, typeof dataset.labels>();
-  for (const label of dataset.labels) rated.set(label.variantId, [...(rated.get(label.variantId) ?? []), label]);
+  for (const label of dataset.labels) {
+    const list = rated.get(label.variantId);
+    if (list === undefined) rated.set(label.variantId, [label]);
+    else list.push(label);
+  }
   for (const variantId of rated.keys()) {
     if (!profile.variants.some((variant) => variant.id === variantId)) {
       throw new JobRadarError("INVALID_CONFIG", `The dataset rates the variant "${variantId}", which the profile does not have`);
