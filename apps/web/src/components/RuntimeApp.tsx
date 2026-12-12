@@ -1,4 +1,4 @@
-import { findCompany, type CacheStore, type LabelStore, type OpenPositionStore, type ProfileStore, type RegionDefinition, type SourcePlugin } from "@job-radar/core";
+import { findCompany, type ApplicationStore, type CacheStore, type LabelStore, type OpenPositionStore, type ProfileStore, type RegionDefinition, type SourcePlugin } from "@job-radar/core";
 import type { PersistentStorage } from "../persistent-storage.js";
 import type { CompanyEntry } from "@job-radar/sources";
 import { useEffect, useMemo, useState } from "preact/hooks";
@@ -46,6 +46,8 @@ interface RuntimeAppProps {
   labelStore?: LabelStore;
   /** Where the open positions per company board are recorded and read; without it nothing is recorded and the detail page shows no trend. */
   openPositionStore?: OpenPositionStore;
+  /** Where applications are kept; used outside the claude.ai artifact only, which has none. */
+  applicationStore?: ApplicationStore;
   /** Asks the browser to keep the local data; without it nothing is asked. */
   requestPersistence?: () => Promise<PersistentStorage>;
   /** The clock for filters, marks and the snapshot's age; defaults to `Date.now`. */
@@ -78,7 +80,7 @@ function liveServices({ transport, reach }: LiveQueries, plugins: readonly Sourc
  * The app where it runs (see `detectRuntime`): live queries where the transport allows them, else the snapshot view.
  * In the language the user chose in the settings, or else the one the browser prefers.
  */
-export function RuntimeApp({ claude, storage, plugins, starterCompanies, cacheStore, languages, saveFile, fetch, proxyUrl, customEndpoints = false, profileStore, labelStore, openPositionStore, requestPersistence, now = Date.now }: RuntimeAppProps) {
+export function RuntimeApp({ claude, storage, plugins, starterCompanies, cacheStore, languages, saveFile, fetch, proxyUrl, customEndpoints = false, profileStore, labelStore, openPositionStore, applicationStore, requestPersistence, now = Date.now }: RuntimeAppProps) {
   const [choice, setChoice] = useState<LanguageChoice>(() => loadLanguageChoice(storage));
   const messages = messagesFor(languageFor(choice, languages));
   // Set during the render, not in an effect, so that the first paint already has the right `lang`; setting it twice is harmless.
@@ -114,7 +116,7 @@ export function RuntimeApp({ claude, storage, plugins, starterCompanies, cacheSt
   const credits = useMemo(() => sourceCredits(plugins), [plugins]);
 
   if (!runtime) return <p class="summary">{messages.runtime.starting}</p>;
-  const shared = { messages, storage, markStore: runtime.markStore, starterCompanies, systems, credits, now, ...(saveFile ? { saveFile } : {}), ...(profileStore ? { profileStore } : {}), ...(labelStore ? { labelStore } : {}), ...(openPositionStore ? { openPositionStore } : {}) };
+  const shared = { messages, storage, markStore: runtime.markStore, starterCompanies, systems, credits, now, ...(saveFile ? { saveFile } : {}), ...(profileStore ? { profileStore } : {}), ...(labelStore ? { labelStore } : {}), ...(openPositionStore ? { openPositionStore } : {}), ...(applicationStore && runtime.kind === "local" ? { applicationStore } : {}) };
   if (live && runtime.live) {
     return <App {...shared} load={live.load} loadText={live.loadText} language={languageSwitch} find={live.find} plugins={plugins} testKey={live.testKey} testAiKey={live.testAiKey} createAiProvider={live.createAiProvider} {...(requestPersistence ? { requestPersistence } : {})} customEndpoints={customEndpoints} reach={runtime.live.reach} />;
   }

@@ -1,0 +1,119 @@
+import { applicationFor, hasProgress, withAppliedOn, type Application, type ApplicationStore } from "@job-radar/core";
+import { useRef, useState } from "preact/hooks";
+import type { TextLoader } from "../full-text.js";
+import type { JobRow } from "../radar.js";
+import { snapshotOf } from "../ratings.js";
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** An applied posting whose mark the user removes while its application holds more than the date: the user decides what happens to it. */
+interface Question {
+  application: Application;
+  /** Removes or changes the mark. */
+  proceed: () => void;
+}
+
+/** What the application notices show; see `ApplicationNotices`. */
+export interface ApplicationNoticeState {
+  /** The title of a posting whose application was made without its text. */
+  textMissing: string | undefined;
+  /** Why an application could not be saved. */
+  problem: string | undefined;
+  /** The application whose discarding the user is asked about. */
+  question: Application | undefined;
+  answer: (choice: "discard" | "keep" | "cancel") => void;
+}
+
+/** What the app does to the applications when the marks change. */
+export interface Applications {
+  /** The posting was marked applied: stores an application with the posting as the user saw it, loading its text unless `knownText` has it. */
+  onApplied(row: JobRow, options: { variantId: string | undefined; day: string; knownText: string | undefined }): void;
+  /**
+   * The applied mark of the posting `id` goes away or changes to another. Calls `proceed` at once when there is no
+   * application, or one that holds only the date (which is then removed with the mark); otherwise asks first, and
+   * calls `proceed` after "discard" (the application is removed) or "keep".
+   */
+  onLeavingApplied(id: string, proceed: () => void): void;
+  /** The day of application of the posting `id` changed. */
+  onAppliedOn(id: string, day: string): void;
+  notices: ApplicationNoticeState;
+}
+
+/**
+ * The applications behind the applied mark, written through `store`. Without a store (the claude.ai artifact) every
+ * method only lets the mark change. Writes and checks run one after another, so a quick apply-then-unmark never leaves an
+ * application behind.
+ */
+export function useApplications(store: ApplicationStore | undefined, loadText: TextLoader | undefined): Applications {
+  const [textMissing, setTextMissing] = useState<string | undefined>();
+  const [problem, setProblem] = useState<string | undefined>();
+  const [question, setQuestion] = useState<Question | undefined>();
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const enqueue = (work: () => Promise<void>) => {
+    queue.current = queue.current.then(work).then(
+      () => setProblem(undefined),
+      (error: unknown) => setProblem(messageOf(error)),
+    );
+  };
+  const text = async (id: string, known: string | undefined): Promise<string | undefined> => {
+    if (known !== undefined) return known;
+    if (!loadText) return undefined;
+    try {
+      return await loadText(id);
+    } catch {
+      return undefined;
+    }
+  };
+  const answer = (choice: "discard" | "keep" | "cancel") => {
+    const asked = question;
+    setQuestion(undefined);
+    if (!asked || choice === "cancel") return;
+    if (choice === "keep") {
+      asked.proceed();
+      return;
+    }
+    enqueue(async () => {
+      await store?.remove(asked.application.id);
+      asked.proceed();
+    });
+  };
+  return {
+    onApplied(row, { variantId, day, knownText }) {
+      if (!store) return;
+      enqueue(async () => {
+        const loaded = await text(row.id, knownText);
+        // An application kept from an earlier time stays as it was; the notice follows what is stored.
+        const stored = await store.create(applicationFor({ snapshot: snapshotOf(row, ""), text: loaded, variantId, appliedOn: day }));
+        setTextMissing(stored.textMissing ? row.title : undefined);
+      });
+    },
+    onLeavingApplied(id, proceed) {
+      if (!store) {
+        proceed();
+        return;
+      }
+      queue.current = queue.current.then(async () => {
+        try {
+          const application = await store.get(id);
+          if (application === undefined) proceed();
+          else if (hasProgress(application)) setQuestion({ application, proceed });
+          else {
+            await store.remove(id);
+            proceed();
+          }
+          setProblem(undefined);
+        } catch (error) {
+          // The mark stays: an application that cannot be checked must not be lost behind the user's back.
+          setProblem(messageOf(error));
+        }
+      });
+    },
+    onAppliedOn(id, day) {
+      if (!store) return;
+      enqueue(async () => void (await store.update(id, (current) => withAppliedOn(current, day))));
+    },
+    notices: { textMissing, problem, question: question?.application, answer },
+  };
+}

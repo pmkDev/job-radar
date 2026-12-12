@@ -146,6 +146,22 @@ export {
   type Rating,
   type RatingRequest,
 } from "./labels.js";
+export {
+  APPLICATION_EVENT_KINDS,
+  APPLICATION_SCHEMA_VERSION,
+  applicationFor,
+  applicationStoreOn,
+  hasProgress,
+  parseApplication,
+  parseApplicationDataset,
+  withAppliedOn,
+  type Application,
+  type ApplicationDataset,
+  type ApplicationEvent,
+  type ApplicationEventKind,
+  type ApplicationStore,
+  type NewApplication,
+} from "./applications.js";
 export { PROFILE_DOCUMENT_ID, profileStoreOn, type ProfileStore } from "./profile-store.js";
 export { redactingStore, withoutSecrets } from "./secrets.js";
 export { testCredential, type CredentialTestResult } from "./credential-test.js";

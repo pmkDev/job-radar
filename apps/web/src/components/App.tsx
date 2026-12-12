@@ -1,5 +1,5 @@
 import type { PersistentStorage } from "../persistent-storage.js";
-import { findRegion, openPositionsKey, today, type Label, type LabelStore, type OpenPositionStore, type Rating, type ProfileStore, type ProfileVariant, type FindResult, type FoundBoard, type RegionDefinition, type SourcePlugin } from "@job-radar/core";
+import { findRegion, openPositionsKey, today, type Label, type ApplicationStore, type LabelStore, type OpenPositionStore, type Rating, type ProfileStore, type ProfileVariant, type FindResult, type FoundBoard, type RegionDefinition, type SourcePlugin } from "@job-radar/core";
 import type { CompanyEntry } from "@job-radar/sources";
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
@@ -13,6 +13,8 @@ import { sortJobs, toggleSort, type SortKey } from "../job-sort.js";
 import { MARK_VIEWS, postingsInView, refinePostings, type MarkView, type Posting } from "../mark-views.js";
 import type { KeyTester } from "../key-tester.js";
 import type { MarkStore } from "../marks-store.js";
+import { useApplications } from "./use-applications.js";
+import { ApplicationNotices } from "./ApplicationNotices.js";
 import { changeMark, markOf, NO_MARKS, refreshPostings, type MarkKind, type Marks } from "../marks.js";
 import type { RadarView, Reach } from "../radar.js";
 import { labelOf, snapshotOf, withLabel, withoutLabel } from "../ratings.js";
@@ -90,6 +92,8 @@ interface AppProps {
   labelStore?: LabelStore;
   /** Where the open positions per company board are recorded after each live load and read for the detail page; without it nothing is recorded or shown. */
   openPositionStore?: OpenPositionStore;
+  /** Where applications are kept; without it (the claude.ai artifact) marking a posting applied creates no application. */
+  applicationStore?: ApplicationStore;
   /** The id of a profile that is saved for the first time; defaults to a random one. */
   newProfileId?: () => string;
   /** Asks the browser to keep the local data and tells whether it will; without it nothing is asked. */
@@ -120,7 +124,7 @@ class TextUnavailable extends Error {
 }
 
 /** The radar: the sidebar (lists, sources, companies, settings), the top bar with the search and the filter card, the active filters and the job table. */
-export function App({ load, messages, language, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, plugins, loadText, testKey = untested, testAiKey, customEndpoints = false, createAiProvider, profileStore, labelStore, openPositionStore, newProfileId, credits = [], now = Date.now, reach = "browser", banner, requestPersistence, reload }: AppProps) {
+export function App({ load, messages, language, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, plugins, loadText, testKey = untested, testAiKey, customEndpoints = false, createAiProvider, profileStore, labelStore, openPositionStore, applicationStore, newProfileId, credits = [], now = Date.now, reach = "browser", banner, requestPersistence, reload }: AppProps) {
   const colorScheme = useColorScheme(storage);
   const [phase, setPhase] = useState<Phase>({ name: "loading" });
   // When the data on screen is from: for a live load, now less the age of its oldest cached page; for a snapshot, when it was taken.
@@ -232,7 +236,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
 
   // The settings, the keys and the setup assistant. `setup.run` is undefined without `plugins`.
   const setup = useSetup({ plugins, storage, messages, roles: settings.filters.roles, saveFile, reach, testAiKey, customEndpoints, createAiProvider });
-  const backup = useBackup({ storage, markStore, profileStore, labelStore, openPositionStore, customEndpoints, saveFile, now, hasProfile, requestPersistence, reload });
+  const backup = useBackup({ storage, markStore, profileStore, labelStore, openPositionStore, applicationStore, customEndpoints, saveFile, now, hasProfile, requestPersistence, reload });
   const importCompaniesForSetup = (text: string) => {
     const result = importCompanies(latestCompanies.current, text);
     changeCompanies(() => result.list);
@@ -276,10 +280,19 @@ export function App({ load, messages, language, storage, markStore, starterCompa
         (error: unknown) => setSaveProblem(messageOf(error)),
       );
   };
+  const applications = useApplications(applicationStore, loadText);
   const toggle = ({ row }: Posting, kind: MarkKind) => {
     const day = today(now());
+    const wasApplied = markOf(latestMarks.current, row.id)?.kind === "applied";
     const removing = markOf(latestMarks.current, row.id)?.kind === kind;
-    changeMarks((current) => changeMark(current, removing ? { type: "unmark", id: row.id } : { type: "mark", posting: row, kind, day }));
+    const change = () => changeMarks((current) => changeMark(current, removing ? { type: "unmark", id: row.id } : { type: "mark", posting: row, kind, day }));
+    // Leaving "applied" may discard the application, which asks first; nothing changes until the user has answered.
+    if (wasApplied) applications.onLeavingApplied(row.id, change);
+    else change();
+    if (kind === "applied" && !removing) {
+      const variantId = selectedVariant?.id ?? (variants.length === 1 ? variants[0]?.id : undefined);
+      applications.onApplied(row, { variantId, day, knownText: text.name === "ready" && detail?.row.id === row.id ? text.text : undefined });
+    }
   };
 
   // The ratings stay unset until they are read. Ratings that cannot be read are never replaced: the list works without them.
@@ -532,7 +545,10 @@ export function App({ load, messages, language, storage, markStore, starterCompa
     setup.reopenSetup();
   };
   const marking: MarkActions | undefined = canMark
-    ? { onToggle: toggle, onAppliedOn: (id: string, date: string) => changeMarks((current) => changeMark(current, { type: "appliedOn", id, appliedOn: date })) }
+    ? { onToggle: toggle, onAppliedOn: (id: string, date: string) => {
+          changeMarks((current) => changeMark(current, { type: "appliedOn", id, appliedOn: date }));
+          applications.onAppliedOn(id, date);
+        } }
     : undefined;
   const rating: RatingActions | undefined = labelStore && labels && labelsUnreadable === undefined ? { variants, labels, canStart: loadText !== undefined, onRate: rate, onRemove: removeRating } : undefined;
   // The list rates for the variant the user chose, or for the only one; with several and none chosen it offers no rating.
@@ -645,6 +661,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
             {ratingProblem.text(messages)}
           </p>
         )}
+        <ApplicationNotices messages={messages} notices={applications.notices} />
         {(unreadable ?? saveProblem) !== undefined && (
           <p class="problem" role="alert">
             {unreadable === undefined ? messages.marks.saveFailed(saveProblem ?? "") : messages.marks.loadFailed(unreadable)}
