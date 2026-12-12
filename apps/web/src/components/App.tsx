@@ -1,5 +1,5 @@
 import type { PersistentStorage } from "../persistent-storage.js";
-import { findRegion, type Label, type LabelStore, type Rating, type ProfileStore, type ProfileVariant, type FindResult, type FoundBoard, type RegionDefinition, type SourcePlugin } from "@job-radar/core";
+import { findRegion, today, type Label, type LabelStore, type Rating, type ProfileStore, type ProfileVariant, type FindResult, type FoundBoard, type RegionDefinition, type SourcePlugin } from "@job-radar/core";
 import type { CompanyEntry } from "@job-radar/sources";
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
@@ -13,7 +13,7 @@ import { sortJobs, toggleSort, type SortKey } from "../job-sort.js";
 import { MARK_VIEWS, postingsInView, refinePostings, type MarkView, type Posting } from "../mark-views.js";
 import type { KeyTester } from "../key-tester.js";
 import type { MarkStore } from "../marks-store.js";
-import { markOf, markPosting, NO_MARKS, refreshPostings, setAppliedOn, today, unmarkPosting, type MarkKind, type Marks } from "../marks.js";
+import { changeMark, markOf, NO_MARKS, refreshPostings, type MarkKind, type Marks } from "../marks.js";
 import type { RadarView, Reach } from "../radar.js";
 import { labelOf, snapshotOf, withLabel, withoutLabel } from "../ratings.js";
 import type { SourceCredit } from "../source-credits.js";
@@ -276,7 +276,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   const toggle = ({ row }: Posting, kind: MarkKind) => {
     const day = today(now());
     const removing = markOf(latestMarks.current, row.id)?.kind === kind;
-    changeMarks((current) => (removing ? unmarkPosting(current, row.id) : markPosting(current, row, kind, day)));
+    changeMarks((current) => changeMark(current, removing ? { type: "unmark", id: row.id } : { type: "mark", posting: row, kind, day }));
   };
 
   // The ratings stay unset until they are read. Ratings that cannot be read are never replaced: the list works without them.
@@ -517,7 +517,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
     setup.reopenSetup();
   };
   const marking: MarkActions | undefined = canMark
-    ? { onToggle: toggle, onAppliedOn: (id: string, date: string) => changeMarks((current) => setAppliedOn(current, id, date)) }
+    ? { onToggle: toggle, onAppliedOn: (id: string, date: string) => changeMarks((current) => changeMark(current, { type: "appliedOn", id, appliedOn: date })) }
     : undefined;
   const rating: RatingActions | undefined = labelStore && labels && labelsUnreadable === undefined ? { variants, labels, canStart: loadText !== undefined, onRate: rate, onRemove: removeRating } : undefined;
   // The list rates for the variant the user chose, or for the only one; with several and none chosen it offers no rating.

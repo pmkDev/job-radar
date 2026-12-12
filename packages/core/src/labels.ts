@@ -1,3 +1,4 @@
+import { isDay } from "./day.js";
 import type { DocumentStore } from "./document-store.js";
 import { JobRadarError } from "./errors.js";
 import { WORK_MODELS, type WorkModel } from "./posting.js";
@@ -88,10 +89,7 @@ function optionalTextAt(where: string, fields: Fields, name: string): string | u
 
 function dayAt(where: string, fields: Fields, name: string): string {
   const value = textAt(where, fields, name);
-  const date = new Date(`${value}T00:00:00Z`);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
-    throw invalid(`${where}.${name}`, "expected a day as YYYY-MM-DD");
-  }
+  if (!isDay(value)) throw invalid(`${where}.${name}`, "expected a day as YYYY-MM-DD");
   return value;
 }
 

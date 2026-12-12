@@ -1,10 +1,9 @@
-import { parseLabelDatasetText, serializeLabelDataset, type LabelStore, type ProfileStore } from "@job-radar/core";
+import { parseLabelDatasetText, serializeLabelDataset, today, type LabelStore, type ProfileStore } from "@job-radar/core";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { exportReminderDue, loadLastExport, saveLastExport } from "../export-reminder.js";
 import type { Messages } from "../i18n/en.js";
 import { exportLocalData, importLocalData } from "../local-data.js";
 import { webLocalDataStores } from "../local-data-stores.js";
-import { today } from "../marks.js";
 import type { MarkStore } from "../marks-store.js";
 import type { PersistentStorage } from "../persistent-storage.js";
 import { exportProfileFile, parseProfileFile } from "../profile-file.js";
