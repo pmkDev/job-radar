@@ -127,6 +127,16 @@ describe("the employer research panel", () => {
     expect(fake.requests).toHaveLength(0);
   });
 
+  it("carries the notice about wrong or outdated results and public sources about the company only, before and after a research", async () => {
+    const { root } = await mount();
+    await openDetail(root, "Fleet Tools Lead");
+    const notice = () => panel(root)?.querySelector(".research-notice")?.textContent;
+
+    expect(notice()).toBe("Results can be wrong or outdated, so open the sources and check them. Only public sources about the company are used, never about individuals.");
+    await research(root);
+    expect(notice()).toBe(en.research.notice);
+  });
+
   it("lists every signal with its source link, the quoted text and the retrieval date", async () => {
     const { root, fake } = await mount();
     await openDetail(root, "Fleet Tools Lead");
@@ -239,24 +249,56 @@ describe("the cost guard of the research", () => {
 });
 
 describe("a research that cannot run", () => {
-  it("says why when the task is switched off, and sends nothing", async () => {
+  const unavailable = (root: HTMLElement) => panel(root)?.querySelector<HTMLElement>(".research-unavailable") ?? null;
+
+  it("says up front, without a press, why a switched-off task cannot research, and sends nothing", async () => {
     const { root, fake } = await mount({ task: { provider: "anthropic", model: "claude-sonnet-5-5", enabled: false, costLimitUsd: 1 } });
     await openDetail(root, "Fleet Tools Lead");
 
+    expect(unavailable(root)?.getAttribute("data-reason")).toBe("off");
+    expect(unavailable(root)?.textContent).toContain("Employer research is unavailable: it is switched off.");
+    expect(button(root)?.disabled).toBe(true);
     act(() => button(root)!.click());
-
-    expect(panel(root)?.textContent).toContain("Employer research is switched off");
     expect(fake.requests).toHaveLength(0);
+    // Nothing is promised that cannot happen: no "sends" line and no estimate.
+    expect(panel(root)?.textContent).not.toContain("sends the name");
+    expect(panel(root)?.querySelector("[data-part='research-estimate']")).toBeNull();
   });
 
-  it("says that a provider without web search cannot research", async () => {
+  it("says that research is unavailable with an Ollama-only preset, and why", async () => {
     const { root, fake } = await mount({ task: { provider: "ollama", model: "qwen3:14b", enabled: true, costLimitUsd: 1 } });
     await openDetail(root, "Fleet Tools Lead");
 
-    act(() => button(root)!.click());
-
-    expect(panel(root)?.textContent).toContain("has no web search");
+    expect(unavailable(root)?.getAttribute("data-reason")).toBe("missing-capability");
+    expect(unavailable(root)?.textContent).toContain("Employer research is unavailable with Ollama: it has no web search");
+    expect(button(root)?.disabled).toBe(true);
     expect(fake.requests).toHaveLength(0);
+  });
+
+  it("names the missing key as the reason, and offers the research again once a key is there", async () => {
+    const { root, fake } = await mount({ withKey: false });
+    await openDetail(root, "Fleet Tools Lead");
+
+    expect(unavailable(root)?.getAttribute("data-reason")).toMatch(/^(no-key|not-set-up)$/);
+    expect(unavailable(root)?.textContent).toMatch(/Employer research is unavailable: Anthropic (has no key in this visit|is not set up)/);
+    expect(button(root)?.disabled).toBe(true);
+    expect(fake.requests).toHaveLength(0);
+  });
+
+  it("shows no reason while the research can run", async () => {
+    const { root } = await mount();
+    await openDetail(root, "Fleet Tools Lead");
+
+    expect(unavailable(root)).toBeNull();
+    expect(button(root)?.disabled).toBe(false);
+  });
+
+  it("words the reason in German, with the notice", async () => {
+    const { root } = await mount({ messages: de, task: { provider: "ollama", model: "qwen3:14b", enabled: true, costLimitUsd: 1 } });
+    await openDetail(root, "Fleet Tools Lead");
+
+    expect(unavailable(root)?.textContent).toContain("Die Arbeitgeber-Recherche ist mit Ollama nicht verfügbar");
+    expect(panel(root)?.querySelector(".research-notice")?.textContent).toBe(de.research.notice);
   });
 
   it("shows a failure of the provider and keeps the result found earlier", async () => {

@@ -23,6 +23,8 @@ export interface ResearchActions {
   plan: AiTaskPlan;
   /** The provider adapter with the key of this visit; undefined when the key is not in memory. */
   providerFor: (provider: AiKeyProvider) => AiProvider | undefined;
+  /** Whether `providerFor` can build the provider (a key is in memory); said before any press, without building an adapter. */
+  canCall: (provider: AiKeyProvider) => boolean;
   /** The open-position history; undefined when the page has none. */
   openPositions: OpenPositionStore | undefined;
   now: () => number;
@@ -50,11 +52,19 @@ interface EmployerResearchProps {
 type Shown =
   | { name: "running" }
   | { name: "confirm"; plan: Exclude<BulkOperationPlan, { status: "disabled" }> }
-  | { name: "blocked"; message: string }
   | { name: "failed"; message: string };
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/** Why the research cannot run now, in the user's language, or undefined when it can; the panel says it before any press. */
+function unavailableReason(t: Messages["research"], plan: AiTaskPlan, hasProvider: boolean, providerName: string): { reason: string; message: string } | undefined {
+  if (!plan.ready) {
+    const reason = plan.reason;
+    return { reason, message: reason === "off" ? t.off : reason === "not-set-up" ? t.notSetUp(providerName) : t.missingCapability(providerName) };
+  }
+  return hasProvider ? undefined : { reason: "no-key", message: t.noKey(providerName) };
 }
 
 function planOf(setting: AiTaskSetting, company: string): BulkOperationPlan | undefined {
@@ -146,7 +156,7 @@ function CostQuestion({ messages, plan, replaces, onConfirm, onDecline }: { mess
  */
 export function EmployerResearch({ company, companyKey, messages, actions }: EmployerResearchProps) {
   const t = messages.research;
-  const { setting, plan, providerFor, openPositions, now, persisted, result, onResult } = actions;
+  const { setting, plan, providerFor, canCall, openPositions, now, persisted, result, onResult } = actions;
   const [shown, setShown] = useState<Shown | undefined>();
   // Set when the last finished research could not be stored for later visits.
   const [notStored, setNotStored] = useState(false);
@@ -154,6 +164,7 @@ export function EmployerResearch({ company, companyKey, messages, actions }: Emp
   const latest = useRef(0);
   useEffect(() => () => void (latest.current += 1), []);
   const providerName = messages.setup.dialog.aiTasks.providers[setting.provider];
+  const unavailable = unavailableReason(t, plan, plan.ready && canCall(plan.provider), providerName);
   const named = company.trim() !== "" && companyKey !== undefined;
   const estimate = useMemo(() => (plan.ready && named ? planOf(setting, company) : undefined), [plan.ready, named, setting, company]);
   const size = result?.signals.find((signal) => signal.id === "size");
@@ -183,14 +194,9 @@ export function EmployerResearch({ company, companyKey, messages, actions }: Emp
   };
 
   const research = () => {
-    if (!named) return;
+    // Without a provider nothing is sent; the panel already says why.
     const provider = plan.ready ? providerFor(plan.provider) : undefined;
-    if (!plan.ready || !provider) {
-      latest.current += 1;
-      const reason = !plan.ready ? (plan.reason === "off" ? t.off : plan.reason === "not-set-up" ? t.notSetUp(providerName) : t.missingCapability(providerName)) : t.noKey(providerName);
-      setShown({ name: "blocked", message: reason });
-      return;
-    }
+    if (!named || !provider) return;
     let costPlan: BulkOperationPlan;
     try {
       costPlan = planEmployerResearch(setting, { company });
@@ -211,7 +217,7 @@ export function EmployerResearch({ company, companyKey, messages, actions }: Emp
   const confirm = () => {
     const provider = plan.ready ? providerFor(plan.provider) : undefined;
     if (!provider) {
-      setShown({ name: "blocked", message: t.noKey(providerName) });
+      setShown(undefined);
       return;
     }
     run(provider);
@@ -228,24 +234,27 @@ export function EmployerResearch({ company, companyKey, messages, actions }: Emp
       ) : (
         <>
           <p class="detail-note">{t.intro(company)}</p>
+          <p class="notice research-notice" data-part="research-notice">
+            {t.notice}
+          </p>
+          {unavailable && (
+            <p class="notice research-unavailable" id="research-unavailable" role="status" data-part="research-unavailable" data-reason={unavailable.reason}>
+              {unavailable.message}
+            </p>
+          )}
           <div class="research-actions">
-            <button type="button" class="research-employer" disabled={running || asking} onClick={research}>
+            <button type="button" class="research-employer" disabled={running || asking || unavailable !== undefined} aria-describedby={unavailable ? "research-unavailable" : undefined} onClick={research}>
               {result ? t.again : t.button}
             </button>
           </div>
-          {plan.ready && <p class="detail-note">{t.sends(providerName, setting.model, company)}</p>}
-          {!AI_PROVIDERS[setting.provider].local && estimate && <CostEstimate messages={messages} plan={estimate} />}
+          {!unavailable && <p class="detail-note">{t.sends(providerName, setting.model, company)}</p>}
+          {!unavailable && !AI_PROVIDERS[setting.provider].local && estimate && <CostEstimate messages={messages} plan={estimate} />}
           {shown?.name === "running" && (
             <p class="detail-note" role="status">
               {t.running}
             </p>
           )}
           {shown?.name === "confirm" && <CostQuestion messages={messages} plan={shown.plan} replaces={result?.researchedOn} onConfirm={confirm} onDecline={() => setShown(undefined)} />}
-          {shown?.name === "blocked" && (
-            <p class="notice" role="status">
-              {shown.message}
-            </p>
-          )}
           {shown?.name === "failed" && (
             <p class="problem" role="alert">
               {t.failed(shown.message)}
