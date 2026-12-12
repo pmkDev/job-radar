@@ -376,11 +376,11 @@ const dense: StageDefinition = {
  * Fuses the lexical and the dense ranking with Reciprocal Rank Fusion: a job scores the sum of 1 / (constant + rank)
  * over the rankings that hold it, so no score of either stage is compared with the other. Each job keeps its own ranks
  * and gets its fused rank and score; a job that one ranking lacks scores with the other one alone. Nothing is dropped;
- * the kept jobs come back in fused order. When no candidate carries a rank (both stages off) the candidates pass on unchanged.
+ * the kept jobs come back in fused order. When no candidate carries a rank (both stages switched off) the candidates pass on unchanged; without options for either stage the fusion stage does not run.
  */
 const fused: StageDefinition = {
   id: "fused",
-  available: ({ fusion: options }) => options !== undefined,
+  available: ({ fusion: options, bm25: lexicalOptions, dense: denseOptions }) => options !== undefined && (lexicalOptions !== undefined || denseOptions !== undefined),
   async run(candidates, { fusion: options }) {
     if (options === undefined || candidates.every(({ lexical, dense: denseScore }) => lexical === undefined && denseScore === undefined)) return { kept: [...candidates], dropped: [] };
     const positions = fuseRanks(candidates.map(({ lexical, dense: denseScore }) => [lexical?.rank, denseScore?.rank]), checkFusionConstant(options.constant ?? DEFAULT_FUSION_CONSTANT));

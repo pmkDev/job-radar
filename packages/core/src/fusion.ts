@@ -32,6 +32,7 @@ export function fuseRanks(ranks: readonly (readonly (number | undefined)[])[], c
     let best = Infinity;
     for (const rank of own) {
       if (rank === undefined) continue;
+      if (!Number.isInteger(rank) || rank < 1) throw new JobRadarError("INVALID_CONFIG", `A rank must be a whole number of 1 or more, not ${rank}`);
       score += 1 / (constant + rank);
       best = Math.min(best, rank);
     }

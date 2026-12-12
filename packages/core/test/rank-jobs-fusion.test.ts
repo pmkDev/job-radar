@@ -104,6 +104,10 @@ describe("rankJobs: the fusion stage", () => {
     const result = await rankJobs(jobs, variant, { fusion: {} });
     expect(result.jobs.map((entry) => entry.job.id)).toEqual(["p1", "p2", "p3", "p4", "p5"]);
     expect(result.jobs.every((entry) => entry.fused === undefined)).toBe(true);
+    expect(result.stages.at(-1)).toMatchObject({ stage: "fused", ran: false });
+    const switchedOff = await rankJobs(jobs, variant, { bm25, dense, fusion: {}, stages: { bm25: false, dense: false } });
+    expect(switchedOff.jobs.map((entry) => entry.job.id)).toEqual(["p1", "p2", "p3", "p4", "p5"]);
+    expect(switchedOff.jobs.every((entry) => entry.fused === undefined)).toBe(true);
   });
 
   it("refuses a fusion constant that is negative or not a number before any stage runs", async () => {

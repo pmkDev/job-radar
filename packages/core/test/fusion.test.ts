@@ -53,5 +53,6 @@ describe("fuseRanks (Reciprocal Rank Fusion)", () => {
   it("returns nothing for no postings and refuses a constant that is negative or not finite", () => {
     expect(fuseRanks([], 60)).toEqual([]);
     for (const constant of [-1, Number.NaN, Infinity]) expect(() => fuseRanks([[1]], constant)).toThrow(JobRadarError);
+    for (const rank of [0, -1, 1.5, Number.NaN]) expect(() => fuseRanks([[rank]], 60)).toThrow(JobRadarError);
   });
 });
