@@ -116,6 +116,8 @@ export {
 export { extractFacts, extractProfile, type EstimatedValue, type ExtractFactsOptions, type ExtractProfileOptions, type FactsDraft, type ProfileDraft } from "./profile-extraction.js";
 export { CV_EXTRACTION_PROMPT_VERSION } from "./prompts/cv-extraction.js";
 export { FREE_TEXT_FACTS_PROMPT_VERSION } from "./prompts/free-text-facts.js";
+export { suggestVariants, variantIdFor, type SuggestVariantsOptions, type VariantSuggestions } from "./variant-suggestion.js";
+export { VARIANT_SUGGESTIONS_PROMPT_VERSION } from "./prompts/variant-suggestions.js";
 export { memoryDocumentStore, type DocumentStore } from "./document-store.js";
 export { PROFILE_DOCUMENT_ID, profileStoreOn, type ProfileStore } from "./profile-store.js";
 export { redactingStore, withoutSecrets } from "./secrets.js";

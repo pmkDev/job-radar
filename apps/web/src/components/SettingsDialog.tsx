@@ -188,7 +188,7 @@ export function SettingsDialog({ messages, initial, plugins, setup, language, co
               )}
               {shown === "ai" && <SettingsAi messages={messages} ai={setup.ai} />}
               {shown === "aiTasks" && <SettingsAiTasks messages={messages} tasks={setup.aiTasks} />}
-              {shown === "variants" && profile && <SettingsVariants messages={messages} store={profile.store} />}
+              {shown === "variants" && profile && <SettingsVariants messages={messages} store={profile.store} tasks={setup.aiTasks} />}
               {shown === "companies" && <CompanyPanel messages={messages} {...companies} />}
               {shown === "data" && (
                 <SettingsData messages={messages} onExport={setup.exportFile} onImport={setup.importFile} onImportUnreadable={setup.importUnreadable} onReopenSetup={onReopenSetup} />

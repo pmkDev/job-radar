@@ -1,16 +1,24 @@
-import { EMPLOYMENT_TYPES, JobRadarError, MAX_PROFILE_VARIANTS, changeVariant, REGIONS, ROLE_PRESETS, SALARY_PERIODS, SENIORITY_LEVELS, type Profile, type ProfileStore, type ProfileVariant } from "@job-radar/core";
+import { EMPLOYMENT_TYPES, JobRadarError, MAX_PROFILE_VARIANTS, changeVariant, REGIONS, ROLE_PRESETS, SALARY_PERIODS, SENIORITY_LEVELS, suggestVariants, type Profile, type ProfileStore, type ProfileVariant } from "@job-radar/core";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Messages } from "../i18n/en.js";
-import { FACT_LISTS } from "../profile-import.js";
-import { emptyVariantForm, formOfVariant, profileWithoutVariant, referencableFacts, variantFromForm, type VariantForm, type VariantProblem } from "../variant-form.js";
+import { cvExtractionPlan, FACT_LISTS } from "../profile-import.js";
+import { emptyVariantForm, formOfSuggestion, formOfVariant, profileWithoutVariant, referencableFacts, variantFromForm, type VariantForm, type VariantProblem } from "../variant-form.js";
+import type { useSetup } from "./use-setup.js";
 
 interface SettingsVariantsProps {
   messages: Messages;
   store: ProfileStore;
+  tasks: ReturnType<typeof useSetup>["aiTasks"];
 }
 
 type Stored = { state: "loading" } | { state: "none" } | { state: "profile"; profile: Profile } | { state: "unreadable"; message: string };
 type Failure = { kind: "invalid" | "failed"; message: string };
+/** The suggestions: not asked, waiting for the user to confirm what is sent, waiting for the model, or the answer. */
+type Suggesting =
+  | { stage: "idle" }
+  | { stage: "confirm" }
+  | { stage: "running" }
+  | { stage: "shown"; variants: ProfileVariant[]; dropped: number; removedReferences: number; failure?: string };
 
 const WORK_MODELS = ["remote", "hybrid", "on-site"] as const;
 
@@ -29,7 +37,7 @@ function toggled<T extends string>(list: readonly T[], value: T, on: boolean): T
  * has no field that changes one; every change is applied to the stored profile through the profile functions, checked
  * like a profile file, and raises the profile version.
  */
-export function SettingsVariants({ messages, store }: SettingsVariantsProps) {
+export function SettingsVariants({ messages, store, tasks }: SettingsVariantsProps) {
   const text = messages.setup.dialog.variants;
   const profileText = messages.setup.dialog.profile;
   const [stored, setStored] = useState<Stored>({ state: "loading" });
@@ -39,6 +47,9 @@ export function SettingsVariants({ messages, store }: SettingsVariantsProps) {
   const [confirmRemove, setConfirmRemove] = useState<string | undefined>();
   const [status, setStatus] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  const [suggesting, setSuggesting] = useState<Suggesting>({ stage: "idle" });
+  // The suggestion the open form was made from; it is removed from the list once the form saves a variant.
+  const [editedSuggestion, setEditedSuggestion] = useState<string | undefined>();
   const alive = useRef(true);
   useEffect(() => () => void (alive.current = false), []);
 
@@ -68,7 +79,7 @@ export function SettingsVariants({ messages, store }: SettingsVariantsProps) {
   };
 
   /** Loads the stored profile again, applies `edit` to it, and saves; the page then shows what was stored. */
-  const apply = async (edit: (current: Profile) => Profile, done: (saved: Profile) => string) => {
+  const apply = async (edit: (current: Profile) => Profile, done: (saved: Profile) => string, onSaved?: () => void) => {
     setBusy(true);
     setFailure(undefined);
     let current: Profile | undefined;
@@ -80,12 +91,17 @@ export function SettingsVariants({ messages, store }: SettingsVariantsProps) {
       setStored({ state: "profile", profile: saved });
       setStatus(done(saved));
       setForm(undefined);
+      setEditedSuggestion(undefined);
+      onSaved?.();
       setConfirmRemove(undefined);
     } catch (error) {
       if (alive.current) setFailure({ kind: error instanceof JobRadarError && error.code === "INVALID_PROFILE" ? "invalid" : "failed", message: messageOf(error) });
     }
     if (alive.current) setBusy(false);
   };
+
+  const withoutSuggestion = (id: string | undefined) =>
+    setSuggesting((current) => (current.stage === "shown" ? { ...current, variants: current.variants.filter((entry) => entry.id !== id) } : current));
 
   const save = () => {
     if (!form) return;
@@ -94,6 +110,7 @@ export function SettingsVariants({ messages, store }: SettingsVariantsProps) {
     if ("problems" in built) return setProblems(built.problems);
     setProblems([]);
     const editedId = form.id;
+    const fromSuggestion = editedSuggestion;
     void apply(
       (current) => {
         // A variant deleted in another tab since the form was opened is not added back by an edit.
@@ -101,12 +118,14 @@ export function SettingsVariants({ messages, store }: SettingsVariantsProps) {
         return changeVariant(current, built.variant);
       },
       (saved) => text.saved(saved.profileVersion),
+      () => withoutSuggestion(fromSuggestion),
     );
   };
 
   const remove = (id: string) => void apply((current) => profileWithoutVariant(current, id), (saved) => text.removed(saved.profileVersion));
 
-  const open = (next: VariantForm) => {
+  const open = (next: VariantForm, suggestionId?: string) => {
+    setEditedSuggestion(suggestionId);
     setStatus(undefined);
     setProblems([]);
     setFailure(undefined);
@@ -125,6 +144,103 @@ export function SettingsVariants({ messages, store }: SettingsVariantsProps) {
         {problemText(problem)}
       </p>
     ));
+
+  const plan = cvExtractionPlan(tasks.settings, tasks.configured);
+  const suggestText = text.suggest;
+  const providerName = messages.setup.dialog.aiTasks.providers[tasks.settings["cv-extraction"].provider];
+  const hasFacts = referencableFacts(profile.master).some(({ list }) => list !== "contact");
+
+  const suggest = async () => {
+    const provider = plan.ready ? tasks.providerFor(plan.provider) : undefined;
+    if (!plan.ready || !provider) return setSuggesting({ stage: "idle" }); // The button was off; only a key removed in between gets here.
+    setSuggesting({ stage: "running" });
+    try {
+      const result = await suggestVariants(provider, { model: plan.model, master: profile.master, existing: profile.variants, uiLanguage: messages.locale });
+      if (alive.current) setSuggesting({ stage: "shown", variants: result.variants, dropped: result.dropped, removedReferences: result.removedReferences });
+    } catch (error) {
+      if (alive.current) setSuggesting({ stage: "shown", variants: [], dropped: 0, removedReferences: 0, failure: messageOf(error) });
+    }
+  };
+
+  /** Stores a suggestion as it is, with an id that is free in the profile as it is now. */
+  const accept = (suggestion: ProfileVariant) =>
+    void apply(
+      (current) => {
+        const built = variantFromForm(formOfSuggestion(suggestion), new Set(current.variants.map(({ id }) => id)));
+        if ("problems" in built) throw new JobRadarError("INVALID_PROFILE", suggestText.unusable);
+        return changeVariant(current, built.variant);
+      },
+      (saved) => text.saved(saved.profileVersion),
+      () => withoutSuggestion(suggestion.id),
+    );
+
+  const regionNames = (ids: readonly string[]) => ids.map((id) => REGIONS.filter((region) => region.id === id).map((region) => messages.regionLabel(region))[0] ?? id).join(", ");
+
+  const suggestions = () => {
+    if (suggesting.stage === "confirm" && plan.ready) {
+      return (
+        <div class="notice" role="status" data-suggest="confirm">
+          <p>{suggestText.notice(providerName, plan.model)}</p>
+          <div class="profile-actions">
+            <button type="button" data-action="send-suggest" onClick={() => void suggest()}>
+              {suggestText.confirmSend(providerName)}
+            </button>
+            <button type="button" class="plain" onClick={() => setSuggesting({ stage: "idle" })}>
+              {suggestText.back}
+            </button>
+          </div>
+        </div>
+      );
+    }
+    if (suggesting.stage === "running") {
+      return (
+        <p class="setting-hint" role="status" data-suggest="running">
+          {suggestText.running(providerName)}
+        </p>
+      );
+    }
+    if (suggesting.stage !== "shown") return null;
+    const { variants, failure: failed, dropped, removedReferences } = suggesting;
+    return (
+      <div class="variant-suggestions" data-suggest="shown">
+        {failed !== undefined && (
+          <p class="problem" role="alert" data-suggest-failure>
+            {suggestText.failed(failed)}
+          </p>
+        )}
+        {failed === undefined && variants.length === 0 && <p class="setting-hint">{suggestText.none}</p>}
+        {(dropped > 0 || removedReferences > 0) && <p class="setting-hint" data-suggest-note>{suggestText.droppedNote(dropped, removedReferences)}</p>}
+        {variants.length > 0 && <h5>{suggestText.listHeading(variants.length)}</h5>}
+        {variants.map((suggestion) => (
+          <div class="profile-fact" data-suggestion={suggestion.id} key={suggestion.id}>
+            <div class="profile-fact-head">
+              <strong>{suggestion.label}</strong>
+              <button type="button" class="plain" aria-label={suggestText.accept(suggestion.label)} disabled={busy || atLimit} onClick={() => accept(suggestion)}>
+                {suggestText.acceptShort}
+              </button>
+              <button type="button" class="plain" aria-label={suggestText.edit(suggestion.label)} disabled={busy || atLimit} onClick={() => open(formOfSuggestion(suggestion), suggestion.id)}>
+                {suggestText.editShort}
+              </button>
+              <button type="button" class="plain" aria-label={suggestText.discard(suggestion.label)} disabled={busy} onClick={() => withoutSuggestion(suggestion.id)}>
+                {suggestText.discardShort}
+              </button>
+            </div>
+            <p>{suggestion.targetRole}</p>
+            {suggestion.skillWeights.length > 0 && <p class="setting-hint">{suggestText.skillsLine(suggestion.skillWeights.map(({ skill }) => skill).join(", "))}</p>}
+            {suggestion.seniority && <p class="setting-hint">{text.seniorityLine(suggestion.seniority.map((level) => profileText.seniorityLevels[level]).join(", "))}</p>}
+            {suggestion.conditions.regions && <p class="setting-hint">{suggestText.regionsLine(regionNames(suggestion.conditions.regions))}</p>}
+            <p class="setting-hint">{suggestText.factsLine(suggestion.factIds.length)}</p>
+          </div>
+        ))}
+        {atLimit && variants.length > 0 && <p class="setting-hint">{text.limitReached(MAX_PROFILE_VARIANTS)}</p>}
+        <div class="profile-actions">
+          <button type="button" class="plain" onClick={() => setSuggesting({ stage: "idle" })}>
+            {suggestText.back}
+          </button>
+        </div>
+      </div>
+    );
+  };
 
   const editor = (current: VariantForm) => {
     const facts = referencableFacts(profile.master);
@@ -301,7 +417,15 @@ export function SettingsVariants({ messages, store }: SettingsVariantsProps) {
           <button type="button" data-action="save-variant" disabled={busy} onClick={save}>
             {busy ? text.saving : text.save}
           </button>
-          <button type="button" class="plain" disabled={busy} onClick={() => setForm(undefined)}>
+          <button
+            type="button"
+            class="plain"
+            disabled={busy}
+            onClick={() => {
+              setForm(undefined);
+              setEditedSuggestion(undefined);
+            }}
+          >
             {text.cancel}
           </button>
         </div>
@@ -365,6 +489,28 @@ export function SettingsVariants({ messages, store }: SettingsVariantsProps) {
         </div>
       )}
       {atLimit && !form && <p class="setting-hint" data-limit-reached>{text.limitReached(MAX_PROFILE_VARIANTS)}</p>}
+      {!form && (
+        <section class="variant-suggest" data-suggest-section>
+          <h4>{suggestText.heading}</h4>
+          <p class="setting-hint">{suggestText.hint}</p>
+          {suggesting.stage === "idle" && (
+            <>
+              <div class="profile-actions">
+                <button type="button" data-action="suggest" disabled={atLimit || busy || !hasFacts || !plan.ready || !tasks.canCall(plan.provider)} onClick={() => setSuggesting({ stage: "confirm" })}>
+                  {suggestText.button}
+                </button>
+              </div>
+              {!hasFacts && <p class="setting-hint">{suggestText.noFacts}</p>}
+              {hasFacts && !plan.ready && (
+                <p class="setting-hint" data-suggest-unavailable>
+                  {plan.reason === "off" ? profileText.cannotRun.off : plan.reason === "not-set-up" ? profileText.cannotRun.notSetUp(providerName) : profileText.cannotRun.missingCapability}
+                </p>
+              )}
+            </>
+          )}
+          {suggestions()}
+        </section>
+      )}
     </div>
   );
 }

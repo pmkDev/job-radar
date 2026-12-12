@@ -34,7 +34,7 @@ export interface ExtractProfileOptions {
   uiLanguage: string;
 }
 
-const LANGUAGE_CODE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
+export const LANGUAGE_CODE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
 const MAX_SLUG_LENGTH = 48;
 
 type Fields = Record<string, unknown>;
@@ -172,7 +172,7 @@ function masterProblems(answer: unknown): string[] {
 }
 
 /** The English name of a language code, when the runtime knows it; helps the model. */
-function languageName(code: string): string | undefined {
+export function languageName(code: string): string | undefined {
   try {
     const name = new Intl.DisplayNames(["en"], { type: "language" }).of(code);
     return name === code ? undefined : name;
