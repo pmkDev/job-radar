@@ -64,7 +64,7 @@ function comparable(text: string, joinHyphenation: boolean): ComparableText {
       let last = index;
       while (last + 1 < chars.length && WHITESPACE.test(chars[last + 1] ?? "")) last += 1;
       const breaksLine = last > index && LINE_BREAK.test(chars.slice(index + 1, last + 1).join(""));
-      const afterLetter = /\p{L}$/u.test(result.text);
+      const afterLetter = /\p{L}$/u.test(result.text.slice(-2));
       const beforeLetter = /^\p{L}$/u.test(chars[last + 1] ?? "");
       if (breaksLine && afterLetter && beforeLetter) {
         if (!joinHyphenation) push("-", from, offsets[index + 1] ?? from);
