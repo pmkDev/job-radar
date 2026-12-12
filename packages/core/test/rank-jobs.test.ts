@@ -495,7 +495,7 @@ describe("rankJobs full-text stage", () => {
     const load = async (subject: RankableJob): Promise<string> => {
       asked.push(subject.id);
       const text = texts[subject.id];
-      if (text === undefined) throw new JobRadarError("POSTING_NOT_FOUND", `No text for ${subject.id}`);
+      if (text === undefined) throw new JobRadarError("NETWORK", `No text for ${subject.id}`);
       return text;
     };
     return { load, asked };
@@ -568,7 +568,7 @@ describe("rankJobs full-text stage", () => {
     const result = await rankJobs([listed("a")], variantWith({}), {
       fullText: {
         load: () => {
-          throw new JobRadarError("POSTING_NOT_FOUND", "no url");
+          throw new JobRadarError("NETWORK", "no url");
         },
       },
     });
@@ -613,6 +613,67 @@ describe("rankJobs full-text stage", () => {
     ]);
     expect(result.stages[1]).toMatchObject({ textLoaded: 1 });
     expect(result.stages[1]?.textMissing.map(({ reason }) => reason)).toEqual(["load-failed", "load-failed"]);
+  });
+
+  it("loads a few texts at the same time and keeps the order whatever finishes first", async () => {
+    const ids = ["a", "b", "c", "d", "e", "f", "g", "h"];
+    let running = 0;
+    let peak = 0;
+    const load = async (subject: RankableJob): Promise<string> => {
+      running += 1;
+      peak = Math.max(peak, running);
+      // The earlier the posting, the later it finishes.
+      await new Promise((resolve) => setTimeout(resolve, 40 - ids.indexOf(subject.id.slice("fakeboard:".length)) * 4));
+      running -= 1;
+      return `${ENGLISH} Posting ${subject.id}.`;
+    };
+    const result = await rankJobs(ids.map((id) => listed(id)), variantWith({}), { fullText: { load } });
+    expect(peak).toBeGreaterThan(1);
+    expect(peak).toBeLessThanOrEqual(4);
+    expect(result.jobs.map((ranked) => ranked.job.id)).toEqual(ids.map((id) => `fakeboard:${id}`));
+    expect(result.jobs.every((ranked) => ranked.job.descriptionText?.endsWith(`${ranked.job.id}.`))).toBe(true);
+    expect(result.stages[1]).toMatchObject({ textLoaded: 8 });
+  });
+
+  it("treats a posting that a newer radar load replaced as a skipped load, not an error", async () => {
+    const load = async (subject: RankableJob): Promise<string> => {
+      if (subject.id === "fakeboard:b") throw new JobRadarError("POSTING_NOT_FOUND", "replaced");
+      return ENGLISH;
+    };
+    const result = await rankJobs([listed("a"), listed("b"), listed("c")], variantWith({}), { fullText: { load } });
+    expect(result.jobs.map((ranked) => [ranked.job.id, ranked.textMissing])).toEqual([
+      ["fakeboard:a", undefined],
+      ["fakeboard:b", "replaced"],
+      ["fakeboard:c", undefined],
+    ]);
+    expect(result.stages[1]).toMatchObject({ textLoaded: 2, textMissing: [{ reason: "replaced" }] });
+  });
+
+  it("derives salary and seniority from the loaded text when the listing gave none", async () => {
+    const withSalary = variantWith({ minimumSalary: { amount: 80000, currency: "EUR", period: "year" } });
+    const jobs = [
+      listed("a", {}, ["compensation"]),
+      listed("b", {}, ["compensation"]),
+      listed("c", { compensation: "EUR 90,000 per year" }),
+    ];
+    const load = fakeLoader({
+      "fakeboard:a": `${ENGLISH} Salary: EUR 50,000 - 60,000 per year.`,
+      "fakeboard:b": `${ENGLISH} Salary: EUR 90,000 - 100,000 per year.`,
+      "fakeboard:c": `${ENGLISH} Salary: EUR 10,000 per year.`,
+    }).load;
+    const salary = await rankJobs(jobs, withSalary, { fullText: { load } });
+    expect(salary.stages[1]?.dropped.map((entry) => [entry.job.id, entry.condition])).toEqual([["fakeboard:a", "minimum-salary"]]);
+    expect(salary.jobs.map((ranked) => [ranked.job.id, ranked.unknownConditions])).toEqual([
+      ["fakeboard:b", []],
+      ["fakeboard:c", []],
+    ]);
+
+    const senior = variantWith({}, ["senior"]);
+    const titled = [listed("d", { title: "Software Engineer" }), listed("e", { title: "Software Engineer" })];
+    const levels = fakeLoader({ "fakeboard:d": `Junior Software Engineer\n${ENGLISH}`, "fakeboard:e": `Software Engineer\nSenior Software Engineer wanted. ${ENGLISH}` });
+    const seniority = await rankJobs(titled, senior, { fullText: { load: levels.load } });
+    expect(seniority.stages[1]?.dropped.map((entry) => [entry.job.id, entry.condition])).toEqual([["fakeboard:d", "seniority"]]);
+    expect(seniority.jobs.map((ranked) => [ranked.job.id, ranked.unknownConditions])).toEqual([["fakeboard:e", ["seniority"]]]);
   });
 
   it("does not run without a loader or when switched off", async () => {

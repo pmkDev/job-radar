@@ -55,10 +55,10 @@ describe("ranking with the web app's full-text loading", () => {
     expect(jobs).toHaveLength(3);
 
     const result = await rankJobs(jobs, variant, { fullText: { load: loaded.rankText } });
-    // d1 is English and drops out; d2 is German; d3 has no text on the board, so it is kept and flagged.
+    // d1 is English and drops out; d2 is German; d3 has no posting on the board (any more), so it is kept and flagged as replaced.
     expect(result.jobs.map((ranked) => [ranked.job.id, ranked.textMissing])).toEqual([
       ["fakeboard:d2", undefined],
-      ["fakeboard:d3", "load-failed"],
+      ["fakeboard:d3", "replaced"],
     ]);
     expect(result.stages[1]?.dropped.map((entry) => entry.job.id)).toEqual(["fakeboard:d1"]);
 

@@ -1,6 +1,6 @@
 import { parseCompensation } from "./compensation.js";
 import { JobRadarError } from "./errors.js";
-import { postingHours, postingLanguage, postingSeniority, type PostingHours } from "./posting-facts.js";
+import { postingHours, postingLanguage, postingSeniority, type PostingHours, type Seniority } from "./posting-facts.js";
 import type { JobSummary } from "./posting.js";
 import type { EmploymentType, HoursWish, MinimumSalary, ProfileVariant, SeniorityLevel } from "./profile.js";
 import { inRegion, namesPlace, REGIONS, type RegionDefinition } from "./regions.js";
@@ -43,8 +43,10 @@ function workModelOutcome(job: RankableJob, wanted: readonly string[]): Outcome 
  * ("from 40,000") is unknown, because its upper end is not stated.
  */
 function salaryOutcome(job: RankableJob, floor: MinimumSalary): Outcome {
-  if (job.compensation === undefined) return "unknown";
-  const pay = parseCompensation(job.compensation);
+  // The listing's compensation wins; only a listing that gave none is read from the full text, once it is loaded.
+  const stated = job.compensation ?? job.descriptionText;
+  if (stated === undefined) return "unknown";
+  const pay = parseCompensation(stated);
   if (pay.kind !== "known" || pay.currency !== floor.currency.toUpperCase() || pay.period !== floor.period) return "unknown";
   if (pay.max !== undefined) return pay.max >= floor.amount ? "met" : "failed";
   return pay.min !== undefined && pay.min >= floor.amount ? "met" : "unknown";
@@ -98,9 +100,20 @@ function languageOutcome(job: RankableJob, wanted: readonly string[]): Outcome {
   return wanted.includes(language) ? "met" : "failed";
 }
 
+/**
+ * The level the title names; a title with none falls back to the headline of the full text (its first non-empty line),
+ * not the whole text, where "senior colleagues" or "junior developers" name other people.
+ */
+function seniorityOf(job: RankableJob): Seniority {
+  const fromTitle = postingSeniority(job.title);
+  if (fromTitle !== "unknown" || job.descriptionText === undefined) return fromTitle;
+  const headline = job.descriptionText.split(/\r?\n/).find((line) => line.trim() !== "") ?? "";
+  return postingSeniority(headline);
+}
+
 /** The level the title names against the wish. `intern` is no wished level; `lead` also satisfies a wish for `principal`. */
 function seniorityOutcome(job: RankableJob, wanted: readonly SeniorityLevel[]): Outcome {
-  const level = postingSeniority(job.title);
+  const level = seniorityOf(job);
   if (level === "unknown") return "unknown";
   if (level === "intern") return "failed";
   const fits = level === "lead" ? wanted.includes("lead") || wanted.includes("principal") : wanted.includes(level);

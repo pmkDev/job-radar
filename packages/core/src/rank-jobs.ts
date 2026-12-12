@@ -11,6 +11,9 @@ export { HARD_CONDITIONS, type HardCondition, type RankableJob } from "./hard-fi
 /** How many full texts one `rankJobs` run loads at most, unless `fullText.maxLoads` says otherwise. */
 export const DEFAULT_MAX_TEXT_LOADS = 50;
 
+/** How many full texts load at the same time; fixed, small enough not to flood one board. */
+const TEXT_LOAD_CONCURRENCY = 4;
+
 /**
  * The matching pipeline: pure staged functions over postings and one role variant. Each stage takes the candidates
  * the previous one kept and returns the ones it keeps, and the result records what each stage did. Today there are three
@@ -26,7 +29,11 @@ export type RankStage = (typeof RANK_STAGES)[number];
 /** Switches for the stages. A stage that is left out runs; `false` skips it and it passes every candidate on unchanged. */
 export type RankStageSwitches = Partial<Record<RankStage, boolean>>;
 
-/** Loads the full text of one posting, for example through the source's description request. A rejection means the text could not be loaded. */
+/**
+ * Loads the full text of one posting, for example through the source's description request. A rejection means the text
+ * could not be loaded; a `JobRadarError` with the code `POSTING_NOT_FOUND` means the posting is gone because a newer
+ * radar load replaced the entries, which `rankJobs` treats as a skipped load.
+ */
 export type TextLoader = (job: RankableJob) => Promise<string>;
 
 export interface FullTextOptions {
@@ -56,8 +63,11 @@ export interface RankOptions {
   regions?: readonly RegionDefinition[];
 }
 
-/** Why a posting that needed a full text has none: the run's limit was used up, or the loader failed. */
-export type TextMissingReason = "over-limit" | "load-failed";
+/**
+ * Why a posting that needed a full text has none: the run's limit was used up, the loader failed, or a newer radar load
+ * replaced the entries and the posting was not found any more (a skipped load, no failure).
+ */
+export type TextMissingReason = "over-limit" | "load-failed" | "replaced";
 
 /** Where the lexical stage put a job: rank 1 is the best match for the variant's query. */
 export interface LexicalScore {
@@ -152,6 +162,29 @@ const hardFilters: StageDefinition = {
   },
 };
 
+type LoadResult = { kind: "text"; text: string } | { kind: "failed" } | { kind: "replaced" };
+
+async function loadOne(load: TextLoader, job: RankableJob): Promise<LoadResult> {
+  try {
+    const text = await Promise.resolve().then(() => load(job));
+    return typeof text === "string" && text.trim() !== "" ? { kind: "text", text } : { kind: "failed" };
+  } catch (error) {
+    return error instanceof JobRadarError && error.code === "POSTING_NOT_FOUND" ? { kind: "replaced" } : { kind: "failed" };
+  }
+}
+
+/** Runs the loads with at most `TEXT_LOAD_CONCURRENCY` in flight; `record` gets each result, and the caller reads them by candidate, not by arrival. */
+async function loadConcurrently(candidates: readonly Candidate[], load: TextLoader, record: (candidate: Candidate, result: LoadResult) => void): Promise<void> {
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    while (next < candidates.length) {
+      const candidate = candidates[next++] as Candidate;
+      record(candidate, await loadOne(load, candidate.job));
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(TEXT_LOAD_CONCURRENCY, candidates.length) }, worker));
+}
+
 function maxLoadsOf({ maxLoads = DEFAULT_MAX_TEXT_LOADS }: FullTextOptions): number {
   if (!Number.isInteger(maxLoads) || maxLoads < 0) {
     throw new JobRadarError("INVALID_CONFIG", `The most full texts to load must be a whole number of 0 or more, not ${maxLoads}`);
@@ -173,27 +206,28 @@ const fullText: StageDefinition = {
     const regions = judge ? regionsOfVariant(variant, regionDefinitions) : [];
     const kept: Candidate[] = [];
     const dropped: DroppedJob[] = [];
-    let attempts = 0;
+    // The postings that get a load are the first `limit` without a text, in the order given.
+    const toLoad = candidates.filter(({ job }) => job.descriptionText === undefined).slice(0, limit);
+    const results = new Map<Candidate, LoadResult>();
+    await loadConcurrently(toLoad, options.load, (candidate, result) => results.set(candidate, result));
     let textLoaded = 0;
+    // The results are read in the order of the candidates, never in the order the loads finish.
     for (const candidate of candidates) {
       if (candidate.job.descriptionText !== undefined) {
         kept.push(candidate);
         continue;
       }
-      if (attempts >= limit) {
+      const result = results.get(candidate);
+      if (result === undefined) {
         kept.push({ ...candidate, textMissing: "over-limit" });
         continue;
       }
-      attempts += 1;
-      const text = await Promise.resolve()
-        .then(() => options.load(candidate.job))
-        .catch(() => undefined);
-      if (text === undefined || text.trim() === "") {
-        kept.push({ ...candidate, textMissing: "load-failed" });
+      if (result.kind !== "text") {
+        kept.push({ ...candidate, textMissing: result.kind === "replaced" ? "replaced" : "load-failed" });
         continue;
       }
       textLoaded += 1;
-      const job = { ...candidate.job, descriptionText: text };
+      const job = { ...candidate.job, descriptionText: result.text };
       if (!judge) {
         kept.push({ ...candidate, job });
         continue;
@@ -241,8 +275,11 @@ const STAGES: readonly StageDefinition[] = [hardFilters, fullText, bm25];
  * run on the listing. With `options.fullText`, the postings that survived and have no `descriptionText` then get their
  * text from the loader, up to `maxLoads` (default `DEFAULT_MAX_TEXT_LOADS`) in the order given, and the filters run
  * again on every posting whose text arrived: language, hours and the other conditions are derived from the text, and
- * a posting that now clearly fails drops out. A posting beyond the limit, or whose text fails to load, is kept with
- * its listing data and carries `textMissing` (also listed in the stage report); a failed load never fails the run.
+ * a posting that now clearly fails drops out. The minimum salary and the seniority are read from the listing; when
+ * the listing gives no compensation or the title no level, they are derived from the loaded text. Up to four texts load
+ * at the same time; the result does not depend on which finishes first. A posting beyond the limit, whose text fails to
+ * load, or that a newer radar load replaced (`POSTING_NOT_FOUND`, reason `"replaced"`) is kept with its listing data
+ * and carries `textMissing` (also listed in the stage report); a failed load never fails the run.
  *
  * With `options.bm25`, the jobs that remain are then ranked by BM25 against a query built from the variant and
  * `options.bm25.master` (see `QUERY_BUILDERS`); each job carries its `lexical` rank and score and the jobs come back in
