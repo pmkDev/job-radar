@@ -37,8 +37,8 @@ const STOP_WORDS: Record<TokenLanguage, ReadonlySet<string>> = {
 const GENDER_MARKER = /\(?\s*(?<![\p{L}\p{N}])[mwdfx]\s*[/|]\s*[mwdfx](?:\s*[/|]\s*[mwdfx])?(?![\p{L}\p{N}])\s*\*?\s*\)?/giu;
 /** "Entwickler*in", "Entwickler:innen", "Entwickler_in", "Entwickler/-in": the stem stays. */
 const GENDER_SUFFIX = /(?<=\p{L})[*:_/]-?in(?:nen)?(?![\p{L}\p{N}])/giu;
-/** "EntwicklerInnen" and "EntwicklerIn" (capital I inside a word): the stem stays. */
-const GENDER_INNER_I = /(?<=\p{Ll})In(?:nen)?(?![\p{L}\p{N}])/gu;
+/** "EntwicklerInnen" and "EntwicklerIn" (capital I inside a word): the stem stays. "LinkedIn" is a name, not a form. */
+const GENDER_INNER_I = /(?<=\p{Ll})(?<!Linked)In(?:nen)?(?![\p{L}\p{N}])/gu;
 
 const TOKEN = /[\p{L}\p{N}]+(?:[+#]+)?/gu;
 

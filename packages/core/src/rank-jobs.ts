@@ -13,9 +13,9 @@ export const DEFAULT_MAX_TEXT_LOADS = 50;
 
 /**
  * The matching pipeline: pure staged functions over postings and one role variant. Each stage takes the candidates
- * the previous one kept and returns the ones it keeps, and the result records what each stage did. Today there are two
- * stages, the hard filters, the full-text load and the lexical (BM25) ranking; later stages (retrieval, fusion, rerank) are added to `STAGES` in
- * order and switched through `RankOptions.stages`, without changing the shape of the result.
+ * the previous one kept and returns the ones it keeps, and the result records what each stage did. Today there are three
+ * stages, the hard filters, the full-text load and the lexical (BM25) ranking; later stages (retrieval, fusion, rerank)
+ * are added to `STAGES` in order and switched through `RankOptions.stages`, without changing the shape of the result.
  */
 
 /** The stages, in the order they run. */

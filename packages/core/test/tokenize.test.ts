@@ -16,6 +16,10 @@ describe("tokenize: German", () => {
     for (const form of ["Entwickler*innen", "Entwickler:innen", "EntwicklerInnen", "Entwickler/innen"]) expect(tokenize(form, "de"), form).toEqual(["entwickl"]);
   });
 
+  it("does not mistake the name LinkedIn for a gendered form", () => {
+    expect(tokenize("LinkedIn", "de")).toEqual(["linkedin"]);
+  });
+
   it("drops the gender markers of a title", () => {
     expect(tokenize("Backend Entwickler (m/w/d)", "de")).toEqual(tokenize("Backend Entwickler", "de"));
     expect(tokenize("Backend Entwickler (w/m/x)", "de")).toEqual(tokenize("Backend Entwickler", "de"));
