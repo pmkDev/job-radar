@@ -4,7 +4,9 @@ import type { AiKeyProvider } from "../ai-keys.js";
 import type { AiTaskPlan } from "../ai-task-settings.js";
 import type { Messages } from "../i18n/en.js";
 import type { Posting } from "../mark-views.js";
+import { RiskBreakdown } from "./RiskBreakdown.js";
 import type { TextState } from "./use-full-text.js";
+import type { OpenPositionsState } from "./use-open-positions.js";
 
 /** What the explanation needs from the app: the profile and the explanation task as the user set it up. */
 export interface ExplainActions {
@@ -24,6 +26,8 @@ interface ExplainFitProps {
   text: TextState;
   messages: Messages;
   actions: ExplainActions;
+  /** The company's open-position history, which feeds the growth signal; none while it is not read or the app has no history. */
+  openPositions?: OpenPositionsState | undefined;
 }
 
 type Shown =
@@ -93,12 +97,13 @@ function MissingList({ title, items, messages }: { title: string; items: readonl
   );
 }
 
-function Verdict({ variant, explanation, messages }: { variant: ProfileVariant; explanation: FitExplanation; messages: Messages }) {
+function Verdict({ variant, explanation, openPositions, messages }: { variant: ProfileVariant; explanation: FitExplanation; openPositions: OpenPositionsState | undefined; messages: Messages }) {
   const text = messages.explanation;
   return (
     <section class="explanation-result" aria-label={text.result(variant.label)} data-variant={variant.id}>
       <h3>{text.result(variant.label)}</h3>
       <p class="explanation-score">{text.score(explanation.score)}</p>
+      <RiskBreakdown fit={explanation.score} openPositions={openPositions} messages={messages} />
       <StatementList title={text.mustHavesMet} statements={explanation.mustHavesMet} messages={messages} />
       <MissingList title={text.mustHavesMissing} items={explanation.mustHavesMissing} messages={messages} />
       <StatementList title={text.niceToHavesMet} statements={explanation.niceToHavesMet} messages={messages} />
@@ -118,7 +123,7 @@ function Verdict({ variant, explanation, messages }: { variant: ProfileVariant; 
  * only while the page shows the posting. A task that is switched off, or whose provider is not set up, answers the
  * press with the reason and sends nothing.
  */
-export function ExplainFit({ posting, text, messages, actions }: ExplainFitProps) {
+export function ExplainFit({ posting, text, messages, actions, openPositions }: ExplainFitProps) {
   const t = messages.explanation;
   const { variants, master, setting, plan, providerFor } = actions;
   const [shown, setShown] = useState<Shown | undefined>();
@@ -190,7 +195,7 @@ export function ExplainFit({ posting, text, messages, actions }: ExplainFitProps
           {t.failed(shown.message)}
         </p>
       )}
-      {shown?.name === "done" && <Verdict variant={shown.variant} explanation={shown.explanation} messages={messages} />}
+      {shown?.name === "done" && <Verdict variant={shown.variant} explanation={shown.explanation} openPositions={openPositions} messages={messages} />}
     </section>
   );
 }

@@ -161,6 +161,29 @@ export const en = {
     },
     /** Said under the verdict: statements without a flag are not confirmed either. */
     unchecked: "Statements without a flag were not found to be wrong, but they are not confirmed: a check for support is not built yet.",
+    /** The employer risk next to the fit: fit, penalty and total as three figures, the signals behind the penalty, and how it is calculated. */
+    risk: {
+      heading: "Employer risk",
+      fit: "Fit",
+      penalty: "Risk penalty",
+      total: "Total score",
+      percent: (value: number) => `${value} %`,
+      signals: "Signals",
+      /** "4 of 6 signals unknown": an unknown signal costs nothing, but it is not a safe one. */
+      unknownCount: (unknown: number, all: number) => `${unknown} of ${all} signals unknown`,
+      unknown: "Unknown",
+      signalNames: { size: "Company size", funding: "Funding and finances", legal: "Legal disputes", layoffs: "Layoffs in the last 24 months", rating: "Employer ratings", growth: "Growth of open positions" },
+      /** The size classes in the sentence about the weights used. */
+      sizeClasses: { "under-50": "under 50 employees", "50-250": "50 to 250 employees", "250-1000": "250 to 1000 employees", "over-1000": "over 1000 employees" },
+      sizeAssumed: (sizeClass: string) => `The company size is unknown, so the weights for ${sizeClass} are assumed.`,
+      sizeKnown: (sizeClass: string) => `Weights for a company with ${sizeClass}.`,
+      costs: (points: number) => `costs ${points === 1 ? "1 point" : `${points} points`}`,
+      noPenalty: "no penalty",
+      capped: (cap: number) => `The signals add up to more than ${cap} %, so the penalty is capped at ${cap} %.`,
+      calculation: "How this is calculated",
+      calculationText: (cap: number) =>
+        `Total score = fit × (1 − risk penalty). The penalty is the sum of the points of every known signal that points to risk, from a table of weights that depends on the size of the company (under 50, 50 to 250, 250 to 1000, over 1000 employees; 50 to 250 while the size is unknown), and never more than ${cap} %, so risk only moves a posting down and never hides it. A signal that is unknown adds nothing, but it is counted: unknown does not mean safe. Nothing here is guessed, and no AI call is made for it.`,
+    },
   },
   companies: {
     open: "Companies",

@@ -217,6 +217,27 @@ export {
   type OpenPositionStore,
   type OpenPositionTrend,
 } from "./open-positions.js";
+export {
+  assessRisk,
+  DEFAULT_SIZE_CLASS,
+  growthSignal,
+  parseRiskWeights,
+  RISK_FINDINGS,
+  RISK_PENALTY_CAP,
+  RISK_PENALTY_KEYS,
+  RISK_SIGNAL_IDS,
+  RISK_WEIGHTS,
+  SIZE_CLASSES,
+  type RiskAssessment,
+  type RiskPenaltyKey,
+  type RiskSignal,
+  type RiskSignalId,
+  type RiskSignalLine,
+  type RiskSource,
+  type RiskWeightRow,
+  type RiskWeights,
+  type SizeClass,
+} from "./employer-risk.js";
 export { dedupeJobs } from "./dedupe.js";
 export { loadDescriptionWith, type DescriptionOptions } from "./descriptions.js";
 export { JOB_RADAR_ERROR_CODES, JobRadarError, type JobRadarErrorCode } from "./errors.js";
