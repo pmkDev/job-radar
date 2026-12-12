@@ -149,6 +149,7 @@ export {
 export { PROFILE_DOCUMENT_ID, profileStoreOn, type ProfileStore } from "./profile-store.js";
 export { redactingStore, withoutSecrets } from "./secrets.js";
 export { testCredential, type CredentialTestResult } from "./credential-test.js";
+export { companyIdentity } from "./company-identity.js";
 export { dedupeJobs } from "./dedupe.js";
 export { loadDescriptionWith, type DescriptionOptions } from "./descriptions.js";
 export { JOB_RADAR_ERROR_CODES, JobRadarError, type JobRadarErrorCode } from "./errors.js";
