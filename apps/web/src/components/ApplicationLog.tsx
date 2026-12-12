@@ -1,0 +1,341 @@
+import {
+  ADDABLE_EVENT_KINDS,
+  applicationStatus,
+  lastEventOn,
+  withEventAdded,
+  withEventChanged,
+  withEventRemoved,
+  withNotes,
+  type Application,
+  type ApplicationEventKind,
+  type ApplicationStore,
+  type ProfileVariant,
+} from "@job-radar/core";
+import type { ComponentChildren } from "preact";
+import { useEffect, useRef, useState } from "preact/hooks";
+import type { Messages } from "../i18n/en.js";
+import { isWebUrl } from "../radar.js";
+import { PostingText } from "./PostingText.js";
+import { useApplicationLog, type ApplicationLogState } from "./use-application-log.js";
+import type { ApplicationLogRoute } from "./use-application-log-route.js";
+
+interface ApplicationLogProps {
+  store: ApplicationStore;
+  messages: Messages;
+  route: ApplicationLogRoute;
+  /** The role variants of the profile, to name the variant of an application; an id that is not among them is shown as it is. */
+  variants: readonly ProfileVariant[];
+  /** The button that opens the sidebar on narrow screens. */
+  menu?: ComponentChildren;
+}
+
+type Ready = Extract<ApplicationLogState, { name: "ready" }>;
+
+/** The day field of the event form: a day written `YYYY-MM-DD`, which the browser's date input also produces. */
+function DayInput({ value, label, onInput }: { value: string; label: string; onInput: (value: string) => void }) {
+  return (
+    <label>
+      {label}
+      <input type="date" value={value} onInput={(event) => onInput(event.currentTarget.value)} />
+    </label>
+  );
+}
+
+interface EventFormProps {
+  messages: Messages;
+  initial: { kind: ApplicationEventKind; on: string };
+  submitLabel: string;
+  /** Tries the event; returns why it is refused, or undefined when it was taken. */
+  onSubmit: (event: { kind: ApplicationEventKind; on: string }) => Promise<string | undefined>;
+  onCancel?: (() => void) | undefined;
+}
+
+/** A kind and a day. A day that is not a real day or lies before the application is refused with the reason, and nothing changes. */
+function EventForm({ messages, initial, submitLabel, onSubmit, onCancel }: EventFormProps) {
+  const text = messages.applicationLog;
+  const [kind, setKind] = useState(initial.kind);
+  const [on, setOn] = useState(initial.on);
+  const [problem, setProblem] = useState<string | undefined>();
+  return (
+    <form
+      class="application-event-form"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        setProblem(await onSubmit({ kind, on }));
+      }}
+    >
+      <label>
+        {text.eventKind}
+        <select value={kind} onChange={(event) => setKind(event.currentTarget.value as ApplicationEventKind)}>
+          {ADDABLE_EVENT_KINDS.map((option) => (
+            <option key={option} value={option} selected={option === kind}>
+              {text.kinds[option]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <DayInput value={on} label={text.eventDay} onInput={setOn} />
+      <button type="submit">{submitLabel}</button>
+      {onCancel && (
+        <button type="button" class="plain" onClick={onCancel}>
+          {text.cancel}
+        </button>
+      )}
+      {problem !== undefined && (
+        <p class="problem" role="alert" data-part="event-problem">
+          {text.invalidDay(problem)}
+        </p>
+      )}
+    </form>
+  );
+}
+
+/** Why an event is refused, from the core's check; undefined when it is acceptable. */
+function refusal(attempt: () => Application): string | undefined {
+  try {
+    attempt();
+    return undefined;
+  } catch (error) {
+    return error instanceof Error ? error.message.replace(/^Invalid application event: /, "") : String(error);
+  }
+}
+
+function Timeline({ application, messages, log }: { application: Application; messages: Messages; log: Ready }) {
+  const text = messages.applicationLog;
+  const [editing, setEditing] = useState<number | undefined>();
+  return (
+    <section class="application-timeline" aria-label={text.timeline}>
+      <h3>{text.timeline}</h3>
+      <ol>
+        {application.events.map((event, index) => {
+          const kind = text.kinds[event.kind];
+          const day = messages.day(event.on);
+          return (
+            <li key={`${index}-${event.kind}-${event.on}`} data-kind={event.kind}>
+              {editing === index ? (
+                <EventForm
+                  messages={messages}
+                  initial={event}
+                  submitLabel={text.save}
+                  onCancel={() => setEditing(undefined)}
+                  onSubmit={async (next) => {
+                    const problem = refusal(() => withEventChanged(application, index, next));
+                    if (problem !== undefined) return problem;
+                    if (await log.change(application.id, (current) => withEventChanged(current, index, next))) setEditing(undefined);
+                    return undefined;
+                  }}
+                />
+              ) : (
+                <>
+                  <span class="event-kind">{kind}</span> <time dateTime={event.on}>{day}</time>
+                  {index > 0 && (
+                    <span class="event-actions">
+                      <button type="button" class="plain" aria-label={text.editEvent(kind, day)} onClick={() => setEditing(index)}>
+                        {text.edit}
+                      </button>
+                      <button type="button" class="plain" aria-label={text.removeEvent(kind, day)} onClick={() => void log.change(application.id, (current) => withEventRemoved(current, index))}>
+                        {text.remove}
+                      </button>
+                    </span>
+                  )}
+                </>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      {application.events.length === 1 && <p class="detail-note">{text.timelineEmpty}</p>}
+      <h4>{text.addEvent}</h4>
+      <EventForm
+        // A new form after each added event starts from the day of that event.
+        key={application.events.length}
+        messages={messages}
+        initial={{ kind: "acknowledged", on: application.events[application.events.length - 1]?.on ?? application.appliedOn }}
+        submitLabel={text.add}
+        onSubmit={async (event) => {
+          const problem = refusal(() => withEventAdded(application, event));
+          if (problem !== undefined) return problem;
+          await log.change(application.id, (current) => withEventAdded(current, event));
+          return undefined;
+        }}
+      />
+    </section>
+  );
+}
+
+function Notes({ application, messages, log }: { application: Application; messages: Messages; log: Ready }) {
+  const text = messages.applicationLog;
+  const [draft, setDraft] = useState(application.notes);
+  const [saved, setSaved] = useState(false);
+  const save = async () => {
+    if (draft === application.notes) return;
+    setSaved(await log.change(application.id, (current) => withNotes(current, draft)));
+  };
+  return (
+    <section class="application-notes" aria-label={text.notes}>
+      <h3>{text.notes}</h3>
+      <textarea
+        aria-label={text.notes}
+        rows={8}
+        value={draft}
+        onInput={(event) => {
+          setDraft(event.currentTarget.value);
+          setSaved(false);
+        }}
+        onBlur={() => void save()}
+      />
+      <p class="detail-note">{text.notesHint}</p>
+      <button type="button" disabled={draft === application.notes} onClick={() => void save()}>
+        {text.saveNotes}
+      </button>
+      {saved && draft === application.notes && (
+        <p class="detail-note" role="status">
+          {text.notesSaved}
+        </p>
+      )}
+    </section>
+  );
+}
+
+function ApplicationDetail({ application, messages, log, variants, route, menu }: { application: Application; messages: Messages; log: Ready; variants: readonly ProfileVariant[]; route: ApplicationLogRoute; menu: ComponentChildren }) {
+  const text = messages.applicationLog;
+  const { snapshot } = application;
+  const back = useRef<HTMLButtonElement>(null);
+  useEffect(() => back.current?.focus(), [application.id]);
+  const variant = application.variantId === undefined ? undefined : (variants.find(({ id }) => id === application.variantId)?.label ?? application.variantId);
+  const stated = (value: string | undefined) => (value === undefined || value === "" ? messages.detail.notStated : value);
+  const facts: [string, string][] = [
+    [text.appliedOn, messages.day(application.appliedOn)],
+    [text.variant, variant ?? text.noVariant],
+    ...(application.cvVersionId === undefined ? [] : ([[text.cvVersion, application.cvVersionId]] as [string, string][])),
+    [messages.columns.locations, stated(snapshot.locations.join(", "))],
+    [messages.columns.workModel, messages.workModels[snapshot.workModel]],
+    [messages.columns.compensation, stated(snapshot.compensation)],
+    [messages.columns.posted, snapshot.postedOn === undefined ? messages.detail.notStated : messages.day(snapshot.postedOn)],
+    [messages.columns.source, snapshot.source],
+  ];
+  return (
+    <div class="detail application-detail">
+      <div class="detail-bar">
+        {menu}
+        <button type="button" class="plain" ref={back} onClick={route.backToList}>
+          ← {text.back}
+        </button>
+      </div>
+      <div class="detail-page">
+        <article class="detail-main" aria-label={text.detailPage(snapshot.title, snapshot.company)}>
+          <p class="detail-company">{snapshot.company}</p>
+          <h2 class="detail-title">{snapshot.title}</h2>
+          <p class="detail-status" data-part="status">
+            {text.kinds[applicationStatus(application)]} · {messages.day(lastEventOn(application))}
+          </p>
+          <Timeline application={application} messages={messages} log={log} />
+          <Notes application={application} messages={messages} log={log} />
+          <section aria-label={text.posting}>
+            <h3>{text.posting}</h3>
+            <p class="detail-note">{text.postingFrozen}</p>
+            {application.textMissing ? <p class="detail-note" data-part="text-missing">{text.textMissing}</p> : <PostingText text={snapshot.text} />}
+          </section>
+        </article>
+        <aside class="detail-card" aria-label={text.facts}>
+          {snapshot.url !== undefined && isWebUrl(snapshot.url) && (
+            <a class="open-posting" href={snapshot.url} target="_blank" rel="noopener noreferrer">
+              {text.openPosting}
+            </a>
+          )}
+          <h3>{text.facts}</h3>
+          <dl class="facts">
+            {facts.map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function ApplicationList({ applications, messages, route, menu }: { applications: readonly Application[]; messages: Messages; route: ApplicationLogRoute; menu: ComponentChildren }) {
+  const text = messages.applicationLog;
+  return (
+    <div class="application-log">
+      <div class="application-log-bar">
+        {menu}
+        <h2>{text.title}</h2>
+      </div>
+      {applications.length === 0 ? (
+        <p class="empty">{text.empty}</p>
+      ) : (
+        <table class="jobs application-table" aria-label={text.listName}>
+          <thead>
+            <tr>
+              <th scope="col">{text.columns.company}</th>
+              <th scope="col">{text.columns.title}</th>
+              <th scope="col">{text.columns.status}</th>
+              <th scope="col">{text.columns.lastEvent}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {applications.map((application) => (
+              <tr key={application.id} data-application={application.id}>
+                <td>{application.snapshot.company}</td>
+                <th scope="row">
+                  <button type="button" class="plain" aria-label={text.openApplication(application.snapshot.title, application.snapshot.company)} onClick={() => route.openApplication(application.id)}>
+                    {application.snapshot.title}
+                  </button>
+                </th>
+                <td data-part="status">{text.kinds[applicationStatus(application)]}</td>
+                <td>
+                  <time dateTime={lastEventOn(application)}>{messages.day(lastEventOn(application))}</time>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The application log, shown in place of the radar: a list of the applications newest first with company, title, status
+ * and the day of the last event, and for one application its frozen posting, its facts, the timeline the user edits and
+ * the notes. The page exists only where an application store exists.
+ */
+export function ApplicationLog({ store, messages, route, variants, menu }: ApplicationLogProps) {
+  const log = useApplicationLog(store);
+  const text = messages.applicationLog;
+  if (log.name === "loading") {
+    return (
+      <p class="detail-note" role="status">
+        {text.loading}
+      </p>
+    );
+  }
+  if (log.name === "failed") {
+    return (
+      <p class="problem" role="alert">
+        {text.loadFailed(log.message)}
+      </p>
+    );
+  }
+  const { location } = route;
+  const open = location.open && location.applicationId !== undefined ? log.applications.find(({ id }) => id === location.applicationId) : undefined;
+  return (
+    <>
+      {log.saveProblem !== undefined && (
+        <p class="problem" role="alert">
+          {text.saveFailed(log.saveProblem)}
+        </p>
+      )}
+      {open ? (
+        <ApplicationDetail application={open} messages={messages} log={log} variants={variants} route={route} menu={menu} />
+      ) : (
+        <ApplicationList applications={log.applications} messages={messages} route={route} menu={menu} />
+      )}
+    </>
+  );
+}

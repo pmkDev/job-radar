@@ -1,4 +1,4 @@
-import type { KnownCompensation, OpenPositionTrend, RegionDefinition, RolePreset } from "@job-radar/core";
+import type { ApplicationEventKind, KnownCompensation, OpenPositionTrend, RegionDefinition, RolePreset } from "@job-radar/core";
 import { formatsFor } from "./formats.js";
 import { enSetup } from "./en-setup.js";
 
@@ -163,6 +163,57 @@ export const en = {
     discard: "Discard application",
     keep: "Keep application",
     cancel: "Cancel",
+  },
+  /** The application log: a page that lists the applications and opens each with its posting, timeline and notes. */
+  applicationLog: {
+    /** The sidebar entry and the title of the page. */
+    title: "Applications",
+    loading: "Loading applications …",
+    loadFailed: (message: string) => `The applications could not be loaded: ${message}`,
+    saveFailed: (message: string) => `The change could not be saved: ${message}`,
+    empty: "No applications yet. Mark a posting as applied to start your log.",
+    listName: "Application list",
+    columns: { company: "Company", title: "Title", status: "Status", lastEvent: "Last event", applied: "Applied" },
+    /** The label of every event kind, also used as the status of an application. */
+    kinds: {
+      applied: "Applied",
+      acknowledged: "Acknowledged",
+      invitation: "Invitation",
+      interview: "Interview",
+      offer: "Offer",
+      rejection: "Rejection",
+      "no-answer": "No answer",
+    } satisfies Record<ApplicationEventKind, string>,
+    openApplication: (title: string, company: string) => `Open application: ${title} at ${company}`,
+    back: "Back to the applications",
+    detailPage: (title: string, company: string) => `Application: ${title} at ${company}`,
+    posting: "Posting",
+    postingFrozen: "This is the posting as it was when you applied. It stays readable if the company no longer advertises it.",
+    textMissing: "The text of this posting could not be loaded when you applied, so only its facts were kept.",
+    openPosting: "Open original posting",
+    facts: "Details",
+    variant: "Role variant",
+    noVariant: "None",
+    cvVersion: "CV version",
+    appliedOn: "Applied on",
+    timeline: "Timeline",
+    timelineEmpty: "Nothing but the application yet.",
+    addEvent: "Add event",
+    eventKind: "Event",
+    eventDay: "Day",
+    add: "Add",
+    edit: "Edit",
+    editEvent: (kind: string, day: string) => `Edit ${kind} on ${day}`,
+    removeEvent: (kind: string, day: string) => `Remove ${kind} on ${day}`,
+    remove: "Remove",
+    save: "Save",
+    cancel: "Cancel",
+    /** Shown beside the day field when the entered day is refused. */
+    invalidDay: (message: string) => `This day is not valid: ${message}`,
+    notes: "Notes and feedback",
+    notesHint: "Stored on this device only.",
+    saveNotes: "Save notes",
+    notesSaved: "Notes saved.",
   },
   rerankConfirmation: {
     title: "Rerank with the AI model?",
