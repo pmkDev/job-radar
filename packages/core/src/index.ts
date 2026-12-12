@@ -182,6 +182,7 @@ export {
   type ApplicationStore,
   type NewApplication,
 } from "./applications.js";
+export { BACKFILL_SOURCE_ID, backfilledApplication, isBackfilled, type BackfillInput, type BackfillProblems, type BackfillResult } from "./application-backfill.js";
 export {
   ADDABLE_EVENT_KINDS,
   applicationDisplayStatus,

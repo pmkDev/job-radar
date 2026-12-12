@@ -1590,6 +1590,7 @@ button.rate[aria-pressed="true"] {
 
 .application-log-bar h2 {
   margin: 0;
+  margin-inline-end: auto;
   font-size: 24px;
   line-height: 1.2;
 }
@@ -1689,4 +1690,35 @@ button.rate[aria-pressed="true"] {
 .risk p,
 .risk details p {
   margin: 0;
+}
+
+.application-backfill-form {
+  display: grid;
+  gap: 8px;
+  max-inline-size: 70ch;
+  margin-block-end: 24px;
+}
+
+.application-backfill-form h3 {
+  margin: 0;
+}
+
+.application-backfill-form label {
+  display: grid;
+  gap: 2px;
+  font-size: 0.8125rem;
+}
+
+.application-backfill-form input,
+.application-backfill-form textarea {
+  font: inherit;
+}
+
+.application-backfill-form .problem {
+  margin: 0;
+}
+
+.application-backfill-actions {
+  display: flex;
+  gap: 8px;
 }

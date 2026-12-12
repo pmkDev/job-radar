@@ -262,7 +262,7 @@ export const en = {
     loading: "Loading applications …",
     loadFailed: (message: string) => `The applications could not be loaded: ${message}`,
     saveFailed: (message: string) => `The change could not be saved: ${message}`,
-    empty: "No applications yet. Mark a posting as applied to start your log.",
+    empty: "No applications yet. Mark a posting as applied or add one you sent earlier to start your log.",
     listName: "Application list",
     columns: { company: "Company", title: "Title", status: "Status", lastEvent: "Last event", applied: "Applied" },
     /** The label of every event kind, also used as the status of an application. */
@@ -309,6 +309,31 @@ export const en = {
     notesHint: "Stored on this device only.",
     saveNotes: "Save notes",
     notesSaved: "Notes saved.",
+    /** The form for an application sent before using job-radar. */
+    backfill: {
+      open: "Add a past application",
+      title: "Add an application you sent earlier",
+      hint: "For an application you sent before using job-radar. It appears in the log like any other and is stored on this device only.",
+      company: "Company",
+      jobTitle: "Job title",
+      url: "Posting link (optional)",
+      appliedOn: "Applied on",
+      text: "Posting text (optional)",
+      textHint: "Paste the posting if you still have it. Without it the application says that its text is missing.",
+      submit: "Add application",
+      cancel: "Cancel",
+      saving: "Saving …",
+      problems: {
+        company: { required: "Enter the company." },
+        title: { required: "Enter the job title." },
+        url: { "not-web-url": "Enter a link that starts with http:// or https://, or leave it empty." },
+        appliedOn: { required: "Enter the day you applied as a real day.", "invalid-day": "This day does not exist. Enter a real day." },
+      },
+    },
+    /** Shown for an application added with the form. */
+    addedByHand: "You added this application yourself, so the posting comes from no source.",
+    postingPasted: "This is the text you pasted when you added the application.",
+    textNotGiven: "You added this application without the posting text, so only the facts you entered were kept.",
   },
   rerankConfirmation: {
     title: "Rerank with the AI model?",

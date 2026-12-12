@@ -8,12 +8,13 @@ function messageOf(error: unknown): string {
 export type ApplicationLogState =
   | { name: "loading" }
   | { name: "failed"; message: string }
-  | { name: "ready"; applications: readonly Application[]; saveProblem: string | undefined; change: (id: string, change: (current: Application) => Application) => Promise<boolean> };
+  | { name: "ready"; applications: readonly Application[]; saveProblem: string | undefined; change: (id: string, change: (current: Application) => Application) => Promise<boolean>; add: (application: Application) => Promise<boolean> };
 
 /**
  * The applications of `store`, newest first, read when the log opens. A change goes to the store and, once it is
  * stored, to the list on screen: `change` resolves true when it was stored and false when it was refused (the reason is
- * kept in `saveProblem`, and a store that cannot take the change leaves the screen as it was).
+ * kept in `saveProblem`, and a store that cannot take the change leaves the screen as it was). `add` stores a new
+ * application the same way and resolves true once it is stored and in the list.
  */
 export function useApplicationLog(store: ApplicationStore): ApplicationLogState {
   const [applications, setApplications] = useState<readonly Application[] | undefined>();
@@ -49,5 +50,20 @@ export function useApplicationLog(store: ApplicationStore): ApplicationLogState 
     queue.current = run;
     return run;
   };
-  return { name: "ready", applications, saveProblem, change };
+  const add = (application: Application): Promise<boolean> => {
+    const run = queue.current.then(async () => {
+      try {
+        const stored = await store.create(application);
+        setApplications((now) => applicationsNewestFirst([...(now ?? []).filter(({ id }) => id !== stored.id), stored]));
+        setSaveProblem(undefined);
+        return true;
+      } catch (error) {
+        setSaveProblem(messageOf(error));
+        return false;
+      }
+    });
+    queue.current = run;
+    return run;
+  };
+  return { name: "ready", applications, saveProblem, change, add };
 }

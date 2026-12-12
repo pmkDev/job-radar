@@ -1,6 +1,7 @@
 import {
   ADDABLE_EVENT_KINDS,
   applicationDisplayStatus,
+  isBackfilled,
   lastEventOn,
   withEventAdded,
   withEventChanged,
@@ -15,6 +16,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Messages } from "../i18n/en.js";
 import { isWebUrl } from "../radar.js";
+import { ApplicationBackfillForm } from "./ApplicationBackfillForm.js";
 import { PostingText } from "./PostingText.js";
 import { useApplicationLog, type ApplicationLogState } from "./use-application-log.js";
 import type { ApplicationLogRoute } from "./use-application-log-route.js";
@@ -35,6 +37,8 @@ interface ApplicationLogProps {
   variants: readonly ProfileVariant[];
   /** The button that opens the sidebar on narrow screens. */
   menu?: ComponentChildren;
+  /** A new id for an application added with the backfill form; defaults to a random UUID. */
+  newId?: () => string;
 }
 
 type Ready = Extract<ApplicationLogState, { name: "ready" }>;
@@ -214,6 +218,7 @@ function statusLabel(application: Application, messages: Messages, clock: Status
 function ApplicationDetail({ application, messages, log, variants, route, menu, clock }: { application: Application; messages: Messages; log: Ready; variants: readonly ProfileVariant[]; route: ApplicationLogRoute; menu: ComponentChildren; clock: StatusClock }) {
   const text = messages.applicationLog;
   const { snapshot } = application;
+  const byHand = isBackfilled(application);
   const back = useRef<HTMLButtonElement>(null);
   useEffect(() => back.current?.focus(), [application.id]);
   const shownStatus = applicationDisplayStatus(application, clock.today, clock.periodDays);
@@ -228,7 +233,7 @@ function ApplicationDetail({ application, messages, log, variants, route, menu, 
     [messages.columns.workModel, messages.workModels[snapshot.workModel]],
     [messages.columns.compensation, stated(snapshot.compensation)],
     [messages.columns.posted, snapshot.postedOn === undefined ? messages.detail.notStated : messages.day(snapshot.postedOn)],
-    [messages.columns.source, snapshot.source],
+    [messages.columns.source, stated(snapshot.source)],
   ];
   return (
     <div class="detail application-detail">
@@ -254,8 +259,17 @@ function ApplicationDetail({ application, messages, log, variants, route, menu, 
           <Notes application={application} messages={messages} log={log} />
           <section aria-label={text.posting}>
             <h3>{text.posting}</h3>
-            <p class="detail-note">{text.postingFrozen}</p>
-            {application.textMissing ? <p class="detail-note" data-part="text-missing">{text.textMissing}</p> : <PostingText text={snapshot.text} />}
+            <p class="detail-note">{byHand ? text.addedByHand : text.postingFrozen}</p>
+            {application.textMissing ? (
+              <p class="detail-note" data-part="text-missing">
+                {byHand ? text.textNotGiven : text.textMissing}
+              </p>
+            ) : (
+              <>
+                {byHand && <p class="detail-note">{text.postingPasted}</p>}
+                <PostingText text={snapshot.text} />
+              </>
+            )}
           </section>
         </article>
         <aside class="detail-card" aria-label={text.facts}>
@@ -279,14 +293,27 @@ function ApplicationDetail({ application, messages, log, variants, route, menu, 
   );
 }
 
-function ApplicationList({ applications, messages, route, menu, clock }: { applications: readonly Application[]; messages: Messages; route: ApplicationLogRoute; menu: ComponentChildren; clock: StatusClock }) {
+function ApplicationList({ applications, messages, route, menu, clock, log, newId }: { applications: readonly Application[]; messages: Messages; route: ApplicationLogRoute; menu: ComponentChildren; clock: StatusClock; log: Ready; newId: () => string }) {
   const text = messages.applicationLog;
+  const [adding, setAdding] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  const close = () => {
+    setAdding(false);
+    // The button comes back with the closed form; the focus goes to it.
+    setTimeout(() => opener.current?.focus(), 0);
+  };
   return (
     <div class="application-log">
       <div class="application-log-bar">
         {menu}
         <h2>{text.title}</h2>
+        {!adding && (
+          <button type="button" ref={opener} onClick={() => setAdding(true)}>
+            {text.backfill.open}
+          </button>
+        )}
       </div>
+      {adding && <ApplicationBackfillForm messages={messages} newId={newId} onAdd={log.add} onClose={close} />}
       {applications.length === 0 ? (
         <p class="empty">{text.empty}</p>
       ) : (
@@ -324,10 +351,10 @@ function ApplicationList({ applications, messages, route, menu, clock }: { appli
 /**
  * The application log, shown in place of the radar: a list of the applications newest first with company, title, status
  * and the day of the last event, and for one application its frozen posting, its facts, the timeline the user edits and
- * the notes. The status is derived at read time: after the period without news it reads "no answer", or "overdue" after
+ * the notes; a form adds an application sent before using job-radar. The status is derived at read time: after the period without news it reads "no answer", or "overdue" after
  * an invitation (see `applicationDisplayStatus`). The page exists only where an application store exists.
  */
-export function ApplicationLog({ store, messages, route, clock, variants, menu }: ApplicationLogProps) {
+export function ApplicationLog({ store, messages, route, clock, variants, menu, newId = () => `backfill:${crypto.randomUUID()}` }: ApplicationLogProps) {
   const log = useApplicationLog(store);
   const text = messages.applicationLog;
   if (log.name === "loading") {
@@ -356,7 +383,7 @@ export function ApplicationLog({ store, messages, route, clock, variants, menu }
       {open ? (
         <ApplicationDetail application={open} messages={messages} log={log} variants={variants} route={route} menu={menu} clock={clock} />
       ) : (
-        <ApplicationList applications={log.applications} messages={messages} route={route} menu={menu} clock={clock} />
+        <ApplicationList applications={log.applications} messages={messages} route={route} menu={menu} clock={clock} log={log} newId={newId} />
       )}
     </>
   );
