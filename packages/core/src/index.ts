@@ -279,6 +279,23 @@ export {
   type EmployerSignal,
   type UnknownReason,
 } from "./employer-research.js";
+export {
+  assessmentOf,
+  cachedResearch,
+  parseResearchDataset,
+  recordOf,
+  rememberResearch,
+  researchFreshness,
+  researchStoreOn,
+  RESEARCH_SCHEMA_VERSION,
+  RESEARCH_VALIDITY_DAYS,
+  type CachedResearch,
+  type ResearchDataset,
+  type ResearchFreshness,
+  type ResearchRecord,
+  type ResearchStore,
+  type StoredResearch,
+} from "./research-cache.js";
 export { EMPLOYER_RESEARCH_PROMPT_VERSION, RESEARCHED_SIGNAL_IDS, type ResearchedSignalId } from "./prompts/employer-research.js";
 export { dedupeJobs } from "./dedupe.js";
 export { loadDescriptionWith, type DescriptionOptions } from "./descriptions.js";

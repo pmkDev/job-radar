@@ -358,6 +358,8 @@ export const de: Messages = {
     sends: (provider: string, model: string, company: string) => `Ein Klick sendet den Namen „${company}“ in drei Websuchen, eine je Signal, an ${provider} (${model}). Sonst wird nichts gesendet. Recherchiert wird nur diese eine Firma.`,
     cost: {
       title: "Diesen Arbeitgeber recherchieren?",
+      titleAgain: "Diesen Arbeitgeber erneut recherchieren?",
+      replaces: (day: string) => `Eine neue Recherche ersetzt das Ergebnis vom ${day}. Wenn Du abbrichst, bleibt das alte Ergebnis.`,
       reasons: {
         "above-limit": "Die geschätzten Kosten liegen über dem Limit dieser Aufgabe.",
         "price-unknown": "Der Preis dieses Modells ist nicht bekannt, daher lassen sich die Kosten nicht schätzen.",
@@ -369,10 +371,14 @@ export const de: Messages = {
       estimateUnknown: "Geschätzte Kosten: unbekannt",
       limit: (limit: string) => `Limit dieser Aufgabe: ${limit}`,
       confirm: "Trotzdem recherchieren",
+      confirmAgain: "Erneut recherchieren",
       decline: "Abbrechen",
     },
     failed: (message: string) => `Die Recherche ist fehlgeschlagen: ${message}`,
     researchedOn: (day: string) => `Recherchiert am ${day}.`,
+    kept: (days: number) => `Das Ergebnis bleibt ${days} Tage in diesem Browser und wird für jede Stelle dieser Firma ohne neue Anfrage gezeigt. „Erneut recherchieren“ fragt zuerst nach der Schätzung und ersetzt es.`,
+    stale: (days: number) => `Dieses Ergebnis ist älter als ${days} Tage und kann veraltet sein. Es fließt erst in den Risikoabschlag ein, wenn Du erneut recherchierst; bis eine neue Recherche es ersetzt, bleibt es hier stehen.`,
+    notStored: "Das Ergebnis konnte nicht in diesem Browser gespeichert werden und wird beim nächsten Mal erneut angefragt.",
     retrieved: (day: string) => `Abgerufen am ${day}`,
     source: "Quelle",
     quote: "Zitierter Text",
