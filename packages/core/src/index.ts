@@ -151,10 +151,12 @@ export { htmlToText } from "./html-text.js";
 export { parseCompensation, type CompensationCurrency, type CompensationPeriod, type KnownCompensation, type ParsedCompensation } from "./compensation.js";
 export { postingHours, postingLanguage, postingSeniority, type NumberRange, type PostingHours, type PostingLanguage, type Seniority } from "./posting-facts.js";
 export {
+  DEFAULT_MAX_TEXT_LOADS,
   HARD_CONDITIONS,
   RANK_STAGES,
   rankJobs,
   type DroppedJob,
+  type FullTextOptions,
   type HardCondition,
   type RankableJob,
   type RankedJob,
@@ -163,6 +165,8 @@ export {
   type RankStage,
   type RankStageReport,
   type RankStageSwitches,
+  type TextLoader,
+  type TextMissingReason,
 } from "./rank-jobs.js";
 export { jobId, jobSummary, type JobFields } from "./job.js";
 export type {
