@@ -6,7 +6,7 @@ const formats = formatsFor("de");
 
 /** Der Name eines lokalen Datenspeichers im Text eines Imports. */
 function deStoreName(id: string): string {
-  const names: Record<string, string> = { profile: "Profil und Varianten", marks: "Markierungen", view: "Filter und Sortierung", settings: "Quelleneinstellungen", "ai-tasks": "KI-Aufgabeneinstellungen", "ai-endpoints": "KI-Endpunkte", companies: "Firmenliste" };
+  const names: Record<string, string> = { labels: "Bewertungen und Kriterien", profile: "Profil und Varianten", marks: "Markierungen", view: "Filter und Sortierung", settings: "Quelleneinstellungen", "ai-tasks": "KI-Aufgabeneinstellungen", "ai-endpoints": "KI-Endpunkte", companies: "Firmenliste" };
   return names[id] ?? id;
 }
 
@@ -132,7 +132,7 @@ export const deSetup: typeof enSetup = {
   /** Export und Import aller lokalen Daten, die Profildatei, dauerhafter Speicher und die Export-Erinnerung. */
   backup: {
     title: "Alle Daten sichern",
-    hint: "Eine Datei mit Profil, Rollenvarianten, Markierungen, Filtern und Einstellungen. Sie enthält nie API-Schlüssel: Gib sie nach einer Wiederherstellung neu ein.",
+    hint: "Eine Datei mit Profil, Rollenvarianten, Bewertungen mit Kriterien, Markierungen, Filtern und Einstellungen. Sie enthält persönliche Daten: Halte sie privat. Sie enthält nie API-Schlüssel: Gib sie nach einer Wiederherstellung neu ein.",
     export: "Alle Daten exportieren",
     import: "Alle Daten importieren",
     exported: (name: string) => `${name} gespeichert.`,
@@ -150,6 +150,22 @@ export const deSetup: typeof enSetup = {
     noProfile: "Es ist noch kein Profil gespeichert.",
     profileLoaded: "Das Profil wurde geladen und ersetzt das gespeicherte.",
     profileFailed: (message: string) => `Die Profildatei wurde nicht geladen: ${message}`,
+    labelsTitle: "Bewertungs-Datensatz",
+    labelsHint: "Deine Bewertungen mit den eingefrorenen Stellen und den Bewertungskriterien, im versionierten Datensatzformat. Er enthält persönliche Daten: Halte ihn privat und committe ihn nie.",
+    labelsExport: "Datensatz exportieren",
+    labelsImport: "Datensatz importieren",
+    labelsExported: (name: string, count: number) => `${name} mit ${formats.counted(count, { one: "Bewertung", other: "Bewertungen" })} gespeichert.`,
+    labelsExportFailed: (message: string) => `Der Datensatz wurde nicht exportiert: ${message}`,
+    labelsImported: (count: number) => `Der Datensatz wurde importiert: ${formats.counted(count, { one: "Bewertung", other: "Bewertungen" })} ersetzen die gespeicherten.`,
+    labelsImportFailed: (message: string) => `Es wurde nichts importiert, deine Bewertungen sind unverändert: ${message}`,
+    labelsImportWriteFailed: (message: string) => `Der Datensatz konnte nicht vollständig gespeichert werden. Deine Bewertungen sind womöglich teilweise ersetzt: Importiere die Datei erneut oder prüfe sie. ${message}`,
+    criteriaTitle: "Bewertungskriterien",
+    criteriaHint: "Ein paar Sätze dazu, wie du 0 bis 3 vergibst, damit deine Bewertungen über die Zeit konsistent bleiben. Wird mit dem Datensatz gespeichert und exportiert.",
+    criteriaLabel: "Bewertungskriterien",
+    criteriaSave: "Kriterien speichern",
+    criteriaSaved: "Die Kriterien wurden gespeichert.",
+    criteriaFailed: (message: string) => `Die Kriterien wurden nicht gespeichert: ${message}`,
+    criteriaUnreadable: (message: string) => `Die gespeicherten Kriterien können nicht gelesen werden: ${message}`,
     storageTitle: "Browser-Speicher",
     storage: {
       pending: "Der Browser wird gebeten, deine Daten zu behalten.",

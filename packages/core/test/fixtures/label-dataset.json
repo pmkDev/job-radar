@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "criteria": "Invented criteria: 3 = would apply today, 2 = worth a closer look, 1 = only if nothing else, 0 = does not fit.",
+  "labels": [
+    {
+      "schemaVersion": 1,
+      "variantId": "backend",
+      "rating": 3,
+      "ratedOn": "2026-12-01",
+      "snapshot": {
+        "id": "fakeboard:p1",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Acme Widgets",
+        "title": "Platform Engineer",
+        "locations": ["Berlin"],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-30",
+        "url": "https://fakeboard.invalid/p1",
+        "text": "Invented posting text: build and run the widget platform."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend",
+      "rating": 0,
+      "ratedOn": "2026-12-02",
+      "snapshot": {
+        "id": "fakeboard:p2",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Globex Example",
+        "title": "Junior Support Agent",
+        "locations": ["Hamburg"],
+        "workModel": "on-site",
+        "remote": false,
+        "text": "Invented posting text: answer widget questions by phone."
+      }
+    }
+  ]
+}

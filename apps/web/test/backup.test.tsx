@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { parseProfile, parseProfileText, PROFILE_SCHEMA_VERSION, type Profile, type ProfileStore } from "@job-radar/core";
+import { labelStoreOn, memoryDocumentStore, parseLabelDatasetText, parseProfile, parseProfileText, PROFILE_SCHEMA_VERSION, type LabelStore, type Profile, type ProfileStore } from "@job-radar/core";
 import { IDBFactory } from "fake-indexeddb";
 import { render } from "preact";
 import { act } from "preact/test-utils";
@@ -39,6 +39,7 @@ let container: HTMLElement | undefined;
 
 interface Options {
   profileStore?: ProfileStore | undefined;
+  labelStore?: LabelStore | undefined;
   storage?: KeyValueStore;
   messages?: Messages;
   now?: () => number;
@@ -47,7 +48,7 @@ interface Options {
   noSaveFile?: boolean;
 }
 
-async function mount({ profileStore, storage, messages = en, now = () => NOW, requestPersistence, reload, noSaveFile }: Options = {}) {
+async function mount({ profileStore, labelStore, storage, messages = en, now = () => NOW, requestPersistence, reload, noSaveFile }: Options = {}) {
   const files: { name: string; text: string }[] = [];
   const store = storage ?? memoryStorage({ [VIEW_STORAGE_KEY]: "{}", [SETTINGS_STORAGE_KEY]: JSON.stringify({ setupDone: true }) });
   container = document.createElement("div");
@@ -63,6 +64,7 @@ async function mount({ profileStore, storage, messages = en, now = () => NOW, re
       {...(noSaveFile ? {} : { saveFile: (name: string, text: string) => void files.push({ name, text }) })}
       now={now}
       {...(profileStore ? { profileStore } : {})}
+      {...(labelStore ? { labelStore } : {})}
       {...(requestPersistence ? { requestPersistence } : {})}
       {...(reload ? { reload } : {})}
     />,
@@ -268,5 +270,144 @@ describe("export and import in the settings", () => {
 
     await vi.waitFor(() => expect(dialog.querySelector('[role="alert"]')?.textContent).toContain("profileVersion"));
     await expect(target.load()).resolves.toBeUndefined();
+  });
+});
+
+/** An invented rated posting. */
+const rated = (store: LabelStore, variantId = "frontend", rating: 0 | 1 | 2 | 3 = 3) =>
+  store.rate({
+    variantId,
+    postingId: "fakeboard:p1",
+    rating,
+    ratedOn: "2026-12-01",
+    snapshot: { id: "fakeboard:p1", sourceId: "fakeboard", source: "Fake Board", company: "Acme Widgets", title: "Platform Engineer", locations: ["Berlin"], workModel: "hybrid", remote: false, text: "Invented text." },
+  });
+const criteriaField = (dialog: HTMLElement) => dialog.querySelector<HTMLTextAreaElement>(`textarea[aria-label="${en.setup.backup.criteriaLabel}"]`)!;
+const typeInto = (field: HTMLTextAreaElement, value: string) =>
+  act(() => {
+    field.value = value;
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+
+describe("the rating dataset in the settings", () => {
+  it("exports the schema version, the labels and the criteria, and imports them into a new browser", async () => {
+    const labelStore = labelStoreOn(memoryDocumentStore());
+    await rated(labelStore);
+    await labelStore.setCriteria("3 = apply today, 0 = no fit");
+    const original = await mount({ labelStore });
+    const dialog = await openSettings(original.root, "data");
+    await press(dialog, en.setup.backup.labelsExport);
+    await vi.waitFor(() => expect(original.files).toHaveLength(1));
+    expect(original.files[0]!.name).toBe("job-radar-labels-2026-12-06.json");
+    const exported = parseLabelDatasetText(original.files[0]!.text);
+    expect(exported).toEqual(await labelStore.dataset());
+    expect(exported.criteria).toBe("3 = apply today, 0 = no fit");
+    render(null, original.root);
+    original.root.remove();
+
+    const target = labelStoreOn(memoryDocumentStore());
+    await rated(target, "old", 1);
+    const reload = vi.fn();
+    const fresh = await mount({ labelStore: target, reload });
+    const freshDialog = await openSettings(fresh.root, "data");
+    await chooseFile(fileInput(freshDialog, en.setup.backup.labelsImport), original.files[0]!.text);
+    await vi.waitFor(() => expect(freshDialog.textContent).toContain(en.setup.backup.labelsImported(1)));
+    await expect(target.dataset()).resolves.toEqual(exported);
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it("refuses an invalid or foreign-version file with an error and keeps the ratings and the criteria", async () => {
+    const labelStore = labelStoreOn(memoryDocumentStore());
+    await rated(labelStore);
+    await labelStore.setCriteria("Kept.");
+    const before = await labelStore.dataset();
+    const reload = vi.fn();
+    const { root } = await mount({ labelStore, reload });
+    const dialog = await openSettings(root, "data");
+
+    await chooseFile(fileInput(dialog, en.setup.backup.labelsImport), JSON.stringify({ schemaVersion: 99, criteria: "", labels: [] }));
+    await vi.waitFor(() => expect(dialog.querySelector('[role="alert"]')?.textContent).toContain("update the app"));
+    await chooseFile(fileInput(dialog, en.setup.backup.labelsImport), "{ not json");
+    await vi.waitFor(() => expect(dialog.querySelector('[role="alert"]')?.textContent).toContain("not valid JSON"));
+    await chooseFile(fileInput(dialog, en.setup.backup.labelsImport), JSON.stringify({ schemaVersion: 1, criteria: "", labels: [{ nonsense: true }] }));
+    await vi.waitFor(() => expect(dialog.querySelector('[role="alert"]')?.textContent).toContain("dataset.labels[0]"));
+
+    await expect(labelStore.dataset()).resolves.toEqual(before);
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("says that the ratings may be partly replaced when saving fails part-way", async () => {
+    const real = labelStoreOn(memoryDocumentStore());
+    const labelStore: LabelStore = { ...real, replaceDataset: async () => Promise.reject(new Error("Quota exceeded")) };
+    const reload = vi.fn();
+    const { root } = await mount({ labelStore, reload });
+    const dialog = await openSettings(root, "data");
+
+    await chooseFile(fileInput(dialog, en.setup.backup.labelsImport), JSON.stringify({ schemaVersion: 1, labels: [] }));
+
+    await vi.waitFor(() => expect(dialog.querySelector('[role="alert"]')?.textContent).toContain("partly replaced"));
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("edits the criteria in the app and saves them with the dataset", async () => {
+    const labelStore = labelStoreOn(memoryDocumentStore());
+    const { root } = await mount({ labelStore });
+    const dialog = await openSettings(root, "data");
+
+    await vi.waitFor(() => expect(criteriaField(dialog)).not.toBeNull());
+    await typeInto(criteriaField(dialog), "2 means worth a closer look.");
+    await press(dialog, en.setup.backup.criteriaSave);
+
+    await vi.waitFor(() => expect(dialog.textContent).toContain(en.setup.backup.criteriaSaved));
+    await expect(labelStore.criteria()).resolves.toBe("2 means worth a closer look.");
+    await expect(labelStore.dataset()).resolves.toMatchObject({ criteria: "2 means worth a closer look." });
+  });
+
+  it("shows the saved criteria and reports a failed save", async () => {
+    const real = labelStoreOn(memoryDocumentStore());
+    await real.setCriteria("Saved before.");
+    const labelStore: LabelStore = { ...real, setCriteria: async () => Promise.reject(new Error("The disk is full")) };
+    const { root } = await mount({ labelStore });
+    const dialog = await openSettings(root, "data");
+
+    await vi.waitFor(() => expect(criteriaField(dialog)?.value).toBe("Saved before."));
+    await typeInto(criteriaField(dialog), "Changed.");
+    await press(dialog, en.setup.backup.criteriaSave);
+
+    await vi.waitFor(() => expect(dialog.querySelector('[role="alert"]')?.textContent).toContain("The disk is full"));
+  });
+
+  it("has no dataset rows without a label store, and is worded in German too", async () => {
+    const without = await mount();
+    const dialog = await openSettings(without.root, "data");
+    expect(dialog.textContent).not.toContain(en.setup.backup.labelsTitle);
+    render(null, without.root);
+    without.root.remove();
+
+    const german = await mount({ labelStore: labelStoreOn(memoryDocumentStore()), messages: de });
+    const germanDialog = await openSettings(german.root, "data", de);
+    expect(germanDialog.textContent).toContain(de.setup.backup.labelsTitle);
+    await vi.waitFor(() => expect(germanDialog.textContent).toContain(de.setup.backup.criteriaTitle));
+  });
+
+  it("is part of the backup of all data: a round trip restores the labels and the criteria", async () => {
+    const labelStore = labelStoreOn(memoryDocumentStore());
+    await rated(labelStore);
+    await labelStore.setCriteria("Backed up with the rest.");
+    const original = await mount({ labelStore });
+    const dialog = await openSettings(original.root, "data");
+    await press(dialog, en.setup.backup.export);
+    await vi.waitFor(() => expect(original.files).toHaveLength(1));
+    render(null, original.root);
+    original.root.remove();
+
+    const target = labelStoreOn(memoryDocumentStore());
+    const reload = vi.fn();
+    const fresh = await mount({ labelStore: target, reload });
+    const freshDialog = await openSettings(fresh.root, "data");
+    await chooseFile(fileInput(freshDialog, en.setup.backup.import), original.files[0]!.text);
+
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
+    await expect(target.dataset()).resolves.toEqual(await labelStore.dataset());
   });
 });
