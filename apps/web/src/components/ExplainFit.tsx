@@ -88,6 +88,11 @@ function Statement({ statement, messages }: { statement: ExplainedStatement; mes
     <li class="statement" data-status={statement.status}>
       <p class="statement-requirement">
         {statement.requirement}
+        {statement.status === "supported" && (
+          <span class="flag supported" title={text.supportedReason}>
+            {text.supported}
+          </span>
+        )}
         {statement.status === "unsupported" && (
           <span class="flag unsupported" title={statement.problems.map((problem) => text.unsupportedReasons[problem]).join(" ")}>
             {text.unsupported}
@@ -156,7 +161,7 @@ function VerdictPanel({ variant, verdict, openPositions, messages }: { variant: 
         <p>{explanation.impression}</p>
       </section>
       {explanation.textCut && <p class="notice">{text.textCut(MAX_EXPLANATION_POSTING_CHARS)}</p>}
-      <p class="detail-note">{text.unchecked}</p>
+      {[...explanation.mustHavesMet, ...explanation.niceToHavesMet].some((statement) => statement.status === "unchecked") && <p class="detail-note">{text.unchecked}</p>}
       {verdict.stored && <p class="detail-note">{text.stored}</p>}
       {verdict.notStored && <p class="detail-note">{text.notStored}</p>}
     </section>

@@ -183,13 +183,15 @@ export const en = {
     quote: "Posting",
     fact: "Profile",
     factUnknown: "Not in your profile",
+    supported: "Supported",
+    supportedReason: "The quote names the requirement, by its own words or by a synonym from a list of skills.",
     unsupported: "Unsupported",
     unsupportedReasons: {
       "quote-not-in-posting": "The quote is not in the posting.",
       "fact-not-in-profile": "The fact is not in your profile.",
     },
-    /** Said under the verdict: statements without a flag are not confirmed either. */
-    unchecked: "Statements without a flag were not found to be wrong, but they are not confirmed: a check for support is not built yet.",
+    /** Said under the verdict when some statement has no flag: the list could not decide it. */
+    unchecked: "Statements without a flag were not found to be wrong, but they are not confirmed: the list of skills and synonyms could not tell whether the quote supports them, and no further check exists yet.",
     /** The employer risk next to the fit: fit, penalty and total as three figures, the signals behind the penalty, and how it is calculated. */
     risk: {
       heading: "Employer risk",

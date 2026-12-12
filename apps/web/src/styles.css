@@ -1562,6 +1562,7 @@ button.rate[aria-pressed="true"] {
   font-size: 0.85em;
 }
 
+.flag.supported,
 .flag.unsupported {
   margin-inline-start: 8px;
   padding: 1px 6px;

@@ -120,7 +120,7 @@ const explainButtons = (root: HTMLElement) => [...root.querySelectorAll<HTMLButt
 const waitForText = (root: HTMLElement) => vi.waitFor(() => expect(explainButtons(root)[0]?.disabled).toBe(false));
 
 describe("explaining the fit of a posting", () => {
-  it("shows all parts of the verdict with the quote and fact of every met statement, and no statement as supported", async () => {
+  it("shows all parts of the verdict with the quote and fact of every met statement, marking only what the skill list confirms as supported", async () => {
     const { root, fake } = await mount();
     await openDetail(root, "Fleet Tools Lead");
     await waitForText(root);
@@ -143,9 +143,26 @@ describe("explaining the fit of a posting", () => {
     expect(first?.querySelector("q")?.textContent).toBe("led a team of engineers for at least a year");
     expect(first?.textContent).toContain("position Team Lead, Marblefield Example AG");
     expect(panel.querySelectorAll(".flag.unsupported")).toHaveLength(0);
-    expect(text.toLowerCase()).not.toContain("supported by");
-    expect(panel.querySelectorAll("[data-status='supported']")).toHaveLength(0);
+    expect(first?.getAttribute("data-status")).toBe("unchecked");
+    expect(first?.querySelector(".flag")).toBeNull();
+    const supported = [...panel.querySelectorAll<HTMLElement>("li.statement[data-status='supported']")];
+    expect(supported).toHaveLength(1);
+    expect(supported[0]?.textContent).toContain("TypeScript");
+    expect(supported[0]?.querySelector(".flag.supported")?.textContent).toBe("Supported");
+    expect(text).toContain("Statements without a flag");
     expect(fake.requests).toHaveLength(1);
+  });
+
+  it("shows a synonym as supported in German, and drops the note when every statement is decided", async () => {
+    const answers = [verdict({ mustHavesMet: [statement("Kubernetes", "You run K8s clusters", "pos-lead")], niceToHavesMet: [statement("Personalführung", "Team Lead experience", "pos-lead")] })];
+    const { root } = await mount({ answers, messages: de, loadText: async () => `${POSTING_TEXT}\nYou run K8s clusters and bring Team Lead experience.` });
+    await openDetail(root, "Fleet Tools Lead");
+    await waitForText(root);
+    act(() => explainButtons(root)[0]!.click());
+    await vi.waitFor(() => expect(root.querySelector(".explanation-result")).not.toBeNull());
+
+    expect([...root.querySelectorAll(".flag.supported")].map((flag) => flag.textContent)).toEqual(["Belegt", "Belegt"]);
+    expect(root.querySelector(".explanation-result")?.textContent).not.toContain("Aussagen ohne Markierung");
   });
 
   it("flags a statement whose quote or fact is not there as unsupported, and says why", async () => {

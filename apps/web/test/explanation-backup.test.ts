@@ -131,7 +131,7 @@ describe("the explanations in the backup", () => {
     ["a model that differs from the key's", { schemaVersion: 1, explanations: [{ ...key(), explanation: explanation({ model: "other-model" }) }] }],
     ["a newer explanation format", { schemaVersion: 2, explanations: [] }],
     ["the same key twice", { schemaVersion: 1, explanations: [{ ...key(), explanation: explanation() }, { ...key(), explanation: explanation() }] }],
-    ["a statement with an unknown status", { schemaVersion: 1, explanations: [{ ...key(), explanation: { ...explanation(), mustHavesMet: [{ ...explanation().mustHavesMet[0], status: "supported" }] } }] }],
+    ["a statement with an unknown status", { schemaVersion: 1, explanations: [{ ...key(), explanation: { ...explanation(), mustHavesMet: [{ ...explanation().mustHavesMet[0], status: "plausible" }] } }] }],
   ])("reject %s before anything is replaced", async (_name, section) => {
     const store = explanationStoreOn(memoryDocumentStore());
     await store.put({ ...key({ postingId: "fakeboard:kept" }), explanation: explanation() });
