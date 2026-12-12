@@ -28,6 +28,9 @@ export {
 } from "./ai-provider.js";
 export {
   instrumentAiProvider,
+  parseAiCallRecord,
+  summarizeAiCalls,
+  type AiCallTotals,
   noopTelemetrySink,
   reportAiCacheHit,
   type AiCacheHit,

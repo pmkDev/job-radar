@@ -43,7 +43,9 @@ export function fakeRerankerProvider(rated: readonly { job: RankableJob; rating:
         const score = FAKE_RERANKER_SCORES[rating];
         return { posting: index + 1, score, label: labelOfScore(score) };
       });
-      return { text: JSON.stringify({ results }) };
+      const text = JSON.stringify({ results });
+      // A deterministic stand-in for the token counts of a real model (about four characters per token), so that the eval telemetry has tokens to add up.
+      return { text, usage: { inputTokens: Math.ceil(request.prompt.length / 4), outputTokens: Math.ceil(text.length / 4) } };
     },
   };
 }

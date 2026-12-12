@@ -237,3 +237,80 @@ export function instrumentAiProvider(provider: AiProvider, sink: AiTelemetrySink
   }
   return wrapped;
 }
+
+const OPERATIONS: readonly AiOperation[] = ["structured", "embeddings", "webSearch"];
+
+function isCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0;
+}
+
+/**
+ * Reads one parsed JSON value as a call record, or undefined when it is not one (a stray line, or the record of an
+ * older shape). Checks the fields every consumer relies on and copies only the known ones, so nothing else that a
+ * file might hold flows on.
+ */
+export function parseAiCallRecord(value: unknown): AiCallRecord | undefined {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
+  const fields = value as Record<string, unknown>;
+  const { timestamp, provider, operation, model, task, promptVersion, latencyMs, usage, cost, priceTableVersion, schemaFailures, retries, cacheHit, failure } = fields;
+  if (typeof timestamp !== "string" || typeof provider !== "string" || typeof model !== "string" || typeof priceTableVersion !== "string") return undefined;
+  if (!OPERATIONS.some((candidate) => candidate === operation)) return undefined;
+  if (!isCount(latencyMs) || !isCount(schemaFailures) || !isCount(retries) || typeof cacheHit !== "boolean") return undefined;
+  let parsedCost: AiCallCost;
+  const costFields = typeof cost === "object" && cost !== null ? (cost as Record<string, unknown>) : undefined;
+  if (costFields?.["status"] === "unknown") parsedCost = { status: "unknown" };
+  else if (costFields?.["status"] === "estimated" && isCount(costFields["usd"])) parsedCost = { status: "estimated", usd: costFields["usd"] };
+  else return undefined;
+  let parsedUsage: AiUsage | undefined;
+  if (usage !== undefined) {
+    const usageFields = typeof usage === "object" && usage !== null ? (usage as Record<string, unknown>) : undefined;
+    if (!usageFields || !isCount(usageFields["inputTokens"]) || !isCount(usageFields["outputTokens"])) return undefined;
+    parsedUsage = { inputTokens: usageFields["inputTokens"], outputTokens: usageFields["outputTokens"] };
+  }
+  if ((task !== undefined && typeof task !== "string") || (promptVersion !== undefined && typeof promptVersion !== "string") || (failure !== undefined && typeof failure !== "string")) return undefined;
+  return {
+    timestamp,
+    provider,
+    operation: operation as AiOperation,
+    model,
+    ...(task === undefined ? {} : { task: task as AiTaskId }),
+    ...(promptVersion === undefined ? {} : { promptVersion }),
+    latencyMs,
+    ...(parsedUsage ? { usage: parsedUsage } : {}),
+    cost: parsedCost,
+    priceTableVersion,
+    schemaFailures,
+    retries,
+    cacheHit,
+    ...(failure === undefined ? {} : { failure: failure as JobRadarErrorCode }),
+  };
+}
+
+/** What a set of call records adds up to. */
+export interface AiCallTotals {
+  /** All records, cache hits included. */
+  calls: number;
+  /** Records answered from a cache (their cost is 0). */
+  cacheHits: number;
+  inputTokens: number;
+  outputTokens: number;
+  /** The sum of the estimated costs. Calls with an unknown cost are not in it; see `unknownCostCalls`. */
+  estimatedUsd: number;
+  /** Calls whose cost is unknown, so that `estimatedUsd` is a lower bound when this is above 0. */
+  unknownCostCalls: number;
+  failedCalls: number;
+}
+
+/** Adds up call records: the calls, tokens and estimated cost of a run. */
+export function summarizeAiCalls(records: readonly AiCallRecord[]): AiCallTotals {
+  const totals: AiCallTotals = { calls: records.length, cacheHits: 0, inputTokens: 0, outputTokens: 0, estimatedUsd: 0, unknownCostCalls: 0, failedCalls: 0 };
+  for (const record of records) {
+    if (record.cacheHit) totals.cacheHits += 1;
+    if (record.failure !== undefined) totals.failedCalls += 1;
+    totals.inputTokens += record.usage?.inputTokens ?? 0;
+    totals.outputTokens += record.usage?.outputTokens ?? 0;
+    if (record.cost.status === "estimated") totals.estimatedUsd += record.cost.usd;
+    else totals.unknownCostCalls += 1;
+  }
+  return totals;
+}
