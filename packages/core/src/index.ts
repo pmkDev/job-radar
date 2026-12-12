@@ -197,6 +197,7 @@ export {
   type ApplicationStore,
   type NewApplication,
 } from "./applications.js";
+export { BACKFILL_SOURCE_ID, backfilledApplication, isBackfilled, type BackfillInput, type BackfillProblems, type BackfillResult } from "./application-backfill.js";
 export {
   ADDABLE_EVENT_KINDS,
   applicationDisplayStatus,
@@ -222,6 +223,19 @@ export { rankApplicationsForMail, statusForMailClass, withMailRecorded, type App
 export { redactMail, type MailRedaction } from "./mail-redaction.js";
 export { classifyMail, planMailClassification, type ClassifyMailOptions, type MailClassification } from "./mail-classification.js";
 export { MAIL_CLASSES, MAIL_CLASSIFICATION_PROMPT_VERSION, MAX_MAIL_CHARS, type MailClass } from "./prompts/mail-classification.js";
+export {
+  MAX_SUMMARY_APPLICATIONS,
+  MIN_REJECTIONS_FOR_SUMMARY,
+  MIN_THEME_APPLICATIONS,
+  planRejectionSummary,
+  rejectionSummaryScope,
+  summarizeRejections,
+  type RejectionSummary,
+  type RejectionSummaryScope,
+  type RejectionTheme,
+  type SummarizeRejectionsOptions,
+} from "./rejection-summary.js";
+export { MAX_POSTING_CHARS, MAX_REJECTION_THEMES, REJECTION_SUMMARY_PROMPT_VERSION } from "./prompts/rejection-summary.js";
 export { PROFILE_DOCUMENT_ID, profileStoreOn, type ProfileStore } from "./profile-store.js";
 export { redactingStore, withoutSecrets } from "./secrets.js";
 export { testCredential, type CredentialTestResult } from "./credential-test.js";
@@ -403,11 +417,15 @@ export {
   DEFAULT_DEMOTION_WEIGHT,
   DEMOTION_WEIGHT_MAX,
   findPatternMatches,
+  MATCH_BUDGET_MS,
+  matchPatterns,
+  MAX_MATCH_TEXT,
   MAX_PATTERN_LENGTH,
   MIN_PATTERN_LENGTH,
   parseDemotionPatterns,
   patternProblem,
   type DemotionPattern,
+  type PatternMatching,
   type PatternProblem,
   type TextRange,
 } from "./demotion-patterns.js";

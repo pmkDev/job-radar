@@ -285,7 +285,7 @@ export const en = {
     loading: "Loading applications …",
     loadFailed: (message: string) => `The applications could not be loaded: ${message}`,
     saveFailed: (message: string) => `The change could not be saved: ${message}`,
-    empty: "No applications yet. Mark a posting as applied to start your log.",
+    empty: "No applications yet. Mark a posting as applied or add one you sent earlier to start your log.",
     listName: "Application list",
     columns: { company: "Company", title: "Title", status: "Status", lastEvent: "Last event", applied: "Applied" },
     /** The label of every event kind, also used as the status of an application. */
@@ -332,6 +332,31 @@ export const en = {
     notesHint: "Stored on this device only.",
     saveNotes: "Save notes",
     notesSaved: "Notes saved.",
+    /** The form for an application sent before using job-radar. */
+    backfill: {
+      open: "Add a past application",
+      title: "Add an application you sent earlier",
+      hint: "For an application you sent before using job-radar. It appears in the log like any other and is stored on this device only.",
+      company: "Company",
+      jobTitle: "Job title",
+      url: "Posting link (optional)",
+      appliedOn: "Applied on",
+      text: "Posting text (optional)",
+      textHint: "Paste the posting if you still have it. Without it the application says that its text is missing.",
+      submit: "Add application",
+      cancel: "Cancel",
+      saving: "Saving …",
+      problems: {
+        company: { required: "Enter the company." },
+        title: { required: "Enter the job title." },
+        url: { "not-web-url": "Enter a link that starts with http:// or https://, or leave it empty." },
+        appliedOn: { required: "Enter the day you applied as a real day.", "invalid-day": "This day does not exist. Enter a real day." },
+      },
+    },
+    /** Shown for an application added with the form. */
+    addedByHand: "You added this application yourself, so the posting comes from no source.",
+    postingPasted: "This is the text you pasted when you added the application.",
+    textNotGiven: "You added this application without the posting text, so only the facts you entered were kept.",
   },
   /** The statistics section of the application log: rates with the counts behind them, per variant, role preset and source. */
   applicationStatistics: {
@@ -350,6 +375,46 @@ export const en = {
     days: (days: number) => counted(days, { one: "day", other: "days" }),
     noTime: "–",
     count: formats.number,
+  },
+  /** The rejection summary on the application log page: an AI summary of recurring reasons, on click, after the estimate is shown. */
+  rejectionSummary: {
+    title: "Rejection patterns",
+    intro: "Summarises with AI which reasons recur across your rejected applications. It reads the frozen posting texts and the excerpts you saved, never your notes. It runs only when you press the button; nothing is sent when this page loads. The result is not saved, and it does not change your patterns: you decide what to do with it.",
+    button: "Summarise rejection patterns",
+    scope: (rejections: number) => `${counted(rejections, { one: "rejected application", other: "rejected applications" })} in the log.`,
+    tooFew: (rejections: number, minimum: number) => `There ${rejections === 1 ? "is" : "are"} ${counted(rejections, { one: "rejected application", other: "rejected applications" })}; a summary needs at least ${formats.number(minimum)}. With fewer, a recurring reason would be a coincidence. Nothing was sent.`,
+    off: 'The rejection summary task is switched off. Switch it on under "AI tasks" in the settings.',
+    notSetUp: (provider: string) => `${provider} is not set up. Add it under "AI providers" in the settings.`,
+    noKey: (provider: string) => `${provider} has no key in this visit. Enter it again under "AI providers" in the settings.`,
+    missingCapability: (provider: string) => `${provider} cannot do structured output, which the rejection summary needs. Choose another provider under "AI tasks".`,
+    confirm: {
+      title: "Send and summarise?",
+      sends: (provider: string, model: string, postings: number, excerpts: number) =>
+        `Pressing "Send and summarise" sends the titles and texts of ${counted(postings, { one: "rejected posting", other: "rejected postings" })} and ${counted(excerpts, { one: "excerpt", other: "excerpts" })} you saved to ${provider} (${model}).`,
+      sendsLocal: (provider: string, model: string, postings: number, excerpts: number) =>
+        `Pressing "Send and summarise" sends the titles and texts of ${counted(postings, { one: "rejected posting", other: "rejected postings" })} and ${counted(excerpts, { one: "excerpt", other: "excerpts" })} you saved to ${provider} (${model}), which runs on this device: nothing leaves it.`,
+      notSent: "Not sent: your notes, company names, links and dates.",
+      cut: (used: number, cut: number) => `Only the newest ${formats.number(used)} rejected applications are covered; ${counted(cut, { one: "older one is", other: "older ones are" })} left out.`,
+      local: "Estimated cost: none, the model runs on this device.",
+      within: (cost: string, limit: string) => `Estimated cost: up to ${cost}, within the limit of this task (${limit}).`,
+      above: (cost: string, limit: string) => `Estimated cost: up to ${cost}, above the limit of this task (${limit}). Pressing the button confirms that.`,
+      unknown: (model: string) => `Estimated cost: unknown, as the price of ${model} is not known. Pressing the button confirms that.`,
+      send: "Send and summarise",
+      cancel: "Cancel",
+    },
+    running: "Summarising …",
+    invalidAnswer: 'The model\'s answer could not be used, even after one more try. Nothing was changed. Try again, or choose another model under "AI tasks".',
+    failed: (message: string) => `The summary failed: ${message}`,
+    result: {
+      title: "Result",
+      basis: (used: number, model: string) => `Based on ${counted(used, { one: "rejected application", other: "rejected applications" })}, summarised by ${model}.`,
+      cut: (cut: number) => `${counted(cut, { one: "older rejected application was", other: "older rejected applications were" })} not covered.`,
+      none: "No reason recurs across these applications, or the model found none that two or more of them support.",
+      relies: "Relies on",
+      dropped: (count: number) => `${counted(count, { one: "reason was", other: "reasons were" })} left out because it did not rest on at least two applications of the log.`,
+      caution: "A posting does not tell you why a company declined. Open the applications and check before you act on a reason. Nothing here is saved, and no pattern was added.",
+      open: (company: string, title: string) => `Open ${company}: ${title}`,
+    },
   },
   rerankConfirmation: {
     title: "Rerank with the AI model?",

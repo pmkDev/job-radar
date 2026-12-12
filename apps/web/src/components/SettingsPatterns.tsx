@@ -1,4 +1,4 @@
-import { DEMOTION_WEIGHT_MAX, findPatternMatches, JobRadarError, patternProblem, type DemotionPattern } from "@job-radar/core";
+import { DEMOTION_WEIGHT_MAX, JobRadarError, matchPatterns, MAX_MATCH_TEXT, patternProblem, type DemotionPattern } from "@job-radar/core";
 import { useMemo, useState } from "preact/hooks";
 import { emptyPatternForm, formOfPattern, patternFromForm, patternLines, type PatternForm, type PatternFormProblem } from "../demotion-pattern-form.js";
 import { loadDemotionPatterns, saveDemotionPatterns } from "../demotion-pattern-store.js";
@@ -115,7 +115,7 @@ export function SettingsPatterns({ messages, storage }: SettingsPatternsProps) {
   const editor = (current: PatternForm) => {
     // Lines that are not usable patterns match nothing; the form tells why when it is saved.
     const usable = patternLines(current.patterns).filter((line) => patternProblem(line) === undefined);
-    const ranges = findPatternMatches(sample, usable);
+    const { ranges, skipped, truncated } = matchPatterns(sample, usable);
     return (
       <div class="variant-form" data-pattern-form>
         <h4>{current.id === undefined ? text.formNew : text.formEdit(list.find(({ id }) => id === current.id)?.label ?? current.label)}</h4>
@@ -156,6 +156,16 @@ export function SettingsPatterns({ messages, storage }: SettingsPatternsProps) {
           <p class="setting-hint" role="status" data-test-result={ranges.length}>
             {usable.length === 0 ? text.test.noPatterns : ranges.length === 0 ? text.test.none : text.test.found(ranges.length)}
           </p>
+          {skipped.length > 0 && (
+            <p class="problem" role="alert" data-test-skipped={skipped.length}>
+              {text.test.skipped(skipped)}
+            </p>
+          )}
+          {truncated && (
+            <p class="setting-hint" role="status" data-test-truncated>
+              {text.test.truncated(MAX_MATCH_TEXT)}
+            </p>
+          )}
           <p class="pattern-test-text" data-test-text>
             {highlighted(sample, ranges)}
           </p>
