@@ -63,6 +63,18 @@ describe("parseCompensation", () => {
     expect(parseCompensation("EUR 60,000 - 70,000 per year plus 10% bonus")).toEqual({ kind: "known", min: 60000, max: 70000, currency: "EUR", period: "year" });
   });
 
+  it("is not confused by hours per week", () => {
+    expect(parseCompensation("EUR 60,000 - 70,000, 40 hours/week")).toEqual({ kind: "known", min: 60000, max: 70000, currency: "EUR" });
+    expect(parseCompensation("60.000 EUR pro Jahr, 40 Stunden pro Woche")).toEqual({ kind: "known", min: 60000, max: 60000, currency: "EUR", period: "year" });
+    expect(parseCompensation("EUR 900 per week, 40 hours/week")).toEqual({ kind: "unknown" });
+  });
+
+  it("does not make a range of amounts that differ by orders of magnitude", () => {
+    expect(parseCompensation("EUR 60,000 und 70 Tage Urlaub")).toEqual({ kind: "known", min: 60000, max: 60000, currency: "EUR" });
+    expect(parseCompensation("EUR 60 und 70,000")).toEqual({ kind: "unknown" });
+    expect(parseCompensation("EUR 60 - 70,000")).toEqual({ kind: "unknown" });
+  });
+
   it.each([
     "",
     "Competitive",

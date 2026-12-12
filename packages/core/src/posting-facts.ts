@@ -58,7 +58,7 @@ export function postingLanguage(text: string): PostingLanguage {
 }
 
 const SENIORITY_PATTERNS: readonly [level: Exclude<Seniority, "unknown">, pattern: RegExp][] = [
-  ["intern", /(?<![a-z])(?:intern(?:ship)?|working student|trainee|azubi|auszubildende[rn]?|werkstudent(?:in)?)(?![a-z])|praktikum|praktikant(?:in)?(?![a-z])/],
+  ["intern", /(?<![a-z])(?:intern(?!\s*[)\]]|\s*\/\s*extern)(?<!(?:[(\[]|extern\s*\/\s*)intern)|internship|working student|trainee|azubi|auszubildende[rn]?|werkstudent(?:in)?)(?![a-z])|praktikum|praktikant(?:in)?(?![a-z])/],
   ["junior", /(?<![a-z])(?:junior|jr|entry[ -]level|graduate|berufseinsteiger(?:in)?|absolvent(?:in)?)(?![a-z])/],
   ["mid", /(?<![a-z])(?:mid(?![ -]market)|midlevel|mid[ -]level|intermediate)(?![a-z])/],
   ["senior", /(?<![a-z])(?:senior|sr)(?![a-z])/],
@@ -84,7 +84,11 @@ export function postingSeniority(title: string): Seniority {
 const FULL_TIME = /(?<![a-z])full[ _-]?time|(?<![a-z])vollzeit/;
 const PART_TIME = /(?<![a-z])part[ _-]?time|(?<![a-z])teilzeit/;
 /** Words that make a percentage a working time ("Pensum 60-80%", "80% Teilzeit") and not another share. */
-const WORKLOAD_BEFORE = /(?:pensum|beschaftigungsgrad|arbeitszeit|stellenumfang|workload|working time)(?:\W|betragt|ist|is|von|of){0,16}$|(?:teilzeit|vollzeit|part[ _-]?time|full[ _-]?time)[\s(:]{1,3}$/;
+const WORKLOAD_BEFORE = /(?:pensum|beschaftigungsgrad|arbeitszeit|stellenumfang|workload|working time)(?:\W|betragt|ist|is|von|of){0,16}$/;
+/** A working-time word right before a percentage; the percentage then must not be followed by another noun ("Vollzeit 25% Rabatt"). */
+const TIME_WORD_BEFORE = /(?:teilzeit|vollzeit|part[ _-]?time|full[ _-]?time)[\s(:]{1,3}$/;
+/** What may follow a percentage that sits right after a working-time word: the end of the phrase. */
+const PHRASE_END_AFTER = /^[ \t]*(?:$|[\n.,;:)!(|/])/;
 const WORKLOAD_AFTER = /^\W{0,3}(?:teilzeit|vollzeit|part[ _-]?time|full[ _-]?time|pensum|stelle|position)/;
 /** What a percentage next to a working-time word may mean instead ("Vollzeit, 20% Reisetätigkeit"). */
 const OTHER_SHARE_AFTER = /^\W{0,3}(?:reise|travel|home|remote|mobil|bonus|variabl)/;
@@ -116,16 +120,29 @@ function statedPercent(text: string): NumberRange | undefined {
     const start = match.index ?? 0;
     const before = text.slice(Math.max(0, start - 40), start);
     const after = text.slice(start + match[0].length, start + match[0].length + 20);
-    if (!OTHER_SHARE_AFTER.test(after) && (WORKLOAD_BEFORE.test(before) || WORKLOAD_AFTER.test(after))) return range;
+    if (OTHER_SHARE_AFTER.test(after)) continue;
+    const adjacent = TIME_WORD_BEFORE.test(before) && (PHRASE_END_AFTER.test(after) || WORKLOAD_AFTER.test(after));
+    if (adjacent || WORKLOAD_BEFORE.test(before) || WORKLOAD_AFTER.test(after)) return range;
   }
   return undefined;
 }
 
-/** The first hours per week that are plausible for a job (5 to 60). */
+/** Words that tie hours per week to the working time. */
+const WORKING_TIME_WORD = /(?<![a-z])(?:full[ _-]?time|part[ _-]?time|vollzeit|teilzeit|pensum|arbeitszeit|wochenarbeitszeit|stellenumfang|workload|working (?:time|hours)|work(?:ing)? week|hours of work|contract|vertrag|beschaftigung|employment)/;
+/** What after hours per week makes them a perk or a duty ("10 hours per week of learning time"). */
+const PURPOSE_AFTER = /^\W{0,2}(?:of|for|to|on|fur|zum|zur|zu|fuer|paid|bezahlt)(?![a-z])/;
+
+/** The first hours per week that are plausible for a job (5 to 60) and tied to the working time, by a working-time word nearby or by ending the phrase. */
 function statedWeeklyHours(text: string): NumberRange | undefined {
   for (const match of text.matchAll(WEEKLY_HOURS)) {
     const range = rangeOf(match[1] ?? "", match[2]);
-    if (range !== undefined && range.min >= 5 && range.max <= 60) return range;
+    if (range === undefined || range.min < 5 || range.max > 60) continue;
+    const start = match.index ?? 0;
+    const end = start + match[0].length;
+    const after = text.slice(end, end + 30);
+    if (PURPOSE_AFTER.test(after)) continue;
+    const near = WORKING_TIME_WORD.test(text.slice(Math.max(0, start - 40), start)) || WORKING_TIME_WORD.test(after);
+    if (near || PHRASE_END_AFTER.test(after)) return range;
   }
   return undefined;
 }

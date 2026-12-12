@@ -77,6 +77,9 @@ const PERIODS: readonly [period: CompensationPeriod, pattern: RegExp][] = [
 /** Periods the function does not name; a text that states only these is `unknown`. */
 const OTHER_PERIOD = new RegExp(`(?<![a-z])${PER}(?:week|wk|woche|day|tag)(?![a-z])|\\/\\s*(?:week|wk|woche|day|tag)(?![a-z])|(?<![a-z])(?:weekly|daily|wochentlich|taglich|wochenlohn|tagessatz|day rate)(?![a-z])`);
 
+/** Weekly working hours ("40 hours/week", "40-Stunden-Woche"); they are no pay and name no pay period. */
+const WEEKLY_HOURS = /(?<![\d.,])\d{1,3}(?:[.,]\d)?(?:\s*(?:-|–|to|bis)\s*\d{1,3}(?:[.,]\d)?)?[\s-]*(?:h|std\.?|stunden|hours?|hrs?)[\s-]*(?:\/|pro|per|a|je|in der)?[\s-]*(?:woche|week|wk)(?![a-z])/g;
+
 /** The value of an amount in the notations of both languages: "70,000", "70.000", "45.5", "60,75", "1.234,50", "70'000", "70 000". */
 function valueOf(raw: string, thousands: boolean): number {
   const compact = raw.replace(/['\u2019\u02bc\u00a0\u202f ]/g, "");
@@ -133,7 +136,9 @@ function foundIn(match: RegExpMatchArray, before: string): Found | undefined {
   const low = first.suffix || (second.suffix && first.value < 1000) ? first.value * 1000 : first.value;
   const high = second.suffix ? second.value * 1000 : second.value;
   const range = { min: roundCents(low), max: roundCents(high), marked: marked || second.suffix };
-  if (range.min <= range.max) return range;
+  // "EUR 60 - 70,000" or "30 days and EUR 60,000" joins unrelated numbers, not the ends of one range.
+  if (range.min <= range.max && range.max < range.min * 10) return range;
+  if (range.min <= range.max) return undefined;
   // "EUR 60,000 and 30 days of leave": a word before a smaller number does not make a range; a reversed "90,000 - 60,000" is no salary.
   return /[a-z]/.test(separator ?? "") ? single() : undefined;
 }
@@ -160,7 +165,7 @@ function periodIn(text: string): CompensationPeriod | undefined | "conflict" {
  * several currencies or periods, or a period this function does not name (week, day) give `{ kind: "unknown" }`.
  */
 export function parseCompensation(text: string): ParsedCompensation {
-  const folded = foldText(text);
+  const folded = foldText(text).replace(WEEKLY_HOURS, " ");
   const currency = currencyIn(folded);
   const period = periodIn(folded);
   if (currency === "conflict" || period === "conflict") return UNKNOWN;
