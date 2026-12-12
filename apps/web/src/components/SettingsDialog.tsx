@@ -13,11 +13,12 @@ import { SettingsAiTasks } from "./SettingsAiTasks.js";
 import { SettingsAppearance } from "./SettingsAppearance.js";
 import { SettingsData } from "./SettingsData.js";
 import { SettingsProfile } from "./SettingsProfile.js";
+import { SettingsVariants } from "./SettingsVariants.js";
 import { SettingsKeys } from "./SettingsKeys.js";
 import { SettingsSources } from "./SettingsSources.js";
 import type { useSetup } from "./use-setup.js";
 
-export const SETTINGS_SECTIONS = ["appearance", "sources", "keys", "ai", "aiTasks", "profile", "companies", "data"] as const;
+export const SETTINGS_SECTIONS = ["appearance", "sources", "keys", "ai", "aiTasks", "profile", "variants", "companies", "data"] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 interface SettingsDialogProps {
@@ -100,7 +101,7 @@ export function SettingsDialog({ messages, initial, plugins, setup, language, co
     }
   };
 
-  const available = SETTINGS_SECTIONS.filter((id) => (id === "profile" ? plugins !== undefined && profile !== undefined : plugins !== undefined || id === "appearance" || id === "companies"));
+  const available = SETTINGS_SECTIONS.filter((id) => (id === "profile" || id === "variants" ? plugins !== undefined && profile !== undefined : plugins !== undefined || id === "appearance" || id === "companies"));
   // What a section is found by: its name, its keywords and the names inside it.
   const searchable = (id: SettingsSection): string =>
     plain(
@@ -187,6 +188,7 @@ export function SettingsDialog({ messages, initial, plugins, setup, language, co
               )}
               {shown === "ai" && <SettingsAi messages={messages} ai={setup.ai} />}
               {shown === "aiTasks" && <SettingsAiTasks messages={messages} tasks={setup.aiTasks} />}
+              {shown === "variants" && profile && <SettingsVariants messages={messages} store={profile.store} />}
               {shown === "companies" && <CompanyPanel messages={messages} {...companies} />}
               {shown === "data" && (
                 <SettingsData messages={messages} onExport={setup.exportFile} onImport={setup.importFile} onImportUnreadable={setup.importUnreadable} onReopenSetup={onReopenSetup} />

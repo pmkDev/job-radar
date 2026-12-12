@@ -9,6 +9,12 @@ import { WORK_MODELS, type WorkModel } from "./posting.js";
 /** The version of the file format; raised when a change would break older readers. */
 export const PROFILE_SCHEMA_VERSION = 1;
 
+/**
+ * How many role variants a change may leave a profile with: two or three search directions beside the master profile.
+ * Reading is not limited, so a file with more variants still loads and its variants can be deleted.
+ */
+export const MAX_PROFILE_VARIANTS = 3;
+
 export const SENIORITY_LEVELS = ["junior", "mid", "senior", "lead", "principal"] as const;
 export type SeniorityLevel = (typeof SENIORITY_LEVELS)[number];
 
@@ -441,15 +447,20 @@ export interface ProfileChange {
 /**
  * A new profile with the master part and/or the variants replaced and `profileVersion` raised by one. The input is
  * never changed. The result is checked like a parsed profile, so a change that leaves a variant pointing at a removed
- * fact throws `INVALID_PROFILE`.
+ * fact throws `INVALID_PROFILE`, and so does a change that leaves more than `MAX_PROFILE_VARIANTS` variants and adds
+ * to their number.
  */
 export function changeProfile(profile: Profile, change: ProfileChange): Profile {
-  return parseProfile({
+  const changed = parseProfile({
     ...structuredClone(profile),
     ...(change.master === undefined ? {} : { master: structuredClone(change.master) }),
     ...(change.variants === undefined ? {} : { variants: structuredClone(change.variants) }),
     profileVersion: profile.profileVersion + 1,
   });
+  if (changed.variants.length > MAX_PROFILE_VARIANTS && changed.variants.length > profile.variants.length) {
+    throw invalid("variants", `a profile holds at most ${MAX_PROFILE_VARIANTS} variants; delete one before adding another`);
+  }
+  return changed;
 }
 
 /** Like `changeProfile` for one variant: replaces the variant with the same id or adds it at the end. Facts stay as they are. */
