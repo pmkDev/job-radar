@@ -1,12 +1,7 @@
 import type { SourcePlugin } from "./plugin.js";
 import type { JobSummary } from "./posting.js";
+import { normalizeCompany } from "./company-identity.js";
 import { foldText } from "./text.js";
-
-/** Legal forms that end a company name and do not tell two companies apart. */
-const LEGAL_FORMS = new Set([
-  "gmbh", "mbh", "ag", "se", "kg", "ohg", "ug", "co", "inc", "ltd", "limited", "llc", "plc", "corp", "corporation",
-  "bv", "nv", "sa", "sas", "sarl", "srl", "spa", "oy", "ab", "as", "aps", "group", "holding",
-]);
 
 /** "(m/w/d)", "(f/m/x)", "m/w/d", "(all genders)", "(gn)" and a lone "(m)": markers, not part of the title. */
 const GENDER_SUFFIX =
@@ -43,13 +38,6 @@ const CITY_ALIASES: Readonly<Record<string, string>> = {
 const INCLUSIVE_SUFFIX = /[*:_/]-?in(?:nen)?(?![a-z0-9])|\(in(?:nen)?\)/g;
 
 const words = (text: string): string[] => foldText(text).split(/[^a-z0-9]+/).filter((word) => word !== "");
-
-/** The company without legal forms, case, accents and punctuation; "" when nothing is left. */
-function normalizeCompany(company: string): string {
-  const parts = words(company);
-  while (parts.length > 0 && LEGAL_FORMS.has(parts[parts.length - 1] ?? "")) parts.pop();
-  return parts.join("");
-}
 
 /** The title without gender markers, case, accents and punctuation; "" when nothing is left. */
 function normalizeTitle(title: string): string {
