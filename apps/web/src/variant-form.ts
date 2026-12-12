@@ -1,4 +1,4 @@
-import { changeProfile, EMPLOYMENT_TYPES, type EmploymentType, type HardConditions, type Profile, type ProfileMaster, type ProfileVariant, type SalaryPeriod, type SeniorityLevel } from "@job-radar/core";
+import { changeProfile, EMPLOYMENT_TYPES, variantIdFor, type EmploymentType, type HardConditions, type Profile, type ProfileMaster, type ProfileVariant, type SalaryPeriod, type SeniorityLevel } from "@job-radar/core";
 import { FACT_LISTS, type FactList } from "./profile-import.js";
 
 /** A role variant while the user edits it: every number and list is as typed or ticked, and nothing is checked yet. */
@@ -62,6 +62,12 @@ export function emptyVariantForm(): VariantForm {
   };
 }
 
+/** The form that turns a suggestion into a new variant: like `formOfVariant`, without the id, so that saving adds a variant with a free id. */
+export function formOfSuggestion(suggestion: ProfileVariant): VariantForm {
+  const { id: _id, ...form } = formOfVariant(suggestion);
+  return form;
+}
+
 /** The form that edits `variant`. */
 export function formOfVariant(variant: ProfileVariant): VariantForm {
   const { conditions } = variant;
@@ -83,14 +89,6 @@ export function formOfVariant(variant: ProfileVariant): VariantForm {
     seniority: [...(variant.seniority ?? [])],
     factIds: [...variant.factIds],
   };
-}
-
-/** An id for a new variant: the label in lower case letters and hyphens, made unique among `taken`. */
-function idFor(label: string, taken: ReadonlySet<string>): string {
-  const base = label.toLowerCase().replace(/ß/g, "ss").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "variant";
-  let id = base;
-  for (let number = 2; taken.has(id); number += 1) id = `${base}-${number}`;
-  return id;
 }
 
 function conditionsOf(form: VariantForm, problems: VariantProblem[]): HardConditions {
@@ -143,7 +141,7 @@ export function variantFromForm(form: VariantForm, takenIds: ReadonlySet<string>
   if (problems.length > 0) return { problems };
   return {
     variant: {
-      id: form.id ?? idFor(label, takenIds),
+      id: form.id ?? variantIdFor(label, takenIds),
       label,
       targetRole,
       rolePresets: [...form.rolePresets],
