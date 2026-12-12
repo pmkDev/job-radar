@@ -99,6 +99,10 @@ export {
   PROFILE_SCHEMA_VERSION,
   SALARY_PERIODS,
   SENIORITY_LEVELS,
+  CURRENCY_PATTERN,
+  LANGUAGE_CODE_PATTERN,
+  MAX_HOURS_PER_WEEK,
+  MIN_HOURS_PER_WEEK,
   type CertificationFact,
   type ContactFact,
   type ContactKind,
@@ -178,7 +182,7 @@ export {
 } from "./rank-jobs.js";
 export { checkChunking, chunkText, DEFAULT_CHUNKING, type ChunkingOptions } from "./chunking.js";
 export { chunkVectorKey, DEFAULT_BEST_CHUNKS, providerEmbedder, queryVectorKey, scoreFromChunks, textHash, type ChunkKeyInput, type Embedder } from "./dense.js";
-export { cosineSimilarity, memoryVectorStore, type VectorEntry, type VectorHit, type VectorSearch, type VectorStore } from "./vector-store.js";
+export { cosineSimilarity, memoryVectorStore, nearestVectors, type VectorEntry, type VectorHit, type VectorSearch, type VectorStore } from "./vector-store.js";
 export { checkFusionConstant, DEFAULT_FUSION_CONSTANT, fuseRanks, type FusedPosition } from "./fusion.js";
 export { bm25Scores, DEFAULT_BM25_B, DEFAULT_BM25_K1, type Bm25Parameters } from "./bm25.js";
 export { buildQuery, DEFAULT_QUERY_BUILDER, QUERY_BUILDERS, type QueryBuilderName, type QueryInput } from "./query-builders.js";

@@ -9,6 +9,8 @@ interface SettingsVariantsProps {
   messages: Messages;
   store: ProfileStore;
   tasks: ReturnType<typeof useSetup>["aiTasks"];
+  /** False while the section is hidden but kept mounted; the profile is read again when it becomes visible, and an open form stays. */
+  active?: boolean;
 }
 
 type Stored = { state: "loading" } | { state: "none" } | { state: "profile"; profile: Profile } | { state: "unreadable"; message: string };
@@ -37,7 +39,7 @@ function toggled<T extends string>(list: readonly T[], value: T, on: boolean): T
  * has no field that changes one; every change is applied to the stored profile through the profile functions, checked
  * like a profile file, and raises the profile version.
  */
-export function SettingsVariants({ messages, store, tasks }: SettingsVariantsProps) {
+export function SettingsVariants({ messages, store, tasks, active = true }: SettingsVariantsProps) {
   const text = messages.setup.dialog.variants;
   const profileText = messages.setup.dialog.profile;
   const [stored, setStored] = useState<Stored>({ state: "loading" });
@@ -56,11 +58,12 @@ export function SettingsVariants({ messages, store, tasks }: SettingsVariantsPro
   useEffect(() => () => void (alive.current = false), []);
 
   useEffect(() => {
+    if (!active) return;
     store.load().then(
       (profile) => alive.current && setStored(profile ? { state: "profile", profile } : { state: "none" }),
       (error: unknown) => alive.current && setStored({ state: "unreadable", message: messageOf(error) }),
     );
-  }, [store]);
+  }, [store, active]);
 
   if (stored.state === "loading") return null;
   if (stored.state === "none") return <p class="setting-hint" data-variants="no-profile">{text.noProfile}</p>;

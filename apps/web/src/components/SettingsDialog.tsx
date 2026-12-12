@@ -62,6 +62,7 @@ export function SettingsDialog({ messages, initial, plugins, setup, language, co
   const titleId = useId();
   const headingId = useId();
   const profileHeadingId = useId();
+  const variantsHeadingId = useId();
   const dialog = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
@@ -178,7 +179,7 @@ export function SettingsDialog({ messages, initial, plugins, setup, language, co
               {text.noMatch}
             </p>
           )}
-          {shown !== undefined && shown !== "profile" && (
+          {shown !== undefined && shown !== "profile" && shown !== "variants" && (
             <section class="settings-section" data-section={shown} aria-labelledby={headingId}>
               <h3 id={headingId}>{text.sections[shown]}</h3>
               {notice && (
@@ -193,7 +194,6 @@ export function SettingsDialog({ messages, initial, plugins, setup, language, co
               )}
               {shown === "ai" && <SettingsAi messages={messages} ai={setup.ai} />}
               {shown === "aiTasks" && <SettingsAiTasks messages={messages} tasks={setup.aiTasks} />}
-              {shown === "variants" && profile && <SettingsVariants messages={messages} store={profile.store} tasks={setup.aiTasks} />}
               {shown === "companies" && <CompanyPanel messages={messages} {...companies} />}
               {shown === "data" && (
                 <SettingsData messages={messages} onExport={setup.exportFile} onImport={setup.importFile} onImportUnreadable={setup.importUnreadable} onReopenSetup={onReopenSetup} />
@@ -203,6 +203,18 @@ export function SettingsDialog({ messages, initial, plugins, setup, language, co
             </section>
           )}
           {/* Stays mounted while another section is shown, so that a review in progress is not lost on the way to check a key. */}
+          {profile && plugins && (
+            <section class="settings-section" data-section="variants" aria-labelledby={variantsHeadingId} hidden={shown !== "variants"}>
+              <h3 id={variantsHeadingId}>{text.sections.variants}</h3>
+              {shown === "variants" && notice && (
+                <p class={notice.kind === "problem" ? "problem" : "notice"} role={notice.kind === "problem" ? "alert" : "status"}>
+                  {notice.text}
+                </p>
+              )}
+              {/* Stays mounted as well, so that a variant form in progress is not lost on a section switch. */}
+              <SettingsVariants messages={messages} store={profile.store} tasks={setup.aiTasks} active={shown === "variants"} />
+            </section>
+          )}
           {profile && plugins && (
             <section class="settings-section" data-section="profile" aria-labelledby={profileHeadingId} hidden={shown !== "profile"}>
               <h3 id={profileHeadingId}>{text.sections.profile}</h3>

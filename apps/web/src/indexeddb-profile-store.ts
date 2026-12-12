@@ -1,6 +1,7 @@
-import { labelStoreOn, profileStoreOn, type LabelStore, type ProfileStore } from "@job-radar/core";
+import { labelStoreOn, profileStoreOn, type LabelStore, type ProfileStore, type VectorStore } from "@job-radar/core";
 import { indexedDbDatabase, type IndexedDbDatabase, type IndexedDbFactory, type StoreDeclaration } from "./indexeddb-database.js";
 import { documentStoreIn } from "./indexeddb-document-store.js";
+import { vectorStoreDeclaration, vectorStoreIn } from "./indexeddb-vector-store.js";
 
 /** The object store that holds the profile; declare it in a database that holds more stores. */
 export const profileStoreDeclaration: StoreDeclaration = { name: "profile", since: 1 };
@@ -9,12 +10,12 @@ export const profileStoreDeclaration: StoreDeclaration = { name: "profile", sinc
 export const labelStoreDeclaration: StoreDeclaration = { name: "labels", since: 2 };
 
 /**
- * The browser database for what the user owns (the profile and the labels now; applications and telemetry later), apart from the
+ * The browser database for what the user owns (the profile and the labels now; applications and telemetry later) and the vector cache, apart from the
  * cache database so that clearing the cache never touches it. A later store is added to the declarations below
  * with a `since` above every earlier one; see `indexedDbDatabase`.
  */
 export function userDataDatabase(factory?: IndexedDbFactory): IndexedDbDatabase {
-  return indexedDbDatabase("job-radar-data", [profileStoreDeclaration, labelStoreDeclaration], factory);
+  return indexedDbDatabase("job-radar-data", [profileStoreDeclaration, labelStoreDeclaration, vectorStoreDeclaration], factory);
 }
 
 /** The profile store in the object store `profile` of `database`. */
@@ -38,4 +39,9 @@ export function labelStoreIn(database: IndexedDbDatabase): LabelStore {
 /** The label store in the browser's IndexedDB; like the profile it stays in the browser. */
 export function indexedDbLabelStore(factory?: IndexedDbFactory): LabelStore {
   return labelStoreIn(userDataDatabase(factory));
+}
+
+/** The vector store of the dense stage in the object store `vectors` of the browser's IndexedDB: a cache that stays in the browser and is no part of a data export. */
+export function indexedDbVectorStore(factory?: IndexedDbFactory): VectorStore {
+  return vectorStoreIn(userDataDatabase(factory));
 }

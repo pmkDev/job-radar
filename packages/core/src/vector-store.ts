@@ -26,7 +26,10 @@ export interface VectorSearch {
 export interface VectorStore {
   /** The stored vector of each key, in the order of the keys; `undefined` for a key the store does not hold. */
   get(keys: readonly string[]): Promise<(readonly number[] | undefined)[]>;
+  /** Keeps the vectors; an entry under a key the store already holds replaces it. */
   put(entries: readonly VectorEntry[]): Promise<void>;
+  /** Removes the vectors under the keys; a key the store does not hold is ignored. */
+  delete(keys: readonly string[]): Promise<void>;
   /** The hits among the given keys, best first; equal scores are ordered by key, so the result is deterministic. */
   search(query: readonly number[], search: VectorSearch): Promise<VectorHit[]>;
 }
@@ -51,6 +54,19 @@ export function cosineSimilarity(a: readonly number[], b: readonly number[]): nu
   return dot / (Math.sqrt(normA) * Math.sqrt(normB));
 }
 
+/**
+ * The hits of a brute-force search: the cosine similarity of the query to every given entry, best first, equal scores
+ * ordered by key; `limit` hits at most. For stores that read the entries themselves and leave the ranking to this function.
+ * Throws `INVALID_CONFIG` for a limit that is not a whole number of 1 or more.
+ */
+export function nearestVectors(query: readonly number[], entries: Iterable<VectorEntry>, limit?: number): VectorHit[] {
+  if (limit !== undefined && (!Number.isInteger(limit) || limit < 1)) throw new JobRadarError("INVALID_CONFIG", `The search limit must be a whole number of 1 or more, not ${limit}`);
+  const hits: VectorHit[] = [];
+  for (const { key, vector } of entries) hits.push({ key, score: cosineSimilarity(query, vector) });
+  hits.sort((a, z) => z.score - a.score || (a.key < z.key ? -1 : a.key > z.key ? 1 : 0));
+  return limit === undefined ? hits : hits.slice(0, limit);
+}
+
 /** Brute-force search in memory: every searched entry is compared with the query. Enough for the few thousand chunks of a radar run. */
 export function memoryVectorStore(): VectorStore {
   const entries = new Map<string, readonly number[]>();
@@ -61,15 +77,16 @@ export function memoryVectorStore(): VectorStore {
     async put(added) {
       for (const { key, vector } of added) entries.set(key, [...vector]);
     },
+    async delete(removed) {
+      for (const key of removed) entries.delete(key);
+    },
     async search(query, { among, limit }) {
-      if (limit !== undefined && (!Number.isInteger(limit) || limit < 1)) throw new JobRadarError("INVALID_CONFIG", `The search limit must be a whole number of 1 or more, not ${limit}`);
-      const hits: VectorHit[] = [];
+      const found: VectorEntry[] = [];
       for (const key of new Set(among)) {
         const vector = entries.get(key);
-        if (vector !== undefined) hits.push({ key, score: cosineSimilarity(query, vector) });
+        if (vector !== undefined) found.push({ key, vector });
       }
-      hits.sort((a, z) => z.score - a.score || (a.key < z.key ? -1 : a.key > z.key ? 1 : 0));
-      return limit === undefined ? hits : hits.slice(0, limit);
+      return nearestVectors(query, found, limit);
     },
   };
 }
