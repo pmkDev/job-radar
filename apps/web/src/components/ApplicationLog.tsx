@@ -15,6 +15,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Messages } from "../i18n/en.js";
 import { isWebUrl } from "../radar.js";
+import { MailPasteDialog } from "./MailPasteDialog.js";
 import { PostingText } from "./PostingText.js";
 import { useApplicationLog, type ApplicationLogState } from "./use-application-log.js";
 import type { ApplicationLogRoute } from "./use-application-log-route.js";
@@ -281,12 +282,25 @@ function ApplicationDetail({ application, messages, log, variants, route, menu, 
 
 function ApplicationList({ applications, messages, route, menu, clock }: { applications: readonly Application[]; messages: Messages; route: ApplicationLogRoute; menu: ComponentChildren; clock: StatusClock }) {
   const text = messages.applicationLog;
+  const [pasting, setPasting] = useState(false);
+  const pasteButton = useRef<HTMLButtonElement>(null);
+  const closePaste = () => {
+    setPasting(false);
+    // The button comes back with the closed dialog; the focus goes to it.
+    setTimeout(() => pasteButton.current?.focus(), 0);
+  };
   return (
     <div class="application-log">
       <div class="application-log-bar">
         {menu}
         <h2>{text.title}</h2>
+        {!pasting && (
+          <button type="button" ref={pasteButton} onClick={() => setPasting(true)}>
+            {messages.mailPaste.open}
+          </button>
+        )}
       </div>
+      {pasting && <MailPasteDialog messages={messages} onClose={closePaste} />}
       {applications.length === 0 ? (
         <p class="empty">{text.empty}</p>
       ) : (

@@ -335,6 +335,26 @@ export const en = {
     decline: "Use the fused ranking",
     declineHint: "Without reranking, the scores follow each posting's place in the fused ranking, not how well it fits.",
   },
+  /** The dialog on the application log page where a pasted mail is shown after local redaction. */
+  mailPaste: {
+    open: "Paste a mail",
+    title: "Paste a mail",
+    pasteHint: "Paste the text of a mail about one of your applications. Before anything else happens, you see it after email addresses, phone numbers, the signature and postal addresses were removed on this device.",
+    pasteLabel: "Mail text",
+    redact: "Redact and show preview",
+    previewTitle: "Preview after redaction",
+    previewLabel: "Mail text after redaction (you can edit it)",
+    bestEffort: "Redaction is best effort and can miss things: a name in the text, an unusual number format or a signature without a sign-off can stay. Check the text below and edit it before it is used.",
+    local: "Nothing is sent anywhere and nothing is stored in this step.",
+    nothingRemoved: "Nothing was removed: no email address, phone number, signature or postal address was found.",
+    removedSummary: (parts: readonly string[]) => `Removed: ${parts.join(", ")}.`,
+    emailAddresses: (count: number) => counted(count, { one: "email address", other: "email addresses" }),
+    phoneNumbers: (count: number) => counted(count, { one: "phone number", other: "phone numbers" }),
+    postalAddresses: (count: number) => counted(count, { one: "postal address", other: "postal addresses" }),
+    signature: "signature",
+    back: "Back to the pasted text",
+    close: "Close",
+  },
   /** Where the app runs: the snapshot view and live queries in the claude.ai artifact. */
   runtime: {
     starting: "Starting …",
