@@ -231,10 +231,16 @@ export const en = {
       sizeKnown: (sizeClass: string) => `Weights for a company with ${sizeClass}.`,
       costs: (points: number) => `costs ${points === 1 ? "1 point" : `${points} points`}`,
       noPenalty: "no penalty",
+      /** The kinds of legal dispute, as the party the company is in dispute with. */
+      disputeKinds: { customers: "customers", employees: "employees", competitors: "competitors", authorities: "authorities" },
+      /** One legal dispute in the list of signals: its kind, then its points and source. */
+      dispute: (kind: string) => `Dispute with ${kind}`,
+      disputeCalculation: (sizeClass: string) => `The legal disputes found cost these points at a company with ${sizeClass}, each with its kind and source:`,
+      noDispute: "No dispute found",
       capped: (cap: number) => `The signals add up to more than ${cap} %, so the penalty is capped at ${cap} %.`,
       calculation: "How this is calculated",
       calculationText: (cap: number) =>
-        `Total score = fit × (1 − risk penalty). The penalty is the sum of the points of every known signal that points to risk, from a table of weights that depends on the size of the company (under 50, 50 to 250, 250 to 1000, over 1000 employees; 50 to 250 while the size is unknown), and never more than ${cap} %, so risk only moves a posting down and never hides it. A signal that is unknown adds nothing, but it is counted: unknown does not mean safe. Nothing is guessed: the growth comes from the record of open positions that job-radar keeps, and size, funding and layoffs only from the employer research, each with a source (link, quoted text, date); without one the signal is unknown. Only pressing "Research employer" makes an AI call.`,
+        `Total score = fit × (1 − risk penalty). The penalty is the sum of the points of every known signal that points to risk, from a table of weights that depends on the size of the company (under 50, 50 to 250, 250 to 1000, over 1000 employees; 50 to 250 while the size is unknown), and never more than ${cap} %, so risk only moves a posting down and never hides it. A signal that is unknown adds nothing, but it is counted: unknown does not mean safe. Legal disputes are weighed by kind (with customers, employees, competitors or authorities) and by size: the same dispute costs fewer points at a larger company. Nothing is guessed: the growth comes from the record of open positions that job-radar keeps, and size, funding, layoffs and legal disputes only from the employer research, each with a source (link, quoted text, date); a dispute without one is unknown and costs nothing. Only pressing "Research employer" makes an AI call.`,
     },
   },
   companies: {
@@ -436,7 +442,7 @@ export const en = {
   research: {
     heading: "Employer research",
     intro: (company: string) =>
-      `Searches the web for public sources about ${company}, and only about the company: its size, its funding and financial situation, and layoffs in the last 24 months. Results can be wrong or outdated, so open the sources and check them. A signal needs a source with a quoted text; without one it stays unknown.`,
+      `Searches the web for public sources about ${company}, and only about the company: its size, its funding and financial situation, layoffs in the last 24 months, and legal disputes of the company with its customers, employees, competitors or authorities. Results can be wrong or outdated, so open the sources and check them. A signal needs a source with a quoted text; without one it stays unknown.`,
     button: "Research employer",
     again: "Research again",
     running: "Researching …",
@@ -447,7 +453,7 @@ export const en = {
     noKey: (provider: string) => `${provider} has no key in this visit. Enter it again under "AI providers" in the settings.`,
     missingCapability: (provider: string) => `${provider} has no web search, which employer research needs. Choose Anthropic or Gemini for it under "AI tasks".`,
     /** Said before the first result: what is sent where. */
-    sends: (provider: string, model: string, company: string) => `Pressing the button sends the name "${company}" to ${provider} (${model}) in three web searches, one for each signal. Nothing else is sent. It researches this one company only.`,
+    sends: (provider: string, model: string, company: string) => `Pressing the button sends the name "${company}" to ${provider} (${model}) in seven web searches, one for each signal and one for each kind of legal dispute. Nothing else is sent. It researches this one company only.`,
     /** The estimate, said before the press, and the question asked when it is above the limit of the task or the model has no known price. */
     cost: {
       title: "Research this employer?",
@@ -482,6 +488,16 @@ export const en = {
     source: "Source",
     quote: "Quoted text",
     signalsUnknown: (unknown: number, all: number) => `${unknown} of ${all} researched signals unknown`,
+    /** The list of legal disputes under the signals: each kind with its finding and source. */
+    disputes: {
+      heading: "Legal disputes",
+      kinds: { customers: "With customers", employees: "With employees", competitors: "With competitors", authorities: "With authorities" },
+      found: "Dispute reported",
+      none: "No dispute reported",
+      /** Said under the list: a dispute needs a source, and unknown ones cost nothing. */
+      note: "A dispute counts only with a source and a quoted text. One without stays unknown and costs nothing. Only the company is researched, never individuals.",
+      unknown: (unknown: number, all: number) => `${unknown} of ${all} kinds of dispute unknown`,
+    },
     /** What a known finding says, in words. */
     findings: {
       "under-50": "Under 50 employees",
