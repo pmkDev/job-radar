@@ -217,6 +217,8 @@ export const en = {
     /** Said after marking a posting applied when its text could not be loaded: the application is made all the same. */
     textMissing: (title: string) => `Marked as applied. The text of "${title}" could not be loaded, so the application keeps the posting without its text.`,
     saveFailed: (message: string) => `Your application could not be saved: ${message}`,
+    /** Said on start when applied marks from before the application log could not all be turned into applications; nothing was overwritten. */
+    migrationFailed: (message: string) => `Some of your applied postings could not be migrated into the application log. Your marks and applications were left as they are. ${message}`,
     discardTitle: "Discard the application?",
     discardBody: (posting: { title: string; company: string }) =>
       `The application for ${posting.title} at ${posting.company} has more than the date: events after "applied" or notes. Removing the mark can discard it with them.`,

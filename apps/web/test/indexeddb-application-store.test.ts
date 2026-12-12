@@ -36,7 +36,7 @@ describe("indexedDbApplicationStore", () => {
     const factory = new IDBFactory();
     const { indexedDbDatabase } = await import("../src/indexeddb-database.js");
     const { documentStoreIn } = await import("../src/indexeddb-document-store.js");
-    const { labelStoreDeclaration, profileStoreDeclaration } = await import("../src/indexeddb-profile-store.js");
+    const { labelStoreDeclaration, profileStoreDeclaration, userDataDatabase } = await import("../src/indexeddb-profile-store.js");
     const { vectorStoreDeclaration } = await import("../src/indexeddb-vector-store.js");
     const { rerankCacheDeclaration } = await import("../src/indexeddb-rerank-cache.js");
     const { openPositionStoreDeclaration } = await import("../src/indexeddb-open-positions.js");
@@ -44,7 +44,6 @@ describe("indexedDbApplicationStore", () => {
     await documentStoreIn(old, "labels").put("kept", { note: "from version 5" });
     // The application store opens the database at its current version, which adds the stores the old one lacked.
     await indexedDbApplicationStore(factory).create(application());
-    const { userDataDatabase } = await import("../src/indexeddb-profile-store.js");
     await expect(documentStoreIn(userDataDatabase(factory), "labels").get("kept")).resolves.toEqual({ note: "from version 5" });
     await expect(indexedDbApplicationStore(factory).list()).resolves.toHaveLength(1);
   });

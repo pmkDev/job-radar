@@ -1,5 +1,5 @@
 import type { PersistentStorage } from "../persistent-storage.js";
-import { findRegion, openPositionsKey, today, type Label, type ApplicationStore, type ExplanationStore, type LabelStore, type OpenPositionStore, type Rating, type ProfileMaster, type ProfileStore, type ProfileVariant, type FindResult, type FoundBoard, type RegionDefinition, type SourcePlugin } from "@job-radar/core";
+import { findRegion, openPositionsKey, today, type Label, type ApplicationStore, type ExplanationStore, type LabelStore, type OpenPositionStore, type Rating, type ProfileMaster, type ProfileStore, type ProfileVariant, type FindResult, type FoundBoard, type RegionDefinition, type SourcePlugin, type TelemetryStore } from "@job-radar/core";
 import type { CompanyEntry } from "@job-radar/sources";
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
@@ -100,6 +100,8 @@ interface AppProps {
   applicationStore?: ApplicationStore;
   /** Where finished fit explanations are kept; without it "Explain fit" asks the provider on every press and nothing is stored or exported. */
   explanationStore?: ExplanationStore;
+  /** Where the telemetry records are kept; the backup carries them. Without it the backup has none. */
+  telemetryStore?: TelemetryStore;
   /** The id of a profile that is saved for the first time; defaults to a random one. */
   newProfileId?: () => string;
   /** Asks the browser to keep the local data and tells whether it will; without it nothing is asked. */
@@ -130,7 +132,7 @@ class TextUnavailable extends Error {
 }
 
 /** The radar: the sidebar (lists, sources, companies, settings), the top bar with the search and the filter card, the active filters and the job table. */
-export function App({ load, messages, language, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, plugins, loadText, testKey = untested, testAiKey, customEndpoints = false, createAiProvider, profileStore, labelStore, openPositionStore, applicationStore, explanationStore, newProfileId, credits = [], now = Date.now, reach = "browser", banner, requestPersistence, reload }: AppProps) {
+export function App({ load, messages, language, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, plugins, loadText, testKey = untested, testAiKey, customEndpoints = false, createAiProvider, profileStore, labelStore, openPositionStore, applicationStore, explanationStore, telemetryStore, newProfileId, credits = [], now = Date.now, reach = "browser", banner, requestPersistence, reload }: AppProps) {
   const colorScheme = useColorScheme(storage);
   const [phase, setPhase] = useState<Phase>({ name: "loading" });
   // When the data on screen is from: for a live load, now less the age of its oldest cached page; for a snapshot, when it was taken.
@@ -250,7 +252,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
 
   // The settings, the keys and the setup assistant. `setup.run` is undefined without `plugins`.
   const setup = useSetup({ plugins, storage, messages, roles: settings.filters.roles, saveFile, reach, testAiKey, customEndpoints, createAiProvider });
-  const backup = useBackup({ storage, markStore, profileStore, labelStore, openPositionStore, applicationStore, explanationStore, customEndpoints, saveFile, now, hasProfile, requestPersistence, reload });
+  const backup = useBackup({ storage, markStore, profileStore, labelStore, openPositionStore, applicationStore, explanationStore, telemetryStore, customEndpoints, saveFile, now, hasProfile, requestPersistence, reload });
   const importCompaniesForSetup = (text: string) => {
     const result = importCompanies(latestCompanies.current, text);
     changeCompanies(() => result.list);
@@ -295,6 +297,8 @@ export function App({ load, messages, language, storage, markStore, starterCompa
       );
   };
   const applications = useApplications(applicationStore, loadText);
+  // Applied marks from before the application log become applications once; a later start finds them and makes nothing.
+  useEffect(() => applications.migrate(markStore), [markStore, applicationStore]);
   const toggle = ({ row }: Posting, kind: MarkKind) => {
     const day = today(now());
     const wasApplied = markOf(latestMarks.current, row.id)?.kind === "applied";

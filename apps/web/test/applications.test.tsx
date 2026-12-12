@@ -5,6 +5,7 @@ import { act } from "preact/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/components/App.js";
 import { de } from "../src/i18n/de.js";
+import type { Marks } from "../src/marks.js";
 import { en } from "../src/i18n/en.js";
 import type { RadarView } from "../src/radar.js";
 import { VIEW_STORAGE_KEY } from "../src/view-settings.js";
@@ -41,10 +42,11 @@ interface Options {
   loadText?: ((id: string) => Promise<string>) | undefined;
   withProfile?: boolean;
   messages?: typeof en;
+  marks?: Marks;
 }
 
 async function mount(options: Options = {}): Promise<HTMLElement> {
-  const { applicationStore, withProfile = true, messages = en } = options;
+  const { applicationStore, withProfile = true, messages = en, marks } = options;
   // An explicit `loadText: undefined` means no way to load a text; leaving it out means the default one.
   const loadText = "loadText" in options ? options.loadText : async (id: string) => `Full text of ${id}`;
   window.history.replaceState(null, "", "/");
@@ -53,7 +55,7 @@ async function mount(options: Options = {}): Promise<HTMLElement> {
   const storage = memoryStorage({ [VIEW_STORAGE_KEY]: JSON.stringify({ sort: { key: "title", direction: "asc" }, markView: "all", filters: { region: "" } }) });
   const profileStore = profileStoreOn(memoryDocumentStore());
   if (withProfile) await profileStore.save(profile);
-  render(<App load={async () => view} messages={messages} storage={storage} markStore={memoryMarkStore()} {...(withProfile ? { profileStore } : {})} {...(applicationStore ? { applicationStore } : {})} {...(loadText ? { loadText } : {})} now={() => NOW} />, container);
+  render(<App load={async () => view} messages={messages} storage={storage} markStore={memoryMarkStore(marks)} {...(withProfile ? { profileStore } : {})} {...(applicationStore ? { applicationStore } : {})} {...(loadText ? { loadText } : {})} now={() => NOW} />, container);
   await vi.waitFor(() => expect(container?.querySelector("tbody tr")).not.toBeNull());
   return container;
 }
@@ -228,5 +230,50 @@ describe("unmarking an applied posting", () => {
       await vi.waitFor(() => expect(choice(root, "discard")).not.toBeNull());
       expect(await applicationStore.list()).toHaveLength(1);
     });
+  });
+});
+
+describe("migrating existing applied marks on start", () => {
+  const marks: Marks = {
+    version: 1,
+    marks: [
+      { id: backend.id, kind: "applied", appliedOn: "2026-11-20", posting: backend },
+      { id: analyst.id, kind: "interesting", posting: analyst },
+    ],
+  };
+
+  it("makes an application of an existing applied mark, without text, and a second start makes no duplicate", async () => {
+    const applicationStore = applicationStoreOn(memoryDocumentStore());
+    await mount({ applicationStore, marks });
+    await vi.waitFor(async () => expect(await applicationStore.list()).toHaveLength(1));
+    expect(await applicationStore.get(backend.id)).toMatchObject({ appliedOn: "2026-11-20", textMissing: true, snapshot: { title: "Backend Engineer", text: "" } });
+    render(null, container as HTMLElement);
+    container?.remove();
+    await mount({ applicationStore, marks });
+    // Give the second start time to (not) make anything.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(await applicationStore.list()).toHaveLength(1);
+  });
+
+  it("keeps an application the user already worked on", async () => {
+    const applicationStore = applicationStoreOn(memoryDocumentStore());
+    await applicationStore.create(withProgress());
+    await mount({ applicationStore, marks });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(await applicationStore.get(backend.id)).toEqual(withProgress());
+  });
+
+  it("says so when an application cannot be read and leaves it untouched", async () => {
+    const documents = memoryDocumentStore();
+    const damaged = { schemaVersion: 1, id: backend.id, nonsense: true };
+    await documents.put(encodeURIComponent(backend.id), damaged);
+    const root = await mount({ applicationStore: applicationStoreOn(documents), marks });
+    await vi.waitFor(() => expect(root.querySelector('[role="alert"]')?.textContent).toContain("could not be migrated"));
+    expect(await documents.get(encodeURIComponent(backend.id))).toEqual(damaged);
+  });
+
+  it("makes nothing without an application store, as in the claude.ai artifact", async () => {
+    const root = await mount({ marks });
+    expect(root.querySelector('[role="alert"]')).toBeNull();
   });
 });

@@ -1,6 +1,8 @@
 import { applicationFor, hasProgress, withAppliedOn, type Application, type ApplicationStore } from "@job-radar/core";
 import { useRef, useState } from "preact/hooks";
+import { migrateAppliedMarks } from "../application-migration.js";
 import type { TextLoader } from "../full-text.js";
+import type { MarkStore } from "../marks-store.js";
 import type { JobRow } from "../radar.js";
 import { snapshotOf } from "../ratings.js";
 
@@ -21,6 +23,8 @@ export interface ApplicationNoticeState {
   textMissing: string | undefined;
   /** Why an application could not be saved. */
   problem: string | undefined;
+  /** What the migration of existing applied marks could not do; empty when nothing went wrong. */
+  migrationProblems: string[];
   /** The application whose discarding the user is asked about. */
   question: Application | undefined;
   answer: (choice: "discard" | "keep" | "cancel") => void;
@@ -36,6 +40,11 @@ export interface Applications {
    * calls `proceed` after "discard" (the application is removed) or "keep".
    */
   onLeavingApplied(id: string, proceed: () => void): void;
+  /**
+   * Makes applications of the applied marks in `markStore` that have none; meant for the start. Runs in line with the
+   * other writes, so that a posting marked applied right after the start never meets a half-made migration.
+   */
+  migrate(markStore: MarkStore): void;
   /** The day of application of the posting `id` changed. */
   onAppliedOn(id: string, day: string): void;
   notices: ApplicationNoticeState;
@@ -49,6 +58,7 @@ export interface Applications {
 export function useApplications(store: ApplicationStore | undefined, loadText: TextLoader | undefined): Applications {
   const [textMissing, setTextMissing] = useState<string | undefined>();
   const [problem, setProblem] = useState<string | undefined>();
+  const [migrationProblems, setMigrationProblems] = useState<string[]>([]);
   const [question, setQuestion] = useState<Question | undefined>();
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const enqueue = (work: () => Promise<void>) => {
@@ -110,10 +120,20 @@ export function useApplications(store: ApplicationStore | undefined, loadText: T
         }
       });
     },
+    migrate(markStore) {
+      if (!store) return;
+      queue.current = queue.current.then(async () => {
+        try {
+          setMigrationProblems((await migrateAppliedMarks(markStore, store)).problems);
+        } catch (error) {
+          setMigrationProblems([messageOf(error)]);
+        }
+      });
+    },
     onAppliedOn(id, day) {
       if (!store) return;
       enqueue(async () => void (await store.update(id, (current) => withAppliedOn(current, day))));
     },
-    notices: { textMissing, problem, question: question?.application, answer },
+    notices: { textMissing, problem, migrationProblems, question: question?.application, answer },
   };
 }

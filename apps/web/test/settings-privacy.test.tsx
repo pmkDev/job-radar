@@ -117,7 +117,7 @@ describe("the Data and privacy page", () => {
 
     expect(text).toContain("The fit explanations you asked for, in the same database");
     expect(text).toContain("shown again without a new request until the posting's text, your profile, the role variant, the prompt or the model changes");
-    expect(text).toContain("your profile and role variants, fit explanations, marks");
+    expect(text).toContain("your profile and role variants, fit explanations, the records of your AI calls, marks");
   });
 
   it("lists every AI provider with where its requests go, whether it needs a key and what its adapter can do", async () => {

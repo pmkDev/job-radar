@@ -42,6 +42,18 @@ export {
   type InstrumentOptions,
 } from "./ai-telemetry.js";
 export {
+  memoryTelemetryStore,
+  normalizeTelemetryRange,
+  parseTelemetryDataset,
+  readTelemetryRecord,
+  TELEMETRY_SCHEMA_VERSION,
+  telemetrySinkOn,
+  type StoredTelemetry,
+  type TelemetryDataset,
+  type TelemetryRange,
+  type TelemetryStore,
+} from "./telemetry-store.js";
+export {
   AI_PRICES,
   AI_PRICE_TABLE_VERSION,
   costOfTokens,

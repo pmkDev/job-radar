@@ -213,6 +213,7 @@ export const de: Messages = {
   applications: {
     textMissing: (title: string) => `Als beworben markiert. Der Text von "${title}" konnte nicht geladen werden, die Bewerbung enthält die Stelle daher ohne Text.`,
     saveFailed: (message: string) => `Deine Bewerbung konnte nicht gespeichert werden: ${message}`,
+    migrationFailed: (message: string) => `Einige deiner Bewerbungs-Markierungen konnten nicht ins Bewerbungslog übernommen werden. Deine Markierungen und Bewerbungen blieben unverändert. ${message}`,
     discardTitle: "Bewerbung verwerfen?",
     discardBody: (posting: { title: string; company: string }) =>
       `Die Bewerbung auf ${posting.title} bei ${posting.company} enthält mehr als das Datum: Ereignisse nach "beworben" oder Notizen. Beim Entfernen der Markierung kann sie samt Inhalt verworfen werden.`,
