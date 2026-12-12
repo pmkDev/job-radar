@@ -1526,9 +1526,28 @@ button.rate[aria-pressed="true"] {
   border-radius: var(--radius);
 }
 
+/* The explanation's own score under its own name, apart from the adjustments (risk penalty, total) that are shown beside it. */
+.fit-score {
+  display: grid;
+  gap: 2px;
+}
+
+.fit-score h4 {
+  margin: 0;
+}
+
 .explanation-score {
   margin: 0;
   font-weight: 700;
+}
+
+.explanation-rating {
+  display: grid;
+  gap: 4px;
+}
+
+.explanation-rating h4 {
+  margin: 0;
 }
 
 .statements {

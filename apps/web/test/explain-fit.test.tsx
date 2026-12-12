@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { explanationStoreOn, fakeAiProvider, MAX_EXPLANATION_POSTING_CHARS, memoryDocumentStore, parseProfile, profileStoreOn, PROFILE_SCHEMA_VERSION, type AiProvider, type ExplanationStore, type ProfileStore, type ProfileVariant } from "@job-radar/core";
+import { explanationStoreOn, fakeAiProvider, labelStoreOn, MAX_EXPLANATION_POSTING_CHARS, memoryDocumentStore, parseProfile, profileStoreOn, PROFILE_SCHEMA_VERSION, type AiProvider, type ExplanationStore, type LabelStore, type ProfileStore, type ProfileVariant } from "@job-radar/core";
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -15,6 +15,7 @@ import { VIEW_STORAGE_KEY } from "../src/view-settings.js";
 import "./support/reset-address.js";
 import { jobRow } from "./support/job-rows.js";
 import { memoryMarkStore } from "./support/memory-mark-store.js";
+import { snapshotOf } from "../src/ratings.js";
 import { memoryStorage } from "./support/memory-storage.js";
 import { sourceLine } from "./support/radar-view.js";
 
@@ -82,6 +83,8 @@ interface Options {
   explanationStore?: ExplanationStore;
   /** Where the page is mounted without a store: every press asks the provider. */
   withoutStore?: boolean;
+  /** Where ratings are kept; without it the page cannot rate. */
+  labelStore?: LabelStore;
 }
 
 async function mount(options: Options = {}) {
@@ -104,7 +107,7 @@ async function mount(options: Options = {}) {
   const profileStore: ProfileStore = options.profileStore ?? profileStoreOn(memoryDocumentStore());
   if (!noProfile && !options.profileStore) await profileStore.save(profile(variants));
   render(
-    <App load={async () => view} messages={messages} storage={storage} markStore={memoryMarkStore()} profileStore={profileStore} {...(withoutStore ? {} : { explanationStore })} createAiProvider={factory} {...(loadText ? { loadText } : {})} plugins={[]} />,
+    <App load={async () => view} messages={messages} storage={storage} markStore={memoryMarkStore()} profileStore={profileStore} {...(options.labelStore ? { labelStore: options.labelStore } : {})} {...(withoutStore ? {} : { explanationStore })} createAiProvider={factory} {...(loadText ? { loadText } : {})} plugins={[]} />,
     container,
   );
   await vi.waitFor(() => expect(container?.querySelector("tbody tr")).not.toBeNull());
@@ -130,7 +133,7 @@ describe("explaining the fit of a posting", () => {
 
     const panel = root.querySelector<HTMLElement>(".explanation-result")!;
     const text = panel.textContent ?? "";
-    expect(text).toContain("Score 82 of 100");
+    expect(text).toContain("Fit score82 of 100");
     expect(text).toContain("Must-haves that fit");
     expect(text).toContain("Must-haves that are missing");
     expect(text).toContain("Customer success operations");
@@ -335,7 +338,7 @@ describe("stored explanations", () => {
     await vi.waitFor(() => expect(again.root.querySelector(".explanation-result")).not.toBeNull());
 
     const panel = again.root.querySelector<HTMLElement>(".explanation-result")!;
-    expect(panel.textContent).toContain("Score 82 of 100");
+    expect(panel.textContent).toContain("Fit score82 of 100");
     expect(panel.textContent).toContain("A close fit. The lead role matches the profile.");
     expect(panel.querySelector("li.statement q")?.textContent).toBe("led a team of engineers for at least a year");
     expect(panel.textContent).toContain("no request was made");
@@ -368,7 +371,7 @@ describe("stored explanations", () => {
     expect(explainButtons(changed.root)).toHaveLength(1);
     act(() => explainButtons(changed.root)[0]!.click());
     await vi.waitFor(() => expect(changed.root.querySelector(".explanation-result")).not.toBeNull());
-    expect(changed.root.textContent).toContain("Score 31 of 100");
+    expect(changed.root.textContent).toContain("Fit score31 of 100");
     expect(changed.fake.requests).toHaveLength(1);
   });
 
@@ -390,7 +393,7 @@ describe("stored explanations", () => {
     await waitForText(changed.root);
     expect(changed.root.querySelector(".explanation-result")).toBeNull();
     act(() => explainButtons(changed.root)[0]!.click());
-    await vi.waitFor(() => expect(changed.root.textContent).toContain("Score 55 of 100"));
+    await vi.waitFor(() => expect(changed.root.textContent).toContain("Fit score55 of 100"));
     expect((changed.fake.requests[0] as { model: string }).model).toBe("claude-haiku-5-5");
   });
 
@@ -431,7 +434,7 @@ describe("stored explanations", () => {
     const broken = explanationStoreOn({ ...memoryDocumentStore(), put: () => Promise.reject(new Error("full")) });
     const { root } = await mount({ explanationStore: broken });
     await explainOnce(root);
-    expect(root.querySelector(".explanation-result")?.textContent).toContain("Score 82 of 100");
+    expect(root.querySelector(".explanation-result")?.textContent).toContain("Fit score82 of 100");
     expect(root.querySelector(".explanation")?.textContent).toContain("could not be stored");
   });
 
@@ -685,5 +688,107 @@ describe("a posting text that is cut", () => {
     await openDetail(root, "Fleet Tools Lead");
     await waitForText(root);
     expect(root.querySelector(".explanation")?.textContent).toContain(`ersten ${MAX_EXPLANATION_POSTING_CHARS.toLocaleString("de")} Zeichen`);
+  });
+});
+
+describe("rating from the explanation", () => {
+  const panelOf = (root: HTMLElement, variantId = lead.id) => root.querySelector<HTMLElement>(`.explanation-result[data-variant="${variantId}"]`)!;
+  const panelButton = (root: HTMLElement, rating: number, variantId = lead.id) => panelOf(root, variantId).querySelector<HTMLButtonElement>(`.rating button[data-rating="${rating}"]`);
+  const pressedIn = (scope: ParentNode, variantId = lead.id) =>
+    [...scope.querySelectorAll(`.rating[data-variant="${variantId}"] button[data-rating]`)].filter((button) => button.getAttribute("aria-pressed") === "true").map((button) => button.getAttribute("data-rating"));
+
+  it("creates the label of the posting and variant with the frozen posting, and shows it in the panel and in the rating of the detail view", async () => {
+    const labelStore = labelStoreOn(memoryDocumentStore());
+    const { root } = await mount({ labelStore });
+    await explainOnce(root);
+    expect(pressedIn(panelOf(root))).toEqual([]);
+
+    act(() => panelButton(root, 3)?.click());
+
+    await vi.waitFor(() => expect(pressedIn(panelOf(root))).toEqual(["3"]));
+    const labels = await labelStore.list();
+    expect(labels).toHaveLength(1);
+    expect(labels[0]).toMatchObject({ variantId: "lead", rating: 3, snapshot: { id: "fakeboard:b1", title: "Fleet Tools Lead", company: "Brightloom Example GmbH", text: POSTING_TEXT } });
+    // The rating of the detail view is the same label.
+    expect(pressedIn(root.querySelector<HTMLElement>(".detail-ratings")!)).toEqual(["3"]);
+  });
+
+  it("updates the existing label instead of adding one, and keeps the first snapshot", async () => {
+    const labelStore = labelStoreOn(memoryDocumentStore());
+    await labelStore.rate({ variantId: "lead", postingId: backend.id, rating: 1, ratedOn: "2026-12-01", snapshot: snapshotOf(backend, "The text as it was when first rated.") });
+    const { root } = await mount({ labelStore });
+    await explainOnce(root);
+    await vi.waitFor(() => expect(pressedIn(panelOf(root))).toEqual(["1"]));
+
+    act(() => panelButton(root, 2)?.click());
+
+    await vi.waitFor(() => expect(pressedIn(panelOf(root))).toEqual(["2"]));
+    const labels = await labelStore.list();
+    expect(labels).toHaveLength(1);
+    expect(labels[0]).toMatchObject({ rating: 2, snapshot: { text: "The text as it was when first rated." } });
+  });
+
+  it("shows an existing rating of the variant when the stored explanation is opened again", async () => {
+    const labelStore = labelStoreOn(memoryDocumentStore());
+    const first = await mount({ labelStore });
+    await explainOnce(first.root);
+    act(() => panelButton(first.root, 0)?.click());
+    await vi.waitFor(async () => expect(await labelStore.list()).toHaveLength(1));
+
+    const again = await reopen(first, { answers: [], labelStore });
+
+    await vi.waitFor(() => expect(pressedIn(panelOf(again.root))).toEqual(["0"]));
+    expect(again.fake.requests).toHaveLength(0);
+  });
+
+  it("rates each variant on its own panel and removes the rating from the panel", async () => {
+    const labelStore = labelStoreOn(memoryDocumentStore());
+    const { root } = await mount({ variants: [lead, platform], labelStore, answers: [verdict(), verdict({ score: 60 })] });
+    await openDetail(root, "Fleet Tools Lead");
+    await waitForText(root);
+    act(() => explainButtons(root)[0]!.click());
+    await vi.waitFor(() => expect(panelOf(root, "lead")).not.toBeNull());
+    act(() => explainButtons(root)[0]!.click());
+    await vi.waitFor(() => expect(panelOf(root, "platform")).not.toBeNull());
+
+    act(() => panelButton(root, 2, "platform")?.click());
+    await vi.waitFor(() => expect(pressedIn(panelOf(root, "platform"), "platform")).toEqual(["2"]));
+    expect(pressedIn(panelOf(root, "lead"), "lead")).toEqual([]);
+    expect((await labelStore.list()).map((label) => [label.variantId, label.rating])).toEqual([["platform", 2]]);
+
+    act(() => panelOf(root, "platform").querySelector<HTMLButtonElement>("button.rate-remove")?.click());
+    await vi.waitFor(() => expect(pressedIn(panelOf(root, "platform"), "platform")).toEqual([]));
+    expect(await labelStore.list()).toEqual([]);
+  });
+
+  it("offers no rating where the page has no label store", async () => {
+    const { root } = await mount();
+    await explainOnce(root);
+    expect(panelOf(root).querySelector(".rating")).toBeNull();
+  });
+
+  it("words the rating of the panel in German", async () => {
+    const { root } = await mount({ labelStore: labelStoreOn(memoryDocumentStore()), messages: de });
+    await explainOnce(root);
+    expect(panelOf(root).querySelector("[data-part='rating'] h4")?.textContent).toBe("Deine Bewertung");
+  });
+});
+
+describe("the fit score of the explanation", () => {
+  it("is shown under its own label, apart from the total score of the risk breakdown", async () => {
+    const { root } = await mount({ answers: [verdict({ score: 77 })] });
+    await explainOnce(root);
+
+    const fit = root.querySelector<HTMLElement>(".explanation-result [data-part='fit-score']")!;
+    expect(fit.querySelector("h4")?.textContent).toBe("Fit score");
+    expect(fit.textContent).toContain("77 of 100");
+    expect(fit.textContent).not.toContain("Total score");
+    expect(root.querySelector(".risk-figure[data-figure='total']")?.textContent).toContain("Total score");
+  });
+
+  it("is worded in German", async () => {
+    const { root } = await mount({ messages: de });
+    await explainOnce(root);
+    expect(root.querySelector(".explanation-result [data-part='fit-score'] h4")?.textContent).toBe("Passungswert");
   });
 });
