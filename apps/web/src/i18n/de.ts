@@ -168,7 +168,12 @@ export const de: Messages = {
     },
     failed: (message: string) => `Die Erklärung ist fehlgeschlagen: ${message}`,
     result: (variant: string) => `Passung für ${variant}`,
-    score: (score: number) => `Wert ${score} von 100`,
+    fitScore: "Passungswert",
+    score: (score: number) => `${score} von 100`,
+    rating: {
+      heading: "Deine Bewertung",
+      hint: "Wird bei deinen übrigen Bewertungen gespeichert und fließt so in denselben Datensatz.",
+    },
     mustHavesMet: "Muss-Kriterien, die passen",
     mustHavesMissing: "Muss-Kriterien, die fehlen",
     niceToHavesMet: "Kann-Kriterien, die passen",
@@ -178,15 +183,17 @@ export const de: Messages = {
     quote: "Stelle",
     fact: "Profil",
     factUnknown: "Nicht in deinem Profil",
+    supported: "Belegt",
+    supportedReason: "Das Zitat nennt die Anforderung, mit denselben Worten oder mit einem Synonym aus einer Liste von Fähigkeiten.",
     unsupported: "Nicht belegt",
     unsupportedReasons: {
       "quote-not-in-posting": "Das Zitat steht nicht in der Stelle.",
       "fact-not-in-profile": "Der Fakt steht nicht in deinem Profil.",
     },
-    unchecked: "Aussagen ohne Markierung wurden nicht als falsch erkannt, sind aber nicht bestätigt: Eine Prüfung der Belege ist noch nicht gebaut.",
+    unchecked: "Aussagen ohne Markierung wurden nicht als falsch erkannt, sind aber nicht bestätigt: Die Liste der Fähigkeiten und Synonyme konnte nicht entscheiden, ob das Zitat sie stützt, und eine weitere Prüfung gibt es noch nicht.",
     risk: {
       heading: "Risiko des Arbeitgebers",
-      fit: "Passung",
+      fit: "Passungswert",
       penalty: "Risikoabschlag",
       total: "Gesamtwert",
       percent: (value: number) => `${value} %`,
@@ -202,7 +209,7 @@ export const de: Messages = {
       capped: (cap: number) => `Die Signale ergeben mehr als ${cap} %, daher ist der Abschlag auf ${cap} % begrenzt.`,
       calculation: "So wird gerechnet",
       calculationText: (cap: number) =>
-        `Gesamtwert = Passung × (1 − Risikoabschlag). Der Abschlag ist die Summe der Punkte aller bekannten Signale, die auf ein Risiko hinweisen, aus einer Gewichtstabelle nach Firmengröße (unter 50, 50 bis 250, 250 bis 1000, über 1000 Beschäftigte; 50 bis 250, solange die Größe unbekannt ist) und nie mehr als ${cap} %, sodass Risiko eine Stelle nur nach unten schiebt und nie ausblendet. Ein unbekanntes Signal kostet nichts, wird aber mitgezählt: Unbekannt heißt nicht sicher. Nichts ist geraten: Die Entwicklung kommt aus der Aufzeichnung der offenen Stellen, die job-radar führt, Größe, Finanzierung und Entlassungen nur aus der Arbeitgeber-Recherche, jeweils mit Quelle (Link, zitierter Text, Datum); ohne Quelle ist das Signal unbekannt. Nur ein Klick auf „Arbeitgeber recherchieren“ löst einen KI-Aufruf aus.`,
+        `Gesamtwert = Passungswert × (1 − Risikoabschlag). Der Abschlag ist die Summe der Punkte aller bekannten Signale, die auf ein Risiko hinweisen, aus einer Gewichtstabelle nach Firmengröße (unter 50, 50 bis 250, 250 bis 1000, über 1000 Beschäftigte; 50 bis 250, solange die Größe unbekannt ist) und nie mehr als ${cap} %, sodass Risiko eine Stelle nur nach unten schiebt und nie ausblendet. Ein unbekanntes Signal kostet nichts, wird aber mitgezählt: Unbekannt heißt nicht sicher. Nichts ist geraten: Die Entwicklung kommt aus der Aufzeichnung der offenen Stellen, die job-radar führt, Größe, Finanzierung und Entlassungen nur aus der Arbeitgeber-Recherche, jeweils mit Quelle (Link, zitierter Text, Datum); ohne Quelle ist das Signal unbekannt. Nur ein Klick auf „Arbeitgeber recherchieren“ löst einen KI-Aufruf aus.`,
     },
   },
   companies: {

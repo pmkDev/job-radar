@@ -5,6 +5,7 @@ import { JobRadarError } from "./errors.js";
 import { findQuote, type QuoteRange } from "./find-quote.js";
 import { LANGUAGE_CODE, languageName } from "./language.js";
 import type { ProfileMaster, ProfileVariant } from "./profile.js";
+import { quoteSupportsClaim } from "./skill-synonyms.js";
 import { buildExplanationPrompt, explanationFacts, explanationPostingText, explanationSchema, explanationTextCut, EXPLANATION_PROMPT_VERSION } from "./prompts/explanation.js";
 
 /** Why a statement is not backed by the posting or the profile. */
@@ -12,10 +13,11 @@ export type EvidenceProblem = "quote-not-in-posting" | "fact-not-in-profile";
 
 /**
  * What is known about a statement. `unsupported`: its quote is not in the posting or its fact id is not in the profile.
- * `unchecked`: nothing contradicts it, and nothing confirms it either; no later check has run yet, so no statement is
- * called supported.
+ * `supported`: the quote and the fact exist, and the skill and synonym list confirms that the quote names the claim
+ * (its wording or a listed synonym occurs in it). `unchecked`: nothing contradicts it, but the list cannot decide it, and
+ * no later check exists yet, so it is neither called supported nor unsupported.
  */
-export type StatementStatus = "unsupported" | "unchecked";
+export type StatementStatus = "supported" | "unsupported" | "unchecked";
 
 /** A requirement the profile meets, with the posting's quote and the profile fact the model relies on. */
 export interface ExplainedStatement {
@@ -27,7 +29,7 @@ export interface ExplainedStatement {
   /** Where the quote is in the text that was sent, when it is there. */
   quoteRange?: QuoteRange;
   status: StatementStatus;
-  /** Empty exactly when the status is `unchecked`. */
+  /** Empty exactly when the status is not `unsupported`. */
   problems: EvidenceProblem[];
 }
 
@@ -81,7 +83,7 @@ function checkStatement(statement: RawStatement, sent: string, facts: ReadonlyMa
     ...statement,
     ...(factText === undefined ? {} : { factText }),
     ...(range === null ? {} : { quoteRange: range }),
-    status: problems.length === 0 ? "unchecked" : "unsupported",
+    status: problems.length > 0 ? "unsupported" : quoteSupportsClaim(statement.requirement, statement.quote) ? "supported" : "unchecked",
     problems,
   };
 }
@@ -108,7 +110,8 @@ export function planExplanation(setting: AiTaskSetting, options: Omit<ExplainFit
 
 /**
  * Asks the provider why the posting fits the variant, and checks the evidence of every statement: a quote that is not
- * in the posting, or a fact id that is not in the profile, makes the statement `unsupported`. The answer is validated
+ * in the posting, or a fact id that is not in the profile, makes the statement `unsupported`; otherwise the skill and
+ * synonym list marks it `supported` when the quote names the claim, and leaves it `unchecked` when the list cannot tell. The answer is validated
  * against the schema; an invalid answer gets one repair attempt, and a second one fails with `INVALID_MODEL_OUTPUT`.
  * Fails with `UNSUPPORTED_CAPABILITY` when the provider cannot do structured output and with `INVALID_OPTION` for an
  * UI language that is no code. Nothing of the posting or the profile appears in an error.

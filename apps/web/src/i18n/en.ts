@@ -173,7 +173,14 @@ export const en = {
     },
     failed: (message: string) => `The explanation failed: ${message}`,
     result: (variant: string) => `Fit for ${variant}`,
-    score: (score: number) => `Score ${score} of 100`,
+    /** The explanation's own score, under its own name: later adjustments (the employer risk) are shown beside it and do not change it. */
+    fitScore: "Fit score",
+    score: (score: number) => `${score} of 100`,
+    /** The rating of the explained posting for the explained variant: the same label as in the list and the detail view. */
+    rating: {
+      heading: "Your rating",
+      hint: "Saved with your other ratings, so that it feeds the same dataset.",
+    },
     mustHavesMet: "Must-haves that fit",
     mustHavesMissing: "Must-haves that are missing",
     niceToHavesMet: "Nice-to-haves that fit",
@@ -183,17 +190,19 @@ export const en = {
     quote: "Posting",
     fact: "Profile",
     factUnknown: "Not in your profile",
+    supported: "Supported",
+    supportedReason: "The quote names the requirement, by its own words or by a synonym from a list of skills.",
     unsupported: "Unsupported",
     unsupportedReasons: {
       "quote-not-in-posting": "The quote is not in the posting.",
       "fact-not-in-profile": "The fact is not in your profile.",
     },
-    /** Said under the verdict: statements without a flag are not confirmed either. */
-    unchecked: "Statements without a flag were not found to be wrong, but they are not confirmed: a check for support is not built yet.",
+    /** Said under the verdict when some statement has no flag: the list could not decide it. */
+    unchecked: "Statements without a flag were not found to be wrong, but they are not confirmed: the list of skills and synonyms could not tell whether the quote supports them, and no further check exists yet.",
     /** The employer risk next to the fit: fit, penalty and total as three figures, the signals behind the penalty, and how it is calculated. */
     risk: {
       heading: "Employer risk",
-      fit: "Fit",
+      fit: "Fit score",
       penalty: "Risk penalty",
       total: "Total score",
       percent: (value: number) => `${value} %`,

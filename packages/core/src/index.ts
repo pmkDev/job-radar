@@ -42,6 +42,14 @@ export {
   type InstrumentOptions,
 } from "./ai-telemetry.js";
 export {
+  callQuality,
+  costByMonthAndTask,
+  qualityByTaskAndProvider,
+  type CallQuality,
+  type MonthlyTaskCost,
+  type TaskProviderQuality,
+} from "./telemetry-aggregates.js";
+export {
   memoryTelemetryStore,
   normalizeTelemetryRange,
   parseTelemetryDataset,
@@ -354,6 +362,7 @@ export type {
 } from "./plugin.js";
 export { WORK_MODELS, type JobPosting, type JobSummary, type WorkModel } from "./posting.js";
 export { findRegion, genericRegionId, inRegion, parseRegionDefinitions, REGIONS, type RegionDefinition } from "./regions.js";
+export { parseSkillSynonyms, quoteSupportsClaim, SKILL_SYNONYMS, type SkillSynonymGroup } from "./skill-synonyms.js";
 export { matchesRole, matchingRoles, parseRolePresets, ROLE_PRESETS, searchTermsOf, type RolePreset } from "./roles.js";
 export { resolveWith, type ResolveOptions } from "./resolve.js";
 export { dataQuality, type DataQuality } from "./data-quality.js";

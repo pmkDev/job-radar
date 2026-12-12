@@ -34,7 +34,7 @@ const verdict = (changes: object = {}) =>
 const options = { model: "claude-sonnet-5-5", variant, master, posting, uiLanguage: "de" };
 
 describe("explainFit", () => {
-  it("returns the validated verdict with every part, and statements without contradiction stay unchecked", async () => {
+  it("returns the validated verdict with every part; a statement the list cannot decide stays unchecked", async () => {
     const { provider } = fakeAiProvider({ structured: [{ text: verdict(), usage: { inputTokens: 900, outputTokens: 200 } }] });
 
     const explanation = await explainFit(provider, options);
@@ -44,13 +44,53 @@ describe("explainFit", () => {
     expect(explanation.mustHavesMet[0]).toMatchObject({ requirement: "People leadership", quote: "led a team of engineers for at least a year", factId: "pos-lead", status: "unchecked", problems: [] });
     expect(explanation.mustHavesMet[0]?.factText).toContain("Team Lead");
     expect(explanation.mustHavesMet[0]?.quoteRange).toBeDefined();
-    expect(explanation.niceToHavesMet[0]).toMatchObject({ factId: "skill-ts", status: "unchecked" });
+    expect(explanation.niceToHavesMet[0]).toMatchObject({ factId: "skill-ts", status: "supported", problems: [] });
   });
 
   it("finds a quote that differs from the posting in case and spacing only", async () => {
     const { provider } = fakeAiProvider({ structured: [verdict({ mustHavesMet: [statement("Leadership", "LED A TEAM   of engineers\nfor at least a year", "pos-lead")] })] });
     const explanation = await explainFit(provider, options);
     expect(explanation.mustHavesMet[0]?.status).toBe("unchecked");
+  });
+
+  describe("the support check", () => {
+    const statusOf = async (requirement: string, quote: string, text: string, factId = "skill-ts") => {
+      const { provider } = fakeAiProvider({ structured: [verdict({ mustHavesMet: [statement(requirement, quote, factId)] })] });
+      const explanation = await explainFit(provider, { ...options, posting: { ...posting, text } });
+      return explanation.mustHavesMet[0]?.status;
+    };
+
+    it.each([
+      ["Kubernetes", "Erfahrung mit K8s im Produktivbetrieb", "Muss: Erfahrung mit K8s im Produktivbetrieb."],
+      ["Kubernetes experience", "hands-on experience with k8s", "You bring hands-on experience with K8s."],
+      ["People management", "Team Lead experience", "We expect Team Lead experience."],
+      ["Personalführung", "Teamleiter oder Teamleiterin", "Wir suchen Teamleiter oder Teamleiterin für das Backend."],
+      ["Testautomatisierung", "Automated Testing", "You write Automated Testing for every release."],
+      ["TypeScript", "TYPESCRIPT-Kenntnisse", "TYPESCRIPT-Kenntnisse sind von Vorteil."],
+      ["Kunstliche Intelligenz", "Künstliche Intelligenz", "Grundlagen der Künstliche Intelligenz."],
+    ])("marks %s as supported by %s", async (requirement, quote, text) => {
+      expect(await statusOf(requirement, quote, text)).toBe("supported");
+    });
+
+    it("leaves a claim the list cannot decide unchecked, and does not call it unsupported", async () => {
+      expect(await statusOf("Project budgets", "You plan the roadmap", "You plan the roadmap.")).toBe("unchecked");
+      expect(await statusOf("Kubernetes", "You run Docker containers", "You run Docker containers.")).toBe("unchecked");
+    });
+
+    it("needs every skill the claim names in the quote", async () => {
+      expect(await statusOf("Kubernetes and PostgreSQL", "You know K8s", "You know K8s.")).toBe("unchecked");
+    });
+
+    it("does not confuse a skill with a longer word", async () => {
+      expect(await statusOf("Java", "Experience with JavaScript", "Experience with JavaScript.")).toBe("unchecked");
+    });
+
+    it("keeps a statement with a missing quote or fact unsupported, even when the list would confirm the wording", async () => {
+      const { provider } = fakeAiProvider({ structured: [verdict({ mustHavesMet: [statement("TypeScript", "TypeScript wizardry", "skill-ts"), statement("TypeScript", "worked with TypeScript or Node.js", "skill-invented")] })] });
+      const [missingQuote, missingFact] = (await explainFit(provider, options)).mustHavesMet;
+      expect(missingQuote).toMatchObject({ status: "unsupported", problems: ["quote-not-in-posting"] });
+      expect(missingFact).toMatchObject({ status: "unsupported", problems: ["fact-not-in-profile"] });
+    });
   });
 
   it("flags a quote that is not in the posting as unsupported", async () => {
