@@ -50,6 +50,7 @@ describe("openPositionCounts", () => {
       status({ state: "error" }),
       status({ state: "partial" }),
       status({ note: "Stopped at the page limit" }),
+      status({ dropped: 1 }),
       status({ filtered: { age: 1 } }),
       status({ filtered: { region: 3 } }),
       status({ filtered: { role: 2 } }),

@@ -57,7 +57,7 @@ export function openPositionsKey(posting: Pick<JobSummary, "id" | "source" | "co
 
 /**
  * The positions the run saw open per company board, to record. Only a board source whose answer is the whole listing counts: it
- * answered fully (state `ok`), hit no page limit and the runner left nothing out of it (age, region, role). A failed,
+ * answered fully (state `ok`), hit no page limit, had no item the plugin could not read and the runner left nothing out of it (age, region, role). A failed,
  * partial, skipped or limited source gives no count, and a company a complete source lists no job for gives none either, so a
  * count of zero is never recorded from a source that did not answer. Aggregators list a search, not a company's board, and
  * count for nothing. The jobs of one company across several complete sources add up.
@@ -65,7 +65,7 @@ export function openPositionsKey(posting: Pick<JobSummary, "id" | "source" | "co
 export function openPositionCounts(result: Pick<RunResult, "sources" | "jobs">): OpenPositionCount[] {
   const complete = new Set(
     result.sources
-      .filter(({ kind, state, note, filtered }) => kind === "board" && state === "ok" && note === undefined && !filtered?.age && !filtered?.region && !filtered?.role)
+      .filter(({ kind, state, note, dropped, filtered }) => kind === "board" && state === "ok" && note === undefined && dropped === 0 && !filtered?.age && !filtered?.region && !filtered?.role)
       .map(({ source }) => source),
   );
   const counts = new Map<string, number>();
