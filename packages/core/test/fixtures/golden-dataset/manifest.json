@@ -1,0 +1,59 @@
+{
+  "note": "Which postings of labels.json are clear positives (rating 3) and hard negatives (similar title, wrong seniority or domain; rating 0 or 1) for each role variant of profile.json. All data is invented.",
+  "variants": {
+    "backend-platform": {
+      "clearPositives": [
+        "fakeboard:g001",
+        "fakeboard:g002",
+        "fakeboard:g003",
+        "fakeboard:g004",
+        "fakeboard:g005",
+        "fakeboard:g006",
+        "fakeboard:g007",
+        "fakeboard:g008",
+        "fakeboard:g009",
+        "fakeboard:g010",
+        "fakeboard:g112"
+      ],
+      "hardNegatives": [
+        "fakeboard:g029",
+        "fakeboard:g030",
+        "fakeboard:g031",
+        "fakeboard:g032",
+        "fakeboard:g033",
+        "fakeboard:g034",
+        "fakeboard:g035",
+        "fakeboard:g036",
+        "fakeboard:g037",
+        "fakeboard:g038",
+        "fakeboard:g039"
+      ]
+    },
+    "data-platform": {
+      "clearPositives": [
+        "fakeboard:g040",
+        "fakeboard:g041",
+        "fakeboard:g042",
+        "fakeboard:g043",
+        "fakeboard:g044",
+        "fakeboard:g045",
+        "fakeboard:g046",
+        "fakeboard:g047",
+        "fakeboard:g048",
+        "fakeboard:g049",
+        "fakeboard:g107"
+      ],
+      "hardNegatives": [
+        "fakeboard:g068",
+        "fakeboard:g069",
+        "fakeboard:g070",
+        "fakeboard:g071",
+        "fakeboard:g072",
+        "fakeboard:g073",
+        "fakeboard:g074",
+        "fakeboard:g075",
+        "fakeboard:g076"
+      ]
+    }
+  }
+}
