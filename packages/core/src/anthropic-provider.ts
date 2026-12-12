@@ -8,6 +8,7 @@ import type {
   WebSearchResult,
   Citation,
 } from "./ai-provider.js";
+import { ANTHROPIC_MESSAGES_URL } from "./ai-endpoint.js";
 import { JobRadarError } from "./errors.js";
 import type { JsonSchema } from "./json-schema.js";
 import type { Transport, TransportResponse } from "./transport.js";
@@ -15,7 +16,6 @@ import type { Transport, TransportResponse } from "./transport.js";
 /** The API version header value. It is a fixed date, not a model or release channel. */
 export const ANTHROPIC_VERSION = "2023-06-01";
 
-const MESSAGES_URL = "https://api.anthropic.com/v1/messages";
 const WEB_SEARCH_TOOL = { type: "web_search_20250305", name: "web_search" } as const;
 const DEFAULT_MAX_TOKENS = 8192;
 const DEFAULT_MAX_SEARCHES = 5;
@@ -131,7 +131,7 @@ export function anthropicProvider(options: AnthropicProviderOptions): AiProvider
     let response: TransportResponse;
     try {
       response = await transport({
-        url: MESSAGES_URL,
+        url: ANTHROPIC_MESSAGES_URL,
         method: "POST",
         headers: {
           "content-type": "application/json",

@@ -212,9 +212,9 @@ export const deSetup: typeof enSetup = {
         useStandard: "Standard-Endpunkt verwenden",
         inUse: (endpoint: string) => `In Benutzung: ${endpoint}`,
         saved: "Der Endpunkt ist gespeichert.",
-        localHint: "In der lokalen Web-App kannst du einen anderen OpenAI-kompatiblen Endpunkt verwenden, zum Beispiel einen Server auf diesem Rechner oder in deinem Netzwerk. Dein Schlüssel wird an diesen Endpunkt gesendet, nimm also nur eine Adresse, der du vertraust. Nimm https://, außer er läuft auf diesem Rechner.",
+        localHint: "Im lokalen Entwicklungsserver kannst du einen anderen OpenAI-kompatiblen Endpunkt verwenden, zum Beispiel einen Server auf diesem Rechner oder in deinem Netzwerk. Dein Schlüssel wird an diesen Endpunkt gesendet, nimm also nur eine Adresse, der du vertraust. Nimm https://, außer er läuft auf diesem Rechner.",
         hostedNotice:
-          "Auf der veröffentlichten Seite ist der Endpunkt festgelegt. Ihre Sicherheitsrichtlinie erlaubt der Seite nur die Verbindung zu den festen Anbietern und zu localhost:11434 (Ollama), und eine Richtlinie, die beim Bauen der Seite feststeht, kann keine später gewählte Adresse zulassen. Ein frei gewählter Endpunkt funktioniert nur in der lokalen Web-App.",
+          "Auf einer Seite mit Content Security Policy, etwa der veröffentlichten Seite und jedem Build, ist der Endpunkt festgelegt. Die Richtlinie steht beim Bauen der Seite fest und erlaubt der Seite nur die Verbindung zu den Jobquellen, den festen KI-Anbietern (Anthropic, Gemini, OpenAI), dem Proxy des Builds und localhost:11434 (Ollama); eine später gewählte Adresse kann sie nicht zulassen. Ein frei gewählter Endpunkt funktioniert nur im lokalen Entwicklungsserver (npm run dev), der keine Richtlinie setzt.",
         problems: {
           empty: "Gib eine Adresse ein.",
           "not-a-url": "Das ist keine gültige Adresse. Beispiel: http://localhost:11434",
@@ -229,7 +229,7 @@ export const deSetup: typeof enSetup = {
         title: "Ollama von dieser Seite aus nutzen",
         intro: "Ollama läuft auf deinem eigenen Rechner. Diese Seite kann es erreichen, sobald Ollama den Origin der Seite zulässt und dein Browser der Seite den Zugriff auf dein lokales Netzwerk erlaubt.",
         originSetting: (origin: string) =>
-          `Erlaube den Origin ${origin} in Ollamas Einstellung OLLAMA_ORIGINS und starte Ollama vollständig neu. In der lokalen Web-App erlaubst du stattdessen deren eigene Adresse, zum Beispiel http://localhost:5173. Ohne das antwortet Ollama mit 403, was der Browser als fehlgeschlagene Verbindung (CORS-Fehler) anzeigt.`,
+          `Erlaube den Origin ${origin} in Ollamas Einstellung OLLAMA_ORIGINS und starte Ollama vollständig neu. Im Entwicklungsserver (npm run dev) oder auf einer Seite, die von deinem Rechner ausgeliefert wird, erlaubst du stattdessen die Adresse dieser Seite, zum Beispiel http://localhost:5173. Ohne das antwortet Ollama mit 403, was der Browser als fehlgeschlagene Verbindung (CORS-Fehler) anzeigt.`,
         systems: {
           macos: { name: "macOS", note: "Führe das im Terminal aus, beende Ollama dann über die Menüleiste und starte es neu." },
           linux: { name: "Linux (systemd)", note: "Führe das in einem Terminal aus; der Dienst startet mit der neuen Einstellung neu." },

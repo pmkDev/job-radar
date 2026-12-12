@@ -214,9 +214,9 @@ export const enSetup = {
         useStandard: "Use the standard endpoint",
         inUse: (endpoint: string) => `In use: ${endpoint}`,
         saved: "The endpoint is saved.",
-        localHint: "In the local web app you can use another OpenAI-compatible endpoint, for example a server on this machine or in your network. Your key is sent to this endpoint, so use only an address you trust. Use https:// unless it runs on this machine.",
+        localHint: "In the local development server you can use another OpenAI-compatible endpoint, for example a server on this machine or in your network. Your key is sent to this endpoint, so use only an address you trust. Use https:// unless it runs on this machine.",
         hostedNotice:
-          "On the published page the endpoint is fixed. Its security policy lets the page connect only to the fixed providers and to localhost:11434 (Ollama), and a policy that is set when the page is built cannot admit an address chosen later. A freely chosen endpoint works only in the local web app.",
+          "On a page with a Content Security Policy, such as the published page and every build, the endpoint is fixed. The policy is set when the page is built and lets the page connect only to the job sources, the fixed AI providers (Anthropic, Gemini, OpenAI), the proxy of the build and localhost:11434 (Ollama), so it cannot admit an address chosen later. A freely chosen endpoint works only in the local development server (npm run dev), which sets no policy.",
         problems: {
           empty: "Enter an address.",
           "not-a-url": "This is not a valid address. Example: http://localhost:11434",
@@ -231,7 +231,7 @@ export const enSetup = {
         title: "Use Ollama from this page",
         intro: "Ollama runs on your own computer. This page can talk to it once Ollama allows the page's origin and your browser lets the page reach your local network.",
         originSetting: (origin: string) =>
-          `Allow the origin ${origin} in Ollama's setting OLLAMA_ORIGINS and restart Ollama completely. In the local web app, allow its own address instead, for example http://localhost:5173. Without it Ollama answers 403, which the browser shows as a failed connection (a CORS error).`,
+          `Allow the origin ${origin} in Ollama's setting OLLAMA_ORIGINS and restart Ollama completely. In the development server (npm run dev), or on any page served from your machine, allow that page's own address instead, for example http://localhost:5173. Without it Ollama answers 403, which the browser shows as a failed connection (a CORS error).`,
         systems: {
           macos: { name: "macOS", note: "Run this in Terminal, then quit Ollama from the menu bar and start it again." },
           linux: { name: "Linux (systemd)", note: "Run this in a terminal; the service restarts with the new setting." },

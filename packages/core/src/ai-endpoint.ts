@@ -10,8 +10,23 @@ export const OPENAI_ENDPOINT = "https://api.openai.com/v1";
 /** Ollama's OpenAI-compatible API on its default port. */
 export const OLLAMA_ENDPOINT = "http://localhost:11434/v1";
 
+/** Anthropic's Messages API. */
+export const ANTHROPIC_MESSAGES_URL = "https://api.anthropic.com/v1/messages";
+
+/** Gemini's model API; a model and a method follow it. */
+export const GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
+
 /** The endpoints that work on the published page. A change here is a change of what the page may connect to. */
 export const FIXED_AI_ENDPOINTS: readonly string[] = [OPENAI_ENDPOINT, OLLAMA_ENDPOINT];
+
+/**
+ * The origins (scheme, host and port) of every AI provider the adapters call: the fixed endpoints plus Anthropic and
+ * Gemini. This is what a static Content Security Policy has to admit; it is derived from the constants the adapters
+ * use, so a provider added here cannot be left out of the policy.
+ */
+export const FIXED_AI_ORIGINS: readonly string[] = [
+  ...new Set([...FIXED_AI_ENDPOINTS, ANTHROPIC_MESSAGES_URL, GEMINI_API_BASE].map((address) => new URL(address).origin)),
+];
 
 /** Why an address is not usable as an endpoint. */
 export type AiEndpointProblem =
