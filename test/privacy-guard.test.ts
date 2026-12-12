@@ -187,7 +187,13 @@ describe("privacy guard: rating datasets", () => {
     expect(findDatasetIssues([path], read)).toEqual([]);
   });
 
+  it("flags an export of all data that carries the ratings", () => {
+    const backup = JSON.stringify({ format: "job-radar-export", formatVersion: 1, stores: { labels: JSON.parse(dataset) } });
+    expect(findDatasetIssues(["job-radar-export-2026-12-06.json"], () => backup)).toEqual(["job-radar-export-2026-12-06.json: label dataset outside the invented fixtures"]);
+  });
+
   it("does not take other JSON for a dataset", () => {
+    expect(findDatasetIssues(["schema.json"], () => JSON.stringify({ schemaVersion: 1, labels: [] }))).toEqual([]);
     const other = JSON.stringify({ schemaVersion: 1, labels: ["a", "b"], name: "package" });
     expect(findDatasetIssues(["config.json"], () => other)).toEqual([]);
     expect(findDatasetIssues(["config.json"], () => "{ not json")).toEqual([]);

@@ -336,6 +336,19 @@ describe("the rating dataset in the settings", () => {
     expect(reload).not.toHaveBeenCalled();
   });
 
+  it("says that the ratings may be partly replaced when saving fails part-way", async () => {
+    const real = labelStoreOn(memoryDocumentStore());
+    const labelStore: LabelStore = { ...real, replaceDataset: async () => Promise.reject(new Error("Quota exceeded")) };
+    const reload = vi.fn();
+    const { root } = await mount({ labelStore, reload });
+    const dialog = await openSettings(root, "data");
+
+    await chooseFile(fileInput(dialog, en.setup.backup.labelsImport), JSON.stringify({ schemaVersion: 1, labels: [] }));
+
+    await vi.waitFor(() => expect(dialog.querySelector('[role="alert"]')?.textContent).toContain("partly replaced"));
+    expect(reload).not.toHaveBeenCalled();
+  });
+
   it("edits the criteria in the app and saves them with the dataset", async () => {
     const labelStore = labelStoreOn(memoryDocumentStore());
     const { root } = await mount({ labelStore });

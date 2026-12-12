@@ -112,16 +112,21 @@ export function useBackup({ storage, markStore, profileStore, labelStore, custom
     },
     async importLabels(text: string) {
       if (!labelStore) return;
+      let dataset;
       try {
         // Checked as a whole before the store changes: a file that is invalid or of another version leaves the ratings as they are.
-        const dataset = parseLabelDatasetText(text);
-        await labelStore.replaceDataset(dataset);
-        info((t) => t.labelsImported(dataset.labels.length));
-        // The list holds the ratings in memory and would write over the imported ones.
-        restart();
+        dataset = parseLabelDatasetText(text);
       } catch (error) {
-        problem((t) => t.labelsImportFailed(messageOf(error)));
+        return problem((t) => t.labelsImportFailed(messageOf(error)));
       }
+      try {
+        await labelStore.replaceDataset(dataset);
+      } catch (error) {
+        return problem((t) => t.labelsImportWriteFailed(messageOf(error)));
+      }
+      info((t) => t.labelsImported(dataset.labels.length));
+      // The list holds the ratings in memory and would write over the imported ones.
+      restart();
     },
     importLabelsUnreadable: () => problem((t) => t.labelsImportFailed(t.fileUnreadable)),
     async exportAll() {

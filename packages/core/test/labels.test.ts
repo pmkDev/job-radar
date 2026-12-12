@@ -188,8 +188,8 @@ describe("the dataset file", () => {
     expect(parseLabelDatasetText(serializeLabelDataset(read))).toEqual(read);
   });
 
-  it("reads a file without criteria as empty criteria", () => {
-    expect(parseLabelDatasetText(JSON.stringify({ schemaVersion: LABEL_SCHEMA_VERSION, labels: [] })).criteria).toBe("");
+  it("reads a file without criteria as one that says nothing about them", () => {
+    expect(parseLabelDatasetText(JSON.stringify({ schemaVersion: LABEL_SCHEMA_VERSION, labels: [] }))).not.toHaveProperty("criteria");
   });
 
   it.each([
@@ -234,6 +234,15 @@ describe("criteria and dataset in the label store", () => {
     const incoming = dataset({ labels: [label(), label({ variantId: "data", rating: 1 })] });
     await store.replaceDataset(incoming);
     await expect(store.dataset()).resolves.toEqual(incoming);
+  });
+
+  it("keeps the saved criteria when the dataset has none, and replaces them when it has an empty text", async () => {
+    const store = labelStoreOn(memoryDocumentStore());
+    await store.setCriteria("Saved by hand.");
+    await store.replaceDataset(parseLabelDatasetText(JSON.stringify({ schemaVersion: LABEL_SCHEMA_VERSION, labels: [label()] })));
+    await expect(store.dataset()).resolves.toEqual(dataset({ criteria: "Saved by hand." }));
+    await store.replaceDataset(dataset({ criteria: "" }));
+    await expect(store.criteria()).resolves.toBe("");
   });
 
   it("changes nothing when the dataset is not valid", async () => {

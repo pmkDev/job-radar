@@ -131,7 +131,7 @@ export const enSetup = {
   /** Export and import of all local data, the profile file, persistent storage and the export reminder. */
   backup: {
     title: "Back up all data",
-    hint: "One file with your profile, role variants, ratings with their criteria, marks, filters and settings. It never contains API keys: enter them again after a restore.",
+    hint: "One file with your profile, role variants, ratings with their criteria, marks, filters and settings. It holds personal data: keep it private. It never contains API keys: enter them again after a restore.",
     export: "Export all data",
     import: "Import all data",
     exported: (name: string) => `Saved ${name}.`,
@@ -157,6 +157,7 @@ export const enSetup = {
     labelsExportFailed: (message: string) => `The dataset was not exported: ${message}`,
     labelsImported: (count: number) => `The dataset was imported: ${formats.counted(count, { one: "rating", other: "ratings" })} replace the saved ones.`,
     labelsImportFailed: (message: string) => `Nothing was imported, your ratings are unchanged: ${message}`,
+    labelsImportWriteFailed: (message: string) => `The dataset could not be saved completely. Your ratings may be partly replaced: import the file again or check them. ${message}`,
     criteriaTitle: "Rating criteria",
     criteriaHint: "A few sentences on how you rate 0 to 3, so that your ratings stay consistent over time. Saved and exported with the dataset.",
     criteriaLabel: "Rating criteria",

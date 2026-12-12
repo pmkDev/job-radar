@@ -109,13 +109,24 @@ function isFixturePath(path: string): boolean {
   return /(?:^|\/)test\/fixtures\//.test(path);
 }
 
-/** Whether the text of a file is a label dataset: a schema version, and labels that each hold a rating and a frozen posting. */
+function isLabelDataset(value: unknown): boolean {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const { schemaVersion, criteria, labels } = value as Record<string, unknown>;
+  if (typeof schemaVersion !== "number" || !Array.isArray(labels)) return false;
+  // An empty list counts only with the criteria next to it, so that other files with a version and a list of labels are left alone.
+  if (labels.length === 0 && typeof criteria !== "string") return false;
+  return labels.every((label) => typeof label === "object" && label !== null && "rating" in label && "snapshot" in label);
+}
+
+/**
+ * Whether the text of a file holds a label dataset: a schema version and labels that each hold a rating and a frozen posting,
+ * either as the file of its own or as the `labels` section of an export of all data.
+ */
 export function isLabelDatasetText(content: string): boolean {
   const value = parseJson(content);
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
-  const { schemaVersion, labels } = value as Record<string, unknown>;
-  if (typeof schemaVersion !== "number" || !Array.isArray(labels)) return false;
-  return labels.every((label) => typeof label === "object" && label !== null && "rating" in label && "snapshot" in label);
+  if (isLabelDataset(value)) return true;
+  const stores = typeof value === "object" && value !== null ? (value as Record<string, unknown>)["stores"] : undefined;
+  return typeof stores === "object" && stores !== null && isLabelDataset((stores as Record<string, unknown>)["labels"]);
 }
 
 /**

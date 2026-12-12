@@ -132,7 +132,7 @@ export const deSetup: typeof enSetup = {
   /** Export und Import aller lokalen Daten, die Profildatei, dauerhafter Speicher und die Export-Erinnerung. */
   backup: {
     title: "Alle Daten sichern",
-    hint: "Eine Datei mit Profil, Rollenvarianten, Bewertungen mit Kriterien, Markierungen, Filtern und Einstellungen. Sie enthält nie API-Schlüssel: Gib sie nach einer Wiederherstellung neu ein.",
+    hint: "Eine Datei mit Profil, Rollenvarianten, Bewertungen mit Kriterien, Markierungen, Filtern und Einstellungen. Sie enthält persönliche Daten: Halte sie privat. Sie enthält nie API-Schlüssel: Gib sie nach einer Wiederherstellung neu ein.",
     export: "Alle Daten exportieren",
     import: "Alle Daten importieren",
     exported: (name: string) => `${name} gespeichert.`,
@@ -158,6 +158,7 @@ export const deSetup: typeof enSetup = {
     labelsExportFailed: (message: string) => `Der Datensatz wurde nicht exportiert: ${message}`,
     labelsImported: (count: number) => `Der Datensatz wurde importiert: ${formats.counted(count, { one: "Bewertung", other: "Bewertungen" })} ersetzen die gespeicherten.`,
     labelsImportFailed: (message: string) => `Es wurde nichts importiert, deine Bewertungen sind unverändert: ${message}`,
+    labelsImportWriteFailed: (message: string) => `Der Datensatz konnte nicht vollständig gespeichert werden. Deine Bewertungen sind womöglich teilweise ersetzt: Importiere die Datei erneut oder prüfe sie. ${message}`,
     criteriaTitle: "Bewertungskriterien",
     criteriaHint: "Ein paar Sätze dazu, wie du 0 bis 3 vergibst, damit deine Bewertungen über die Zeit konsistent bleiben. Wird mit dem Datensatz gespeichert und exportiert.",
     criteriaLabel: "Bewertungskriterien",

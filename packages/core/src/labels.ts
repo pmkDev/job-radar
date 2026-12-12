@@ -55,8 +55,8 @@ export const CRITERIA_MAX_LENGTH = 2000;
  */
 export interface LabelDataset {
   schemaVersion: typeof LABEL_SCHEMA_VERSION;
-  /** How the user rates, in their own words; empty when not written down. A file without it reads as empty. */
-  criteria: string;
+  /** How the user rates, in their own words; empty when not written down. Absent in a file that says nothing about it: replacing a dataset by one without keeps the saved criteria. */
+  criteria?: string;
   labels: Label[];
 }
 
@@ -159,7 +159,7 @@ export function parseCriteria(value: unknown, where = "criteria"): string {
 export function parseLabelDataset(value: unknown): LabelDataset {
   const fields = objectAt("dataset", value, ["schemaVersion", "criteria", "labels"]);
   readSchemaVersion("dataset", fields);
-  const criteria = fields["criteria"] === undefined ? "" : parseCriteria(fields["criteria"], "dataset.criteria");
+  const criteria = fields["criteria"] === undefined ? undefined : parseCriteria(fields["criteria"], "dataset.criteria");
   const { labels } = fields;
   if (!Array.isArray(labels)) throw invalid("dataset.labels", "expected a list");
   const seen = new Set<string>();
@@ -170,7 +170,7 @@ export function parseLabelDataset(value: unknown): LabelDataset {
     seen.add(key);
     return one;
   });
-  return { schemaVersion: LABEL_SCHEMA_VERSION, criteria, labels: parsed };
+  return { schemaVersion: LABEL_SCHEMA_VERSION, ...(criteria === undefined ? {} : { criteria }), labels: parsed };
 }
 
 /** A dataset from the text of a file. Throws `INVALID_LABEL` for text that is no JSON and for everything `parseLabelDataset` refuses. */
@@ -186,7 +186,8 @@ export function parseLabelDatasetText(text: string): LabelDataset {
 
 /** The text of a dataset file: the schema version, the criteria and the labels. Checks the dataset first, so that no invalid file is written. */
 export function serializeLabelDataset(dataset: LabelDataset): string {
-  return `${JSON.stringify(parseLabelDataset(dataset), null, 2)}\n`;
+  const checked = parseLabelDataset(dataset);
+  return `${JSON.stringify({ schemaVersion: checked.schemaVersion, criteria: checked.criteria ?? "", labels: checked.labels }, null, 2)}\n`;
 }
 
 /** What a rating is made of. `snapshot` is needed for the first rating of a posting and variant (without it that rating rejects with `INVALID_LABEL`); a later one keeps the snapshot that is stored and needs none. */
@@ -218,9 +219,10 @@ export interface LabelStore {
   /** Stores the rating criteria in place of the earlier ones; an empty text removes them. Rejects with `INVALID_LABEL` for a text over `CRITERIA_MAX_LENGTH`. */
   setCriteria(criteria: string): Promise<void>;
   /**
-   * Replaces the labels and the criteria with those of `dataset`, which is checked first: an invalid dataset rejects with
-   * `INVALID_LABEL` and nothing changes. The new labels are written before the others are removed, so that a failing
-   * write never leaves fewer labels than before.
+   * Replaces the labels, and the criteria when `dataset` has them (without, the saved criteria stay), with those of
+   * `dataset`. The dataset is checked first: an invalid one rejects with `INVALID_LABEL` and nothing changes. The writes
+   * themselves are not atomic: the new labels are written before the others are removed, so that a failing write never
+   * leaves fewer labels than before, but it can leave old and new labels mixed.
    */
   replaceDataset(dataset: LabelDataset): Promise<void>;
 }
@@ -299,7 +301,7 @@ export function labelStoreOn(documents: DocumentStore): LabelStore {
           keep.add(id);
           await documents.put(id, label);
         }
-        await writeCriteria(checked.criteria);
+        if (checked.criteria !== undefined) await writeCriteria(checked.criteria);
         for (const id of await documents.ids()) if (id !== CRITERIA_ID && !keep.has(id)) await documents.remove(id);
       }),
   };
