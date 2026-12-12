@@ -97,12 +97,21 @@ export function genericRegionId(region: RegionDefinition | undefined): string | 
 /** A location that only says the job is remote, such as "Remote" or "Home Office". */
 const REMOTE_MARKER = /^(?:(?:fully |100 ?% )?(?:remote(?:[- ]first| work)?|home[- ]?office|work from home|wfh|telecommut\w*)(?: ?[/&,] ?|$))+$/;
 
+function namedPlaces(job: Pick<JobSummary, "locations">): string[] {
+  return job.locations.filter((location) => !REMOTE_MARKER.test(foldText(location).trim()));
+}
+
+/** Whether the job names a place at all; no location, or only "Remote", names none. */
+export function namesPlace(job: Pick<JobSummary, "locations">): boolean {
+  return namedPlaces(job).length > 0;
+}
+
 /**
  * Whether the job's locations place it in the region. The title is not looked at, and a location
  * that only says "Remote" counts as no place.
  */
 export function inRegion(job: Pick<JobSummary, "locations" | "remote">, region: RegionDefinition): boolean {
-  const named = job.locations.filter((location) => !REMOTE_MARKER.test(foldText(location).trim()));
+  const named = namedPlaces(job);
   const places = named.join(" | ");
   if (mentionsAny(places, region.places)) return true;
   if (!job.remote) return false;
