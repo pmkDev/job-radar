@@ -14,6 +14,7 @@ export const AI_TASK_IDS = [
   "judge",
   "research",
   "mail-classification",
+  "rejection-summary",
   "cv-generation",
 ] as const;
 
@@ -82,6 +83,7 @@ export const AI_TASKS: Readonly<Record<AiTaskId, AiTaskDefinition>> = {
   judge: { id: "judge", label: "Judge", requires: ["structuredOutput"], defaults: defaults("gemini", GEMINI_FLASH, 0.5, false) },
   research: { id: "research", label: "Employer research", requires: ["webSearch"], defaults: defaults("anthropic", SONNET, 1) },
   "mail-classification": { id: "mail-classification", label: "Mail classification", requires: ["structuredOutput"], defaults: defaults("anthropic", HAIKU, 0.1) },
+  "rejection-summary": { id: "rejection-summary", label: "Rejection summary", requires: ["structuredOutput"], defaults: defaults("anthropic", SONNET, 0.25) },
   "cv-generation": { id: "cv-generation", label: "CV generation", requires: ["structuredOutput"], defaults: defaults("anthropic", SONNET, 0.5) },
 };
 
@@ -158,6 +160,7 @@ const PROVIDER_MODELS: Readonly<Record<Exclude<AiProviderId, "browser">, Readonl
     judge: SONNET,
     research: SONNET,
     "mail-classification": HAIKU,
+    "rejection-summary": SONNET,
     "cv-generation": SONNET,
   },
   gemini: {
@@ -167,6 +170,7 @@ const PROVIDER_MODELS: Readonly<Record<Exclude<AiProviderId, "browser">, Readonl
     judge: GEMINI_FLASH,
     research: GEMINI_FLASH,
     "mail-classification": GEMINI_FLASH,
+    "rejection-summary": GEMINI_FLASH,
     "cv-generation": GEMINI_FLASH,
     embedding: GEMINI_EMBEDDING,
   },
@@ -177,6 +181,7 @@ const PROVIDER_MODELS: Readonly<Record<Exclude<AiProviderId, "browser">, Readonl
     judge: OLLAMA_CHAT,
     research: OLLAMA_CHAT,
     "mail-classification": OLLAMA_CHAT,
+    "rejection-summary": OLLAMA_CHAT,
     "cv-generation": OLLAMA_CHAT,
     embedding: OLLAMA_EMBEDDING,
   },
@@ -219,7 +224,7 @@ function severalPlan(available: AiAvailability): Plan {
   const base = firstAvailable(["anthropic", "gemini", "ollama"], available);
   if (!base) {
     const none = { offReason: "No AI provider is set up" };
-    return { ...singleProviderPlan("anthropic", BROWSER_CHOICE), "cv-extraction": none, reranking: none, explanation: none, judge: { ...chosen("anthropic", "judge"), ...none }, research: none, "mail-classification": none, "cv-generation": none };
+    return { ...singleProviderPlan("anthropic", BROWSER_CHOICE), "cv-extraction": none, reranking: none, explanation: none, judge: { ...chosen("anthropic", "judge"), ...none }, research: none, "mail-classification": none, "rejection-summary": none, "cv-generation": none };
   }
   const embedding = available.ollama?.embeddings === true ? embeddingChoice("ollama") : embeddingChoice(base);
   const plan = singleProviderPlan(base, embedding);

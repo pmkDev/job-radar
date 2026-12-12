@@ -20,6 +20,7 @@ import { isWebUrl } from "../radar.js";
 import { ApplicationStatistics } from "./ApplicationStatistics.js";
 import { MailPasteDialog, type MailClassifyActions } from "./MailPasteDialog.js";
 import { PostingText } from "./PostingText.js";
+import { RejectionSummary, type RejectionSummaryActions } from "./RejectionSummary.js";
 import { useApplicationLog, type ApplicationLogState } from "./use-application-log.js";
 import type { ApplicationLogRoute } from "./use-application-log-route.js";
 
@@ -39,6 +40,8 @@ interface ApplicationLogProps {
   variants: readonly ProfileVariant[];
   /** The mail classification task as the user set it up, for the paste dialog; without it the dialog only redacts. */
   classify?: MailClassifyActions | undefined;
+  /** The rejection summary task as the user set it up; without it the log has no summary section. */
+  rejectionSummary?: RejectionSummaryActions | undefined;
   /** The button that opens the sidebar on narrow screens. */
   menu?: ComponentChildren;
 }
@@ -290,7 +293,7 @@ function ApplicationDetail({ application, messages, log, variants, route, menu, 
   );
 }
 
-function ApplicationList({ applications, messages, route, menu, clock, classify, variants, log }: { applications: readonly Application[]; messages: Messages; route: ApplicationLogRoute; menu: ComponentChildren; clock: StatusClock; classify: MailClassifyActions | undefined; variants: readonly ProfileVariant[]; log: Ready }) {
+function ApplicationList({ applications, messages, route, menu, clock, classify, rejectionSummary, variants, log }: { applications: readonly Application[]; messages: Messages; route: ApplicationLogRoute; menu: ComponentChildren; clock: StatusClock; classify: MailClassifyActions | undefined; rejectionSummary: RejectionSummaryActions | undefined; variants: readonly ProfileVariant[]; log: Ready }) {
   const text = messages.applicationLog;
   /** Puts a confirmed mail into an application; resolves to why it was refused, or undefined when it is stored. */
   const record = async (id: string, mail: MailRecord): Promise<string | undefined> => {
@@ -350,6 +353,7 @@ function ApplicationList({ applications, messages, route, menu, clock, classify,
         </table>
       )}
       {applications.length > 0 && <ApplicationStatistics applications={applications} messages={messages} variants={variants} today={clock.today} periodDays={clock.periodDays} />}
+      {applications.length > 0 && rejectionSummary && <RejectionSummary applications={applications} messages={messages} actions={rejectionSummary} onOpen={route.openApplication} />}
     </div>
   );
 }
@@ -360,7 +364,7 @@ function ApplicationList({ applications, messages, route, menu, clock, classify,
  * the notes. The status is derived at read time: after the period without news it reads "no answer", or "overdue" after
  * an invitation (see `applicationDisplayStatus`). The page exists only where an application store exists.
  */
-export function ApplicationLog({ store, messages, route, clock, variants, classify, menu }: ApplicationLogProps) {
+export function ApplicationLog({ store, messages, route, clock, variants, classify, rejectionSummary, menu }: ApplicationLogProps) {
   const log = useApplicationLog(store);
   const text = messages.applicationLog;
   if (log.name === "loading") {
@@ -389,7 +393,7 @@ export function ApplicationLog({ store, messages, route, clock, variants, classi
       {open ? (
         <ApplicationDetail application={open} messages={messages} log={log} variants={variants} route={route} menu={menu} clock={clock} />
       ) : (
-        <ApplicationList applications={log.applications} messages={messages} route={route} menu={menu} clock={clock} classify={classify} variants={variants} log={log} />
+        <ApplicationList applications={log.applications} messages={messages} route={route} menu={menu} clock={clock} classify={classify} rejectionSummary={rejectionSummary} variants={variants} log={log} />
       )}
     </>
   );

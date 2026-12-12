@@ -1636,6 +1636,31 @@ button.rate[aria-pressed="true"] {
   color: var(--muted);
 }
 
+.rejection-summary {
+  display: grid;
+  gap: 8px;
+  margin-block: 28px 16px;
+}
+
+.rejection-result {
+  display: grid;
+  gap: 4px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.rejection-themes {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding-inline-start: 20px;
+}
+
+.rejection-themes p {
+  margin-block: 2px;
+}
+
 .detail-status {
   margin-block: 0 16px;
   font-weight: 600;
