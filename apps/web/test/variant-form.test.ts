@@ -1,4 +1,4 @@
-import { changeVariant, parseProfile, PROFILE_SCHEMA_VERSION, type Profile } from "@job-radar/core";
+import { changeVariant, CURRENCY_PATTERN, LANGUAGE_CODE_PATTERN, MAX_HOURS_PER_WEEK, MIN_HOURS_PER_WEEK, parseProfile, PROFILE_SCHEMA_VERSION, type Profile } from "@job-radar/core";
 import { describe, expect, it } from "vitest";
 import { emptyVariantForm, formOfVariant, profileWithoutVariant, referencableFacts, variantFromForm, type VariantForm } from "../src/variant-form.js";
 
@@ -13,7 +13,7 @@ const profile = (): Profile =>
       languages: [],
       education: [],
       certifications: [],
-      contact: [],
+      contact: [{ id: "contact-mail", kind: "email", value: "pat@example.invalid" }],
     },
     variants: [
       {
@@ -33,7 +33,7 @@ const filled = (changes: Partial<VariantForm> = {}): VariantForm => ({ ...emptyV
 
 describe("variantFromForm", () => {
   it("builds a variant from a filled form and leaves out what asks for nothing", () => {
-    const built = variantFromForm(filled({ skillWeights: [{ skill: " Python ", weight: 4 }, { skill: "  ", weight: 3 }] }), new Set());
+    const built = variantFromForm(filled({ skillWeights: [{ skill: " Python ", weight: 4 }] }), new Set());
     expect(built).toEqual({
       variant: { id: "applied-ai", label: "Applied AI", targetRole: "AI Engineer", rolePresets: [], skillWeights: [{ skill: "Python", weight: 4 }], conditions: {}, factIds: [] },
     });
@@ -77,6 +77,27 @@ describe("variantFromForm", () => {
     expect(variantFromForm(filled(changes as Partial<VariantForm>), new Set())).toEqual({ problems: [problem] });
   });
 
+  it("reports a skill row with a weight but no name instead of dropping it", () => {
+    const built = variantFromForm(filled({ skillWeights: [{ skill: "Go", weight: 3 }, { skill: "  ", weight: 4 }] }), new Set());
+    expect(built).toEqual({ problems: [{ field: "skillWeights", code: "skill-name" }] });
+  });
+
+  it("takes its limits from core, so that the form and the profile parser agree", () => {
+    const at = (changes: Partial<VariantForm>) => variantFromForm(filled(changes), new Set());
+    expect(at({ hoursPerWeek: String(MIN_HOURS_PER_WEEK) })).toHaveProperty("variant");
+    expect(at({ hoursPerWeek: String(MAX_HOURS_PER_WEEK) })).toHaveProperty("variant");
+    expect(at({ hoursPerWeek: String(MAX_HOURS_PER_WEEK + 1) })).toHaveProperty("problems");
+    expect(at({ hoursPerWeek: String(MIN_HOURS_PER_WEEK - 1) })).toHaveProperty("problems");
+    // Whatever the form accepts, the parser accepts too.
+    const built = at({ salaryAmount: "1", salaryCurrency: "usd", languagesOfWork: "de", hoursPerWeek: String(MAX_HOURS_PER_WEEK) });
+    if (!("variant" in built)) throw new Error("expected a variant");
+    expect(() => changeVariant(profile(), built.variant)).not.toThrow();
+    expect(CURRENCY_PATTERN.test("USD")).toBe(true);
+    expect(CURRENCY_PATTERN.test("usd")).toBe(false);
+    expect(LANGUAGE_CODE_PATTERN.test("de")).toBe(true);
+    expect(LANGUAGE_CODE_PATTERN.test("deutsch")).toBe(false);
+  });
+
   it("accepts a salary floor of zero, an upper case currency typed in lower case, and drops a repeated language", () => {
     const built = variantFromForm(filled({ salaryAmount: "0", salaryCurrency: "chf", languagesOfWork: "en en, de" }), new Set());
     expect(built).toMatchObject({ variant: { conditions: { minimumSalary: { amount: 0, currency: "CHF", period: "year" }, languagesOfWork: ["en", "de"] } } });
@@ -98,6 +119,7 @@ describe("changing variants never changes facts", () => {
   });
 
   it("lists the facts a variant can refer to, with a label each", () => {
+    // The contact fact stays out: a variant refers to career facts only.
     expect(referencableFacts(profile().master)).toEqual([
       { list: "positions", id: "pos-lead", label: "Lead, Beispiel Software GmbH" },
       { list: "skills", id: "skill-typescript", label: "TypeScript" },

@@ -1,4 +1,4 @@
-import { changeProfile, EMPLOYMENT_TYPES, variantIdFor, type EmploymentType, type HardConditions, type Profile, type ProfileMaster, type ProfileVariant, type SalaryPeriod, type SeniorityLevel } from "@job-radar/core";
+import { changeProfile, CURRENCY_PATTERN, EMPLOYMENT_TYPES, LANGUAGE_CODE_PATTERN, MAX_HOURS_PER_WEEK, MIN_HOURS_PER_WEEK, variantIdFor, type EmploymentType, type HardConditions, type Profile, type ProfileMaster, type ProfileVariant, type SalaryPeriod, type SeniorityLevel } from "@job-radar/core";
 import { FACT_LISTS, type FactList } from "./profile-import.js";
 
 /** A role variant while the user edits it: every number and list is as typed or ticked, and nothing is checked yet. */
@@ -31,15 +31,12 @@ export type VariantField = "label" | "targetRole" | "skillWeights" | "salaryAmou
 /** Why a form cannot be saved yet; the page words each code in its language. `detail` names the offending value. */
 export interface VariantProblem {
   field: VariantField;
-  code: "empty" | "salary-negative" | "salary-not-a-number" | "currency" | "hours-range" | "language-code" | "skill-twice";
+  code: "empty" | "salary-negative" | "salary-not-a-number" | "currency" | "hours-range" | "language-code" | "skill-twice" | "skill-name";
   detail?: string;
 }
 
 const DEFAULT_CURRENCY = "EUR";
 const DEFAULT_PERIOD: SalaryPeriod = "year";
-const CURRENCY_PATTERN = /^[A-Z]{3}$/;
-const LANGUAGE_CODE_PATTERN = /^[a-z]{2,3}$/;
-const MAX_HOURS_PER_WEEK = 80;
 
 /** The form of a variant that does not exist yet. */
 export function emptyVariantForm(): VariantForm {
@@ -109,7 +106,7 @@ function conditionsOf(form: VariantForm, problems: VariantProblem[]): HardCondit
   if (form.partTime) hours.partTime = true;
   if (hoursText !== "") {
     const hoursPerWeek = Number(hoursText);
-    if (!Number.isFinite(hoursPerWeek) || hoursPerWeek < 1 || hoursPerWeek > MAX_HOURS_PER_WEEK) problems.push({ field: "hoursPerWeek", code: "hours-range" });
+    if (!Number.isFinite(hoursPerWeek) || hoursPerWeek < MIN_HOURS_PER_WEEK || hoursPerWeek > MAX_HOURS_PER_WEEK) problems.push({ field: "hoursPerWeek", code: "hours-range" });
     else hours.hoursPerWeek = hoursPerWeek;
   }
   if (Object.keys(hours).length > 0) conditions.hours = hours;
@@ -122,7 +119,7 @@ function conditionsOf(form: VariantForm, problems: VariantProblem[]): HardCondit
 
 /**
  * The variant a form describes, or every reason it cannot be saved. A new variant gets an id built from its label that
- * is not in `takenIds`. Rows of skill weights without a skill are left out; an empty salary, hours, list or seniority
+ * is not in `takenIds`. A row of skill weights without a skill is a problem, not dropped; an empty salary, hours, list or seniority
  * wish asks for nothing and is not stored. Nothing here touches a fact: the variant holds the ids it refers to.
  */
 export function variantFromForm(form: VariantForm, takenIds: ReadonlySet<string>): { variant: ProfileVariant } | { problems: VariantProblem[] } {
@@ -131,9 +128,10 @@ export function variantFromForm(form: VariantForm, takenIds: ReadonlySet<string>
   const targetRole = form.targetRole.trim();
   if (label === "") problems.push({ field: "label", code: "empty" });
   if (targetRole === "") problems.push({ field: "targetRole", code: "empty" });
-  const skillWeights = form.skillWeights.flatMap(({ skill, weight }) => (skill.trim() === "" ? [] : [{ skill: skill.trim(), weight }]));
+  const skillWeights = form.skillWeights.map(({ skill, weight }) => ({ skill: skill.trim(), weight }));
+  if (skillWeights.some(({ skill }) => skill === "")) problems.push({ field: "skillWeights", code: "skill-name" });
   const seen = new Set<string>();
-  for (const { skill } of skillWeights) {
+  for (const { skill } of skillWeights.filter(({ skill }) => skill !== "")) {
     if (seen.has(skill.toLowerCase())) problems.push({ field: "skillWeights", code: "skill-twice", detail: skill });
     seen.add(skill.toLowerCase());
   }
@@ -180,5 +178,5 @@ export function factLabel(master: ProfileMaster, list: FactList, index: number):
 
 /** The facts of a master part with the label each is shown by, in the order of the review. */
 export function referencableFacts(master: ProfileMaster): { list: FactList; id: string; label: string }[] {
-  return FACT_LISTS.flatMap((list) => master[list].map((fact, index) => ({ list, id: fact.id, label: factLabel(master, list, index) || fact.id })));
+  return FACT_LISTS.filter((list) => list !== "contact").flatMap((list) => master[list].map((fact, index) => ({ list, id: fact.id, label: factLabel(master, list, index) || fact.id })));
 }

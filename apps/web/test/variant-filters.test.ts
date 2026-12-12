@@ -28,10 +28,11 @@ describe("the filters a variant presets", () => {
     expect(next).toEqual({ ...current, region: "germany", workModel: "", roles: [] });
   });
 
-  it("use the first region the filters know, and none when the variant names no known region", () => {
-    expect(filtersForVariant(current, variant({ regions: ["atlantis", "us", "europe"] })).region).toBe("us");
-    expect(filtersForVariant(current, variant({ regions: ["atlantis"] })).region).toBe("");
-    expect(filtersForVariant(current, variant({})).region).toBe("");
+  it("use the first region the filters know, and keep the current region when the variant names no known region", () => {
+    const inDach = { ...current, region: "dach-or-remote" };
+    expect(filtersForVariant(inDach, variant({ regions: ["atlantis", "us", "europe"] })).region).toBe("us");
+    expect(filtersForVariant(inDach, variant({ regions: ["atlantis"] })).region).toBe("dach-or-remote");
+    expect(filtersForVariant(inDach, variant({})).region).toBe("dach-or-remote");
   });
 
   it("set a work model only when the variant wants exactly one", () => {

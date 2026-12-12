@@ -195,6 +195,36 @@ describe.each([
     expect((await stored(store)).variants[0]?.seniority).toEqual(["principal"]);
   });
 
+  it("shows a field error for a skill row without a name and stores nothing", async () => {
+    const { store, saved } = await seeded();
+    const dialog = await mount(store, messages);
+    button(dialog, text.add).click();
+    await vi.waitFor(() => expect(form(dialog)).not.toBeNull());
+    await type(field(dialog, "label"), "Applied AI");
+    await type(field(dialog, "targetRole"), "AI Engineer");
+    button(dialog, text.addSkill).click();
+    await vi.waitFor(() => expect(form(dialog).querySelector("[data-skill-row]")).not.toBeNull());
+    button(dialog, text.save).click();
+    await vi.waitFor(() => expect(form(dialog).querySelector("[data-problem=skill-name]")).not.toBeNull());
+    expect(form(dialog).textContent).toContain(text.problems.skillWeights["skill-name"]);
+    expect((await stored(store)).profileVersion).toBe(saved.profileVersion);
+  });
+
+  it("keeps the form in progress when the user switches to another settings section and back", async () => {
+    const { store } = await seeded();
+    const dialog = await mount(store, messages);
+    button(dialog, text.add).click();
+    await vi.waitFor(() => expect(form(dialog)).not.toBeNull());
+    await type(field(dialog, "label"), "Draft variant");
+
+    const item = (name: string) => [...dialog.querySelectorAll<HTMLButtonElement>("nav button")].find((candidate) => candidate.textContent === name)!;
+    item(messages.setup.dialog.sections.appearance).click();
+    await vi.waitFor(() => expect(dialog.querySelector("[data-section=appearance]")).not.toBeNull());
+    item(messages.setup.dialog.sections.variants).click();
+    await vi.waitFor(() => expect(dialog.querySelector<HTMLElement>("[data-section=variants]")?.hidden).toBe(false));
+    expect(field(dialog, "label").value).toBe("Draft variant");
+  });
+
   it("refuses an invalid condition, says why and stores nothing", async () => {
     const { store, saved } = await seeded();
     const dialog = await mount(store, messages);

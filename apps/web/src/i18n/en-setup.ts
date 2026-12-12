@@ -481,7 +481,7 @@ export const enSetup = {
       problems: {
         label: { empty: "Give the variant a name." },
         targetRole: { empty: "Enter the target role." },
-        skillWeights: { "skill-twice": (skill: string) => `The skill "${skill}" is listed twice.` },
+        skillWeights: { "skill-name": "Give every skill row a name, or remove the row.", "skill-twice": (skill: string) => `The skill "${skill}" is listed twice.` },
         salaryAmount: { "salary-negative": "The minimum salary cannot be negative.", "salary-not-a-number": "The minimum salary must be a number." },
         salaryCurrency: { currency: "The currency must be a three letter code such as EUR." },
         hoursPerWeek: { "hours-range": "Hours per week must be a number from 1 to 80." },
