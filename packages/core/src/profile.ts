@@ -469,3 +469,8 @@ export function changeVariant(profile: Profile, variant: ProfileVariant): Profil
   const variants = exists ? profile.variants.map((current) => (current.id === variant.id ? variant : current)) : [...profile.variants, variant];
   return changeProfile(profile, { variants });
 }
+
+/** The ids of the facts a variant may refer to and a suggestion may build on: every fact of the master part except contact details. */
+export function suggestionFactIds(master: ProfileMaster): Set<string> {
+  return new Set([...master.positions, ...master.skills, ...master.languages, ...master.education, ...master.certifications].map(({ id }) => id));
+}

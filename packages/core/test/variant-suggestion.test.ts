@@ -112,11 +112,21 @@ describe("suggestVariants", () => {
   });
 
   it("gives ids that are free among the existing variants and leaves no room beyond the limit", async () => {
-    const existing = [{ id: "engineering-management", label: "Engineering Management", targetRole: "EM", rolePresets: [], skillWeights: [], conditions: {}, factIds: [] }];
+    const existing = [{ id: "engineering-management", label: "Platform Engineering", targetRole: "EM", rolePresets: [], skillWeights: [], conditions: {}, factIds: [] }];
     const { result, requests } = await suggest([answer(management, applied)], { existing });
     expect(result.variants.map(({ id }) => id)).toEqual(["engineering-management-2", "applied-ai-engineering"]);
     expect(JSON.stringify(requests[0]?.schema)).toContain(`"maxItems":${MAX_PROFILE_VARIANTS - 1}`);
-    expect(requests[0]?.prompt).toContain("Engineering Management");
+    expect(requests[0]?.prompt).toContain("Platform Engineering");
+  });
+
+  it("drops a suggestion that repeats an existing label or an earlier suggestion's, ignoring case", async () => {
+    const existing = [{ id: "mgmt", label: "platform engineering", targetRole: "EM", rolePresets: [], skillWeights: [], conditions: {}, factIds: [] }];
+    const first = await suggest([answer({ ...management, label: "Platform Engineering" }, applied)], { existing });
+    expect(first.result.variants.map(({ label }) => label)).toEqual([applied.label]);
+    expect(first.result.dropped).toBe(1);
+    const second = await suggest([answer(applied, { ...applied, label: "APPLIED AI engineering" })]);
+    expect(second.result.variants.map(({ label }) => label)).toEqual([applied.label]);
+    expect(second.result.dropped).toBe(1);
   });
 
   it("fails with INVALID_OPTION when the profile has no room, no facts or the language code is malformed", async () => {
