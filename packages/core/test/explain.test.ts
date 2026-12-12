@@ -206,6 +206,17 @@ describe("planExplanation", () => {
     expect(longer).toMatchObject({ estimate: { tokens: (long as { estimate: { tokens: object } }).estimate.tokens } });
   });
 
+  it("estimates from the posting length, the size of the profile and the model", () => {
+    const tokens = (plan: ReturnType<typeof planExplanation>) => (plan.status === "disabled" ? 0 : plan.estimate.tokens.inputTokens);
+    const base = tokens(planExplanation(setting(), planOptions));
+    expect(tokens(planExplanation(setting(), { ...planOptions, posting: { ...posting, text: `${posting.text}\n${"More about the team. ".repeat(100)}` } }))).toBeGreaterThan(base);
+    const skills = Array.from({ length: 30 }, (_, index) => ({ id: `skill-extra-${index}`, name: `Invented skill ${index}`, years: 1 }));
+    const bigger = { ...master, skills: [...master.skills, ...skills] };
+    expect(tokens(planExplanation(setting(), { ...planOptions, master: bigger, variant: { ...variant, factIds: [...variant.factIds, ...skills.map((skill) => skill.id)] } }))).toBeGreaterThan(base);
+    const cost = (plan: ReturnType<typeof planExplanation>) => (plan.status === "disabled" ? undefined : plan.estimate.costUsd);
+    expect(cost(planExplanation(setting({ model: "claude-haiku-5-5" }), planOptions))).toBeLessThan(cost(planExplanation(setting(), planOptions))!);
+  });
+
   it("rejects an UI language that is no code", () => {
     expect(() => planExplanation(setting(), { ...planOptions, uiLanguage: "Deutsch, please" })).toThrowError(expect.objectContaining({ code: "INVALID_OPTION" }));
   });

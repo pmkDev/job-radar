@@ -72,6 +72,8 @@ interface Options {
   variants?: ProfileVariant[];
   task?: object;
   withKey?: boolean;
+  /** Set up Ollama as well (a local model, no price). */
+  withOllama?: boolean;
   loadText?: ((id: string) => Promise<string>) | undefined;
   messages?: Messages;
   noProfile?: boolean;
@@ -83,7 +85,7 @@ interface Options {
 }
 
 async function mount(options: Options = {}) {
-  const { answers = [verdict()], variants = [lead], task, withKey = true, messages = en, noProfile = false, withoutStore = false } = options;
+  const { answers = [verdict()], variants = [lead], task, withKey = true, withOllama = false, messages = en, noProfile = false, withoutStore = false } = options;
   const explanationStore = options.explanationStore ?? explanationStoreOn(memoryDocumentStore());
   const loadText = "loadText" in options ? options.loadText : async (id: string) => texts[id] ?? "";
   const fake = fakeAiProvider({ structured: answers });
@@ -96,7 +98,7 @@ async function mount(options: Options = {}) {
   const storage = memoryStorage({
     [VIEW_STORAGE_KEY]: JSON.stringify({ sort: { key: "title", direction: "asc" }, filters: { region: "" } }),
     [SETTINGS_STORAGE_KEY]: JSON.stringify({ setupDone: true }),
-    ...(withKey ? { [KEYS_STORAGE_KEY]: JSON.stringify({ [AI_KEY_VARS.anthropic]: PLACEHOLDER }) } : {}),
+    ...(withKey || withOllama ? { [KEYS_STORAGE_KEY]: JSON.stringify({ ...(withKey ? { [AI_KEY_VARS.anthropic]: PLACEHOLDER } : {}), ...(withOllama ? { [AI_KEY_VARS.ollama]: PLACEHOLDER } : {}) }) } : {}),
     ...(task ? { [AI_TASKS_STORAGE_KEY]: JSON.stringify({ explanation: task }) } : {}),
   });
   const profileStore: ProfileStore = options.profileStore ?? profileStoreOn(memoryDocumentStore());
@@ -490,6 +492,143 @@ describe("the cost guard of the explanation", () => {
     const again = await reopen(first, { answers: [], task: dear });
     await vi.waitFor(() => expect(again.root.querySelector(".explanation-result")).not.toBeNull());
     expect(again.root.querySelector(".explanation-cost")).toBeNull();
+  });
+});
+
+describe("the estimate before the press", () => {
+  const dear = { provider: "anthropic", model: "claude-sonnet-5-5", enabled: true, costLimitUsd: 0.0001 };
+  const local = { provider: "ollama", model: "qwen3:14b", enabled: true, costLimitUsd: 0 };
+  const estimateOf = (root: HTMLElement) => root.querySelector<HTMLElement>("[data-part='estimate']");
+  const dollarsIn = (text: string | null | undefined) => Number(/\$(\d+\.\d+)/.exec(text ?? "")?.[1]);
+
+  it("shows the estimate and the limit before any press, without a request, and no extra step below the limit", async () => {
+    const { root, fake } = await mount();
+    await openDetail(root, "Fleet Tools Lead");
+    await waitForText(root);
+
+    expect(estimateOf(root)?.textContent).toMatch(/^Estimated cost: up to \$0\.\d+, within the limit of this task \(\$0\.25\)\.$/);
+    expect(estimateOf(root)?.getAttribute("data-status")).toBe("within-limit");
+    expect(root.querySelector("[data-part='local-note']")).toBeNull();
+    expect(fake.requests).toHaveLength(0);
+
+    act(() => explainButtons(root)[0]!.click());
+    await vi.waitFor(() => expect(root.querySelector(".explanation-result")).not.toBeNull());
+    expect(root.querySelector(".explanation-cost")).toBeNull();
+    expect(fake.requests).toHaveLength(1);
+  });
+
+  it("says before the press that an estimate above the limit asks for a confirmation, and still asks on the press", async () => {
+    const { root, fake } = await mount({ task: dear });
+    await openDetail(root, "Fleet Tools Lead");
+    await waitForText(root);
+
+    expect(estimateOf(root)?.textContent).toMatch(/above the limit of this task \(\$0\.0001\): you are asked to confirm before anything is sent\./);
+    expect(estimateOf(root)?.getAttribute("data-status")).toBe("needs-confirmation");
+    expect(fake.requests).toHaveLength(0);
+
+    act(() => explainButtons(root)[0]!.click());
+    await vi.waitFor(() => expect(root.querySelector(".explanation-cost")).not.toBeNull());
+    expect(fake.requests).toHaveLength(0);
+  });
+
+  it("says that the price of a model is unknown, before the press", async () => {
+    const { root } = await mount({ task: { ...dear, model: "claude-unpriced-7", costLimitUsd: 5 } });
+    await openDetail(root, "Fleet Tools Lead");
+    await waitForText(root);
+    expect(estimateOf(root)?.textContent).toContain("price of claude-unpriced-7 is not known");
+  });
+
+  /** Mounts the page (which replaces an earlier one), opens the posting and reads the estimate before the press. */
+  const estimateFor = async (options: Options) => {
+    const { root } = await mount(options);
+    await openDetail(root, "Fleet Tools Lead");
+    await waitForText(root);
+    return dollarsIn(estimateOf(root)?.textContent);
+  };
+  const filler = (times: number) => `${POSTING_TEXT}\n${"More about the company and its benefits. ".repeat(times)}`;
+
+  it("estimates from the posting length, up to the limit of the text that is sent", async () => {
+    const short = await estimateFor({});
+    const medium = await estimateFor({ loadText: async () => filler(100) });
+    const long = await estimateFor({ loadText: async () => filler(2000) });
+    const longer = await estimateFor({ loadText: async () => filler(6000) });
+    expect(short).toBeLessThan(medium);
+    expect(medium).toBeLessThan(long);
+    expect(longer).toBe(long);
+  });
+
+  it("estimates from the size of the profile: more facts in the variant cost more", async () => {
+    const small = await estimateFor({});
+    const manySkills = Array.from({ length: 40 }, (_, index) => ({ id: `skill-extra-${index}`, name: `Invented skill ${index}`, years: 2 }));
+    const extra = parseProfile({
+      schemaVersion: PROFILE_SCHEMA_VERSION,
+      profileId: "explain-tests",
+      profileVersion: 1,
+      master: { positions: [{ id: "pos-lead", title: "Team Lead", company: "Marblefield Example AG", start: "2021-03", achievements: [] }], skills: [{ id: "skill-ts", name: "TypeScript", years: 6 }, ...manySkills], languages: [], education: [], certifications: [], contact: [] },
+      variants: [{ ...lead, factIds: ["pos-lead", "skill-ts", ...manySkills.map((skill) => skill.id)] }],
+    });
+    const store = profileStoreOn(memoryDocumentStore());
+    await store.save(extra);
+    expect(small).toBeLessThan(await estimateFor({ profileStore: store }));
+  });
+
+  it("uses the pinned model of the task: a cheaper model estimates less", async () => {
+    const sonnet = await estimateFor({ task: { provider: "anthropic", model: "claude-sonnet-5-5", enabled: true, costLimitUsd: 1 } });
+    const haiku = await estimateFor({ task: { provider: "anthropic", model: "claude-haiku-5-5", enabled: true, costLimitUsd: 1 } });
+    expect(haiku).toBeLessThan(sonnet);
+  });
+
+  it("shows no price and the quality note for a local model, and sends without asking", async () => {
+    const { root, fake } = await mount({ task: local, withKey: false, withOllama: true });
+    await openDetail(root, "Fleet Tools Lead");
+    await waitForText(root);
+
+    expect(estimateOf(root)).toBeNull();
+    const note = root.querySelector<HTMLElement>("[data-part='local-note']");
+    expect(note?.textContent).toContain("qwen3:14b runs locally with Ollama");
+    expect(note?.textContent).toContain("quality of the explanation depends on that model");
+    expect(root.querySelector(".explanation")?.textContent).not.toMatch(/\$/);
+
+    act(() => explainButtons(root)[0]!.click());
+    await vi.waitFor(() => expect(root.querySelector(".explanation-result")).not.toBeNull());
+    expect(root.querySelector(".explanation-cost")).toBeNull();
+    expect(fake.requests).toHaveLength(1);
+  });
+
+  it("names the variant on each estimate when there are several, and shows none for an explained variant", async () => {
+    const { root } = await mount({ variants: [lead, platform] });
+    await openDetail(root, "Fleet Tools Lead");
+    await waitForText(root);
+    const lines = [...root.querySelectorAll<HTMLElement>("[data-part='estimate']")].map((line) => line.textContent);
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toMatch(/^Engineering lead: Estimated cost/);
+    expect(lines[1]).toMatch(/^Platform engineering: Estimated cost/);
+
+    act(() => explainButtons(root)[0]!.click());
+    await vi.waitFor(() => expect(root.querySelector(".explanation-result")).not.toBeNull());
+    expect([...root.querySelectorAll("[data-part='estimate']")]).toHaveLength(1);
+  });
+
+  it("shows no estimate when the task cannot run, a stored verdict, or no key", async () => {
+    const off = await mount({ task: { ...dear, enabled: false } });
+    await openDetail(off.root, "Fleet Tools Lead");
+    await waitForText(off.root);
+    expect(estimateOf(off.root)).toBeNull();
+    const noKey = await mount({ withKey: false });
+    await openDetail(noKey.root, "Fleet Tools Lead");
+    await waitForText(noKey.root);
+    expect(estimateOf(noKey.root)).toBeNull();
+  });
+
+  it("words the estimate and the local note in German", async () => {
+    const above = await mount({ task: dear, messages: de });
+    await openDetail(above.root, "Fleet Tools Lead");
+    await waitForText(above.root);
+    expect(estimateOf(above.root)?.textContent).toContain("über dem Limit dieser Aufgabe");
+    const onLocal = await mount({ task: local, withKey: false, withOllama: true, messages: de });
+    await openDetail(onLocal.root, "Fleet Tools Lead");
+    await waitForText(onLocal.root);
+    expect(onLocal.root.querySelector("[data-part='local-note']")?.textContent).toContain("läuft lokal mit Ollama");
   });
 });
 
