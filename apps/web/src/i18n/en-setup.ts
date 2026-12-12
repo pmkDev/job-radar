@@ -103,6 +103,8 @@ export const enSetup = {
     freshness: "Freshness window (hours)",
     maxAge: "Maximum age (days)",
     maxPages: "Page limit",
+    noAnswerDays: "Days until no answer",
+    noAnswerDaysHint: "The application log shows an application as no answer, or as overdue after an invitation, once its last event is older than this many days. Nothing is stored: a new event or another number changes it at once.",
     defaultValue: (value: number) => `default ${formats.number(value)}`,
     outOfRange: (name: string, min: number, max: number | undefined) =>
       `${name} must be a whole number ${max === undefined ? `of at least ${formats.number(min)}` : `from ${formats.number(min)} to ${formats.number(max)}`}.`,
@@ -185,7 +187,7 @@ export const enSetup = {
     /** The accessible name of the list of sections. */
     sectionsLabel: "Settings sections",
     noMatch: "No settings match.",
-    sections: { appearance: "Appearance", sources: "Sources", keys: "API keys", ai: "AI providers", aiTasks: "AI tasks", profile: "Profile", variants: "Role variants", companies: "Companies", data: "Data & setup", privacy: "Data and privacy" },
+    sections: { appearance: "Appearance", sources: "Sources", keys: "API keys", ai: "AI providers", aiTasks: "AI tasks", profile: "Profile", variants: "Role variants", applications: "Applications", companies: "Companies", data: "Data & setup", privacy: "Data and privacy" },
     /** Words the search also finds a section by, besides its name and the names inside it. */
     keywords: {
       appearance: "colour color theme scheme light dark paper system language",
@@ -195,6 +197,7 @@ export const enSetup = {
       aiTasks: "ai tasks switch on off provider model cost limit budget judge explanation reranking research embeddings extraction classification family bias pinned",
       profile: "profile cv resume import paste text extract review facts positions skills languages education certifications contact seniority uncertain",
       variants: "role variants variant target role presets skill weights conditions region work model salary hours part-time employment languages seniority wish limit",
+      applications: "applications application log no answer overdue silence period days reply response",
       companies: "company companies list find add remove import export",
       data: "data setup assistant settings file export import backup profile restore persistent storage reminder",
       privacy: "data privacy server browser storage localstorage indexeddb key keys sent provider cv export content security policy csp tracking analytics",

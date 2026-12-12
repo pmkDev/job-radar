@@ -1,4 +1,4 @@
-import { DEFAULT_FRESHNESS_MS, isChoiceOnlySource, parseSourceSettings, ROLE_PRESETS, searchTermsOf, type SourcePlugin, type SourceSettings } from "@job-radar/core";
+import { DEFAULT_FRESHNESS_MS, DEFAULT_NO_ANSWER_DAYS, isChoiceOnlySource, isNoAnswerPeriod, parseSourceSettings, ROLE_PRESETS, searchTermsOf, type SourcePlugin, type SourceSettings } from "@job-radar/core";
 import { reaches, type LoadRadarOptions, type Reach } from "./radar.js";
 import { sourceFreshnessMs } from "@job-radar/sources";
 import type { KeyValueStore } from "./view-settings.js";
@@ -13,9 +13,11 @@ export interface RadarSettings {
   freshnessHours: Record<string, number>;
   /** Whether the setup assistant ran or was dismissed, so that it appears on the first start only. */
   setupDone: boolean;
+  /** After how many days without news the application log shows "no answer" or "overdue": a positive whole number. */
+  noAnswerDays: number;
 }
 
-export const DEFAULT_RADAR_SETTINGS: RadarSettings = { sourceSettings: {}, freshnessHours: {}, setupDone: false };
+export const DEFAULT_RADAR_SETTINGS: RadarSettings = { sourceSettings: {}, freshnessHours: {}, setupDone: false, noAnswerDays: DEFAULT_NO_ANSWER_DAYS };
 
 export const SETTINGS_STORAGE_KEY = "job-radar.web.settings";
 
@@ -63,6 +65,7 @@ export function loadRadarSettings(storage: KeyValueStore | undefined): RadarSett
     sourceSettings: sourceSettingsFrom(parsed["sourceSettings"]),
     freshnessHours: freshnessFrom(parsed["freshnessHours"]),
     setupDone: parsed["setupDone"] === true,
+    noAnswerDays: isNoAnswerPeriod(parsed["noAnswerDays"]) ? parsed["noAnswerDays"] : DEFAULT_NO_ANSWER_DAYS,
   };
 }
 

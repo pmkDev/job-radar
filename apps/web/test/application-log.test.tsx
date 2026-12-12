@@ -7,6 +7,7 @@ import { App } from "../src/components/App.js";
 import { de } from "../src/i18n/de.js";
 import { en } from "../src/i18n/en.js";
 import type { RadarView } from "../src/radar.js";
+import { SETTINGS_STORAGE_KEY } from "../src/radar-settings.js";
 import { VIEW_STORAGE_KEY } from "../src/view-settings.js";
 import "./support/reset-address.js";
 import { jobRow } from "./support/job-rows.js";
@@ -35,11 +36,11 @@ afterEach(() => {
   container = undefined;
 });
 
-async function mount(applicationStore: ApplicationStore | undefined, messages = en, address = "/"): Promise<HTMLElement> {
+async function mount(applicationStore: ApplicationStore | undefined, messages = en, address = "/", settings: Record<string, unknown> = {}): Promise<HTMLElement> {
   window.history.replaceState(null, "", address);
   container = document.createElement("div");
   document.body.append(container);
-  const storage = memoryStorage({ [VIEW_STORAGE_KEY]: JSON.stringify({ sort: { key: "title", direction: "asc" }, markView: "all", filters: { region: "" } }) });
+  const storage = memoryStorage({ [VIEW_STORAGE_KEY]: JSON.stringify({ sort: { key: "title", direction: "asc" }, markView: "all", filters: { region: "" } }), [SETTINGS_STORAGE_KEY]: JSON.stringify({ setupDone: true, ...settings }) });
   render(<App load={async () => view} messages={messages} storage={storage} markStore={memoryMarkStore()} {...(applicationStore ? { applicationStore } : {})} now={() => NOW} />, container);
   await vi.waitFor(() => expect(container?.querySelector("tbody tr")).not.toBeNull());
   return container;
@@ -97,6 +98,83 @@ describe("the application log list", () => {
     const root = await mount(await seeded(), de);
     await openLog(root);
     expect(rows(root).map(cells)[1]).toEqual(["Globex", "Data Analyst", "Absage", "02.12.2026"]);
+  });
+});
+
+describe("no answer and overdue", () => {
+  // NOW is 2026-12-20. Invented applications with their last event 30 days ago, 31 days ago and in the last days.
+  async function silent(): Promise<ApplicationStore> {
+    const store = applicationStoreOn(memoryDocumentStore());
+    await store.create(application("fakeboard:exact", "Exact Corp", "Exact Role", "2026-11-20"));
+    await store.create(application("fakeboard:late", "Late Corp", "Late Role", "2026-11-19"));
+    await store.create(withEventAdded(application("fakeboard:acked", "Acked Corp", "Acked Role", "2026-10-01"), { kind: "acknowledged", on: "2026-11-01" }));
+    await store.create(withEventAdded(application("fakeboard:invited", "Invited Corp", "Invited Role", "2026-10-01"), { kind: "invitation", on: "2026-11-01" }));
+    await store.create(withEventAdded(withEventAdded(application("fakeboard:fresh-invite", "Fresh Corp", "Fresh Role", "2026-10-01"), { kind: "invitation", on: "2026-11-01" }), { kind: "interview", on: "2026-12-18" }));
+    await store.create(withEventAdded(application("fakeboard:rejected", "Rejected Corp", "Rejected Role", "2026-09-01"), { kind: "rejection", on: "2026-09-10" }));
+    await store.create(withEventAdded(application("fakeboard:offered", "Offered Corp", "Offered Role", "2026-09-01"), { kind: "offer", on: "2026-09-10" }));
+    return store;
+  }
+  const statuses = (root: HTMLElement) => Object.fromEntries(rows(root).map((row) => [row.querySelector("td")?.textContent, row.querySelector('[data-part="status"]')?.textContent]));
+
+  it("shows no answer after the period, overdue after an invitation, and the real status otherwise", async () => {
+    const store = await silent();
+    const root = await mount(store);
+    await openLog(root);
+    expect(statuses(root)).toEqual({
+      "Exact Corp": "Applied",
+      "Late Corp": "No answer",
+      "Acked Corp": "No answer",
+      "Invited Corp": "Overdue",
+      "Fresh Corp": "Interview",
+      "Rejected Corp": "Rejection",
+      "Offered Corp": "Offer",
+    });
+    // Nothing is written: the stored applications are as they were.
+    expect((await store.get("fakeboard:late"))?.events).toEqual([{ kind: "applied", on: "2026-11-19" }]);
+    expect((await store.get("fakeboard:invited"))?.events.map(({ kind }) => kind)).toEqual(["applied", "invitation"]);
+  });
+
+  it("changes with the period in the settings, without rewriting the applications", async () => {
+    const root = await mount(await silent(), en, "/", { noAnswerDays: 90 });
+    await openLog(root);
+    expect(statuses(root)).toMatchObject({ "Late Corp": "Applied", "Acked Corp": "Acknowledged", "Invited Corp": "Invitation" });
+    render(null, container as HTMLElement);
+    container?.remove();
+    const shorter = await mount(await silent(), en, "/", { noAnswerDays: 10 });
+    await openLog(shorter);
+    expect(statuses(shorter)).toMatchObject({ "Exact Corp": "No answer", "Fresh Corp": "Interview" });
+  });
+
+  it("explains the derived status on the application page and reads in German", async () => {
+    const root = await mount(await silent(), de);
+    await openLog(root);
+    expect(statuses(root)).toMatchObject({ "Late Corp": "Keine Antwort", "Invited Corp": "Überfällig" });
+    click(root.querySelector('button[aria-label="Bewerbung öffnen: Invited Role bei Invited Corp"]'));
+    await vi.waitFor(() => expect(root.querySelector('[data-part="status"]')?.textContent).toContain("Überfällig"));
+    expect(root.querySelector('[data-part="silent-hint"]')?.textContent).toContain("30 Tage");
+  });
+
+  it("shows the real status again when an event is added", async () => {
+    const store = await silent();
+    const root = await mount(store);
+    await openLog(root);
+    await openApplication(root, "Invited Role", "Invited Corp");
+    expect(root.querySelector('[data-part="status"]')?.textContent).toContain("Overdue");
+    expect(root.querySelector('[data-part="silent-hint"]')).not.toBeNull();
+    const form = root.querySelector<HTMLFormElement>("form.application-event-form:last-of-type")!;
+    setValue(form.querySelector("select"), "interview");
+    setValue(form.querySelector('input[type="date"]'), "2026-12-19");
+    await act(async () => void form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+    await vi.waitFor(() => expect(root.querySelector('[data-part="status"]')?.textContent).toContain("Interview"));
+    expect(root.querySelector('[data-part="silent-hint"]')).toBeNull();
+  });
+
+  it("does not offer no answer as an event to add", async () => {
+    const root = await mount(await silent());
+    await openLog(root);
+    await openApplication(root, "Late Role", "Late Corp");
+    const options = [...root.querySelectorAll<HTMLOptionElement>("form.application-event-form:last-of-type option")].map((option) => option.textContent);
+    expect(options).toEqual(["Acknowledged", "Invitation", "Interview", "Offer", "Rejection"]);
   });
 });
 

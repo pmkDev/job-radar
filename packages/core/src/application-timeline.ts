@@ -1,9 +1,12 @@
 import { APPLICATION_EVENT_KINDS, parseApplication, type Application, type ApplicationEvent, type ApplicationEventKind } from "./applications.js";
-import { isDay } from "./day.js";
+import { daysBetween, isDay } from "./day.js";
 import { JobRadarError } from "./errors.js";
 
-/** The kinds the user can add to the timeline: "applied" is the application itself and always the first event. */
-export const ADDABLE_EVENT_KINDS: readonly ApplicationEventKind[] = APPLICATION_EVENT_KINDS.filter((kind) => kind !== "applied");
+/**
+ * The kinds the user can add to the timeline: "applied" is the application itself and always the first event, and
+ * "no-answer" is never entered but derived from the last event and the period (see `applicationDisplayStatus`).
+ */
+export const ADDABLE_EVENT_KINDS: readonly ApplicationEventKind[] = APPLICATION_EVENT_KINDS.filter((kind) => kind !== "applied" && kind !== "no-answer");
 
 const invalid = (detail: string) => new JobRadarError("INVALID_APPLICATION", `Invalid application event: ${detail}`);
 
@@ -15,6 +18,7 @@ function inOrder(first: ApplicationEvent, rest: readonly ApplicationEvent[]): Ap
 /** Checks an event the user wants in the timeline of `application`; throws `INVALID_APPLICATION` for a day that does not exist, one before the application, or the kind "applied". */
 function checked(application: Application, event: ApplicationEvent): ApplicationEvent {
   if (event.kind === "applied") throw invalid('the first event "applied" is the application itself; it cannot be added again');
+  if (event.kind === "no-answer") throw invalid('"no-answer" is derived from the last event and the period; it cannot be added');
   if (!isDay(event.on)) throw invalid("expected a day as YYYY-MM-DD");
   if (event.on < application.appliedOn) throw invalid(`the day ${event.on} is before the application on ${application.appliedOn}`);
   return { kind: event.kind, on: event.on };
@@ -68,9 +72,38 @@ export function lastEventOn(application: Application): string {
 
 function lastEvent(application: Application): ApplicationEvent {
   // The timeline is kept in order, but stored data may come from a file written by hand: pick the latest day, the later entry of a tie.
+  // A "no-answer" event that an earlier version stored does not count: that state is derived, and a new event cancels it.
   let latest = application.events[0] as ApplicationEvent;
-  for (const event of application.events) if (event.on >= latest.on) latest = event;
+  for (const event of application.events) if (event.kind !== "no-answer" && event.on >= latest.on) latest = event;
   return latest;
+}
+
+/** The period after which silence shows as "no answer" or "overdue", in days, until the user chooses another. */
+export const DEFAULT_NO_ANSWER_DAYS = 30;
+
+/** Whether `value` is a period the user may choose: a positive whole number of days. */
+export function isNoAnswerPeriod(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value > 0;
+}
+
+/** What the log shows for an application: its real status, or "overdue" or "no-answer" derived from silence. */
+export type ApplicationDisplayStatus = ApplicationEventKind | "overdue";
+
+/**
+ * What the application log shows for `application` on the day `today` (`YYYY-MM-DD`), derived from the timeline and
+ * `periodDays`; nothing is stored, so changing the period or adding an event changes the result at once.
+ *
+ * Without a rejection or an offer, an application whose last event is older than `periodDays` shows "overdue" when
+ * an invitation exists and "no-answer" when none does; otherwise it shows its real status (`applicationStatus`). A last
+ * event exactly `periodDays` ago is not yet older. Throws `INVALID_CONFIG` for a period that is not a positive whole number.
+ */
+export function applicationDisplayStatus(application: Application, today: string, periodDays: number): ApplicationDisplayStatus {
+  if (!isNoAnswerPeriod(periodDays)) throw new JobRadarError("INVALID_CONFIG", `The no-answer period must be a positive whole number of days, not ${String(periodDays)}.`);
+  const status = applicationStatus(application);
+  const kinds = application.events.map(({ kind }) => kind);
+  if (kinds.includes("rejection") || kinds.includes("offer")) return status;
+  if (daysBetween(lastEventOn(application), today) <= periodDays) return status;
+  return kinds.includes("invitation") ? "overdue" : "no-answer";
 }
 
 /** The applications newest first: by the day of application, then by the latest event, then by id so that the order is stable. */

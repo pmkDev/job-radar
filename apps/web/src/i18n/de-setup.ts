@@ -104,6 +104,8 @@ export const deSetup: typeof enSetup = {
     freshness: "Aktualitätsfenster (Stunden)",
     maxAge: "Höchstalter (Tage)",
     maxPages: "Seitenlimit",
+    noAnswerDays: "Tage bis „Keine Antwort“",
+    noAnswerDaysHint: "Das Bewerbungsprotokoll zeigt eine Bewerbung als „Keine Antwort“, nach einer Einladung als „Überfällig“, sobald ihr letztes Ereignis älter als so viele Tage ist. Es wird nichts gespeichert: Ein neues Ereignis oder eine andere Zahl ändert die Anzeige sofort.",
     defaultValue: (value: number) => `Standard ${formats.number(value)}`,
     outOfRange: (name: string, min: number, max: number | undefined) =>
       `${name} muss eine ganze Zahl ${max === undefined ? `von mindestens ${formats.number(min)}` : `von ${formats.number(min)} bis ${formats.number(max)}`} sein.`,
@@ -185,7 +187,7 @@ export const deSetup: typeof enSetup = {
     searchPlaceholder: "Einstellungen durchsuchen",
     sectionsLabel: "Bereiche der Einstellungen",
     noMatch: "Keine Einstellung passt.",
-    sections: { appearance: "Darstellung", sources: "Quellen", keys: "API-Schlüssel", ai: "KI-Anbieter", aiTasks: "KI-Aufgaben", profile: "Profil", variants: "Rollenvarianten", companies: "Firmen", data: "Daten & Einrichtung", privacy: "Daten und Datenschutz" },
+    sections: { appearance: "Darstellung", sources: "Quellen", keys: "API-Schlüssel", ai: "KI-Anbieter", aiTasks: "KI-Aufgaben", profile: "Profil", variants: "Rollenvarianten", applications: "Bewerbungen", companies: "Firmen", data: "Daten & Einrichtung", privacy: "Daten und Datenschutz" },
     keywords: {
       appearance: "farbe farbschema design thema hell dunkel papier system sprache",
       sources: "jobbörsen jobseiten stellenbörsen schalter an aus aktualität neu laden höchstalter seitenlimit",
@@ -194,6 +196,7 @@ export const deSetup: typeof enSetup = {
       aiTasks: "ki aufgaben aufgabe ein aus anbieter modell kostenlimit kosten budget judge richter erklärung reranking recherche embeddings extraktion klassifizierung familie verzerrung fest",
       profile: "profil lebenslauf cv import einfügen text extrahieren prüfen fakten stationen berufserfahrung kenntnisse sprachen ausbildung zertifikate kontakt seniorität unsicher",
       variants: "rollenvarianten variante zielrolle rollenvorlagen kenntnisse gewichtung bedingungen region arbeitsmodell gehalt mindestgehalt stunden teilzeit beschäftigung sprachen seniorität wunsch grenze",
+      applications: "bewerbungen bewerbung protokoll keine antwort überfällig schweigen frist zeitraum tage rückmeldung",
       companies: "firma firmen unternehmen liste suchen hinzufügen entfernen import export",
       data: "daten einrichtung assistent einstellungen datei export import sicherung backup profil wiederherstellen dauerhaft speicher erinnerung",
       privacy: "daten datenschutz privatsphäre server browser speicher localstorage indexeddb schlüssel gesendet anbieter lebenslauf export content security policy csp tracking analyse",

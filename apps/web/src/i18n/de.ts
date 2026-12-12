@@ -238,6 +238,8 @@ export const de: Messages = {
       rejection: "Absage",
       "no-answer": "Keine Antwort",
     },
+    overdue: "Überfällig",
+    silentHint: (days: number) => `Wird automatisch angezeigt, weil das letzte Ereignis mehr als ${formats.number(days)} Tage zurückliegt. Ein neues Ereignis oder ein längerer Zeitraum in den Einstellungen zeigt wieder den tatsächlichen Status.`,
     openApplication: (title: string, company: string) => `Bewerbung öffnen: ${title} bei ${company}`,
     back: "Zurück zu den Bewerbungen",
     detailPage: (title: string, company: string) => `Bewerbung: ${title} bei ${company}`,

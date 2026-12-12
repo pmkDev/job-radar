@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { SourcePlugin } from "@job-radar/core";
+import { applicationStoreOn, memoryDocumentStore, type ApplicationStore, type SourcePlugin } from "@job-radar/core";
 import type { CompanyEntry } from "@job-radar/sources";
 import { render, type ComponentProps } from "preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -30,7 +30,7 @@ function storage(extra: Record<string, string> = {}): KeyValueStore & { values: 
   return memoryStorage({ [VIEW_STORAGE_KEY]: JSON.stringify({ filters: { region: "" } }), [SETTINGS_STORAGE_KEY]: JSON.stringify({ setupDone: true }), ...extra });
 }
 
-async function mount(options: { messages?: typeof en; storage?: KeyValueStore; withPlugins?: boolean; sources?: SourcePlugin[]; language?: ComponentProps<typeof App>["language"] } = {}): Promise<HTMLElement> {
+async function mount(options: { applicationStore?: ApplicationStore; messages?: typeof en; storage?: KeyValueStore; withPlugins?: boolean; sources?: SourcePlugin[]; language?: ComponentProps<typeof App>["language"] } = {}): Promise<HTMLElement> {
   container = document.createElement("div");
   document.body.append(container);
   render(
@@ -41,6 +41,7 @@ async function mount(options: { messages?: typeof en; storage?: KeyValueStore; w
       markStore={memoryMarkStore()}
       starterCompanies={starter}
       {...(options.withPlugins === false ? {} : { plugins: options.sources ?? plugins })}
+      {...(options.applicationStore ? { applicationStore: options.applicationStore } : {})}
       {...(options.language ? { language: options.language } : {})}
     />,
     container,
@@ -395,5 +396,62 @@ describe("appearance and data", () => {
     press(root, "Run the setup again");
     await vi.waitFor(() => expect(root.querySelector("section.setup")).not.toBeNull());
     expect(dialogOf(root)).toBeNull();
+  });
+});
+
+describe("the no-answer period", () => {
+  const field = (root: HTMLElement) => root.querySelector<HTMLInputElement>('[data-section="applications"] input[aria-label="Days until no answer"]')!;
+  const enter = (input: HTMLInputElement, value: string) => {
+    input.value = value;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+  const stored = (kept: ReturnType<typeof storage>) => JSON.parse(kept.values.get(SETTINGS_STORAGE_KEY) ?? "{}").noAnswerDays;
+
+  it("is a section only where there is an application log", async () => {
+    const without = await mount();
+    await openSettings(without, "sources");
+    expect(sectionNames(without)).not.toContain("Applications");
+  });
+
+  it("starts at 30 days and is kept with the other settings", async () => {
+    const kept = storage();
+    const root = await mount({ storage: kept, applicationStore: applicationStoreOn(memoryDocumentStore()) });
+    await openSettings(root, "applications");
+    expect(field(root).value).toBe("30");
+
+    enter(field(root), "45");
+    await vi.waitFor(() => expect(stored(kept)).toBe(45));
+    expect(JSON.parse(kept.values.get(SETTINGS_STORAGE_KEY) ?? "{}").setupDone).toBe(true);
+  });
+
+  it.each(["0", "-7", "2.5"])("accepts only a positive whole number of days, not %s", async (typed) => {
+    const kept = storage({ [SETTINGS_STORAGE_KEY]: JSON.stringify({ setupDone: true, noAnswerDays: 21 }) });
+    const root = await mount({ storage: kept, applicationStore: applicationStoreOn(memoryDocumentStore()) });
+    await openSettings(root, "applications");
+
+    enter(field(root), typed);
+
+    await vi.waitFor(() => expect(root.querySelector('[role="alert"]')?.textContent).toBe("Days until no answer must be a whole number of at least 1."));
+    expect(field(root).value).toBe("21");
+    expect(stored(kept)).toBe(21);
+  });
+
+  it("goes back to 30 days when the field is emptied", async () => {
+    const kept = storage({ [SETTINGS_STORAGE_KEY]: JSON.stringify({ setupDone: true, noAnswerDays: 21 }) });
+    const root = await mount({ storage: kept, applicationStore: applicationStoreOn(memoryDocumentStore()) });
+    await openSettings(root, "applications");
+
+    enter(field(root), "");
+
+    await vi.waitFor(() => expect(stored(kept)).toBe(30));
+  });
+
+  it("is found by search in German", async () => {
+    const root = await mount({ messages: de, applicationStore: applicationStoreOn(memoryDocumentStore()) });
+    await openSettings(root, "appearance", de);
+    const input = dialogOf(root)!.querySelector<HTMLInputElement>('input[type="search"]')!;
+    input.value = "überfällig";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await vi.waitFor(() => expect(sectionNames(root)).toEqual(["Bewerbungen"]));
   });
 });
