@@ -5,7 +5,7 @@
  */
 
 /** The date the prices were last checked against the providers' pricing pages. */
-export const AI_PRICE_TABLE_VERSION = "2026-12-11";
+export const AI_PRICE_TABLE_VERSION = "2026-12-12";
 
 export interface ModelPrice {
   /** USD per million input tokens. */
@@ -46,6 +46,12 @@ export const AI_PRICES: Readonly<Record<string, ModelPrice>> = {
   "qwen3:14b": { inputPerMillion: 0, outputPerMillion: 0 },
   "nomic-embed-text:v1.5": { inputPerMillion: 0, outputPerMillion: 0 },
 };
+
+/** USD per web search Anthropic charges on top of the tokens (list price: 10 USD per 1,000 searches). */
+export const WEB_SEARCH_USD_PER_SEARCH = 0.01;
+
+/** Searches one web search call may run at most; the Anthropic adapter's default limit and the guide's upper bound. */
+export const DEFAULT_SEARCHES_PER_CALL = 5;
 
 /** A rough average for mixed English and German text; the estimate is a planning figure, not a bill. */
 const CHARS_PER_TOKEN = 3.5;

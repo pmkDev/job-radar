@@ -1,4 +1,4 @@
-import { AI_PRICE_TABLE_VERSION, estimateAiCost, type TokenEstimate } from "./ai-prices.js";
+import { AI_PRICE_TABLE_VERSION, DEFAULT_SEARCHES_PER_CALL, estimateAiCost, WEB_SEARCH_USD_PER_SEARCH, type TokenEstimate } from "./ai-prices.js";
 import { AI_PROVIDERS, AI_TASKS, type AiTaskId, type AiTaskSetting } from "./ai-tasks.js";
 
 /** Slack for float rounding: an estimate equal to the limit up to rounding is within it. */
@@ -16,6 +16,8 @@ export interface BulkOperation {
   /** Characters one call sends (prompt, schema, text) and expects back. */
   inputCharsPerCall: number;
   outputCharsPerCall: number;
+  /** Searches one call may run at most, for tasks that use web search. Defaults to the adapter's limit of 5. */
+  searchesPerCall?: number;
 }
 
 interface PlanBase {
@@ -34,19 +36,31 @@ export type BulkOperationPlan =
 export interface BulkCostEstimate {
   model: string;
   calls: number;
+  /** An upper bound: for tasks with structured output it includes one repair retry per call. */
   tokens: TokenEstimate;
+  /** Upper bound of web searches, which are charged per search on top of the tokens; 0 for tasks without web search. */
+  searches: number;
   /** Undefined when the model has no price in the table: unknown, not free. 0 for a local model. */
   costUsd?: number;
   priceTableVersion: string;
 }
 
+/**
+ * An upper bound, not a forecast. A structured answer that fails validation is asked for once more, so each call
+ * of a structured-output task counts twice; a web search call counts the most searches it may run, each charged
+ * on top of the tokens.
+ */
 function estimateBulk(setting: AiTaskSetting, operation: BulkOperation): BulkCostEstimate {
   const calls = Math.max(0, Math.floor(operation.calls));
+  const definition = AI_TASKS[operation.task];
+  const attempts = definition.requires.includes("structuredOutput") ? 2 : 1;
+  const searchesPerCall = definition.requires.includes("webSearch") ? Math.max(0, Math.floor(operation.searchesPerCall ?? DEFAULT_SEARCHES_PER_CALL)) : 0;
+  const searches = searchesPerCall * calls;
   const one = estimateAiCost({ model: setting.model, inputChars: operation.inputCharsPerCall, outputChars: operation.outputCharsPerCall });
-  const tokens = { inputTokens: one.tokens.inputTokens * calls, outputTokens: one.tokens.outputTokens * calls };
-  const base = { model: setting.model, calls, tokens, priceTableVersion: AI_PRICE_TABLE_VERSION };
-  if (AI_PROVIDERS[setting.provider].local) return { ...base, costUsd: 0 };
-  return one.status === "priced" ? { ...base, costUsd: one.costUsd * calls } : base;
+  const tokens = { inputTokens: one.tokens.inputTokens * calls * attempts, outputTokens: one.tokens.outputTokens * calls * attempts };
+  const base = { model: setting.model, calls, tokens, searches, priceTableVersion: AI_PRICE_TABLE_VERSION };
+  if (AI_PROVIDERS[setting.provider].local) return { ...base, searches: 0, costUsd: 0 };
+  return one.status === "priced" ? { ...base, costUsd: one.costUsd * calls * attempts + searches * WEB_SEARCH_USD_PER_SEARCH } : base;
 }
 
 /**

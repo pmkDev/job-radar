@@ -37,7 +37,9 @@ export {
 export {
   AI_PRICES,
   AI_PRICE_TABLE_VERSION,
+  DEFAULT_SEARCHES_PER_CALL,
   estimateAiCost,
+  WEB_SEARCH_USD_PER_SEARCH,
   type CostEstimate,
   type CostEstimateRequest,
   type ModelPrice,
@@ -69,7 +71,7 @@ export {
   type DisabledAiTask,
 } from "./ai-tasks.js";
 export { planBulkOperation, type BulkCostEstimate, type BulkOperation, type BulkOperationPlan } from "./ai-cost-guard.js";
-export { anthropicProvider, ANTHROPIC_VERSION, type AnthropicProviderOptions } from "./anthropic-provider.js";
+export { anthropicProvider, ANTHROPIC_DEFAULT_TIMEOUTS_MS, ANTHROPIC_VERSION, type AnthropicProviderOptions } from "./anthropic-provider.js";
 export { geminiProvider, type GeminiProviderOptions } from "./gemini-provider.js";
 export { openAiCompatibleProvider, type OpenAiCompatibleFlavor, type OpenAiCompatibleProviderOptions } from "./openai-compatible-provider.js";
 export {

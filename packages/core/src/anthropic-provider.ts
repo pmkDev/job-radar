@@ -8,6 +8,7 @@ import type {
   WebSearchResult,
   Citation,
 } from "./ai-provider.js";
+import { DEFAULT_SEARCHES_PER_CALL } from "./ai-prices.js";
 import { ANTHROPIC_MESSAGES_URL } from "./ai-endpoint.js";
 import { JobRadarError } from "./errors.js";
 import type { JsonSchema } from "./json-schema.js";
@@ -18,7 +19,16 @@ export const ANTHROPIC_VERSION = "2023-06-01";
 
 const WEB_SEARCH_TOOL = { type: "web_search_20250305", name: "web_search" } as const;
 const DEFAULT_MAX_TOKENS = 8192;
-const DEFAULT_MAX_SEARCHES = 5;
+const DEFAULT_MAX_SEARCHES = DEFAULT_SEARCHES_PER_CALL;
+/** A paused web search turn is continued at most this many times. */
+const MAX_PAUSE_CONTINUATIONS = 3;
+
+/**
+ * Timeouts per operation, in milliseconds. The transport's default of 15 s fits a posting, not a model call:
+ * structured generation over text can take half a minute, PDF extraction and web search (several searches in
+ * one call) up to two minutes.
+ */
+export const ANTHROPIC_DEFAULT_TIMEOUTS_MS = { structured: 60_000, pdf: 120_000, search: 120_000 } as const;
 
 export interface AnthropicProviderOptions {
   /** Every request goes through it; the adapter never touches the network itself. */
@@ -29,6 +39,8 @@ export interface AnthropicProviderOptions {
   maxTokens?: number;
   /** Upper limit for searches per web search call. Defaults to 5. */
   maxSearches?: number;
+  /** Timeouts in milliseconds per operation; see `ANTHROPIC_DEFAULT_TIMEOUTS_MS` for the defaults. */
+  timeoutsMs?: Partial<Record<keyof typeof ANTHROPIC_DEFAULT_TIMEOUTS_MS, number>>;
 }
 
 const CAPABILITIES: AiCapabilities = { structuredOutput: true, pdfInput: true, embeddings: false, webSearch: true };
@@ -45,12 +57,15 @@ function unexpected(what: string): JobRadarError {
 
 /**
  * Anthropic's structured output supports less of JSON Schema than the core validates: it needs
- * `additionalProperties: false` on every object and rejects numeric and length bounds. The bounds are dropped
- * from the request only; the core still validates the answer against the full schema.
+ * `additionalProperties: false` on every object and rejects numeric and string bounds (`minimum`, `maximum`,
+ * `minLength`, `maxLength`) and array bounds beyond `minItems` of 0 or 1 (documented under "JSON Schema
+ * limitations" of the structured outputs page, checked 2026-12-12). Those are dropped from the request only;
+ * `minItems` 0 and 1 are kept. The core still validates the answer against the full schema.
  */
 function toProviderSchema(schema: JsonSchema): Json {
-  const { minimum: _min, maximum: _max, minLength: _minLength, minItems: _minItems, maxItems: _maxItems, ...kept } = schema;
+  const { minimum: _min, maximum: _max, minLength: _minLength, maxItems: _maxItems, minItems, ...kept } = schema;
   const result: Json = { ...kept };
+  if (minItems === 0 || minItems === 1) result.minItems = minItems;
   if (schema.properties) {
     result.properties = Object.fromEntries(Object.entries(schema.properties).map(([name, child]) => [name, toProviderSchema(child)]));
   }
@@ -68,7 +83,21 @@ function usageOf(body: Json): AiUsage | undefined {
   return { inputTokens: input, outputTokens: output };
 }
 
-function statusError(status: number): JobRadarError {
+/** Anthropic reports an exhausted credit balance as HTTP 400 with an `invalid_request_error`. */
+function isCreditBalanceError(text: string): boolean {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    const error = isRecord(parsed) ? parsed.error : undefined;
+    return isRecord(error) && typeof error.message === "string" && /credit balance/i.test(error.message);
+  } catch {
+    return false;
+  }
+}
+
+function statusError(status: number, text: string): JobRadarError {
+  if (status === 400 && isCreditBalanceError(text)) {
+    return new JobRadarError("UNAUTHORIZED", "Anthropic answered with HTTP 400: the credit balance of the account is used up, add credit in the Anthropic console");
+  }
   if (status === 401 || status === 402 || status === 403) {
     return new JobRadarError("UNAUTHORIZED", `Anthropic answered with HTTP ${status}: the API key is missing, not accepted or has no credit`);
   }
@@ -122,12 +151,13 @@ export function anthropicProvider(options: AnthropicProviderOptions): AiProvider
   const { transport, apiKey } = options;
   const maxTokens = options.maxTokens ?? DEFAULT_MAX_TOKENS;
   const maxSearches = options.maxSearches ?? DEFAULT_MAX_SEARCHES;
+  const timeouts = { ...ANTHROPIC_DEFAULT_TIMEOUTS_MS, ...options.timeoutsMs };
 
   function scrub(message: string): string {
     return apiKey ? message.split(apiKey).join("[key]") : message;
   }
 
-  async function send(body: Json): Promise<Json> {
+  async function send(body: Json, timeoutMs: number): Promise<Json> {
     let response: TransportResponse;
     try {
       response = await transport({
@@ -140,12 +170,14 @@ export function anthropicProvider(options: AnthropicProviderOptions): AiProvider
           "anthropic-dangerous-direct-browser-access": "true",
         },
         body: JSON.stringify(body),
+        timeoutMs,
+        errorBody: true,
       });
     } catch (error) {
       if (error instanceof JobRadarError) throw new JobRadarError(error.code, scrub(error.message));
       throw new JobRadarError("NETWORK", scrub(`Could not reach Anthropic: ${String(error)}`));
     }
-    if (response.status < 200 || response.status >= 300) throw statusError(response.status);
+    if (response.status < 200 || response.status >= 300) throw statusError(response.status, response.text);
     let parsed: unknown;
     try {
       parsed = JSON.parse(response.text);
@@ -166,13 +198,21 @@ export function anthropicProvider(options: AnthropicProviderOptions): AiProvider
         content.push({ type: "document", source: { type: "base64", media_type: request.document.mediaType, data: request.document.base64 } });
       }
       content.push({ type: "text", text: request.prompt });
-      const body = await send({
-        model: request.model,
-        max_tokens: maxTokens,
-        messages: [{ role: "user", content }],
-        output_config: { format: { type: "json_schema", schema: toProviderSchema(request.schema) } },
-      });
+      const body = await send(
+        {
+          model: request.model,
+          max_tokens: maxTokens,
+          messages: [{ role: "user", content }],
+          output_config: { format: { type: "json_schema", schema: toProviderSchema(request.schema) } },
+        },
+        request.document ? timeouts.pdf : timeouts.structured,
+      );
       if (body.stop_reason === "refusal") throw new JobRadarError("INVALID_MODEL_OUTPUT", "The model refused to answer the request");
+      // A cut-off or paused answer would fail validation and be paid for again as a repair: fail instead.
+      if (body.stop_reason === "max_tokens") {
+        throw new JobRadarError("INVALID_MODEL_OUTPUT", `The model's answer was cut off at the limit of ${maxTokens} tokens; raise the limit or shorten the request`);
+      }
+      if (body.stop_reason === "pause_turn") throw unexpected("the model paused the turn of a request without tools");
       const text = textOf(contentBlocks(body));
       if (!text) throw unexpected("no text block");
       const usage = usageOf(body);
@@ -180,19 +220,33 @@ export function anthropicProvider(options: AnthropicProviderOptions): AiProvider
     },
 
     async searchWeb(request: WebSearchRequest): Promise<WebSearchResult> {
-      const body = await send({
-        model: request.model,
-        max_tokens: maxTokens,
-        messages: [{ role: "user", content: request.query }],
-        tools: [{ ...WEB_SEARCH_TOOL, max_uses: maxSearches }],
-        tool_choice: { type: "tool", name: WEB_SEARCH_TOOL.name },
-      });
-      const blocks = contentBlocks(body);
+      const messages: Json[] = [{ role: "user", content: request.query }];
+      const blocks: Json[] = [];
+      let usage: AiUsage | undefined;
+      for (let continuation = 0; ; continuation++) {
+        const body = await send(
+          {
+            model: request.model,
+            max_tokens: maxTokens,
+            messages,
+            tools: [{ ...WEB_SEARCH_TOOL, max_uses: maxSearches }],
+            tool_choice: { type: "tool", name: WEB_SEARCH_TOOL.name },
+          },
+          timeouts.search,
+        );
+        const turn = contentBlocks(body);
+        blocks.push(...turn);
+        const turnUsage = usageOf(body);
+        if (turnUsage) usage = { inputTokens: (usage?.inputTokens ?? 0) + turnUsage.inputTokens, outputTokens: (usage?.outputTokens ?? 0) + turnUsage.outputTokens };
+        if (body.stop_reason !== "pause_turn") break;
+        // The server paused a long search turn: send it back as it is and the model carries on.
+        if (continuation >= MAX_PAUSE_CONTINUATIONS) throw unexpected(`the turn was still paused after ${MAX_PAUSE_CONTINUATIONS} continuations`);
+        messages.push({ role: "assistant", content: turn });
+      }
       const citations = citationsOf(blocks);
       // One failed search does not discard an answer that a later search backed with citations.
       const failure = citations.length === 0 ? searchFailure(blocks) : undefined;
       if (failure) throw failure;
-      const usage = usageOf(body);
       return { text: textOf(blocks), citations, ...(usage ? { usage } : {}) };
     },
   };

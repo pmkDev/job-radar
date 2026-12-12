@@ -19,11 +19,15 @@ export interface TransportRequest {
    * conditional its own way; a 304 answer means the cached response is still current.
    */
   validators?: Validators;
+  /** Overrides the transport's timeout for this request, in milliseconds (a PDF or a web search takes longer than a posting). */
+  timeoutMs?: number;
+  /** Return the body of a non-2xx answer in `text` too, so that the caller can read the error. Off by default. */
+  errorBody?: boolean;
 }
 
 export interface TransportResponse {
   status: number;
-  /** Empty for a status outside 2xx. */
+  /** Empty for a status outside 2xx, unless the request asked for `errorBody`. */
   text: string;
   /** Header names in lower case. */
   headers: Readonly<Record<string, string>>;
@@ -118,21 +122,23 @@ export function fetchTransport(options: FetchTransportOptions = {}): Transport {
   const revalidation = options.revalidation ?? "browser-cache";
   return async (request) => {
     const doFetch = options.fetch ?? globalThis.fetch;
+    const requestTimeoutMs = request.timeoutMs ?? timeoutMs;
     try {
       const response = await doFetch(request.url, {
         method: request.method,
         ...conditional(request, revalidation),
         ...(request.body === undefined ? {} : { body: request.body }),
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: AbortSignal.timeout(requestTimeoutMs),
       });
       const headers = Object.fromEntries(response.headers);
       if (!response.ok) {
+        if (request.errorBody) return { status: response.status, headers, ...(await readLimited(response, maxBytes)) };
         await response.body?.cancel();
         return { status: response.status, text: "", headers, bytes: 0 };
       }
       return { status: response.status, headers, ...(await readLimited(response, maxBytes)) };
     } catch (error) {
-      throw networkError(error, URL.parse(request.url)?.host ?? request.url, timeoutMs);
+      throw networkError(error, URL.parse(request.url)?.host ?? request.url, requestTimeoutMs);
     }
   };
 }
