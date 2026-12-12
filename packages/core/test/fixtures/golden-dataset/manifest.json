@@ -55,5 +55,47 @@
         "fakeboard:g076"
       ]
     }
+  },
+  "lexicalCases": {
+    "note": "Cases the lexical (BM25) stage is expected to get right, with the default query builder, default BM25 parameters and the hard filters switched off: every listed positive ranks above every listed negative. The negatives are wrong-domain postings that share few words with the variant. Same-domain negatives (wrong level, frontend only, finance analysis) and positives whose text shares few words with the variant are left out on purpose: a word match cannot tell them apart. All data is invented.",
+    "backend-platform": {
+      "positives": [
+        "fakeboard:g001",
+        "fakeboard:g002",
+        "fakeboard:g003",
+        "fakeboard:g004",
+        "fakeboard:g005",
+        "fakeboard:g006",
+        "fakeboard:g007",
+        "fakeboard:g008",
+        "fakeboard:g010",
+        "fakeboard:g112"
+      ],
+      "negatives": [
+        "fakeboard:g034",
+        "fakeboard:g036"
+      ]
+    },
+    "data-platform": {
+      "positives": [
+        "fakeboard:g040",
+        "fakeboard:g041",
+        "fakeboard:g042",
+        "fakeboard:g043",
+        "fakeboard:g044",
+        "fakeboard:g045",
+        "fakeboard:g046",
+        "fakeboard:g047",
+        "fakeboard:g048",
+        "fakeboard:g049",
+        "fakeboard:g107"
+      ],
+      "negatives": [
+        "fakeboard:g070",
+        "fakeboard:g072",
+        "fakeboard:g075",
+        "fakeboard:g076"
+      ]
+    }
   }
 }

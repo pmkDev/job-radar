@@ -155,9 +155,11 @@ export {
   HARD_CONDITIONS,
   RANK_STAGES,
   rankJobs,
+  type Bm25Options,
   type DroppedJob,
   type FullTextOptions,
   type HardCondition,
+  type LexicalScore,
   type RankableJob,
   type RankedJob,
   type RankOptions,
@@ -168,6 +170,9 @@ export {
   type TextLoader,
   type TextMissingReason,
 } from "./rank-jobs.js";
+export { bm25Scores, DEFAULT_BM25_B, DEFAULT_BM25_K1, type Bm25Parameters } from "./bm25.js";
+export { buildQuery, DEFAULT_QUERY_BUILDER, QUERY_BUILDERS, type QueryBuilderName, type QueryInput } from "./query-builders.js";
+export { tokenize, tokenizeQuery, type TokenLanguage } from "./tokenize.js";
 export { jobId, jobSummary, type JobFields } from "./job.js";
 export type {
   BoardSupport,

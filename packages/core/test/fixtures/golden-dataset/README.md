@@ -8,7 +8,8 @@ not the example profile of the repository.
 - `profile.json`: an invented profile with two role variants, `backend-platform` and `data-platform`.
 - `labels.json`: the dataset in the label format (with criteria). 114 postings, each rated 0 to 3 for both
   variants, by hand and by the criteria in the file.
-- `manifest.json`: per variant, the clear positives (rating 3) and the hard negatives (rating 0 or 1).
+- `manifest.json`: per variant, the clear positives (rating 3) and the hard negatives (rating 0 or 1), and under
+  `lexicalCases` the pairs the lexical (BM25) stage must order correctly.
 
 ## What the postings cover
 
