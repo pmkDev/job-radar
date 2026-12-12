@@ -54,6 +54,18 @@ The report prints the split, the chosen parameters, the training metrics and the
 
 Each run writes a JSON record to `.job-radar/eval-runs/` (ignored by git) with the date, the versions (this app, Node, label and profile schema), the models, prompt version and embedding model (none for BM25; the dense stages record their embedding model and chunk settings; the fused stages also the fusion constant and the metrics of BM25, dense and fused apart under `rankings`; the reranked stages the reranker's model, the reranking prompt version (`reranking@1`), the counts of its requests under `reranking` and the reranked metrics as a fourth entry of `rankings`), the profile id and version, the stage settings, K, the mapping and the metrics. It holds counts and a hash of the dataset file, never a posting, title, text or company.
 
+## Results table
+
+`RESULTS.md` is the table of aggregate numbers of local runs on the real dataset, in a form the maintainer can commit. The numbers in it come from the maintainer's own ratings of real postings and say how a stage ranks for that one profile and its criteria; they are not a public benchmark and may not hold for anyone else. The committed file has the layout and an empty body until the maintainer fills it.
+
+To produce and commit it:
+
+1. Run the stages on the real dataset: `npm run eval -- --local <name> --stage <stage>` (run records go to `.job-radar/eval-runs/`, which git ignores).
+2. `npm run results-table -- --out apps/eval/RESULTS.md` builds the table from the records in that folder (`--records <folder>` reads another folder; without `--out` the table is printed). Rows are ordered by run date.
+3. Read the file, then commit it. A pull request that fills the table is merged by hand, because real numbers raise a privacy question.
+
+A row holds the stage (a fused or reranked run gives one row per ranking it measured; a `--search` run is marked as test set), a variant label of the profile or `mean`, Recall, Precision, nDCG and MRR with their K, the names of the models behind the ranking (none for BM25), the run date and the size of the dataset (ratings and distinct postings). Nothing else reaches the table: the command reads each field by name from the run record and refuses a record whose variant labels or model names are not short plain names, so no posting, rating of a posting, profile or criteria text can be printed. A test feeds a record with postings and profile text and checks that none of it appears.
+
 ## Thresholds
 
 `thresholds/bm25-golden.json` holds the minimum of each metric per variant for BM25 on the golden dataset, picked from the first measurement (the measured value rounded down to two decimals, minus 0.02). `thresholds/dense-golden.json` does the same for the dense stage with the fake hashing model and the default settings (chunks of 120 words overlapping by 20, best 2 chunks). `thresholds/fused-golden.json` does the same for the fused stage (constant 60, both stages with their defaults) and checks the fused metrics. `thresholds/reranked-golden.json` does the same for the reranked stage with the fake reranker (`npm test` checks it in CI, through `golden-thresholds.test.ts` and `eval.test.ts`). A test fails when a metric drops below it.
