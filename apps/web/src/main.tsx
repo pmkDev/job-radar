@@ -3,6 +3,7 @@ import { render } from "preact";
 import { RuntimeApp } from "./components/RuntimeApp.js";
 import { applyColorScheme, loadColorSchemeChoice, resolveColorScheme, systemPrefersDark } from "./color-scheme.js";
 import { indexedDbCacheStore } from "./indexeddb-cache-store.js";
+import { pageBrowserModel } from "./browser-model-runtime.js";
 import { indexedDbApplicationStore, indexedDbExplanationStore, indexedDbLabelStore, indexedDbOpenPositionStore, indexedDbProfileStore, indexedDbTelemetryStore } from "./indexeddb-profile-store.js";
 import { requestPersistentStorage } from "./persistent-storage.js";
 import { claudeRuntimeOf } from "./runtime.js";
@@ -78,6 +79,8 @@ if (root) {
       telemetryStore={indexedDbTelemetryStore()}
       // Asks the browser not to delete the profile and the other local data when space runs low.
       requestPersistence={() => requestPersistentStorage()}
+      // The weights of the embedding model are downloaded only when the user starts it; the runtime loads then too.
+      browserModel={pageBrowserModel()}
     />,
     root,
   );

@@ -120,6 +120,29 @@ describe("the Data and privacy page", () => {
     expect(text).toContain("your profile and role variants, fit explanations, the records of your AI calls, marks");
   });
 
+  it("says that the embedding step stays on the device and names the model download from Hugging Face", async () => {
+    const root = await mount();
+    const dialog = await openSettings(root, "privacy");
+    const text = dialog.querySelector(".privacy-page")?.textContent ?? "";
+
+    expect(text).toContain("The model in your browser");
+    expect(text).toContain("downloaded once from huggingface.co");
+    expect(text).toContain("pinned version");
+    expect(text).toContain("do not leave it for this step");
+    expect(text).toContain("the host of the browser model's weights");
+    expect(text).toContain("does not switch to another provider by itself");
+  });
+
+  it("says the same in German", async () => {
+    const root = await mount(de);
+    const dialog = await openSettings(root, "privacy", de);
+    const text = dialog.querySelector(".privacy-page")?.textContent ?? "";
+
+    expect(text).toContain("Das Modell in deinem Browser");
+    expect(text).toContain("einmal von huggingface.co");
+    expect(text).toContain("verlassen es für diesen Schritt nicht");
+  });
+
   it("lists every AI provider with where its requests go, whether it needs a key and what its adapter can do", async () => {
     const root = await mount();
     const dialog = await openSettings(root, "privacy");

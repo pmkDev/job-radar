@@ -194,14 +194,14 @@ export const enSetup = {
       sources: "job boards job sites switch on off freshness reload maximum age page limit",
       keys: "keys token password credentials",
       ai: "ai providers anthropic claude gemini google openai ollama gpt local endpoint origin key api model llm capabilities structured output pdf embeddings web search risk remember",
-      aiTasks: "ai tasks switch on off provider model cost limit budget judge explanation reranking research embeddings extraction classification family bias pinned",
+      aiTasks: "ai tasks switch on off provider model cost limit budget judge explanation reranking research embeddings extraction classification family bias pinned download weights browser",
       telemetry: "ai call calls telemetry cost costs spend month task error errors failure rate latency median percentile p95 speed cache hit tokens price estimate export json records usage",
       profile: "profile cv resume import paste text extract review facts positions skills languages education certifications contact seniority uncertain",
       variants: "role variants variant target role presets skill weights conditions region work model salary hours part-time employment languages seniority wish limit",
       applications: "applications application log no answer overdue silence period days reply response",
       companies: "company companies list find add remove import export",
       data: "data setup assistant settings file export import backup profile restore persistent storage reminder",
-      privacy: "data privacy server browser storage localstorage indexeddb key keys sent provider cv export content security policy csp tracking analytics",
+      privacy: "data privacy server browser storage localstorage indexeddb key keys sent provider cv export content security policy csp tracking analytics model embeddings huggingface download weights",
     },
     ai: {
       intro: "AI providers do the work that needs a language model. You pay your provider directly; job-radar has no server and sees nothing.",
@@ -323,6 +323,11 @@ export const enSetup = {
         direct: "What goes to an AI provider goes from this browser straight to the provider you chose (to Ollama at its standard address, that is to your own computer). The provider's terms apply to it, and you pay the provider yourself. job-radar sees none of it.",
         nothingElse: "No mark or filter is sent to an AI provider, and no posting text other than the one you explain. No other feature calls one yet. The AI tasks page also lists tasks for later features (such as reranking and the judge); they are not built yet.",
       },
+      model: {
+        title: "The model in your browser",
+        body: (host: string) =>
+          `The embedding task runs by default on a model in your browser. Its program is part of this app. Its weights are downloaded once from ${host} (Hugging Face) when you start the download under "AI tasks", at a pinned version that the app checks against a fingerprint, and are kept in this browser. Hugging Face sees the download request (your address and the files asked for), and nothing else. The texts of postings and your profile are turned into vectors on this device and do not leave it for this step, which also costs nothing. If the download fails, you see the reason; the app does not switch to another provider by itself.`,
+      },
       keys: {
         title: "Where your keys live",
         items: [
@@ -339,7 +344,7 @@ export const enSetup = {
       },
       connections: {
         title: "Where the page may connect",
-        body: "The page carries a Content Security Policy that lets it send requests only to the job sources, the proxy of the build (if there is one) and the AI providers in the table below, and run scripts only from itself. That limits where the page can send data; it does not make a key in the browser safe.",
+        body: "The page carries a Content Security Policy that lets it send requests only to the job sources, the proxy of the build (if there is one), the AI providers in the table below and the host of the browser model's weights, and run scripts only from itself. That limits where the page can send data; it does not make a key in the browser safe.",
         devServer: "The local development server (npm run dev) sets no policy; only there can you choose another AI endpoint.",
         docs: "Details of the policy",
       },
@@ -571,6 +576,18 @@ export const enSetup = {
       secondFamily: "A judge needs a model from a second family, and only one family is set up.",
       taskLine: (task: string, provider: string, model: string) => `${task}: ${provider}, ${model}`,
       configured: "Every task has a provider and model",
+      browserModel: {
+        title: "Model in this browser",
+        hint: (host: string) =>
+          `The weights of this model are downloaded once from ${host}, at a fixed version that is checked against a fingerprint, and kept in this browser. The texts of postings and your profile stay on this device for this step; only the download request goes to ${host}.`,
+        download: "Download the model",
+        retry: "Try again",
+        downloading: (loaded: string, total: string) => `Downloading the model: ${loaded} of ${total}`,
+        progressLabel: "Download of the model",
+        starting: "Starting the model ...",
+        ready: "The model is ready. It runs in this browser.",
+        failed: (reason: string) => `The model could not be loaded: ${reason}. Nothing was switched to another provider; try again, or choose another provider for this task.`,
+      },
     },
     telemetry: {
       intro: "Every AI call this browser makes leaves one record on this device: provider, model, task, latency, tokens, estimated cost, schema failures, retries and whether a cache answered. A record never holds a prompt, an answer, a document, a key or an error message. Nothing is sent anywhere.",

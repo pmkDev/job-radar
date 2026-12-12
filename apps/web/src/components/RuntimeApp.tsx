@@ -1,4 +1,5 @@
 import { findCompany, telemetrySinkOn, type AiTelemetrySink, type ApplicationStore, type CacheStore, type ExplanationStore, type LabelStore, type OpenPositionStore, type ProfileStore, type RegionDefinition, type SourcePlugin, type TelemetryStore } from "@job-radar/core";
+import type { BrowserModel } from "../browser-embedder.js";
 import type { PersistentStorage } from "../persistent-storage.js";
 import type { CompanyEntry } from "@job-radar/sources";
 import { useEffect, useMemo, useState } from "preact/hooks";
@@ -54,6 +55,8 @@ interface RuntimeAppProps {
   telemetryStore?: TelemetryStore;
   /** Asks the browser to keep the local data; without it nothing is asked. */
   requestPersistence?: () => Promise<PersistentStorage>;
+  /** The model that runs in the browser, for the embedding task; without it the AI tasks page shows no download. */
+  browserModel?: BrowserModel;
   /** The clock for filters, marks and the snapshot's age; defaults to `Date.now`. */
   now?: () => number;
 }
@@ -84,7 +87,7 @@ function liveServices({ transport, reach }: LiveQueries, plugins: readonly Sourc
  * The app where it runs (see `detectRuntime`): live queries where the transport allows them, else the snapshot view.
  * In the language the user chose in the settings, or else the one the browser prefers.
  */
-export function RuntimeApp({ claude, storage, plugins, starterCompanies, cacheStore, languages, saveFile, fetch, proxyUrl, customEndpoints = false, profileStore, labelStore, openPositionStore, applicationStore, explanationStore, telemetryStore, requestPersistence, now = Date.now }: RuntimeAppProps) {
+export function RuntimeApp({ claude, storage, plugins, starterCompanies, cacheStore, languages, saveFile, fetch, proxyUrl, customEndpoints = false, profileStore, labelStore, openPositionStore, applicationStore, explanationStore, telemetryStore, requestPersistence, browserModel, now = Date.now }: RuntimeAppProps) {
   const [choice, setChoice] = useState<LanguageChoice>(() => loadLanguageChoice(storage));
   const messages = messagesFor(languageFor(choice, languages));
   // Set during the render, not in an effect, so that the first paint already has the right `lang`; setting it twice is harmless.
@@ -122,7 +125,7 @@ export function RuntimeApp({ claude, storage, plugins, starterCompanies, cacheSt
   const credits = useMemo(() => sourceCredits(plugins), [plugins]);
 
   if (!runtime) return <p class="summary">{messages.runtime.starting}</p>;
-  const shared = { messages, storage, markStore: runtime.markStore, starterCompanies, systems, credits, now, ...(saveFile ? { saveFile } : {}), ...(profileStore ? { profileStore } : {}), ...(labelStore ? { labelStore } : {}), ...(openPositionStore ? { openPositionStore } : {}), ...(explanationStore ? { explanationStore } : {}), ...(telemetryStore ? { telemetryStore } : {}), ...(applicationStore && runtime.kind === "local" ? { applicationStore } : {}) };
+  const shared = { messages, storage, markStore: runtime.markStore, starterCompanies, systems, credits, now, ...(browserModel ? { browserModel } : {}), ...(saveFile ? { saveFile } : {}), ...(profileStore ? { profileStore } : {}), ...(labelStore ? { labelStore } : {}), ...(openPositionStore ? { openPositionStore } : {}), ...(explanationStore ? { explanationStore } : {}), ...(telemetryStore ? { telemetryStore } : {}), ...(applicationStore && runtime.kind === "local" ? { applicationStore } : {}) };
   if (live && runtime.live) {
     return <App {...shared} load={live.load} loadText={live.loadText} language={languageSwitch} find={live.find} plugins={plugins} testKey={live.testKey} testAiKey={live.testAiKey} createAiProvider={live.createAiProvider} {...(requestPersistence ? { requestPersistence } : {})} customEndpoints={customEndpoints} reach={runtime.live.reach} />;
   }

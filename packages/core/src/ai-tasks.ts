@@ -1,4 +1,5 @@
 import type { AiCapabilities } from "./ai-provider.js";
+import { BROWSER_EMBEDDING_MODEL_ID } from "./browser-model.js";
 
 /**
  * The task registry and the presets. Every AI task of the seven AI specs has one entry with a default provider,
@@ -67,8 +68,7 @@ const GEMINI_FLASH = "gemini-3.5-flash";
 const GEMINI_EMBEDDING = "gemini-embedding-2";
 const OLLAMA_CHAT = "qwen3:14b";
 const OLLAMA_EMBEDDING = "nomic-embed-text:v1.5";
-/** The browser model is chosen by the matching spec's eval; this is the candidate until then. */
-const BROWSER_EMBEDDING = "Xenova/multilingual-e5-small";
+const BROWSER_EMBEDDING = BROWSER_EMBEDDING_MODEL_ID;
 
 function defaults(provider: AiProviderId, model: string, costLimitUsd: number, enabled = true): AiTaskSetting {
   return { provider, model, enabled, costLimitUsd };
