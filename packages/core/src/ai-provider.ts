@@ -27,6 +27,12 @@ export interface AiPdfDocument {
 export interface StructuredRequest {
   model: string;
   prompt: string;
+  /**
+   * Text that comes before `prompt` and stays the same across many requests (instructions and the profile in a batch
+   * run). An adapter marks it as cacheable where its provider supports that (Anthropic's prompt cache) and otherwise
+   * sends it ahead of the prompt, where providers with automatic prefix caching can reuse it. A repair request keeps it unchanged.
+   */
+  cachePrefix?: string;
   schema: JsonSchema;
   /** Needs the `pdfInput` capability. */
   document?: AiPdfDocument;

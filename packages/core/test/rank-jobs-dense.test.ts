@@ -64,8 +64,8 @@ const dense = (embedder: Embedder, more: { store?: VectorStore; chunking?: Chunk
 const ids = (result: Awaited<ReturnType<typeof rankJobs>>): string[] => result.jobs.map((entry) => entry.job.id);
 
 describe("rankJobs: the dense stage", () => {
-  it("is followed only by the fusion stage and does not run without options.dense", async () => {
-    expect(RANK_STAGES.slice(-2)).toEqual(["dense", "fused"]);
+  it("is followed only by the fusion and reranking stages and does not run without options.dense", async () => {
+    expect(RANK_STAGES.slice(-3)).toEqual(["dense", "fused", "reranked"]);
     const result = await rankJobs([job("t1", "Cook"), job("t2", "Backend Engineer")], variant);
     expect(ids(result)).toEqual(["t1", "t2"]);
     expect(result.jobs[0]?.dense).toBeUndefined();

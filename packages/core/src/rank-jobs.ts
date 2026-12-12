@@ -3,6 +3,7 @@ import { checkChunking, chunkText, DEFAULT_CHUNKING, type ChunkingOptions } from
 import { checkBestChunks, chunkVectorKey, DEFAULT_BEST_CHUNKS, queryVectorKey, scoreFromChunks, textHash, vectorsOf, type Embedder } from "./dense.js";
 import { JobRadarError } from "./errors.js";
 import { checkFusionConstant, DEFAULT_FUSION_CONSTANT, fuseRanks } from "./fusion.js";
+import { checkRerankOptions, DEFAULT_RERANK_TOP, rerankJobs, type MatchScore, type RerankOptions, type RerankRun } from "./rerank.js";
 import { judgeHardConditions, regionsOfVariant, type HardCondition, type RankableJob } from "./hard-filters.js";
 import type { ProfileMaster, ProfileVariant } from "./profile.js";
 import { buildQuery, DEFAULT_QUERY_BUILDER, type QueryBuilderName } from "./query-builders.js";
@@ -20,13 +21,13 @@ const TEXT_LOAD_CONCURRENCY = 4;
 
 /**
  * The matching pipeline: pure staged functions over postings and one role variant. Each stage takes the candidates
- * the previous one kept and returns the ones it keeps, and the result records what each stage did. Today there are four
- * stages, the hard filters, the full-text load, the lexical (BM25) ranking and the dense (embedding) ranking; later stages (retrieval, fusion, rerank)
+ * the previous one kept and returns the ones it keeps, and the result records what each stage did. Today there are six
+ * stages, the hard filters, the full-text load, the lexical (BM25) ranking, the dense (embedding) ranking, the fusion of both and the reranking; later stages
  * are added to `STAGES` in order and switched through `RankOptions.stages`, without changing the shape of the result.
  */
 
 /** The stages, in the order they run. */
-export const RANK_STAGES = ["hard-filters", "full-text", "bm25", "dense", "fused"] as const;
+export const RANK_STAGES = ["hard-filters", "full-text", "bm25", "dense", "fused", "reranked"] as const;
 
 export type RankStage = (typeof RANK_STAGES)[number];
 
@@ -88,6 +89,12 @@ export interface RankOptions {
    * the dense stage made; if only one of them ran it fuses that one, so the order stays as the stage made it.
    */
   fusion?: FusionOptions;
+  /**
+   * Without it the reranking stage does not run and no job gets a `match`. `{}` runs it without a reranker: every job
+   * gets a score and a label from its rank by the fallback rule (see `fallbackMatch`) and the result says that no
+   * reranker was used. With `reranker` the top of the fused ranking is scored by the model; see `RerankOptions`.
+   */
+  rerank?: RerankOptions;
   /** Without it the full-text stage has nothing to load with and does not run. */
   fullText?: FullTextOptions;
   /** The region definitions the variant's region ids refer to; the core's `REGIONS` by default. */
@@ -124,6 +131,8 @@ export interface RankedJob {
   dense?: DenseScore;
   /** Set when the fusion stage ran: the fused rank and score, next to the ranks of the stages that were fused. */
   fused?: FusedScore;
+  /** Set when the reranking stage ran: the 0 to 100 score and the label, from the reranker or from the fallback rule. */
+  match?: MatchScore;
 }
 
 /**
@@ -178,6 +187,8 @@ export interface RankResult {
   jobs: RankedJob[];
   /** One report per stage, in the order the stages run. */
   stages: RankStageReport[];
+  /** Set when the reranking stage ran: whether a reranker was used, with which prompt version and model, and how its batches went. */
+  reranking?: RerankRun;
 }
 
 /** What a stage hands to the next one. */
@@ -193,6 +204,7 @@ interface StageContext {
   bm25: Bm25Options | undefined;
   dense: DenseOptions | undefined;
   fusion: FusionOptions | undefined;
+  rerank: RerankOptions | undefined;
 }
 
 interface StageOutcome {
@@ -200,6 +212,7 @@ interface StageOutcome {
   dropped: DroppedJob[];
   textLoaded?: number;
   embedded?: number;
+  reranking?: RerankRun;
 }
 
 interface StageDefinition {
@@ -394,7 +407,33 @@ const fused: StageDefinition = {
   },
 };
 
-const STAGES: readonly StageDefinition[] = [hardFilters, fullText, bm25, dense, fused];
+/**
+ * Gives every candidate a 0 to 100 score and a label (strong, partial, weak). The first `top` candidates (the best of
+ * the fused ranking) go to the reranker in batches; every other candidate, and every candidate of a failed batch, is
+ * scored from its rank by the fallback rule. The reranked candidates are then ordered by their score (equal scores keep
+ * their order), failed batches included, with their fallback scores; the candidates below the top follow in the order
+ * they came in. Nothing is dropped.
+ */
+const reranked: StageDefinition = {
+  id: "reranked",
+  available: ({ rerank: options }) => options !== undefined,
+  async run(candidates, { variant, rerank: options }) {
+    if (options === undefined) return { kept: [...candidates], dropped: [] };
+    const { matches, run } = await rerankJobs(
+      candidates.map(({ job }) => job),
+      candidates.map(({ fused: score }, index) => score?.rank ?? index + 1),
+      variant,
+      options,
+    );
+    const scored = candidates.map((candidate, index): Candidate => ({ ...candidate, match: matches[index] as MatchScore }));
+    const window = Math.min(scored.length, options.top ?? DEFAULT_RERANK_TOP);
+    const top = scored.slice(0, window).map((candidate, index) => ({ candidate, index }));
+    top.sort((a, z) => (z.candidate.match?.score ?? 0) - (a.candidate.match?.score ?? 0) || a.index - z.index);
+    return { kept: [...top.map(({ candidate }) => candidate), ...scored.slice(window)], dropped: [], reranking: run };
+  },
+};
+
+const STAGES: readonly StageDefinition[] = [hardFilters, fullText, bm25, dense, fused, reranked];
 
 /**
  * Ranks `jobs` for `variant`. Hard filters check the variant's conditions (region, work model, minimum salary, hours,
@@ -425,6 +464,13 @@ const STAGES: readonly StageDefinition[] = [hardFilters, fullText, bm25, dense, 
  * stage above): each job carries its `fused` rank and score next to its `lexical` and `dense` ranks, and the jobs come
  * back in fused order. A job that only one of the stages ranked is fused with that rank alone.
  *
+ * With `options.rerank`, every job then gets a `match`: a 0 to 100 score and a label (strong, partial, weak). The top
+ * of the ranking (100 jobs by default) goes to the reranker in batches of about ten, with the profile as the cacheable
+ * prefix of each request, and the jobs of that top come back ordered by their score. Without a reranker (`rerank: {}`),
+ * for the jobs below the top and for the jobs of a batch that failed, score and label follow the fallback rule from the
+ * rank (see `fallbackMatch`); a failed batch flags its jobs (`match.rerankFailed`) and never fails the run, and
+ * `result.reranking` says whether a reranker was used, the prompt version and how the batches went.
+ *
  * Apart from the loader and the embedder (and the vector store) it is given, the function reads nothing but its arguments. A region id of the variant
  * that no definition has throws a `JobRadarError` with the code `INVALID_CONFIG` when the hard filters run.
  */
@@ -433,6 +479,7 @@ export async function rankJobs(jobs: readonly RankableJob[], variant: ProfileVar
   if (options.fullText !== undefined) maxLoadsOf(options.fullText);
   if (options.bm25 !== undefined) bm25ParametersOf(options.bm25);
   if (options.fusion !== undefined) checkFusionConstant(options.fusion.constant ?? DEFAULT_FUSION_CONSTANT);
+  if (options.rerank !== undefined) checkRerankOptions(options.rerank);
   if (options.dense !== undefined) {
     checkChunking(options.dense.chunking ?? DEFAULT_CHUNKING);
     checkBestChunks(options.dense.bestChunks ?? DEFAULT_BEST_CHUNKS);
@@ -445,9 +492,11 @@ export async function rankJobs(jobs: readonly RankableJob[], variant: ProfileVar
     bm25: options.bm25,
     dense: options.dense,
     fusion: options.fusion,
+    rerank: options.rerank,
   };
   let candidates: Candidate[] = jobs.map((job) => ({ job, unknownConditions: [] }));
   const stages: RankStageReport[] = [];
+  let reranking: RerankRun | undefined;
   for (const stage of STAGES) {
     const received = candidates.length;
     if (options.stages?.[stage.id] === false || stage.available?.(context) === false) {
@@ -456,8 +505,9 @@ export async function rankJobs(jobs: readonly RankableJob[], variant: ProfileVar
     }
     const outcome = await stage.run(candidates, context);
     candidates = outcome.kept;
+    if (outcome.reranking !== undefined) reranking = outcome.reranking;
     const textMissing = candidates.flatMap(({ job, textMissing: reason }) => (reason === undefined ? [] : [{ job, reason }]));
     stages.push({ stage: stage.id, ran: true, received, kept: candidates.length, dropped: outcome.dropped, textMissing, textLoaded: outcome.textLoaded ?? 0, ...(outcome.embedded === undefined ? {} : { embedded: outcome.embedded }) });
   }
-  return { variantId: variant.id, jobs: candidates, stages };
+  return { variantId: variant.id, jobs: candidates, stages, ...(reranking === undefined ? {} : { reranking }) };
 }

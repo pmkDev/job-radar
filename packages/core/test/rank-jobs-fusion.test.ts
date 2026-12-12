@@ -52,11 +52,11 @@ const jobs = [
 ];
 
 describe("rankJobs: the fusion stage", () => {
-  it("is the last stage and does not run without options.fusion", async () => {
-    expect(RANK_STAGES.at(-1)).toBe("fused");
+  it("follows the dense stage and does not run without options.fusion", async () => {
+    expect(RANK_STAGES.at(-2)).toBe("fused");
     const result = await rankJobs(jobs, variant, { bm25, dense });
     expect(result.jobs.every((entry) => entry.fused === undefined)).toBe(true);
-    expect(result.stages.at(-1)).toMatchObject({ stage: "fused", ran: false });
+    expect(result.stages.at(-2)).toMatchObject({ stage: "fused", ran: false });
   });
 
   it("fuses the lexical and the dense rank by hand-computed scores and keeps all three ranks", async () => {
@@ -74,7 +74,7 @@ describe("rankJobs: the fusion stage", () => {
     ]);
     const scores = result.jobs.map((entry) => entry.fused?.score);
     for (const [index, expected] of [1 / 11 + 1 / 12, 1 / 11 + 1 / 12, 1 / 13 + 1 / 14, 1 / 13 + 1 / 14, 2 / 15].entries()) expect(scores[index]).toBeCloseTo(expected, 12);
-    expect(result.stages.at(-1)).toMatchObject({ stage: "fused", ran: true, received: 5, kept: 5, dropped: [] });
+    expect(result.stages.at(-2)).toMatchObject({ stage: "fused", ran: true, received: 5, kept: 5, dropped: [] });
   });
 
   it("returns the jobs in fused order, which is neither stage's order where the stages disagree", async () => {
@@ -104,7 +104,7 @@ describe("rankJobs: the fusion stage", () => {
     const result = await rankJobs(jobs, variant, { fusion: {} });
     expect(result.jobs.map((entry) => entry.job.id)).toEqual(["p1", "p2", "p3", "p4", "p5"]);
     expect(result.jobs.every((entry) => entry.fused === undefined)).toBe(true);
-    expect(result.stages.at(-1)).toMatchObject({ stage: "fused", ran: false });
+    expect(result.stages.at(-2)).toMatchObject({ stage: "fused", ran: false });
     const switchedOff = await rankJobs(jobs, variant, { bm25, dense, fusion: {}, stages: { bm25: false, dense: false } });
     expect(switchedOff.jobs.map((entry) => entry.job.id)).toEqual(["p1", "p2", "p3", "p4", "p5"]);
     expect(switchedOff.jobs.every((entry) => entry.fused === undefined)).toBe(true);

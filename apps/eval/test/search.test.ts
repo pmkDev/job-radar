@@ -104,6 +104,13 @@ describe("the search on the dense stage", () => {
   });
 });
 
+describe("the reranked search space", () => {
+  it("is the fused one: the fake reranker has nothing to tune", () => {
+    expect(SEARCH_SPACES.reranked).toBe(SEARCH_SPACES.fused);
+    expect(SEARCH_SPACES["hard-filters+reranked"]).toBe(SEARCH_SPACES.fused);
+  });
+});
+
 describe("the fused search space", () => {
   const fusedSpace = SEARCH_SPACES.fused;
 

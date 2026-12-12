@@ -137,7 +137,7 @@ export function openAiCompatibleProvider(options: OpenAiCompatibleProviderOption
       if (request.document) throw new JobRadarError("UNSUPPORTED_CAPABILITY", `The AI provider "${flavor}" does not support PDF input`);
       const body = await send("chat/completions", request.model, {
         model: request.model,
-        messages: [{ role: "user", content: request.prompt }],
+        messages: [{ role: "user", content: request.cachePrefix ? `${request.cachePrefix}\n\n${request.prompt}` : request.prompt }],
         response_format: { type: "json_schema", json_schema: { name: "answer", schema: request.schema } },
         [flavor === "openai" ? "max_completion_tokens" : "max_tokens"]: maxTokens,
       });

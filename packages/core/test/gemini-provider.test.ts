@@ -94,6 +94,12 @@ describe("structured generation", () => {
     });
   });
 
+  it("sends the cache prefix ahead of the prompt in the same part, so that implicit caching can reuse it", async () => {
+    const { transport, requests } = scripted(ok(answer([{ text: "{}" }])));
+    await geminiProvider({ transport, apiKey: KEY }).generateStructured?.({ model: "m", cachePrefix: "Instructions and profile", prompt: "The postings", schema: { type: "object" } });
+    expect(bodyOf(requests[0]).contents).toEqual([{ role: "user", parts: [{ text: "Instructions and profile\n\nThe postings" }] }]);
+  });
+
   it("reports the token usage, with thinking tokens counted as output and tool prompts as input", async () => {
     const usage = { promptTokenCount: 1500, candidatesTokenCount: 42, thoughtsTokenCount: 100, toolUsePromptTokenCount: 8 };
     const { transport } = scripted(ok(answer([{ text: "{}" }], {}, usage)));

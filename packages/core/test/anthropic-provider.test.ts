@@ -110,6 +110,20 @@ describe("structured generation", () => {
     expect(answer).toEqual({ text: "{}", usage: { inputTokens: 1500, outputTokens: 42 } });
   });
 
+  it("sends the cache prefix as its own text block, marked cacheable, ahead of the prompt", async () => {
+    const { transport, requests } = scripted(ok(message([{ type: "text", text: "{}" }])));
+    await anthropicProvider({ transport, apiKey: KEY }).generateStructured?.({ model: "m", cachePrefix: "Instructions and profile", prompt: "The postings", schema: { type: "object" } });
+    expect(bodyOf(requests[0]).messages).toEqual([
+      {
+        role: "user",
+        content: [
+          { type: "text", text: "Instructions and profile", cache_control: { type: "ephemeral" } },
+          { type: "text", text: "The postings" },
+        ],
+      },
+    ]);
+  });
+
   it("sends a PDF as a base64 document block ahead of the prompt", async () => {
     const { transport, requests } = scripted(ok(message([{ type: "text", text: '{"name":"Alex Example","years":3}' }])));
     const provider = anthropicProvider({ transport, apiKey: KEY });
