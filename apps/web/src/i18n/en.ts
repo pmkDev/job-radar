@@ -173,7 +173,14 @@ export const en = {
     },
     failed: (message: string) => `The explanation failed: ${message}`,
     result: (variant: string) => `Fit for ${variant}`,
-    score: (score: number) => `Score ${score} of 100`,
+    /** The explanation's own score, under its own name: later adjustments (the employer risk) are shown beside it and do not change it. */
+    fitScore: "Fit score",
+    score: (score: number) => `${score} of 100`,
+    /** The rating of the explained posting for the explained variant: the same label as in the list and the detail view. */
+    rating: {
+      heading: "Your rating",
+      hint: "Saved with your other ratings, so that it feeds the same dataset.",
+    },
     mustHavesMet: "Must-haves that fit",
     mustHavesMissing: "Must-haves that are missing",
     niceToHavesMet: "Nice-to-haves that fit",
@@ -195,7 +202,7 @@ export const en = {
     /** The employer risk next to the fit: fit, penalty and total as three figures, the signals behind the penalty, and how it is calculated. */
     risk: {
       heading: "Employer risk",
-      fit: "Fit",
+      fit: "Fit score",
       penalty: "Risk penalty",
       total: "Total score",
       percent: (value: number) => `${value} %`,
