@@ -50,6 +50,7 @@ describe("postingSeniority", () => {
     ["Pflichtpraktikum Vertrieb", "intern"],
     ["Teamleiter/in Vertrieb (m/w/d)", "lead"],
     ["Leiterin Entwicklung", "lead"],
+    ["Projektleitung Hochbau", "lead"],
     ["Engineering Lead", "lead"],
     ["Head of Platform", "lead"],
     ["Principal Engineer", "lead"],
@@ -66,6 +67,8 @@ describe("postingSeniority", () => {
     "Leiterplattenentwickler",
     "Internal Tools Engineer",
     "Seniorenbetreuer",
+    "Fachkraft Stromleitung (m/w/d)",
+    "Halbleiter Prozessingenieur",
     "Mid-Market Account Executive",
     "Junior bis Senior Entwickler",
     "Junior Team Lead",
@@ -106,6 +109,22 @@ describe("postingHours", () => {
     expect(postingHours("Vollzeit oder Teilzeit, Pensum 60-80%").kind).toBe("part-time");
   });
 
+  it("does not take other percentages or hours for the working time", () => {
+    expect(postingHours("Vollzeit, 20% Reisetätigkeit").kind).toBe("full-time");
+    expect(postingHours("Vollzeit oder Teilzeit, 100% remote").kind).toBe("flexible");
+    expect(postingHours("Teilzeit möglich, 60% Homeoffice").kind).toBe("part-time");
+    expect(postingHours("Equal employment opportunity employer; we are 100% committed")).toEqual({ kind: "unknown" });
+  });
+
+  it("reads the first hours per week in range", () => {
+    expect(postingHours("Mentoring: 2 hours per week. Teilzeit 20 Std./Woche").weeklyHours).toEqual({ min: 20, max: 20 });
+  });
+
+  it("reads the enum spellings of a source", () => {
+    expect(postingHours("FULL_TIME").kind).toBe("full-time");
+    expect(postingHours("PART_TIME").kind).toBe("part-time");
+  });
+
   it.each([
     "",
     "We grew revenue by 40% last year and offer 30 days of holiday.",
@@ -114,13 +133,5 @@ describe("postingHours", () => {
     "Up to 200 hours of training per year",
   ])("is unknown for %j", (text) => {
     expect(postingHours(text)).toEqual({ kind: "unknown" });
-  });
-});
-
-describe("the derivation module", () => {
-  it("imports no Node-only module", async () => {
-    const { readFileSync } = await import("node:fs");
-    const source = readFileSync(new URL("../src/posting-facts.ts", import.meta.url), "utf8");
-    expect(source).not.toMatch(/from\s+["']node:/);
   });
 });

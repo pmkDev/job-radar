@@ -1,6 +1,6 @@
 import { postingHours, postingLanguage, postingSeniority, type PostingHours } from "@job-radar/core";
 import type { ComponentChildren } from "preact";
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useMemo, useRef } from "preact/hooks";
 import type { Messages } from "../i18n/en.js";
 import type { Posting } from "../mark-views.js";
 import { Icon } from "./Icon.js";
@@ -54,8 +54,10 @@ function derivedFacts({ row }: Posting, text: TextState, messages: Messages): [l
   const { derived, unknown } = messages.detail;
   const language = text.name === "ready" ? postingLanguage(text.text) : "unknown";
   const seniority = postingSeniority(row.title);
-  let hours: PostingHours = text.name === "ready" ? postingHours(text.text) : { kind: "unknown" };
-  if (hours.kind === "unknown" && hours.weeklyHours === undefined && row.employmentType !== undefined) hours = postingHours(row.employmentType);
+  const fromText: PostingHours = text.name === "ready" ? postingHours(text.text) : { kind: "unknown" };
+  // The source's own employment type beats words in a long text; the text adds the hours.
+  const fromType = row.employmentType === undefined ? undefined : postingHours(row.employmentType);
+  const hours: PostingHours = fromType === undefined || fromType.kind === "unknown" ? fromText : { kind: fromType.kind, ...(fromText.weeklyHours && { weeklyHours: fromText.weeklyHours }) };
   const pending = text.name === "loading" ? "…" : unknown;
   return [
     [derived.language, language === "unknown" ? pending : derived.languages[language]],
@@ -108,6 +110,7 @@ function TextBody({ text, messages }: { text: TextState; messages: Messages }) {
 export function JobDetail({ posting, messages, text, marking, listName, stepper, menu, onBack, onCompany }: JobDetailProps) {
   const { row, status } = posting;
   const back = useRef<HTMLButtonElement>(null);
+  const derived = useMemo(() => derivedFacts(posting, text, messages), [row.title, row.employmentType, text, messages]);
   // The page opens with the focus on "Back": the row that was clicked is gone.
   useEffect(() => back.current?.focus(), []);
   return (
@@ -175,7 +178,7 @@ export function JobDetail({ posting, messages, text, marking, listName, stepper,
           )}
           <h3>{messages.detail.facts}</h3>
           <dl class="facts">
-            {[...facts(posting, messages), ...derivedFacts(posting, text, messages)].map(([label, value]) => (
+            {[...facts(posting, messages), ...derived].map(([label, value]) => (
               <div key={label}>
                 <dt>{label}</dt>
                 <dd>{value}</dd>

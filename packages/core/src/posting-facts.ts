@@ -64,7 +64,7 @@ const SENIORITY_PATTERNS: readonly [level: Exclude<Seniority, "unknown">, patter
   ["senior", /(?<![a-z])(?:senior|sr)(?![a-z])/],
   [
     "lead",
-    /(?<![a-z])(?:lead(?! gen)|leader|principal|head of|director|chief)(?![a-z])|[a-z]*leiter(?:in)?(?![a-z])|[a-z]*leitung(?![a-z])/,
+    /(?<![a-z])(?:lead(?! gen)|leader|principal|head of|director|chief)(?![a-z])|(?<![a-z])(?:team|projekt|abteilungs|bereichs|gruppen|standort|filial|schicht|entwicklungs|vertriebs|produktions|betriebs|werks|einkaufs|marketing)?(?:leiter(?:in)?|leitung)(?![a-z])/,
   ],
 ];
 
@@ -81,11 +81,13 @@ export function postingSeniority(title: string): Seniority {
   return only !== undefined && others.length === 0 ? only : "unknown";
 }
 
-const FULL_TIME = /(?<![a-z])full[ -]?time|(?<![a-z])vollzeit/;
-const PART_TIME = /(?<![a-z])part[ -]?time|(?<![a-z])teilzeit/;
-/** Words that make a percentage a working time ("Pensum 60-80%") and not a growth figure. */
-const WORKLOAD_WORD = /pensum|teilzeit|vollzeit|part[ -]?time|full[ -]?time|beschaftigungsgrad|arbeitszeit|stellenumfang|workload|working time|auslastung|umfang|employment/;
-const WORKLOAD_WINDOW = 25;
+const FULL_TIME = /(?<![a-z])full[ _-]?time|(?<![a-z])vollzeit/;
+const PART_TIME = /(?<![a-z])part[ _-]?time|(?<![a-z])teilzeit/;
+/** Words that make a percentage a working time ("Pensum 60-80%", "80% Teilzeit") and not another share. */
+const WORKLOAD_BEFORE = /(?:pensum|beschaftigungsgrad|arbeitszeit|stellenumfang|workload|working time)(?:\W|betragt|ist|is|von|of){0,16}$|(?:teilzeit|vollzeit|part[ _-]?time|full[ _-]?time)[\s(:]{1,3}$/;
+const WORKLOAD_AFTER = /^\W{0,3}(?:teilzeit|vollzeit|part[ _-]?time|full[ _-]?time|pensum|stelle|position)/;
+/** What a percentage next to a working-time word may mean instead ("Vollzeit, 20% Reisetätigkeit"). */
+const OTHER_SHARE_AFTER = /^\W{0,3}(?:reise|travel|home|remote|mobil|bonus|variabl)/;
 
 const NUMBER = "\\d{1,3}(?:[.,]\\d)?";
 const DASH = "(?:-|–|—|bis|to|and|und)";
@@ -93,6 +95,7 @@ const PERCENT_SIGN = "(?:%|prozent|percent)";
 const PERCENT = new RegExp(`(?<![\\d.,])(${NUMBER})(?:\\s*${PERCENT_SIGN})?(?:\\s*${DASH}\\s*(${NUMBER}))?\\s*${PERCENT_SIGN}`, "g");
 const WEEKLY_HOURS = new RegExp(
   `(?<![\\d.,])(${NUMBER})(?:\\s*${DASH}\\s*(${NUMBER}))?[\\s-]*(?:h|std\\.?|stunden|hours?|hrs?)[\\s-]*(?:/|pro|per|a|je|in der|der)?[\\s-]*(?:woche|week|wk)(?![a-z])`,
+  "g",
 );
 
 function toNumber(value: string): number {
@@ -111,16 +114,20 @@ function statedPercent(text: string): NumberRange | undefined {
     const range = rangeOf(match[1] ?? "", match[2]);
     if (range === undefined || range.min < 10 || range.max > 100) continue;
     const start = match.index ?? 0;
-    const around = text.slice(Math.max(0, start - WORKLOAD_WINDOW), start + match[0].length + WORKLOAD_WINDOW);
-    if (WORKLOAD_WORD.test(around)) return range;
+    const before = text.slice(Math.max(0, start - 40), start);
+    const after = text.slice(start + match[0].length, start + match[0].length + 20);
+    if (!OTHER_SHARE_AFTER.test(after) && (WORKLOAD_BEFORE.test(before) || WORKLOAD_AFTER.test(after))) return range;
   }
   return undefined;
 }
 
+/** The first hours per week that are plausible for a job (5 to 60). */
 function statedWeeklyHours(text: string): NumberRange | undefined {
-  const match = WEEKLY_HOURS.exec(text);
-  const range = match === null ? undefined : rangeOf(match[1] ?? "", match[2]);
-  return range !== undefined && range.min >= 5 && range.max <= 60 ? range : undefined;
+  for (const match of text.matchAll(WEEKLY_HOURS)) {
+    const range = rangeOf(match[1] ?? "", match[2]);
+    if (range !== undefined && range.min >= 5 && range.max <= 60) return range;
+  }
+  return undefined;
 }
 
 function kindOfPercent({ min, max }: NumberRange): PostingHours["kind"] {
