@@ -66,7 +66,8 @@ type Candidate = RankedJob;
 
 interface StageContext {
   variant: ProfileVariant;
-  regions: readonly RegionDefinition[];
+  /** The definitions the variant's region ids refer to. */
+  regionDefinitions: readonly RegionDefinition[];
 }
 
 interface StageOutcome {
@@ -82,7 +83,8 @@ interface StageDefinition {
 /** Drops a job when a hard condition of the variant fails on a known value; flags the conditions it cannot judge. */
 const hardFilters: StageDefinition = {
   id: "hard-filters",
-  run(candidates, { variant, regions }) {
+  run(candidates, { variant, regionDefinitions }) {
+    const regions = regionsOfVariant(variant, regionDefinitions);
     const kept: Candidate[] = [];
     const dropped: DroppedJob[] = [];
     for (const { job, unknownConditions } of candidates) {
@@ -107,10 +109,10 @@ const STAGES: readonly StageDefinition[] = [hardFilters];
  * is loaded the filters run on the listing, and they run again on the loaded texts.
  *
  * The function is pure: it reads nothing but its arguments, and keeps the order of `jobs`. A region id of the variant
- * that no definition has throws a `JobRadarError` with the code `INVALID_CONFIG`.
+ * that no definition has throws a `JobRadarError` with the code `INVALID_CONFIG` when the hard filters run.
  */
 export function rankJobs(jobs: readonly RankableJob[], variant: ProfileVariant, options: RankOptions = {}): RankResult {
-  const context: StageContext = { variant, regions: regionsOfVariant(variant, options.regions ?? REGIONS) };
+  const context: StageContext = { variant, regionDefinitions: options.regions ?? REGIONS };
   let candidates: Candidate[] = jobs.map((job) => ({ job, unknownConditions: [] }));
   const stages: RankStageReport[] = [];
   for (const stage of STAGES) {

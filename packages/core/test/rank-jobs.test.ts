@@ -192,6 +192,11 @@ describe("rankJobs stage options", () => {
     expect(() => rankJobs([job({})], variantWith({ regions: ["nowhere"] }))).toThrow(/nowhere/);
   });
 
+  it("does not look at the regions of a variant while the hard filters are off", () => {
+    const result = rankJobs([job({})], variantWith({ regions: ["nowhere"] }), { stages: { "hard-filters": false } });
+    expect(result.jobs).toHaveLength(1);
+  });
+
   it("names every hard condition in its results", () => {
     expect([...HARD_CONDITIONS].sort()).toEqual(
       ["employment-type", "hours", "language-of-work", "minimum-salary", "region", "seniority", "work-model"].sort(),
@@ -350,6 +355,11 @@ describe("hard conditions", () => {
       expect(outcomeOf(job({ descriptionText: ENGLISH }), variantWith({ languagesOfWork: ["en", "de"] }))).toBe("kept");
     });
 
+    it("cannot judge a wish for languages the detection does not know", () => {
+      expect(outcomeOf(job({ descriptionText: ENGLISH }), variantWith({ languagesOfWork: ["fr"] }))).toBe("kept, unknown:language-of-work");
+      expect(outcomeOf(job({ descriptionText: GERMAN }), variantWith({ languagesOfWork: ["fr", "en"] }))).toBe("dropped:language-of-work");
+    });
+
     it("keeps a job without a full text and marks the language unknown", () => {
       expect(outcomeOf(job({}, ["descriptionText"]), german)).toBe("kept, unknown:language-of-work");
     });
@@ -417,6 +427,12 @@ describe("hard conditions", () => {
     it("reads the working time of the text when the source states no employment type", () => {
       expect(outcomeOf(job({ descriptionText: `${ENGLISH} Part-time.` }, ["employmentType"]), fullTime)).toBe("dropped:employment-type");
       expect(outcomeOf(job({ descriptionText: `${ENGLISH} Full-time.` }, ["employmentType"]), fullTime)).toBe("kept");
+    });
+
+    it("does not read the length of a permanent or fixed-term employment as a contract job", () => {
+      expect(outcomeOf(job({ employmentType: "Permanent contract" }, ["descriptionText"]), fullTime)).toBe("kept, unknown:employment-type");
+      expect(outcomeOf(job({ employmentType: "Unbefristeter Vertrag, Vollzeit" }), fullTime)).toBe("kept");
+      expect(outcomeOf(job({ employmentType: "Fixed-term contract" }), fullTime)).toBe("dropped:employment-type");
     });
 
     it("keeps a job that states no employment type and marks it unknown", () => {

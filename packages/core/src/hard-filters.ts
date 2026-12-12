@@ -83,6 +83,8 @@ function hoursOutcome(job: RankableJob, wish: HoursWish): Outcome {
 
 /** The language comes from the text only; without a full text, or when the text does not name one, it is unknown. */
 function languageOutcome(job: RankableJob, wanted: readonly string[]): Outcome {
+  // Only German and English can be told apart; a wish for other languages only cannot be judged on the text.
+  if (!wanted.some((code) => code === "de" || code === "en")) return "unknown";
   const language = job.descriptionText === undefined ? "unknown" : postingLanguage(job.descriptionText);
   if (language === "unknown") return "unknown";
   return wanted.includes(language) ? "met" : "failed";
@@ -111,7 +113,8 @@ const EMPLOYMENT_WORDS: readonly [EmploymentType, RegExp][] = [
  * of working time its text states (full-time, part-time, or both for a flexible posting).
  */
 function employmentTypesOf(job: RankableJob): EmploymentType[] {
-  const folded = foldText(job.employmentType ?? "");
+  // "Permanent contract" and "fixed-term contract" name the length of the employment, not a contract job.
+  const folded = foldText(job.employmentType ?? "").replace(/(permanent|unbefristet\w*|fixed[ -]term|befristet\w*)\s+(?:contract|vertrag)\w*/g, "$1");
   const stated = EMPLOYMENT_WORDS.filter(([, pattern]) => pattern.test(folded)).map(([type]) => type);
   if (stated.length > 0) return stated;
   const { kind } = hoursOf(job);
