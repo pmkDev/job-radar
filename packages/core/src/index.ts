@@ -42,6 +42,14 @@ export {
   type InstrumentOptions,
 } from "./ai-telemetry.js";
 export {
+  callQuality,
+  costByMonthAndTask,
+  qualityByTaskAndProvider,
+  type CallQuality,
+  type MonthlyTaskCost,
+  type TaskProviderQuality,
+} from "./telemetry-aggregates.js";
+export {
   memoryTelemetryStore,
   normalizeTelemetryRange,
   parseTelemetryDataset,
@@ -197,6 +205,9 @@ export {
   withNotes,
   type ApplicationDisplayStatus,
 } from "./application-timeline.js";
+export { redactMail, type MailRedaction } from "./mail-redaction.js";
+export { classifyMail, planMailClassification, type ClassifyMailOptions, type MailClassification } from "./mail-classification.js";
+export { MAIL_CLASSES, MAIL_CLASSIFICATION_PROMPT_VERSION, MAX_MAIL_CHARS, type MailClass } from "./prompts/mail-classification.js";
 export { PROFILE_DOCUMENT_ID, profileStoreOn, type ProfileStore } from "./profile-store.js";
 export { redactingStore, withoutSecrets } from "./secrets.js";
 export { testCredential, type CredentialTestResult } from "./credential-test.js";
@@ -317,7 +328,7 @@ export {
   type StoredExplanation,
 } from "./explanation-cache.js";
 export { explainFit, planExplanation, type EvidenceProblem, type ExplainedStatement, type ExplainFitOptions, type FitExplanation, type StatementStatus } from "./explain.js";
-export { EXPLANATION_PROMPT_VERSION, explanationTextCut, MAX_EXPLANATION_POSTING_CHARS } from "./prompts/explanation.js";
+export { EXPLANATION_PROMPT_VERSION, EXPLANATION_ANSWER_SCHEMA_VERSION, explanationSchema, explanationTextCut, MAX_EXPLANATION_POSTING_CHARS } from "./prompts/explanation.js";
 export { buildRerankingBatchPrompt, labelOfScore, MATCH_BANDS, MATCH_LABELS, RERANKING_PROMPT_VERSION, type MatchLabel } from "./prompts/reranking.js";
 export { checkChunking, chunkText, DEFAULT_CHUNKING, type ChunkingOptions } from "./chunking.js";
 export { chunkVectorKey, DEFAULT_BEST_CHUNKS, providerEmbedder, queryVectorKey, scoreFromChunks, textHash, type ChunkKeyInput, type Embedder } from "./dense.js";
@@ -343,6 +354,7 @@ export type {
 } from "./plugin.js";
 export { WORK_MODELS, type JobPosting, type JobSummary, type WorkModel } from "./posting.js";
 export { findRegion, genericRegionId, inRegion, parseRegionDefinitions, REGIONS, type RegionDefinition } from "./regions.js";
+export { parseSkillSynonyms, quoteSupportsClaim, SKILL_SYNONYMS, type SkillSynonymGroup } from "./skill-synonyms.js";
 export { matchesRole, matchingRoles, parseRolePresets, ROLE_PRESETS, searchTermsOf, type RolePreset } from "./roles.js";
 export { resolveWith, type ResolveOptions } from "./resolve.js";
 export { dataQuality, type DataQuality } from "./data-quality.js";

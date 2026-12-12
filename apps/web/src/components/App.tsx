@@ -606,7 +606,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
       : undefined;
   // The explanation runs on the explanation task as the user set it up, for the variants and facts of the saved profile.
   const explain: ExplainActions | undefined = profileStore
-    ? { variants, master, setting: setup.aiTasks.settings.explanation, plan: aiTaskPlan("explanation", setup.aiTasks.settings, setup.aiTasks.configured), providerFor: setup.aiTasks.providerFor, store: explanationStore, profileVersion }
+    ? { variants, master, setting: setup.aiTasks.settings.explanation, plan: aiTaskPlan("explanation", setup.aiTasks.settings, setup.aiTasks.configured), providerFor: setup.aiTasks.providerFor, store: explanationStore, profileVersion, rating }
     : undefined;
   const menu = <MenuButton messages={messages} open={drawer.open} controls={sidebarId} onToggle={drawer.toggle} />;
   return (
@@ -653,7 +653,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
       />
       {logOpen ? (
         <main class="radar">
-          <ApplicationLog store={applicationStore} messages={messages} route={applicationLog} clock={{ today: today(now()), periodDays: setup.settings.noAnswerDays }} variants={variants} menu={menu} />
+          <ApplicationLog store={applicationStore} messages={messages} route={applicationLog} clock={{ today: today(now()), periodDays: setup.settings.noAnswerDays }} variants={variants} classify={{ setting: setup.aiTasks.settings["mail-classification"], plan: aiTaskPlan("mail-classification", setup.aiTasks.settings, setup.aiTasks.configured), providerFor: setup.aiTasks.providerFor }} menu={menu} />
         </main>
       ) : (
       <main class="radar">
@@ -768,6 +768,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
           profile={profileStore ? { store: profileStore, ...(newProfileId ? { newId: newProfileId } : {}) } : undefined}
           backup={plugins ? backup : undefined}
           applications={applicationStore !== undefined}
+          telemetry={telemetryStore ? { store: telemetryStore, saveFile, now } : undefined}
           onReopenSetup={reopenSetup}
           onClose={() => setSettingsSection(undefined)}
         />

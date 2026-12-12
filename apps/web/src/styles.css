@@ -1526,9 +1526,28 @@ button.rate[aria-pressed="true"] {
   border-radius: var(--radius);
 }
 
+/* The explanation's own score under its own name, apart from the adjustments (risk penalty, total) that are shown beside it. */
+.fit-score {
+  display: grid;
+  gap: 2px;
+}
+
+.fit-score h4 {
+  margin: 0;
+}
+
 .explanation-score {
   margin: 0;
   font-weight: 700;
+}
+
+.explanation-rating {
+  display: grid;
+  gap: 4px;
+}
+
+.explanation-rating h4 {
+  margin: 0;
 }
 
 .statements {
@@ -1562,6 +1581,7 @@ button.rate[aria-pressed="true"] {
   font-size: 0.85em;
 }
 
+.flag.supported,
 .flag.unsupported {
   margin-inline-start: 8px;
   padding: 1px 6px;
@@ -1637,6 +1657,54 @@ button.rate[aria-pressed="true"] {
 
 .application-event-form .problem {
   flex-basis: 100%;
+  margin: 0;
+}
+
+.mail-paste {
+  display: grid;
+  gap: 8px;
+  margin-block-end: 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.mail-paste form,
+.mail-paste > div {
+  display: grid;
+  gap: 8px;
+}
+
+.mail-paste h3 {
+  margin: 0;
+}
+
+.mail-paste label {
+  display: grid;
+  gap: 4px;
+}
+
+.mail-paste textarea {
+  inline-size: 100%;
+  max-inline-size: 80ch;
+  font: inherit;
+}
+
+.mail-paste-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.mail-result {
+  display: grid;
+  gap: 4px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.mail-result h4 {
   margin: 0;
 }
 

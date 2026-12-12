@@ -22,6 +22,8 @@ import type { AiKeyProvider } from "../ai-keys.js";
 import type { AiTaskPlan } from "../ai-task-settings.js";
 import type { Messages } from "../i18n/en.js";
 import type { Posting } from "../mark-views.js";
+import { labelOf } from "../ratings.js";
+import { RatingControl, type RatingActions } from "./RatingControl.js";
 import { RiskBreakdown } from "./RiskBreakdown.js";
 import type { TextState } from "./use-full-text.js";
 import type { OpenPositionsState } from "./use-open-positions.js";
@@ -40,6 +42,8 @@ export interface ExplainActions {
   store?: ExplanationStore | undefined;
   /** The version of the saved profile, part of what decides whether a stored explanation is still valid. */
   profileVersion: number;
+  /** Rating the posting for a variant, the same actions and labels as the list and the detail view; undefined where this view cannot rate. */
+  rating?: RatingActions | undefined;
 }
 
 interface ExplainFitProps {
@@ -88,6 +92,11 @@ function Statement({ statement, messages }: { statement: ExplainedStatement; mes
     <li class="statement" data-status={statement.status}>
       <p class="statement-requirement">
         {statement.requirement}
+        {statement.status === "supported" && (
+          <span class="flag supported" title={text.supportedReason}>
+            {text.supported}
+          </span>
+        )}
         {statement.status === "unsupported" && (
           <span class="flag unsupported" title={statement.problems.map((problem) => text.unsupportedReasons[problem]).join(" ")}>
             {text.unsupported}
@@ -139,13 +148,25 @@ function MissingList({ title, items, messages }: { title: string; items: readonl
   );
 }
 
-function VerdictPanel({ variant, verdict, openPositions, messages }: { variant: ProfileVariant; verdict: Verdict; openPositions: OpenPositionsState | undefined; messages: Messages }) {
+interface VerdictPanelProps {
+  posting: Posting;
+  variant: ProfileVariant;
+  verdict: Verdict;
+  openPositions: OpenPositionsState | undefined;
+  rating: RatingActions | undefined;
+  messages: Messages;
+}
+
+function VerdictPanel({ posting, variant, verdict, openPositions, rating, messages }: VerdictPanelProps) {
   const text = messages.explanation;
   const { explanation } = verdict;
   return (
     <section class="explanation-result" aria-label={text.result(variant.label)} data-variant={variant.id}>
       <h3>{text.result(variant.label)}</h3>
-      <p class="explanation-score">{text.score(explanation.score)}</p>
+      <section class="fit-score" aria-label={text.fitScore} data-part="fit-score">
+        <h4>{text.fitScore}</h4>
+        <p class="explanation-score">{text.score(explanation.score)}</p>
+      </section>
       <RiskBreakdown fit={explanation.score} openPositions={openPositions} messages={messages} />
       <StatementList title={text.mustHavesMet} statements={explanation.mustHavesMet} messages={messages} />
       <MissingList title={text.mustHavesMissing} items={explanation.mustHavesMissing} messages={messages} />
@@ -156,7 +177,14 @@ function VerdictPanel({ variant, verdict, openPositions, messages }: { variant: 
         <p>{explanation.impression}</p>
       </section>
       {explanation.textCut && <p class="notice">{text.textCut(MAX_EXPLANATION_POSTING_CHARS)}</p>}
-      <p class="detail-note">{text.unchecked}</p>
+      {[...explanation.mustHavesMet, ...explanation.niceToHavesMet].some((statement) => statement.status === "unchecked") && <p class="detail-note">{text.unchecked}</p>}
+      {rating && (
+        <section class="explanation-part explanation-rating" aria-label={text.rating.heading} data-part="rating">
+          <h4>{text.rating.heading}</h4>
+          <RatingControl posting={posting} variant={variant} label={labelOf(rating.labels, variant.id, posting.row.id)} messages={messages} actions={rating} />
+          <p class="detail-note">{text.rating.hint}</p>
+        </section>
+      )}
       {verdict.stored && <p class="detail-note">{text.stored}</p>}
       {verdict.notStored && <p class="detail-note">{text.notStored}</p>}
     </section>
@@ -214,7 +242,7 @@ function CostQuestion({ messages, plan, onConfirm, onDecline }: { messages: Mess
  */
 export function ExplainFit({ posting, text, messages, actions, openPositions }: ExplainFitProps) {
   const t = messages.explanation;
-  const { variants, master, setting, plan, providerFor, store, profileVersion } = actions;
+  const { variants, master, setting, plan, providerFor, store, profileVersion, rating } = actions;
   const [shown, setShown] = useState<Shown | undefined>();
   const [verdicts, setVerdicts] = useState<Readonly<Record<string, Verdict>>>({});
   // Only the latest request counts; a slower earlier one, or one that finishes after the page moved on, is dropped.
@@ -377,7 +405,7 @@ export function ExplainFit({ posting, text, messages, actions, openPositions }: 
         </p>
       )}
       {shownVerdicts.map(({ variant, verdict }) => (
-        <VerdictPanel key={variant.id} variant={variant} verdict={verdict} openPositions={openPositions} messages={messages} />
+        <VerdictPanel key={variant.id} posting={posting} variant={variant} verdict={verdict} openPositions={openPositions} rating={rating} messages={messages} />
       ))}
     </section>
   );

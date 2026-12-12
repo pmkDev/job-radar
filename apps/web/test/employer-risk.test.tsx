@@ -88,7 +88,7 @@ describe("the risk penalty in the explanation", () => {
   it("shows fit, penalty and total as three figures, and a shrinking trend lowers the total", async () => {
     const root = await explainWith([["2026-11-14", 12], ["2026-11-28", 9], ["2026-12-12", 7]], 80);
 
-    expect(figure(root, "fit")).toBe("Fit80");
+    expect(figure(root, "fit")).toBe("Fit score80");
     expect(figure(root, "penalty")).toBe("Risk penalty10 %");
     expect(figure(root, "total")).toBe("Total score72");
     const signals = root.querySelector(".risk-signals")?.textContent ?? "";
@@ -113,7 +113,7 @@ describe("the risk penalty in the explanation", () => {
   it("leaves the total equal to the fit when there is no history, and counts every signal as unknown", async () => {
     const root = await explainWith([], 80);
 
-    expect(figure(root, "fit")).toBe("Fit80");
+    expect(figure(root, "fit")).toBe("Fit score80");
     expect(figure(root, "penalty")).toBe("Risk penalty0 %");
     expect(figure(root, "total")).toBe("Total score80");
     expect(root.querySelector(".risk-unknown")?.textContent).toBe("6 of 6 signals unknown");

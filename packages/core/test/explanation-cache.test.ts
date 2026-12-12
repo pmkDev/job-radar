@@ -191,7 +191,12 @@ describe("parseExplanationDataset", () => {
     ["a score above 100", dataset((entry) => (explanationOf(entry)["score"] = 101))],
     ["a score that is no whole number", dataset((entry) => (explanationOf(entry)["score"] = 80.5))],
     ["a statement without a quote", dataset((entry) => delete (explanationOf(entry)["mustHavesMet"] as Record<string, unknown>[])[0]!["quote"])],
-    ["an unknown statement status", dataset((entry) => ((explanationOf(entry)["mustHavesMet"] as Record<string, unknown>[])[0]!["status"] = "supported"))],
+    ["an unknown statement status", dataset((entry) => ((explanationOf(entry)["mustHavesMet"] as Record<string, unknown>[])[0]!["status"] = "plausible"))],
+    ["a supported statement with problems", dataset((entry) => {
+      const first = (explanationOf(entry)["mustHavesMet"] as Record<string, unknown>[])[0]!;
+      first["status"] = "supported";
+      first["problems"] = ["quote-not-in-posting"];
+    })],
     ["an unchecked statement with problems", dataset((entry) => ((explanationOf(entry)["mustHavesMet"] as Record<string, unknown>[])[0]!["problems"] = ["quote-not-in-posting"]))],
     ["an unsupported statement without a problem", dataset((entry) => ((explanationOf(entry)["niceToHavesMet"] as Record<string, unknown>[])[0]!["problems"] = []))],
     ["an unknown problem", dataset((entry) => ((explanationOf(entry)["niceToHavesMet"] as Record<string, unknown>[])[0]!["problems"] = ["bad"]))],
