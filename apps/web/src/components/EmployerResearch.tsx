@@ -1,0 +1,259 @@
+import {
+  assessEmployer,
+  planEmployerResearch,
+  RESEARCHED_SIGNAL_IDS,
+  type AiProvider,
+  type AiTaskSetting,
+  type BulkOperationPlan,
+  type EmployerAssessment,
+  type EmployerSignal,
+  type OpenPositionStore,
+  AI_PROVIDERS,
+} from "@job-radar/core";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import type { AiKeyProvider } from "../ai-keys.js";
+import type { AiTaskPlan } from "../ai-task-settings.js";
+import type { Messages } from "../i18n/en.js";
+
+/** What the research needs from the app: the research task as the user set it up, the history that feeds the growth signal, and where results are kept. */
+export interface ResearchActions {
+  setting: AiTaskSetting;
+  plan: AiTaskPlan;
+  /** The provider adapter with the key of this visit; undefined when the key is not in memory. */
+  providerFor: (provider: AiKeyProvider) => AiProvider | undefined;
+  /** The open-position history; undefined when the page has none. */
+  openPositions: OpenPositionStore | undefined;
+  now: () => number;
+  /** The result of this company found earlier in this visit, if any. */
+  result: EmployerAssessment | undefined;
+  /** Keeps a finished research for the company; called even when the page moved on while it ran, as the research was paid for. */
+  onResult: (assessment: EmployerAssessment) => void;
+}
+
+interface EmployerResearchProps {
+  /** The company's name as the posting gives it. */
+  company: string;
+  /** The company's identity (`openPositionsKey`), under which its history and results are kept; undefined for a posting that names no company. */
+  companyKey: string | undefined;
+  messages: Messages;
+  actions: ResearchActions;
+}
+
+/** What the panel says besides the result. `confirm`: the estimate is above the limit of the task (or has no price), and the user is asked first. */
+type Shown =
+  | { name: "running" }
+  | { name: "confirm"; plan: Extract<BulkOperationPlan, { status: "needs-confirmation" }> }
+  | { name: "blocked"; message: string }
+  | { name: "failed"; message: string };
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function planOf(setting: AiTaskSetting, company: string): BulkOperationPlan | undefined {
+  try {
+    return planEmployerResearch(setting, { company });
+  } catch {
+    return undefined;
+  }
+}
+
+function SignalItem({ signal, messages }: { signal: EmployerSignal; messages: Messages }) {
+  const t = messages.research;
+  const name = messages.explanation.risk.signalNames[signal.id];
+  if (signal.state === "unknown") {
+    return (
+      <li class="research-signal" data-signal={signal.id} data-state="unknown">
+        <span class="statement-label">{name}</span> {messages.explanation.risk.unknown}. {t.unknownReasons[signal.reason]}
+      </li>
+    );
+  }
+  const { citation } = signal;
+  return (
+    <li class="research-signal" data-signal={signal.id} data-state="known">
+      <p>
+        <span class="statement-label">{name}</span> {t.findings[signal.finding] ?? signal.finding}
+      </p>
+      <p class="research-source">
+        <span class="statement-label">{t.source}</span>{" "}
+        <a href={citation.url} target="_blank" rel="noopener noreferrer">
+          {citation.title}
+        </a>{" "}
+        <span class="research-retrieved">({t.retrieved(citation.retrievedOn)})</span>
+      </p>
+      <p class="research-quote">
+        <span class="statement-label">{t.quote}</span> <q>{citation.quote}</q>
+      </p>
+    </li>
+  );
+}
+
+/** What a press costs, said before the press. */
+function CostEstimate({ messages, plan }: { messages: Messages; plan: BulkOperationPlan }) {
+  const text = messages.research.cost;
+  if (plan.status === "disabled") return null;
+  const { estimate } = plan;
+  const sentence =
+    estimate.costUsd === undefined
+      ? text.beforeUnknown(estimate.model)
+      : plan.status === "needs-confirmation"
+        ? text.beforeAbove(messages.usd(estimate.costUsd), messages.usd(plan.limitUsd))
+        : text.beforeWithin(messages.usd(estimate.costUsd), messages.usd(plan.limitUsd));
+  return (
+    <p class="detail-note research-estimate" data-part="research-estimate" data-status={plan.status}>
+      {sentence}
+    </p>
+  );
+}
+
+function CostQuestion({ messages, plan, onConfirm, onDecline }: { messages: Messages; plan: Extract<BulkOperationPlan, { status: "needs-confirmation" }>; onConfirm: () => void; onDecline: () => void }) {
+  const text = messages.research.cost;
+  const { estimate } = plan;
+  return (
+    <section class="notice research-cost" role="alertdialog" aria-labelledby="research-cost-title">
+      <h3 id="research-cost-title">{text.title}</h3>
+      <p>{estimate.costUsd === undefined ? text.reasons["price-unknown"] : text.reasons["above-limit"]}</p>
+      <ul>
+        <li data-part="research-estimate">{estimate.costUsd === undefined ? text.estimateUnknown : text.estimate(messages.usd(estimate.costUsd))}</li>
+        <li data-part="research-limit">{text.limit(messages.usd(plan.limitUsd))}</li>
+      </ul>
+      <div class="research-cost-actions">
+        <button type="button" data-choice="confirm" onClick={onConfirm}>
+          {text.confirm}
+        </button>
+        <button type="button" data-choice="decline" onClick={onDecline}>
+          {text.decline}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * The "Research employer" part of a posting's detail page: one button that researches this one company (never a list of
+ * them), with the estimate of its cost shown before the press and a question when the estimate is above the task's limit;
+ * declining the question sends nothing. The result lists each signal with the link, the quoted text and the retrieval date
+ * of its source, or as unknown. A failed research is shown without taking away the result found earlier. While no size is
+ * known the panel says that the weights for 50 to 250 employees are assumed.
+ */
+export function EmployerResearch({ company, companyKey, messages, actions }: EmployerResearchProps) {
+  const t = messages.research;
+  const { setting, plan, providerFor, openPositions, now, result, onResult } = actions;
+  const [shown, setShown] = useState<Shown | undefined>();
+  // Only the latest request counts for what the panel says; a result is kept either way.
+  const latest = useRef(0);
+  useEffect(() => () => void (latest.current += 1), []);
+  const providerName = messages.setup.dialog.aiTasks.providers[setting.provider];
+  const named = company.trim() !== "" && companyKey !== undefined;
+  const estimate = useMemo(() => (plan.ready && named ? planOf(setting, company) : undefined), [plan.ready, named, setting, company]);
+  const size = result?.signals.find((signal) => signal.id === "size");
+  const sizeKnown = size?.state === "known";
+  const running = shown?.name === "running";
+  const asking = shown?.name === "confirm";
+
+  const run = (provider: AiProvider) => {
+    if (companyKey === undefined) return;
+    const mine = (latest.current += 1);
+    setShown({ name: "running" });
+    // The history feeds the growth signal; a history that cannot be read only means that signal is left out.
+    const history = openPositions ? openPositions.entries(companyKey).catch(() => []) : Promise.resolve([]);
+    history
+      .then((entries) => assessEmployer(provider, { model: setting.model, company, history: entries, now }))
+      .then(
+        (assessment) => {
+          onResult(assessment);
+          if (mine === latest.current) setShown(undefined);
+        },
+        (error: unknown) => mine === latest.current && setShown({ name: "failed", message: messageOf(error) }),
+      );
+  };
+
+  const research = () => {
+    if (!named) return;
+    const provider = plan.ready ? providerFor(plan.provider) : undefined;
+    if (!plan.ready || !provider) {
+      latest.current += 1;
+      const reason = !plan.ready ? (plan.reason === "off" ? t.off : plan.reason === "not-set-up" ? t.notSetUp(providerName) : t.missingCapability(providerName)) : t.noKey(providerName);
+      setShown({ name: "blocked", message: reason });
+      return;
+    }
+    let costPlan: BulkOperationPlan;
+    try {
+      costPlan = planEmployerResearch(setting, { company });
+    } catch (error) {
+      latest.current += 1;
+      setShown({ name: "failed", message: messageOf(error) });
+      return;
+    }
+    if (costPlan.status === "needs-confirmation") {
+      latest.current += 1;
+      setShown({ name: "confirm", plan: costPlan });
+      return;
+    }
+    run(provider);
+  };
+
+  const confirm = () => {
+    const provider = plan.ready ? providerFor(plan.provider) : undefined;
+    if (!provider) {
+      setShown({ name: "blocked", message: t.noKey(providerName) });
+      return;
+    }
+    run(provider);
+  };
+
+  const unknown = result ? result.signals.filter((signal) => signal.state === "unknown").length : 0;
+  const risk = messages.explanation.risk;
+  return (
+    <section class="employer-research" aria-label={t.heading}>
+      <h3>{t.heading}</h3>
+      {!named ? (
+        <p class="detail-note">{t.noCompany}</p>
+      ) : (
+        <>
+          <p class="detail-note">{t.intro(company)}</p>
+          <div class="research-actions">
+            <button type="button" class="research-employer" disabled={running || asking} onClick={research}>
+              {result ? t.again : t.button}
+            </button>
+          </div>
+          {plan.ready && <p class="detail-note">{t.sends(providerName, setting.model, company)}</p>}
+          {!AI_PROVIDERS[setting.provider].local && estimate && <CostEstimate messages={messages} plan={estimate} />}
+          {shown?.name === "running" && (
+            <p class="detail-note" role="status">
+              {t.running}
+            </p>
+          )}
+          {shown?.name === "confirm" && <CostQuestion messages={messages} plan={shown.plan} onConfirm={confirm} onDecline={() => setShown(undefined)} />}
+          {shown?.name === "blocked" && (
+            <p class="notice" role="status">
+              {shown.message}
+            </p>
+          )}
+          {shown?.name === "failed" && (
+            <p class="problem" role="alert">
+              {t.failed(shown.message)}
+            </p>
+          )}
+          {!sizeKnown && (
+            <p class="detail-note research-size" data-size="assumed">
+              {risk.sizeAssumed(risk.sizeClasses["50-250"])}
+            </p>
+          )}
+          {result && (
+            <div class="research-result">
+              <ul class="research-signals">
+                {RESEARCHED_SIGNAL_IDS.map((id) => {
+                  const signal = result.signals.find((item) => item.id === id);
+                  return signal ? <SignalItem key={id} signal={signal} messages={messages} /> : null;
+                })}
+              </ul>
+              <p class="research-unknown">{t.signalsUnknown(unknown, result.signals.length)}</p>
+              <p class="detail-note">{t.researchedOn(result.researchedOn)}</p>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

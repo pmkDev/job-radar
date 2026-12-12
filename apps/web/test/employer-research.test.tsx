@@ -1,0 +1,351 @@
+// @vitest-environment happy-dom
+import { fakeAiProvider, JobRadarError, memoryDocumentStore, parseProfile, profileStoreOn, PROFILE_SCHEMA_VERSION, type AiProvider, type Citation, type WebSearchResult } from "@job-radar/core";
+import { render } from "preact";
+import { act } from "preact/test-utils";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { AI_KEY_VARS } from "../src/ai-keys.js";
+import { AI_TASKS_STORAGE_KEY } from "../src/ai-task-settings.js";
+import { App } from "../src/components/App.js";
+import { de } from "../src/i18n/de.js";
+import { en, type Messages } from "../src/i18n/en.js";
+import { KEYS_STORAGE_KEY } from "../src/key-store.js";
+import type { RadarView } from "../src/radar.js";
+import { SETTINGS_STORAGE_KEY } from "../src/radar-settings.js";
+import { VIEW_STORAGE_KEY } from "../src/view-settings.js";
+import "./support/reset-address.js";
+import { jobRow } from "./support/job-rows.js";
+import { memoryMarkStore } from "./support/memory-mark-store.js";
+import { memoryStorage } from "./support/memory-storage.js";
+import { sourceLine } from "./support/radar-view.js";
+
+/** The clock of the examples: 2026-12-12, noon. */
+const NOW = Date.UTC(2026, 11, 12, 12);
+
+const lead = jobRow({ id: "fakeboard:b1", title: "Fleet Tools Lead", company: "Brightloom Example GmbH", url: "https://fakeboard.invalid/b1" });
+const second = jobRow({ id: "fakeboard:b2", title: "Release Engineer", company: "Brightloom Example", url: "https://fakeboard.invalid/b2" });
+const other = jobRow({ id: "fakeboard:a1", title: "Data Analyst", company: "Globex Example", url: "https://fakeboard.invalid/a1" });
+const hidden = jobRow({ id: "fakeboard:c1", title: "Support Agent", company: "Confidential", url: "https://fakeboard.invalid/c1" });
+const view: RadarView = { rows: [lead, second, other, hidden], sources: [{ ...sourceLine("fakeboard", "ok"), jobs: 4 }], fetchedAt: NOW - 86_400_000 };
+
+const PLACEHOLDER = "placeholder-ai-key";
+const POSTING_TEXT = "Must-haves\nPeople leadership: You have led a team of engineers for at least a year.";
+
+const source = (slug: string, quote: string | undefined): Citation => ({ url: `https://news.example.invalid/${slug}`, title: `Report ${slug}`, ...(quote === undefined ? {} : { quote }) });
+const answer = (label: string, citations: Citation[]): WebSearchResult => ({ text: `Finding: ${label}\nA report says so.`, citations });
+
+/** Recorded results for an invented company: size, funding, layoffs. */
+const recorded = (): WebSearchResult[] => [
+  answer("50-250", [source("headcount", "Brightloom Example employs about 180 people.")]),
+  answer("strained", [source("funding", "The company is still looking for a new investor.")]),
+  answer("recent", [source("layoffs", "Brightloom Example cut 20 positions in spring 2026.")]),
+];
+
+const profile = parseProfile({
+  schemaVersion: PROFILE_SCHEMA_VERSION,
+  profileId: "research-tests",
+  profileVersion: 1,
+  master: {
+    positions: [{ id: "pos-lead", title: "Team Lead", company: "Marblefield Example AG", start: "2021-03", achievements: [] }],
+    skills: [],
+    languages: [],
+    education: [],
+    certifications: [],
+    contact: [],
+  },
+  variants: [{ id: "lead", label: "Engineering lead", targetRole: "Lead", rolePresets: [], skillWeights: [], conditions: {}, factIds: ["pos-lead"] }],
+});
+const verdict = JSON.stringify({
+  mustHavesMet: [{ requirement: "People leadership", quote: "led a team of engineers for at least a year", factId: "pos-lead" }],
+  mustHavesMissing: [],
+  niceToHavesMet: [],
+  niceToHavesMissing: [],
+  impression: "A close fit.",
+  score: 80,
+});
+
+let container: HTMLElement | undefined;
+afterEach(() => {
+  if (container) render(null, container);
+  container?.remove();
+  container = undefined;
+});
+
+interface Options {
+  searches?: readonly WebSearchResult[];
+  provider?: AiProvider;
+  task?: object;
+  messages?: Messages;
+  withKey?: boolean;
+  withProfile?: boolean;
+}
+
+async function mount(options: Options = {}) {
+  const { searches = recorded(), task, messages = en, withKey = true, withProfile = false } = options;
+  const fake = fakeAiProvider({ searches, structured: [verdict] });
+  const provider = options.provider ?? fake.provider;
+  window.history.replaceState(null, "", "/");
+  container = document.createElement("div");
+  document.body.append(container);
+  const storage = memoryStorage({
+    [VIEW_STORAGE_KEY]: JSON.stringify({ sort: { key: "title", direction: "asc" }, filters: { region: "" } }),
+    [SETTINGS_STORAGE_KEY]: JSON.stringify({ setupDone: true }),
+    ...(withKey ? { [KEYS_STORAGE_KEY]: JSON.stringify({ [AI_KEY_VARS.anthropic]: PLACEHOLDER }) } : {}),
+    ...(task ? { [AI_TASKS_STORAGE_KEY]: JSON.stringify({ research: task }) } : {}),
+  });
+  const profileStore = profileStoreOn(memoryDocumentStore());
+  if (withProfile) await profileStore.save(profile);
+  render(
+    <App load={async () => view} messages={messages} storage={storage} markStore={memoryMarkStore()} {...(withProfile ? { profileStore } : {})} createAiProvider={() => provider} loadText={async () => POSTING_TEXT} plugins={[]} now={() => NOW} />,
+    container,
+  );
+  await vi.waitFor(() => expect(container?.querySelector("tbody tr")).not.toBeNull());
+  return { root: container, fake };
+}
+
+const rowOf = (root: HTMLElement, title: string) => [...root.querySelectorAll<HTMLElement>("tbody tr")].find((item) => item.querySelector(".name")?.textContent === title)!;
+const openDetail = async (root: HTMLElement, title: string) => {
+  act(() => rowOf(root, title).click());
+  await vi.waitFor(() => expect(root.querySelector(".detail")).not.toBeNull());
+};
+const button = (root: HTMLElement) => root.querySelector<HTMLButtonElement>("button.research-employer");
+const panel = (root: HTMLElement) => root.querySelector<HTMLElement>(".employer-research");
+const research = async (root: HTMLElement) => {
+  act(() => button(root)!.click());
+  await vi.waitFor(() => expect(root.querySelector(".research-signals")).not.toBeNull());
+};
+const queries = (fake: { requests: readonly object[] }) => fake.requests.map((request) => ("query" in request ? String(request.query) : ""));
+
+describe("the employer research panel", () => {
+  it("shows the cost estimate before the press, without a request, and the size as assumed while it is unknown", async () => {
+    const { root, fake } = await mount();
+    await openDetail(root, "Fleet Tools Lead");
+
+    expect(button(root)?.textContent).toBe("Research employer");
+    expect(root.querySelector("[data-part='research-estimate']")?.textContent).toMatch(/^Estimated cost: up to \$0\.\d+, within the limit of this task \(\$1\.00\)\.$/);
+    expect(panel(root)?.querySelector(".research-size")?.textContent).toBe("The company size is unknown, so the weights for 50 to 250 employees are assumed.");
+    expect(panel(root)?.textContent).toContain('sends the name "Brightloom Example GmbH"');
+    expect(fake.requests).toHaveLength(0);
+  });
+
+  it("lists every signal with its source link, the quoted text and the retrieval date", async () => {
+    const { root, fake } = await mount();
+    await openDetail(root, "Fleet Tools Lead");
+
+    await research(root);
+
+    expect(fake.requests).toHaveLength(3);
+    const signals = [...root.querySelectorAll<HTMLElement>(".research-signal")];
+    expect(signals.map((item) => item.getAttribute("data-signal"))).toEqual(["size", "funding", "layoffs"]);
+    const size = signals[0]!;
+    expect(size.textContent).toContain("Company size");
+    expect(size.textContent).toContain("50 to 250 employees");
+    const link = size.querySelector<HTMLAnchorElement>("a")!;
+    expect(link.getAttribute("href")).toBe("https://news.example.invalid/headcount");
+    expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(size.querySelector("q")?.textContent).toBe("Brightloom Example employs about 180 people.");
+    expect(size.textContent).toContain("Retrieved 2026-12-12");
+    expect(signals[1]!.querySelector("q")?.textContent).toBe("The company is still looking for a new investor.");
+    expect(signals[2]!.textContent).toContain("Layoffs reported");
+    expect(root.querySelector(".research-unknown")?.textContent).toBe("0 of 3 researched signals unknown");
+    expect(panel(root)?.textContent).toContain("Researched on 2026-12-12.");
+    // The size is known now: the assumption is no longer stated, and the button offers a new research.
+    expect(panel(root)?.querySelector(".research-size")).toBeNull();
+    expect(button(root)?.textContent).toBe("Research again");
+  });
+
+  it("shows a signal without a usable citation as unknown, with no link", async () => {
+    const { root } = await mount({
+      searches: [answer("50-250", []), answer("strained", [{ url: "", title: "Report", quote: "Money is short." }]), answer("recent", [source("layoffs", "")])],
+    });
+    await openDetail(root, "Fleet Tools Lead");
+
+    await research(root);
+
+    const signals = [...root.querySelectorAll<HTMLElement>(".research-signal")];
+    expect(signals.map((item) => item.getAttribute("data-state"))).toEqual(["unknown", "unknown", "unknown"]);
+    expect(root.querySelector(".research-signals a")).toBeNull();
+    expect(root.querySelector(".research-unknown")?.textContent).toBe("3 of 3 researched signals unknown");
+    // No size with a citation: the class 50 to 250 stays marked as assumed.
+    expect(panel(root)?.querySelector(".research-size")?.getAttribute("data-size")).toBe("assumed");
+  });
+
+  it("researches this one company only, and the result serves every posting of the company", async () => {
+    const { root, fake } = await mount();
+    await openDetail(root, "Fleet Tools Lead");
+    await research(root);
+
+    expect(queries(fake).every((query) => query.includes('"Brightloom Example GmbH"') && !query.includes("Globex"))).toBe(true);
+
+    // Another posting of the same company (another spelling of its name) shows the result without a new request.
+    act(() => root.querySelector<HTMLButtonElement>(".detail-bar button.plain")!.click());
+    await vi.waitFor(() => expect(root.querySelector(".detail")).toBeNull());
+    await openDetail(root, "Release Engineer");
+    expect(root.querySelector(".research-signals")).not.toBeNull();
+    expect(fake.requests).toHaveLength(3);
+
+    // A posting of another company has no result, and opening it makes no request.
+    act(() => root.querySelector<HTMLButtonElement>(".detail-bar button.plain")!.click());
+    await vi.waitFor(() => expect(root.querySelector(".detail")).toBeNull());
+    await openDetail(root, "Data Analyst");
+    expect(root.querySelector(".research-signals")).toBeNull();
+    expect(fake.requests).toHaveLength(3);
+  });
+
+  it("does not research a posting that names no company", async () => {
+    const { root, fake } = await mount();
+    await openDetail(root, "Support Agent");
+
+    expect(button(root)).toBeNull();
+    expect(panel(root)?.textContent).toContain("This posting names no company");
+    expect(fake.requests).toHaveLength(0);
+  });
+});
+
+describe("the cost guard of the research", () => {
+  const dear = { provider: "anthropic", model: "claude-sonnet-5-5", enabled: true, costLimitUsd: 0.01 };
+
+  it("asks before the call above the limit, and sends nothing until it is confirmed", async () => {
+    const { root, fake } = await mount({ task: dear });
+    await openDetail(root, "Fleet Tools Lead");
+    expect(root.querySelector("[data-part='research-estimate']")?.getAttribute("data-status")).toBe("needs-confirmation");
+
+    act(() => button(root)!.click());
+
+    await vi.waitFor(() => expect(root.querySelector(".research-cost")).not.toBeNull());
+    const ask = root.querySelector<HTMLElement>(".research-cost")!;
+    expect(ask.textContent).toContain("above the limit of this task");
+    expect(ask.textContent).toContain("Limit of this task: $0.01");
+    expect(fake.requests).toHaveLength(0);
+
+    act(() => ask.querySelector<HTMLButtonElement>("[data-choice='confirm']")!.click());
+    await vi.waitFor(() => expect(root.querySelector(".research-signals")).not.toBeNull());
+    expect(root.querySelector(".research-cost")).toBeNull();
+    expect(fake.requests).toHaveLength(3);
+  });
+
+  it("makes no provider request when the question is declined", async () => {
+    const { root, fake } = await mount({ task: dear });
+    await openDetail(root, "Fleet Tools Lead");
+    act(() => button(root)!.click());
+    await vi.waitFor(() => expect(root.querySelector(".research-cost")).not.toBeNull());
+
+    act(() => root.querySelector<HTMLButtonElement>(".research-cost [data-choice='decline']")!.click());
+
+    expect(root.querySelector(".research-cost")).toBeNull();
+    expect(root.querySelector(".research-signals")).toBeNull();
+    expect(fake.requests).toHaveLength(0);
+    expect(button(root)?.disabled).toBe(false);
+  });
+});
+
+describe("a research that cannot run", () => {
+  it("says why when the task is switched off, and sends nothing", async () => {
+    const { root, fake } = await mount({ task: { provider: "anthropic", model: "claude-sonnet-5-5", enabled: false, costLimitUsd: 1 } });
+    await openDetail(root, "Fleet Tools Lead");
+
+    act(() => button(root)!.click());
+
+    expect(panel(root)?.textContent).toContain("Employer research is switched off");
+    expect(fake.requests).toHaveLength(0);
+  });
+
+  it("says that a provider without web search cannot research", async () => {
+    const { root, fake } = await mount({ task: { provider: "ollama", model: "qwen3:14b", enabled: true, costLimitUsd: 1 } });
+    await openDetail(root, "Fleet Tools Lead");
+
+    act(() => button(root)!.click());
+
+    expect(panel(root)?.textContent).toContain("has no web search");
+    expect(fake.requests).toHaveLength(0);
+  });
+
+  it("shows a failure of the provider and keeps the result found earlier", async () => {
+    let failing = false;
+    const scripted = fakeAiProvider({ searches: recorded() });
+    const provider: AiProvider = {
+      ...scripted.provider,
+      async searchWeb(request) {
+        if (failing) throw new JobRadarError("RATE_LIMITED", "Rate limit reached, try again later");
+        return scripted.provider.searchWeb!(request);
+      },
+    };
+    const { root } = await mount({ provider });
+    await openDetail(root, "Fleet Tools Lead");
+    await research(root);
+    const before = panel(root)?.querySelector(".research-result")?.textContent;
+
+    failing = true;
+    act(() => button(root)!.click());
+    await vi.waitFor(() => expect(root.querySelector(".employer-research .problem")).not.toBeNull());
+
+    expect(root.querySelector(".employer-research .problem")?.textContent).toBe("The research failed: Rate limit reached, try again later");
+    expect(panel(root)?.querySelector(".research-result")?.textContent).toBe(before);
+    expect(button(root)?.disabled).toBe(false);
+  });
+
+  it("shows a failure of the first research and no result", async () => {
+    const provider: AiProvider = {
+      id: "fake",
+      capabilities: { structuredOutput: true, pdfInput: false, embeddings: false, webSearch: true },
+      async searchWeb() {
+        throw new JobRadarError("UNAUTHORIZED", "The API key is not accepted");
+      },
+    };
+    const { root } = await mount({ provider });
+    await openDetail(root, "Fleet Tools Lead");
+
+    act(() => button(root)!.click());
+    await vi.waitFor(() => expect(root.querySelector(".employer-research .problem")).not.toBeNull());
+
+    expect(root.querySelector(".research-signals")).toBeNull();
+    expect(panel(root)?.querySelector(".research-size")).not.toBeNull();
+  });
+});
+
+describe("the research feeds the risk penalty", () => {
+  it("takes the size class and the signals into the explanation, with a link to each source", async () => {
+    const { root } = await mount({ withProfile: true, searches: [answer("under-50", [source("headcount", "Brightloom Example has 12 employees.")]), recorded()[1]!, recorded()[2]!] });
+    await openDetail(root, "Fleet Tools Lead");
+    await research(root);
+
+    await vi.waitFor(() => expect(root.querySelector<HTMLButtonElement>("button.explain-fit")?.disabled).toBe(false));
+    act(() => root.querySelector<HTMLElement>("button.explain-fit")?.click());
+    await vi.waitFor(() => expect(root.querySelector(".risk")).not.toBeNull());
+
+    // Under 50 employees: funding.strained 15 + layoffs.recent 12 = 27 points; 80 × 0.73 = 58.4.
+    expect(root.querySelector(".risk-figure[data-figure='penalty']")?.textContent).toBe("Risk penalty27 %");
+    expect(root.querySelector(".risk-figure[data-figure='total']")?.textContent).toBe("Total score58");
+    expect(root.querySelector(".risk-size")?.textContent).toBe("Weights for a company with under 50 employees.");
+    expect(root.querySelector(".risk-unknown")?.textContent).toBe("3 of 6 signals unknown");
+    const funding = root.querySelector<HTMLElement>(".risk-signal[data-signal='funding']")!;
+    expect(funding.textContent).toContain("costs 15 points");
+    expect(funding.querySelector("a")?.getAttribute("href")).toBe("https://news.example.invalid/funding");
+  });
+
+  it("keeps the class 50 to 250 marked as assumed when the research found no size", async () => {
+    const { root } = await mount({ withProfile: true, searches: [answer("unknown", []), recorded()[1]!, recorded()[2]!] });
+    await openDetail(root, "Fleet Tools Lead");
+    await research(root);
+
+    await vi.waitFor(() => expect(root.querySelector<HTMLButtonElement>("button.explain-fit")?.disabled).toBe(false));
+    act(() => root.querySelector<HTMLElement>("button.explain-fit")?.click());
+    await vi.waitFor(() => expect(root.querySelector(".risk")).not.toBeNull());
+
+    expect(root.querySelector(".risk-size")?.textContent).toContain("assumed");
+    // 50 to 250: 12 + 10.
+    expect(root.querySelector(".risk-figure[data-figure='penalty']")?.textContent).toBe("Risk penalty22 %");
+  });
+});
+
+describe("in German", () => {
+  it("shows the panel, the signals and the failure in German", async () => {
+    const { root } = await mount({ messages: de });
+    await openDetail(root, "Fleet Tools Lead");
+
+    expect(button(root)?.textContent).toBe("Arbeitgeber recherchieren");
+    expect(panel(root)?.querySelector(".research-size")?.textContent).toContain("Die Firmengröße ist unbekannt");
+    await research(root);
+    expect(root.querySelector(".research-signal[data-signal='size']")?.textContent).toContain("50 bis 250 Beschäftigte");
+    expect(root.querySelector(".research-signal[data-signal='size']")?.textContent).toContain("Abgerufen am 2026-12-12");
+  });
+});

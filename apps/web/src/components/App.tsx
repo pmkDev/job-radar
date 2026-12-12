@@ -1,5 +1,5 @@
 import type { PersistentStorage } from "../persistent-storage.js";
-import { findRegion, openPositionsKey, today, type Label, type ApplicationStore, type ExplanationStore, type LabelStore, type OpenPositionStore, type Rating, type ProfileMaster, type ProfileStore, type ProfileVariant, type FindResult, type FoundBoard, type RegionDefinition, type SourcePlugin, type TelemetryStore } from "@job-radar/core";
+import { companyIdentity, findRegion, namesCompany, openPositionsKey, today, type Label, type ApplicationStore, type ExplanationStore, type LabelStore, type OpenPositionStore, type Rating, type ProfileMaster, type ProfileStore, type ProfileVariant, type FindResult, type FoundBoard, type RegionDefinition, type SourcePlugin, type TelemetryStore } from "@job-radar/core";
 import type { CompanyEntry } from "@job-radar/sources";
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
@@ -50,6 +50,8 @@ import { useDrawer } from "./use-drawer.js";
 import { useBackup } from "./use-backup.js";
 import { useFullText } from "./use-full-text.js";
 import { useOpenPositions } from "./use-open-positions.js";
+import { useEmployerResearchResults } from "./use-employer-research.js";
+import { EmployerResearch, type ResearchActions } from "./EmployerResearch.js";
 import { useSetup } from "./use-setup.js";
 
 /** The view stays on screen while it reloads and when a reload fails. */
@@ -480,6 +482,11 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   const text = useFullText(loadText, detail?.row.id);
   const detailSummary = detail ? view?.summaries?.get(detail.row.id) : undefined;
   const openPositions = useOpenPositions(openPositionStore, detailSummary ? openPositionsKey(detailSummary) : undefined, today(now()), recorded);
+  // The employer research of this visit, by company: the panel makes it, and the risk breakdown of every posting of the company uses it.
+  // A company that is not named (empty, a legal form only, "Confidential") has no key and cannot be researched.
+  const researched = useEmployerResearchResults();
+  const researchKey = detail && namesCompany(detail.row.company) ? companyIdentity({ id: detail.row.id, source: detail.row.sourceId, company: detail.row.company }) : undefined;
+  const research = researchKey === undefined ? undefined : researched.byCompany[researchKey];
   // The place in the list and where the list was when the page opened, so that closing returns to it.
   const listPlace = useRef<{ scrollY: number; id: string } | undefined>(undefined);
   const wasOpen = useRef(false);
@@ -608,6 +615,19 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   const explain: ExplainActions | undefined = profileStore
     ? { variants, master, setting: setup.aiTasks.settings.explanation, plan: aiTaskPlan("explanation", setup.aiTasks.settings, setup.aiTasks.configured), providerFor: setup.aiTasks.providerFor, store: explanationStore, profileVersion }
     : undefined;
+  // The research runs on the research task as the user set it up, for the one company of the open posting.
+  const researchActions: ResearchActions | undefined =
+    createAiProvider && detail
+      ? {
+          setting: setup.aiTasks.settings.research,
+          plan: aiTaskPlan("research", setup.aiTasks.settings, setup.aiTasks.configured),
+          providerFor: setup.aiTasks.providerFor,
+          openPositions: openPositionStore,
+          now,
+          result: research,
+          onResult: (assessment) => researchKey !== undefined && researched.put(researchKey, assessment),
+        }
+      : undefined;
   const menu = <MenuButton messages={messages} open={drawer.open} controls={sidebarId} onToggle={drawer.toggle} />;
   return (
     <div class="shell">
@@ -717,7 +737,12 @@ export function App({ load, messages, language, storage, markStore, starterCompa
             text={text}
             openPositions={openPositions}
             actions={detailActions}
-            explanation={explain && <ExplainFit key={detail.row.id} posting={detail} text={text} messages={messages} actions={explain} openPositions={openPositions} />}
+            explanation={
+              <>
+                {explain && <ExplainFit key={detail.row.id} posting={detail} text={text} messages={messages} actions={explain} openPositions={openPositions} research={research} />}
+                {researchActions && <EmployerResearch key={`research-${detail.row.id}`} company={detail.row.company} companyKey={researchKey} messages={messages} actions={researchActions} />}
+              </>
+            }
             listName={messages.marks.viewNames[settings.markView]}
             stepper={{ position: position < 0 ? undefined : position + 1, total: shown.length, onStep: stepTo }}
             menu={menu}

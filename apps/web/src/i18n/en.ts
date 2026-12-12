@@ -211,7 +211,7 @@ export const en = {
       capped: (cap: number) => `The signals add up to more than ${cap} %, so the penalty is capped at ${cap} %.`,
       calculation: "How this is calculated",
       calculationText: (cap: number) =>
-        `Total score = fit × (1 − risk penalty). The penalty is the sum of the points of every known signal that points to risk, from a table of weights that depends on the size of the company (under 50, 50 to 250, 250 to 1000, over 1000 employees; 50 to 250 while the size is unknown), and never more than ${cap} %, so risk only moves a posting down and never hides it. A signal that is unknown adds nothing, but it is counted: unknown does not mean safe. Nothing here is guessed, and no AI call is made for it.`,
+        `Total score = fit × (1 − risk penalty). The penalty is the sum of the points of every known signal that points to risk, from a table of weights that depends on the size of the company (under 50, 50 to 250, 250 to 1000, over 1000 employees; 50 to 250 while the size is unknown), and never more than ${cap} %, so risk only moves a posting down and never hides it. A signal that is unknown adds nothing, but it is counted: unknown does not mean safe. Nothing is guessed: the growth comes from the record of open positions that job-radar keeps, and size, funding and layoffs only from the employer research, each with a source (link, quoted text, date); without one the signal is unknown. Only pressing "Research employer" makes an AI call.`,
     },
   },
   companies: {
@@ -325,6 +325,64 @@ export const en = {
     confirm: "Rerank anyway",
     decline: "Use the fused ranking",
     declineHint: "Without reranking, the scores follow each posting's place in the fused ranking, not how well it fits.",
+  },
+  /** The employer research of one company on its detail page: what is sent, what it costs, and the signals with their sources. */
+  research: {
+    heading: "Employer research",
+    intro: (company: string) =>
+      `Searches the web for public sources about ${company}, and only about the company: its size, its funding and financial situation, and layoffs in the last 24 months. Results can be wrong or outdated, so open the sources and check them. A signal needs a source with a quoted text; without one it stays unknown.`,
+    button: "Research employer",
+    again: "Research again",
+    running: "Researching …",
+    noCompany: "This posting names no company, so there is nothing to research.",
+    /** Why the research does not run; said when the button is pressed, and under it while it cannot work. */
+    off: 'Employer research is switched off. It needs a provider with web search (Anthropic or Gemini); switch it on under "AI tasks" in the settings.',
+    notSetUp: (provider: string) => `${provider} is not set up. Add its key under "AI providers" in the settings.`,
+    noKey: (provider: string) => `${provider} has no key in this visit. Enter it again under "AI providers" in the settings.`,
+    missingCapability: (provider: string) => `${provider} has no web search, which employer research needs. Choose Anthropic or Gemini for it under "AI tasks".`,
+    /** Said before the first result: what is sent where. */
+    sends: (provider: string, model: string, company: string) => `Pressing the button sends the name "${company}" to ${provider} (${model}) in three web searches, one for each signal. Nothing else is sent. It researches this one company only.`,
+    /** The estimate, said before the press, and the question asked when it is above the limit of the task or the model has no known price. */
+    cost: {
+      title: "Research this employer?",
+      reasons: {
+        "above-limit": "The estimated cost is above the limit of this task.",
+        "price-unknown": "The price of this model is not known, so the cost cannot be estimated.",
+      },
+      beforeWithin: (cost: string, limit: string) => `Estimated cost: up to ${cost}, within the limit of this task (${limit}).`,
+      beforeAbove: (cost: string, limit: string) => `Estimated cost: up to ${cost}, above the limit of this task (${limit}): you are asked to confirm before anything is sent.`,
+      beforeUnknown: (model: string) => `Estimated cost: unknown, as the price of ${model} is not known: you are asked to confirm before anything is sent.`,
+      estimate: (cost: string) => `Estimated cost: up to ${cost}`,
+      estimateUnknown: "Estimated cost: unknown",
+      limit: (limit: string) => `Limit of this task: ${limit}`,
+      confirm: "Research anyway",
+      decline: "Cancel",
+    },
+    /** Said when a request failed; an earlier result stays as it was. */
+    failed: (message: string) => `The research failed: ${message}`,
+    /** Said under the signals of a result. */
+    researchedOn: (day: string) => `Researched on ${day}.`,
+    retrieved: (day: string) => `Retrieved ${day}`,
+    source: "Source",
+    quote: "Quoted text",
+    signalsUnknown: (unknown: number, all: number) => `${unknown} of ${all} researched signals unknown`,
+    /** What a known finding says, in words. */
+    findings: {
+      "under-50": "Under 50 employees",
+      "50-250": "50 to 250 employees",
+      "250-1000": "250 to 1000 employees",
+      "over-1000": "Over 1000 employees",
+      strained: "Financially strained",
+      sound: "Financially sound",
+      recent: "Layoffs reported",
+      none: "No layoffs reported",
+    } as Readonly<Record<string, string>>,
+    /** Why a signal is unknown. */
+    unknownReasons: {
+      "not-found": "No source found.",
+      "no-citation": "Dropped: the answer named no usable source with a quoted text.",
+      "unclear-answer": "Dropped: the answer could not be read.",
+    },
   },
   /** Where the app runs: the snapshot view and live queries in the claude.ai artifact. */
   runtime: {
