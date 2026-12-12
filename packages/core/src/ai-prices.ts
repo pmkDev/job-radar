@@ -78,12 +78,18 @@ function tokensFor(chars: number): number {
   return Number.isFinite(chars) ? Math.ceil(Math.max(0, chars) / CHARS_PER_TOKEN) : 0;
 }
 
+/** The cost in USD of a call with these tokens, or undefined when the model has no price in the table (unknown, not free). Local models cost 0. */
+export function costOfTokens(model: string, tokens: TokenEstimate): number | undefined {
+  const price = Object.hasOwn(AI_PRICES, model) ? AI_PRICES[model] : undefined;
+  if (!price) return undefined;
+  const rates = price.longPrompt && tokens.inputTokens > price.longPrompt.aboveTokens ? price.longPrompt : price;
+  return (tokens.inputTokens * rates.inputPerMillion + tokens.outputTokens * rates.outputPerMillion) / 1_000_000;
+}
+
 /** Estimates tokens and cost from text lengths. Deterministic: the same inputs and table give the same result. */
 export function estimateAiCost(request: CostEstimateRequest): CostEstimate {
   const tokens: TokenEstimate = { inputTokens: tokensFor(request.inputChars), outputTokens: tokensFor(request.outputChars) };
-  const price = Object.hasOwn(AI_PRICES, request.model) ? AI_PRICES[request.model] : undefined;
-  if (!price) return { status: "unknown-model", model: request.model, tokens, priceTableVersion: AI_PRICE_TABLE_VERSION };
-  const rates = price.longPrompt && tokens.inputTokens > price.longPrompt.aboveTokens ? price.longPrompt : price;
-  const costUsd = (tokens.inputTokens * rates.inputPerMillion + tokens.outputTokens * rates.outputPerMillion) / 1_000_000;
+  const costUsd = costOfTokens(request.model, tokens);
+  if (costUsd === undefined) return { status: "unknown-model", model: request.model, tokens, priceTableVersion: AI_PRICE_TABLE_VERSION };
   return { status: "priced", model: request.model, tokens, costUsd, priceTableVersion: AI_PRICE_TABLE_VERSION };
 }

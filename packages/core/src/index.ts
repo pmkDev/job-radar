@@ -29,6 +29,10 @@ export {
 export {
   instrumentAiProvider,
   noopTelemetrySink,
+  reportAiCacheHit,
+  type AiCacheHit,
+  type AiCallContext,
+  type AiCallCost,
   type AiCallRecord,
   type AiOperation,
   type AiTelemetrySink,
@@ -37,6 +41,7 @@ export {
 export {
   AI_PRICES,
   AI_PRICE_TABLE_VERSION,
+  costOfTokens,
   DEFAULT_SEARCHES_PER_CALL,
   estimateAiCost,
   WEB_SEARCH_USD_PER_SEARCH,
