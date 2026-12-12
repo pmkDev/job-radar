@@ -1,5 +1,6 @@
 import { RATING_MAPPING } from "./metrics.js";
 import { SUCCESS_TARGET, type EvalResult, type Metrics, type VariantResult } from "./evaluate.js";
+import type { SearchRun } from "./search.js";
 
 export const RUN_RECORD_SCHEMA_VERSION = 1;
 
@@ -20,6 +21,18 @@ export interface RunRecordInput {
   profile: { profileId: string; profileVersion: number };
   /** Counts and a hash of the dataset file, never its content. */
   dataset: { labels: number; postings: number; sha256: string };
+  /** Set for a parameter search; `result` is then the test set measurement with the chosen parameters. */
+  search?: SearchRun | undefined;
+}
+
+/** What a parameter search leaves in the record: the split rule, the space, the chosen parameters and the training metrics. */
+export interface SearchRecord {
+  split: { rule: SearchRun["rule"]; trainLabels: number; testLabels: number };
+  objective: string;
+  space: SearchRun["dimensions"];
+  candidates: number;
+  chosen: SearchRun["chosen"];
+  train: { variants: VariantResult[]; mean: Metrics };
 }
 
 /**
@@ -43,11 +56,14 @@ export interface RunRecord {
   ratingMapping: typeof RATING_MAPPING;
   successTarget: typeof SUCCESS_TARGET;
   dataset: RunRecordInput["dataset"];
+  /** The metrics of the run. For a parameter search these are the test set metrics; the training metrics are under `search`. */
   variants: VariantResult[];
   mean: Metrics;
+  /** The split rule and the chosen parameters of a parameter search; null for a plain run. */
+  search: SearchRecord | null;
 }
 
-export function buildRunRecord({ result, date, versions, profile, dataset }: RunRecordInput): RunRecord {
+export function buildRunRecord({ result, date, versions, profile, dataset, search }: RunRecordInput): RunRecord {
   return {
     schemaVersion: RUN_RECORD_SCHEMA_VERSION,
     date: date.toISOString(),
@@ -65,10 +81,21 @@ export function buildRunRecord({ result, date, versions, profile, dataset }: Run
     dataset,
     variants: result.variants,
     mean: result.mean,
+    search:
+      search === undefined
+        ? null
+        : {
+            split: { rule: search.rule, trainLabels: search.trainLabels, testLabels: search.testLabels },
+            objective: search.objective,
+            space: search.dimensions,
+            candidates: search.candidates,
+            chosen: search.chosen,
+            train: { variants: search.train.variants, mean: search.train.mean },
+          },
   };
 }
 
-/** The file name of a record: the date and the stage, safe on every file system. */
-export function runRecordFileName(record: Pick<RunRecord, "date" | "stage">): string {
-  return `${record.date.replace(/[:.]/g, "-")}-${record.stage.replace(/[^a-z0-9]+/g, "-")}.json`;
+/** The file name of a record: the date, the stage and "-search" for a parameter search, safe on every file system. */
+export function runRecordFileName(record: Pick<RunRecord, "date" | "stage" | "search">): string {
+  return `${record.date.replace(/[:.]/g, "-")}-${record.stage.replace(/[^a-z0-9]+/g, "-")}${record.search === null ? "" : "-search"}.json`;
 }
