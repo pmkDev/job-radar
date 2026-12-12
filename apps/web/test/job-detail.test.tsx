@@ -139,6 +139,9 @@ describe("opening a posting", () => {
       Department: "Platform",
       "Employment type": "Full-time",
       Source: "Fake Board",
+      Language: "Unknown",
+      Seniority: "Unknown",
+      Hours: "Full-time",
     });
     const link = root.querySelector<HTMLAnchorElement>(".detail-card a.open-posting");
     expect(link?.textContent).toBe("Open posting");
@@ -150,6 +153,43 @@ describe("opening a posting", () => {
     open(root, "Data Analyst");
     const analystFacts = Object.fromEntries([...root.querySelectorAll(".facts > div")].map((fact) => [fact.querySelector("dt")?.textContent, fact.querySelector("dd")?.textContent]));
     expect(analystFacts).toMatchObject({ Salary: "Not stated", Posted: "Not stated", Department: "Not stated", "Work model": "Remote" });
+  });
+});
+
+describe("the derived facts", () => {
+  const german = "Wir suchen eine Person für unser Team, die mit uns die Plattform weiterentwickelt. Du bist verantwortlich für den Betrieb der Dienste und arbeitest eng mit dem Produktteam zusammen. Das Pensum beträgt 60-80%.";
+  const derivedView: RadarView = { rows: [jobRow({ id: "fakeboard:s1", title: "Senior Backend Engineer (m/w/d)", url: "https://fakeboard.invalid/acme/s1" })], sources: [{ ...sourceLine("fakeboard", "ok"), jobs: 1 }] };
+
+  function derived(root: HTMLElement): Record<string, string | null | undefined> {
+    return Object.fromEntries([...root.querySelectorAll(".facts > div")].map((fact) => [fact.querySelector("dt")?.textContent, fact.querySelector("dd")?.textContent]));
+  }
+
+  it("shows language, seniority and hours of a loaded text, next to the other facts", async () => {
+    const root = await mount({ radar: derivedView, loadText: async () => german });
+
+    open(root, "Senior Backend Engineer (m/w/d)");
+
+    await vi.waitFor(() => expect(derived(root)).toMatchObject({ Language: "German", Seniority: "Senior", Hours: "Part-time, 60-80%" }));
+    expect(derived(root)).toHaveProperty("Source", "Fake Board");
+  });
+
+  it("words what it cannot derive as unknown, and shows a placeholder while the text loads", async () => {
+    let finish: (text: string) => void = () => undefined;
+    const root = await mount({ radar: derivedView, loadText: () => new Promise<string>((resolve) => (finish = resolve)) });
+
+    open(root, "Senior Backend Engineer (m/w/d)");
+    expect(derived(root)).toMatchObject({ Language: "…", Seniority: "Senior", Hours: "…" });
+
+    await act(async () => finish("Short text."));
+    await vi.waitFor(() => expect(derived(root)).toMatchObject({ Language: "Unknown", Hours: "Unknown" }));
+  });
+
+  it("is worded in German with the German messages", async () => {
+    const root = await mount({ radar: derivedView, messages: de, loadText: async () => german });
+
+    open(root, "Senior Backend Engineer (m/w/d)");
+
+    await vi.waitFor(() => expect(derived(root)).toMatchObject({ Sprache: "Deutsch", Karrierestufe: "Senior", Arbeitszeit: "Teilzeit, 60-80 %" }));
   });
 });
 
@@ -237,7 +277,7 @@ describe("the full text", () => {
 
     expect(detail(root)?.textContent).toContain("The full text is not available in this view.");
     expect(root.querySelector(".detail-card a.open-posting")).not.toBeNull();
-    expect(root.querySelectorAll(".facts > div")).toHaveLength(7);
+    expect(root.querySelectorAll(".facts > div")).toHaveLength(10);
   });
 
   it("does not load a text twice in a visit, but tries a failed one again", async () => {

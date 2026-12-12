@@ -201,6 +201,17 @@ export const de: Messages = {
     /** The place of the open posting in the list, "3 / 38". */
     position: (place: number, total: number) => `${place} / ${total}`,
     notStated: "Nicht angegeben",
+    unknown: "Unbekannt",
+    derived: {
+      language: "Sprache",
+      seniority: "Karrierestufe",
+      hours: "Arbeitszeit",
+      languages: { de: "Deutsch", en: "Englisch" },
+      seniorities: { intern: "Praktikum oder Studium", junior: "Junior", mid: "Mittlere Stufe", senior: "Senior", lead: "Leitung" },
+      hourKinds: { "full-time": "Vollzeit", "part-time": "Teilzeit", flexible: "Vollzeit oder Teilzeit" },
+      percent: (min: number, max: number) => (min === max ? `${min} %` : `${min}-${max} %`),
+      weeklyHours: (min: number, max: number) => (min === max ? `${min} Std. pro Woche` : `${min}-${max} Std. pro Woche`),
+    },
   },
   columns: {
     company: "Firma",
