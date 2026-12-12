@@ -5,11 +5,14 @@ import { fileURLToPath } from "node:url";
 import { parseProfileText } from "@job-radar/core";
 import { describe, expect, it } from "vitest";
 import {
+  findDatasetIssues,
   findJobDataIssues,
   findLocalDataPathIssues,
   findSecretIssues,
+  isLabelDatasetText,
   sampleDataPaths,
   scanForPrivacyIssues,
+  scanForSecretIssues,
 } from "./support/privacy-guard.js";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -76,6 +79,23 @@ describe("repository privacy", () => {
       .filter((path) => path.endsWith(".json") && !path.endsWith("package-lock.json"))
       .flatMap((path) => findJobDataIssues(path, readFileSync(join(root, path), "utf8")));
     expect(snapshots).toEqual([]);
+  });
+
+  it("keeps the local dataset folder out of git", () => {
+    expect(() => git("check-ignore", "--no-index", "-q", "datasets/local/ratings.json")).not.toThrow();
+    expect(() => git("check-ignore", "--no-index", "-q", "datasets/local/nested/export.json")).not.toThrow();
+    expect(execFileSync("git", ["ls-files", "datasets/local"], { cwd: root, encoding: "utf8" })).toBe("");
+  });
+
+  it("tracks no dataset file in the local folder and none outside the invented fixtures", () => {
+    expect(findDatasetIssues(trackedFiles(), (path) => readFileSync(join(root, path), "utf8"))).toEqual([]);
+  });
+
+  it("has no email, token or key value in the dataset files of the tracked fixtures", () => {
+    const fixtureDatasets = trackedFiles().filter((path) => path.endsWith(".json") && /(?:^|\/)test\/fixtures\//.test(path) && isLabelDatasetText(readFileSync(join(root, path), "utf8")));
+    expect(fixtureDatasets.length).toBeGreaterThan(0);
+    expect(scanForPrivacyIssues(root, fixtureDatasets)).toEqual([]);
+    expect(scanForSecretIssues(root, fixtureDatasets)).toEqual([]);
   });
 
   it("has no API key or bearer value in code, fixtures or docs", () => {

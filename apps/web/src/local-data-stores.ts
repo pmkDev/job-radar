@@ -1,4 +1,4 @@
-import { JobRadarError, type ProfileStore } from "@job-radar/core";
+import { JobRadarError, parseLabelDataset, type LabelStore, type ProfileStore } from "@job-radar/core";
 import { parseCompanyList } from "@job-radar/sources";
 import { AI_ENDPOINTS_STORAGE_KEY, loadAiEndpoints, saveAiEndpoints } from "./ai-endpoints.js";
 import { AI_TASKS_STORAGE_KEY, loadAiTaskSettings, saveAiTaskSettings } from "./ai-task-settings.js";
@@ -49,16 +49,18 @@ export interface LocalDataSources {
   markStore: MarkStore;
   /** Without it the export has no profile. */
   profileStore?: ProfileStore | undefined;
+  /** Without it the export has no ratings and no rating criteria. */
+  labelStore?: LabelStore | undefined;
   /** Whether a custom AI endpoint is allowed here (the local web app); on the published page none is kept. */
   customEndpoints?: boolean;
 }
 
 /**
- * Every local store of the web app that an export carries: the profile with its variants, marks, view settings, source
+ * Every local store of the web app that an export carries: the profile with its variants, the ratings with their criteria, marks, view settings, source
  * settings, AI task settings, custom AI endpoints and the company list. The API keys (source keys and AI keys) are no
  * store and never part of it. A store a later spec adds is registered by adding it here; the file's structure stays.
  */
-export function webLocalDataStores({ storage, markStore, profileStore, customEndpoints = false }: LocalDataSources): LocalDataStore[] {
+export function webLocalDataStores({ storage, markStore, profileStore, labelStore, customEndpoints = false }: LocalDataSources): LocalDataStore[] {
   const stores: LocalDataStore[] = [];
   if (profileStore) {
     stores.push(
@@ -67,6 +69,20 @@ export function webLocalDataStores({ storage, markStore, profileStore, customEnd
         read: () => profileStore.load(),
         parse: parseProfileData,
         write: async (profile) => void (await profileStore.replace(profile)),
+      }),
+    );
+  }
+  if (labelStore) {
+    // The section is the dataset file of the labels: the same versioned schema the dataset export writes and the evaluation reads.
+    stores.push(
+      localDataStore({
+        id: "labels",
+        async read() {
+          const dataset = await labelStore.dataset();
+          return dataset.labels.length === 0 && dataset.criteria === "" ? undefined : dataset;
+        },
+        parse: parseLabelDataset,
+        write: (dataset) => labelStore.replaceDataset(dataset),
       }),
     );
   }

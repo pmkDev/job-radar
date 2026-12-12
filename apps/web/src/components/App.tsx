@@ -220,7 +220,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
 
   // The settings, the keys and the setup assistant. `setup.run` is undefined without `plugins`.
   const setup = useSetup({ plugins, storage, messages, roles: settings.filters.roles, saveFile, reach, testAiKey, customEndpoints, createAiProvider });
-  const backup = useBackup({ storage, markStore, profileStore, customEndpoints, saveFile, now, hasProfile, requestPersistence, reload });
+  const backup = useBackup({ storage, markStore, profileStore, labelStore, customEndpoints, saveFile, now, hasProfile, requestPersistence, reload });
   const importCompaniesForSetup = (text: string) => {
     const result = importCompanies(latestCompanies.current, text);
     changeCompanies(() => result.list);

@@ -123,11 +123,15 @@ export { suggestVariants, variantIdFor, type SuggestVariantsOptions, type Varian
 export { VARIANT_SUGGESTIONS_PROMPT_VERSION } from "./prompts/variant-suggestions.js";
 export { memoryDocumentStore, type DocumentStore } from "./document-store.js";
 export {
+  CRITERIA_MAX_LENGTH,
   LABEL_SCHEMA_VERSION,
   labelStoreOn,
+  parseCriteria,
   parseLabel,
   parseLabelDataset,
+  parseLabelDatasetText,
   RATINGS,
+  serializeLabelDataset,
   type Label,
   type LabelDataset,
   type LabelStore,

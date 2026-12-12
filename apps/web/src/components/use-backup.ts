@@ -1,4 +1,4 @@
-import type { ProfileStore } from "@job-radar/core";
+import { parseLabelDatasetText, serializeLabelDataset, type LabelStore, type ProfileStore } from "@job-radar/core";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { exportReminderDue, loadLastExport, saveLastExport } from "../export-reminder.js";
 import type { Messages } from "../i18n/en.js";
@@ -18,6 +18,8 @@ interface UseBackupOptions {
   storage: KeyValueStore | undefined;
   markStore: MarkStore;
   profileStore?: ProfileStore | undefined;
+  /** Where the ratings and their criteria are kept; without it the export has none and the dataset rows stay away. */
+  labelStore?: LabelStore | undefined;
   customEndpoints: boolean;
   saveFile?: ((name: string, text: string) => void) | undefined;
   now: () => number;
@@ -40,12 +42,27 @@ function messageOf(error: unknown): string {
  * Export and import of all local data and of the profile alone, the browser's promise to keep the data, and the reminder
  * to export. The notice keeps how to word itself, not the words, so that it follows a switch of the language.
  */
-export function useBackup({ storage, markStore, profileStore, customEndpoints, saveFile, now, hasProfile, requestPersistence, reload }: UseBackupOptions) {
-  const stores = useMemo(() => webLocalDataStores({ storage, markStore, profileStore, customEndpoints }), [storage, markStore, profileStore, customEndpoints]);
+export function useBackup({ storage, markStore, profileStore, labelStore, customEndpoints, saveFile, now, hasProfile, requestPersistence, reload }: UseBackupOptions) {
+  const stores = useMemo(() => webLocalDataStores({ storage, markStore, profileStore, labelStore, customEndpoints }), [storage, markStore, profileStore, labelStore, customEndpoints]);
   const [lastExport, setLastExport] = useState(() => loadLastExport(storage));
   const [notice, setNotice] = useState<{ kind: "info" | "problem"; text: (texts: BackupTexts) => string } | undefined>();
   const [persistence, setPersistence] = useState<PersistentStorage | "pending" | undefined>(requestPersistence ? "pending" : undefined);
   const ask = useRef(requestPersistence);
+  // The saved criteria, once read; undefined while they are not read or cannot be.
+  const [criteria, setCriteria] = useState<string | undefined>();
+
+  useEffect(() => {
+    setCriteria(undefined);
+    if (!labelStore) return;
+    let current = true;
+    labelStore.criteria().then(
+      (saved) => current && setCriteria(saved),
+      (error: unknown) => current && setNotice({ kind: "problem", text: (t) => t.criteriaUnreadable(messageOf(error)) }),
+    );
+    return () => {
+      current = false;
+    };
+  }, [labelStore]);
 
   useEffect(() => {
     let current = true;
@@ -69,6 +86,44 @@ export function useBackup({ storage, markStore, profileStore, customEndpoints, s
     notice,
     reminder: reminderDue ? { days: lastExport === undefined ? undefined : Math.floor((now() - lastExport) / DAY_MS) } : undefined,
     hasProfileStore: profileStore !== undefined,
+    hasLabelStore: labelStore !== undefined,
+    /** The saved rating criteria; undefined while they are not read or cannot be read, so that the field is not edited over unread text. */
+    criteria,
+    async saveCriteria(text: string) {
+      if (!labelStore) return;
+      try {
+        await labelStore.setCriteria(text);
+        setCriteria(text);
+        info((t) => t.criteriaSaved);
+      } catch (error) {
+        problem((t) => t.criteriaFailed(messageOf(error)));
+      }
+    },
+    async exportLabels() {
+      if (!saveFile || !labelStore) return problem((t) => t.labelsExportFailed(t.noFiles));
+      try {
+        const dataset = await labelStore.dataset();
+        const name = `job-radar-labels-${today(now())}.json`;
+        saveFile(name, serializeLabelDataset(dataset));
+        info((t) => t.labelsExported(name, dataset.labels.length));
+      } catch (error) {
+        problem((t) => t.labelsExportFailed(messageOf(error)));
+      }
+    },
+    async importLabels(text: string) {
+      if (!labelStore) return;
+      try {
+        // Checked as a whole before the store changes: a file that is invalid or of another version leaves the ratings as they are.
+        const dataset = parseLabelDatasetText(text);
+        await labelStore.replaceDataset(dataset);
+        info((t) => t.labelsImported(dataset.labels.length));
+        // The list holds the ratings in memory and would write over the imported ones.
+        restart();
+      } catch (error) {
+        problem((t) => t.labelsImportFailed(messageOf(error)));
+      }
+    },
+    importLabelsUnreadable: () => problem((t) => t.labelsImportFailed(t.fileUnreadable)),
     async exportAll() {
       if (!saveFile) return problem((t) => t.exportFailed(t.noFiles));
       try {

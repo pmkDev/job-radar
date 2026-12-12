@@ -1,11 +1,16 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  CRITERIA_MAX_LENGTH,
   LABEL_SCHEMA_VERSION,
   labelStoreOn,
   memoryDocumentStore,
   parseLabel,
   parseLabelDataset,
+  parseLabelDatasetText,
+  serializeLabelDataset,
   type Label,
+  type LabelDataset,
   type PostingSnapshot,
   type RatingRequest,
 } from "@job-radar/core";
@@ -68,7 +73,7 @@ describe("parseLabel", () => {
 describe("parseLabelDataset", () => {
   it("reads a dataset of labels", () => {
     const second = label({ variantId: "data", snapshot: snapshot() });
-    expect(parseLabelDataset({ schemaVersion: LABEL_SCHEMA_VERSION, labels: [label(), second] }).labels).toEqual([label(), second]);
+    expect(parseLabelDataset({ schemaVersion: LABEL_SCHEMA_VERSION, criteria: "", labels: [label(), second] }).labels).toEqual([label(), second]);
   });
 
   it("names the label at fault", () => {
@@ -164,5 +169,88 @@ describe("the label store on a document store", () => {
     const store = labelStoreOn(memoryDocumentStore());
     await Promise.all([store.rate(request({ rating: 1 })), store.rate(request({ rating: 3 }))]);
     expect((await store.list()).map(({ rating }) => rating)).toEqual([3]);
+  });
+});
+
+const dataset = (fields: Partial<LabelDataset> = {}): LabelDataset => ({ schemaVersion: LABEL_SCHEMA_VERSION, criteria: "3 = apply today, 0 = no fit", labels: [label()], ...fields });
+
+describe("the dataset file", () => {
+  it("writes the schema version, the criteria and the labels, and reads them back", () => {
+    const text = serializeLabelDataset(dataset());
+    expect(JSON.parse(text)).toEqual({ schemaVersion: LABEL_SCHEMA_VERSION, criteria: "3 = apply today, 0 = no fit", labels: [label()] });
+    expect(parseLabelDatasetText(text)).toEqual(dataset());
+  });
+
+  it("reads the invented dataset in the fixtures and writes it back unchanged", () => {
+    const text = readFileSync(new URL("./fixtures/label-dataset.json", import.meta.url), "utf8");
+    const read = parseLabelDatasetText(text);
+    expect(read.labels).toHaveLength(2);
+    expect(parseLabelDatasetText(serializeLabelDataset(read))).toEqual(read);
+  });
+
+  it("reads a file without criteria as empty criteria", () => {
+    expect(parseLabelDatasetText(JSON.stringify({ schemaVersion: LABEL_SCHEMA_VERSION, labels: [] })).criteria).toBe("");
+  });
+
+  it.each([
+    ["text that is no JSON", "{ not json"],
+    ["a file of a newer schema version", JSON.stringify({ ...dataset(), schemaVersion: LABEL_SCHEMA_VERSION + 1 })],
+    ["a file of an older, unknown schema version", JSON.stringify({ ...dataset(), schemaVersion: 0 })],
+    ["a file of another kind", JSON.stringify({ format: "job-radar-export", formatVersion: 1, stores: {} })],
+    ["criteria that are no text", JSON.stringify({ ...dataset(), criteria: 7 })],
+    ["criteria that are too long", JSON.stringify({ ...dataset(), criteria: "x".repeat(CRITERIA_MAX_LENGTH + 1) })],
+  ])("refuses %s with a typed error", (_name, text) => {
+    expect(() => parseLabelDatasetText(text)).toThrowError(expect.objectContaining({ code: "INVALID_LABEL" }));
+  });
+
+  it("does not write a dataset that is not valid", () => {
+    expect(() => serializeLabelDataset(dataset({ criteria: "x".repeat(CRITERIA_MAX_LENGTH + 1) }))).toThrowError(expect.objectContaining({ code: "INVALID_LABEL" }));
+  });
+});
+
+describe("criteria and dataset in the label store", () => {
+  it("keeps the criteria next to the labels and does not count them as a label", async () => {
+    const store = labelStoreOn(memoryDocumentStore());
+    await expect(store.dataset()).resolves.toEqual({ schemaVersion: LABEL_SCHEMA_VERSION, criteria: "", labels: [] });
+    await store.setCriteria("Rate by fit of the daily work.");
+    await store.rate(request());
+    await expect(store.list()).resolves.toEqual([label()]);
+    await expect(store.dataset()).resolves.toEqual(dataset({ criteria: "Rate by fit of the daily work." }));
+  });
+
+  it("removes the criteria when they are emptied, and refuses a text over the limit", async () => {
+    const documents = memoryDocumentStore();
+    const store = labelStoreOn(documents);
+    await store.setCriteria("Something.");
+    await store.setCriteria("");
+    await expect(documents.ids()).resolves.toEqual([]);
+    await expect(store.setCriteria("x".repeat(CRITERIA_MAX_LENGTH + 1))).rejects.toMatchObject({ code: "INVALID_LABEL" });
+  });
+
+  it("replaces labels and criteria with those of a dataset", async () => {
+    const store = labelStoreOn(memoryDocumentStore());
+    await store.rate(request({ variantId: "old" }));
+    await store.setCriteria("Old criteria.");
+    const incoming = dataset({ labels: [label(), label({ variantId: "data", rating: 1 })] });
+    await store.replaceDataset(incoming);
+    await expect(store.dataset()).resolves.toEqual(incoming);
+  });
+
+  it("changes nothing when the dataset is not valid", async () => {
+    const store = labelStoreOn(memoryDocumentStore());
+    await store.rate(request());
+    await store.setCriteria("Kept.");
+    const before = await store.dataset();
+    const broken = { ...dataset(), labels: [label(), label({ rating: 3 })] };
+    await expect(store.replaceDataset(broken)).rejects.toMatchObject({ code: "INVALID_LABEL" });
+    await expect(store.dataset()).resolves.toEqual(before);
+  });
+
+  it("reports damaged stored criteria and leaves them untouched", async () => {
+    const documents = memoryDocumentStore();
+    await documents.put("criteria", { text: 5 });
+    const store = labelStoreOn(documents);
+    await expect(store.dataset()).rejects.toMatchObject({ code: "INVALID_LABEL" });
+    expect(await documents.get("criteria")).toEqual({ text: 5 });
   });
 });

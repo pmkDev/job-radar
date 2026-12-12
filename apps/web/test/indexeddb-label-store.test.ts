@@ -66,4 +66,14 @@ describe("indexedDbLabelStore", () => {
     await indexedDbLabelStore(factory).rate(request());
     await expect(documentStoreIn(userDataDatabase(factory), "profile").get("profile")).resolves.toEqual({ kept: true });
   });
+
+  it("keeps the criteria and a replaced dataset for a store opened later, as after a reload", async () => {
+    const factory = new IDBFactory();
+    const first = indexedDbLabelStore(factory);
+    await first.rate(request({ variantId: "old" }));
+    await first.replaceDataset({ schemaVersion: LABEL_SCHEMA_VERSION, criteria: "Fit of the daily work.", labels: [{ schemaVersion: LABEL_SCHEMA_VERSION, variantId: "backend", rating: 1, ratedOn: "2026-12-06", snapshot: snapshot() }] });
+    const reopened = indexedDbLabelStore(factory);
+    await expect(reopened.dataset()).resolves.toMatchObject({ criteria: "Fit of the daily work.", labels: [{ variantId: "backend", rating: 1 }] });
+    await expect(reopened.list()).resolves.toHaveLength(1);
+  });
 });

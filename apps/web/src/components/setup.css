@@ -623,3 +623,17 @@ input.switch:checked::after {
   vertical-align: top;
   border-block-end: 1px solid var(--line);
 }
+
+.criteria-field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  inline-size: 100%;
+}
+
+.criteria-field textarea {
+  inline-size: 100%;
+  box-sizing: border-box;
+  font: inherit;
+}

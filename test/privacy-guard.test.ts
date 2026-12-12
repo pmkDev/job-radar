@@ -3,12 +3,14 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  findDatasetIssues,
   findJobDataIssues,
   findLocalDataPathIssues,
   findPrivacyIssues,
   findSecretIssues,
   sampleDataPaths,
   scanForPrivacyIssues,
+  scanForSecretIssues,
 } from "./support/privacy-guard.js";
 
 const FILE = "examples/n8n/workflow.json";
@@ -166,5 +168,39 @@ describe("privacy guard: sample data locations", () => {
     expect(scanForPrivacyIssues(root, sampleDataPaths(root))).toEqual([
       "packages/alpha/test/fixtures/planted.json: email address jane.doe@personal-mail.net",
     ]);
+  });
+});
+
+describe("privacy guard: rating datasets", () => {
+  const dataset = JSON.stringify({ schemaVersion: 1, criteria: "", labels: [{ schemaVersion: 1, variantId: "a", rating: 2, ratedOn: "2026-12-01", snapshot: { id: "x", text: "t" } }] });
+  const read = () => dataset;
+
+  it.each(["datasets/local/ratings.json", "datasets/local/nested/notes.txt", "datasets/local/.keep"])("flags the tracked file %s in the local dataset folder", (path) => {
+    expect(findDatasetIssues([path], () => "")).toEqual([`${path}: local dataset must not be tracked`]);
+  });
+
+  it.each(["ratings.json", "docs/my-labels.json", "packages/core/src/export.json", "exports/job-radar-labels-2026-12-06.json"])("flags a dataset file outside the fixtures: %s", (path) => {
+    expect(findDatasetIssues([path], read)).toEqual([`${path}: label dataset outside the invented fixtures`]);
+  });
+
+  it.each(["packages/core/test/fixtures/label-dataset.json", "test/fixtures/datasets/invented.json", "apps/web/test/fixtures/labels.json"])("allows a dataset file in the invented fixtures: %s", (path) => {
+    expect(findDatasetIssues([path], read)).toEqual([]);
+  });
+
+  it("does not take other JSON for a dataset", () => {
+    const other = JSON.stringify({ schemaVersion: 1, labels: ["a", "b"], name: "package" });
+    expect(findDatasetIssues(["config.json"], () => other)).toEqual([]);
+    expect(findDatasetIssues(["config.json"], () => "{ not json")).toEqual([]);
+  });
+
+  it("finds an email and a key value planted in a dataset fixture", () => {
+    const root = mkdtempSync(join(tmpdir(), "privacy-guard-"));
+    writeFileSync(join(root, "package.json"), JSON.stringify({ workspaces: ["packages/*"] }));
+    mkdirSync(join(root, "packages", "alpha", "test", "fixtures"), { recursive: true });
+    const planted = JSON.stringify({ schemaVersion: 1, criteria: "Contact jane.doe@personal-mail.net, api_key = " + "a1B2c3D4".repeat(4), labels: [] });
+    writeFileSync(join(root, "packages", "alpha", "test", "fixtures", "labels.json"), planted);
+    const paths = sampleDataPaths(root);
+    expect(scanForPrivacyIssues(root, paths)).toEqual(["packages/alpha/test/fixtures/labels.json: email address jane.doe@personal-mail.net"]);
+    expect(scanForSecretIssues(root, paths)).toEqual(["packages/alpha/test/fixtures/labels.json: API key value"]);
   });
 });

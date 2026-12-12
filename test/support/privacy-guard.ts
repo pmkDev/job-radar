@@ -104,6 +104,37 @@ export function findJobDataIssues(path: string, content: string): string[] {
   return Array.isArray(record["jobs"]) && Array.isArray(record["sources"]) ? [`${path}: job snapshot`] : [];
 }
 
+/** Whether a tracked path is invented sample data: a file below a `test/fixtures` folder. */
+function isFixturePath(path: string): boolean {
+  return /(?:^|\/)test\/fixtures\//.test(path);
+}
+
+/** Whether the text of a file is a label dataset: a schema version, and labels that each hold a rating and a frozen posting. */
+export function isLabelDatasetText(content: string): boolean {
+  const value = parseJson(content);
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const { schemaVersion, labels } = value as Record<string, unknown>;
+  if (typeof schemaVersion !== "number" || !Array.isArray(labels)) return false;
+  return labels.every((label) => typeof label === "object" && label !== null && "rating" in label && "snapshot" in label);
+}
+
+/**
+ * Reports a tracked label dataset (the export of the user's ratings) outside the invented fixtures, and anything tracked in
+ * the local dataset folder. `read` returns the text of a tracked file.
+ */
+export function findDatasetIssues(trackedPaths: readonly string[], read: (path: string) => string): string[] {
+  return trackedPaths.flatMap((path) => {
+    if (path.startsWith("datasets/local/")) return [`${path}: local dataset must not be tracked`];
+    if (!path.endsWith(".json") || isFixturePath(path)) return [];
+    return isLabelDatasetText(read(path)) ? [`${path}: label dataset outside the invented fixtures`] : [];
+  });
+}
+
+/** Scans every file below `paths` (relative to `root`) for API keys, tokens and bearer values; missing paths are skipped. */
+export function scanForSecretIssues(root: string, paths: readonly string[]): string[] {
+  return paths.flatMap((path) => filesUnder(root, path)).flatMap((file) => findSecretIssues(file, readFileSync(join(root, file), "utf8")));
+}
+
 function localDataKind(path: string): string | undefined {
   const name = posix.basename(path);
   if (path.split("/").includes(".job-radar")) return "local data";

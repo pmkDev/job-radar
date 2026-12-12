@@ -8,7 +8,7 @@ export type CapabilityReasons = Record<"anthropic" | "gemini" | "openai" | "olla
 
 /** The name of a local data store in the text of an import. */
 function enStoreName(id: string): string {
-  const names: Record<string, string> = { profile: "profile and variants", marks: "marks", view: "filters and sort order", settings: "source settings", "ai-tasks": "AI task settings", "ai-endpoints": "AI endpoints", companies: "company list" };
+  const names: Record<string, string> = { labels: "ratings and criteria", profile: "profile and variants", marks: "marks", view: "filters and sort order", settings: "source settings", "ai-tasks": "AI task settings", "ai-endpoints": "AI endpoints", companies: "company list" };
   return names[id] ?? id;
 }
 
@@ -131,7 +131,7 @@ export const enSetup = {
   /** Export and import of all local data, the profile file, persistent storage and the export reminder. */
   backup: {
     title: "Back up all data",
-    hint: "One file with your profile, role variants, marks, filters and settings. It never contains API keys: enter them again after a restore.",
+    hint: "One file with your profile, role variants, ratings with their criteria, marks, filters and settings. It never contains API keys: enter them again after a restore.",
     export: "Export all data",
     import: "Import all data",
     exported: (name: string) => `Saved ${name}.`,
@@ -149,6 +149,21 @@ export const enSetup = {
     noProfile: "There is no saved profile yet.",
     profileLoaded: "The profile was loaded and replaces the saved one.",
     profileFailed: (message: string) => `The profile file was not loaded: ${message}`,
+    labelsTitle: "Rating dataset",
+    labelsHint: "Your ratings with the frozen postings and the rating criteria, in the versioned dataset format. It holds personal data: keep it private and never commit it.",
+    labelsExport: "Export dataset",
+    labelsImport: "Import dataset",
+    labelsExported: (name: string, count: number) => `Saved ${name} with ${formats.counted(count, { one: "rating", other: "ratings" })}.`,
+    labelsExportFailed: (message: string) => `The dataset was not exported: ${message}`,
+    labelsImported: (count: number) => `The dataset was imported: ${formats.counted(count, { one: "rating", other: "ratings" })} replace the saved ones.`,
+    labelsImportFailed: (message: string) => `Nothing was imported, your ratings are unchanged: ${message}`,
+    criteriaTitle: "Rating criteria",
+    criteriaHint: "A few sentences on how you rate 0 to 3, so that your ratings stay consistent over time. Saved and exported with the dataset.",
+    criteriaLabel: "Rating criteria",
+    criteriaSave: "Save criteria",
+    criteriaSaved: "The criteria were saved.",
+    criteriaFailed: (message: string) => `The criteria were not saved: ${message}`,
+    criteriaUnreadable: (message: string) => `The saved criteria cannot be read: ${message}`,
     storageTitle: "Browser storage",
     storage: {
       pending: "Asking the browser to keep your data.",

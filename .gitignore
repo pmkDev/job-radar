@@ -18,3 +18,5 @@ test/local/
 # Company lists next to the repository root: local data, never committed. The default local company list and the snapshot are under .job-radar/ (ignored above).
 /companies.json
 /companies.local.json
+# The real rating dataset (exports of the labels, with frozen postings): local only. The repository holds invented datasets in test fixtures.
+/datasets/local/

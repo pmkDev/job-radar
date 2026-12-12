@@ -1,4 +1,4 @@
-import { parseProfileText, type Profile } from "@job-radar/core";
+import { labelStoreOn, memoryDocumentStore, parseLabelDataset, parseProfileText, type Profile } from "@job-radar/core";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { IDBFactory } from "fake-indexeddb";
@@ -145,5 +145,52 @@ describe("the profile file", () => {
     expect(() => parseProfileFile("{ nope")).toThrow(/not valid JSON/);
     expect(() => parseProfileFile(JSON.stringify({ ...profile, profileVersion: "three" }))).toThrow(/profileVersion/);
     expect(() => parseProfileFile(JSON.stringify({ ...profile, schemaVersion: profile.schemaVersion + 1 }))).toThrow(/newer version/);
+  });
+});
+
+describe("the labels in the local data of the web app", () => {
+  const invented = (variantId: string) => ({
+    variantId,
+    postingId: "fakeboard:p1",
+    rating: 2 as const,
+    ratedOn: "2026-12-01",
+    snapshot: { id: "fakeboard:p1", sourceId: "fakeboard", source: "Fake Board", company: "Acme Widgets", title: "Platform Engineer", locations: ["Berlin"], workModel: "hybrid" as const, remote: false, text: "Invented text." },
+  });
+
+  it("restores the labels and the criteria equal to the original, and carries no key", async () => {
+    const original = await filledBrowser();
+    const labelStore = labelStoreOn(memoryDocumentStore());
+    await labelStore.rate(invented("backend"));
+    await labelStore.rate(invented("data"));
+    await labelStore.setCriteria("3 = apply today");
+    const text = await exportLocalData(webLocalDataStores({ storage: original.storage, markStore: original.marks, profileStore: original.profileStore, labelStore, customEndpoints: true }), NOW);
+
+    for (const secret of [KEY, OTHER_KEY, AI_KEY]) expect(text).not.toContain(secret);
+    expect(parseLabelDataset(JSON.parse(text).stores.labels)).toEqual(await labelStore.dataset());
+
+    const target = labelStoreOn(memoryDocumentStore());
+    await target.rate(invented("stale"));
+    const result = await importLocalData(webLocalDataStores({ storage: memoryStorage(), markStore: memoryMarkStore(), labelStore: target }), text);
+    expect(result.restored).toContain("labels");
+    await expect(target.dataset()).resolves.toEqual(await labelStore.dataset());
+  });
+
+  it("has no section when there are no labels and no criteria, and keeps the labels when the file has none", async () => {
+    const labelStore = labelStoreOn(memoryDocumentStore());
+    const text = await exportLocalData(webLocalDataStores({ storage: memoryStorage(), markStore: memoryMarkStore(), labelStore }), NOW);
+    expect(JSON.parse(text).stores).not.toHaveProperty("labels");
+
+    await labelStore.rate(invented("backend"));
+    await importLocalData(webLocalDataStores({ storage: memoryStorage(), markStore: memoryMarkStore(), labelStore }), text);
+    await expect(labelStore.list()).resolves.toHaveLength(1);
+  });
+
+  it("changes nothing when the labels section is invalid", async () => {
+    const labelStore = labelStoreOn(memoryDocumentStore());
+    await labelStore.rate(invented("backend"));
+    const before = await labelStore.dataset();
+    const file = JSON.stringify({ format: "job-radar-export", formatVersion: 1, exportedAt: "2026-12-06T12:00:00.000Z", stores: { labels: { schemaVersion: 9, criteria: "", labels: [] } } });
+    await expect(importLocalData(webLocalDataStores({ storage: memoryStorage(), markStore: memoryMarkStore(), labelStore }), file)).rejects.toMatchObject({ code: "INVALID_CONFIG" });
+    await expect(labelStore.dataset()).resolves.toEqual(before);
   });
 });
