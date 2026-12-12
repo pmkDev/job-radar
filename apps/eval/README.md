@@ -6,6 +6,7 @@ The evaluation runner. It reads a rating dataset (the label format of `@job-rada
 npm run eval                                   # BM25 on the invented golden dataset, checked against the committed thresholds
 npm run eval -- --dataset <folder or file>     # a dataset from a path
 npm run eval -- --local <name>                 # datasets/local/<name>, the ignored folder for real datasets
+npm run eval -- --search                       # split the ratings, pick BM25 parameters on the training part, report the test part
 ```
 
 A dataset folder holds `labels.json` and `profile.json`; for a single file the profile is `--profile <file>` or the `profile.json` beside it. Real datasets are personal data: keep them in `datasets/local/` (git ignores it) and never commit them or their results.
@@ -15,6 +16,7 @@ A dataset folder holds `labels.json` and `profile.json`; for a single file the p
 - `--stage bm25|hard-filters+bm25` (default `bm25`): BM25 alone over every posting rated for the variant, or the hard filters first and then BM25 (postings the filters drop are missing from the ranking).
 - `--recall-k`, `--precision-k`, `--ndcg-k` (defaults 100, 20, 20), `--query-builder` (default `goals-and-facts`).
 - `--thresholds <file>`: fail (exit code 1) when a metric of a variant is below its minimum. Without it the committed thresholds are checked for the golden dataset, and only when stage and K are the ones they were picked for.
+- `--search`: split the ratings by the fixed rule below, search the parameters on the training part only and report them with the training and the test metrics apart (see "Parameter search"). It takes no `--query-builder` (the search picks it) and no `--thresholds`.
 - `--no-record`: write no run record.
 
 Exit codes: 0 success, 1 a threshold is not met, 2 wrong usage or invalid input.
@@ -33,6 +35,17 @@ Recall and nDCG are undefined (shown as `n/a`) for a variant with no posting rat
 **Mapping of the rating scale** (one constant, `RATING_MAPPING` in `src/metrics.ts`): a rating of 2 or 3 is "interesting"; only a rating of 3 is "clearly fitting".
 
 **Success target** per variant: at least half of its top 20 are rated interesting, and no clearly fitting posting is missing from its top 100. The report states whether each variant meets it.
+
+## Parameter search
+
+`--search` makes the numbers honest about parameters that were tuned. The split rule (`SPLIT_RULE` in `src/split.ts`, stored in the run record):
+
+- Labels are grouped by variant and rating. Within a group they are ordered by the SHA-256 of variant id, rating and posting id; the first `round(25% of the group)` labels are the test set, the rest the training set (a group of one label stays in training).
+- No random numbers and no dependence on the order of the file: the same dataset always gives the same split. Each set is ranked on its own, so the text of a test posting never enters the training corpus.
+
+The search space is declared per stage (`SEARCH_SPACES` in `src/search.ts`); a later stage adds its own entry. For BM25 (and for hard-filters+BM25) it is the grid `k1` in 0.6, 0.9, 1.2, 1.6, 2, `b` in 0.25, 0.5, 0.75, 0.9 and the three query builders: 60 candidates. The search receives the training labels only, picks the candidate with the best mean nDCG over the variants (the earlier candidate of the grid on a tie) and measures it once on the test set.
+
+The report prints the split, the chosen parameters, the training metrics and the test metrics as separate tables; only the test table says how the parameters do on ratings the search never read. The run record holds the test metrics as its headline `variants` and `mean`, and under `search` the split rule, the space, the chosen parameters and the training metrics.
 
 ## Run record
 

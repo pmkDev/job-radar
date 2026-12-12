@@ -109,6 +109,48 @@ describe("eval command: the golden dataset", () => {
   });
 });
 
+describe("eval command: parameter search", () => {
+  it("prints the split, the chosen parameters and the training and test metrics apart", async () => {
+    const { exitCode, stdout } = await run(["--search", "--no-record"]);
+    expect(exitCode).toBe(0);
+    expect(stdout).toContain("stratified by variant and rating");
+    expect(stdout).toMatch(/Chosen parameters: k1 [\d.]+, b [\d.]+, queryBuilder [a-z-]+/);
+    const training = stdout.indexOf("Training metrics");
+    const test = stdout.indexOf("Test metrics");
+    expect(training).toBeGreaterThan(-1);
+    expect(test).toBeGreaterThan(training);
+    expect(stdout).not.toContain("Thresholds");
+  });
+
+  it("stores the chosen parameters and the split rule in the run record, and nothing from the dataset", async () => {
+    const { files, recordDirectory, exitCode } = await run(["--search"]);
+    expect(exitCode).toBe(0);
+    const text = readFileSync(join(recordDirectory, files[0] ?? ""), "utf8");
+    const record = JSON.parse(text) as RunRecord;
+    expect(record.search).toMatchObject({ split: { rule: { name: "stratified-hash", testShare: 0.25 }, trainLabels: 168, testLabels: 60 }, candidates: 60 });
+    expect(record.search?.chosen).toMatchObject({ k1: record.bm25.k1, b: record.bm25.b, queryBuilder: record.queryBuilder });
+    expect(record.search?.train.variants).toHaveLength(2);
+    expect(record.variants.every((variant) => variant.postings === 30)).toBe(true);
+    for (const { snapshot } of parseLabelDatasetText(goldenFile("labels.json")).labels) {
+      expect(text).not.toContain(snapshot.id);
+      expect(text).not.toContain(snapshot.title);
+    }
+  });
+
+  it("leaves `search` null in the record of a plain run", async () => {
+    const { files, recordDirectory } = await run([]);
+    expect((JSON.parse(readFileSync(join(recordDirectory, files[0] ?? ""), "utf8")) as RunRecord).search).toBeNull();
+  });
+
+  it("refuses --query-builder and --thresholds together with --search", async () => {
+    for (const extra of [["--query-builder", "goals"], ["--thresholds", "x.json"]]) {
+      const { exitCode, stderr } = await run(["--search", ...extra, "--no-record"]);
+      expect(exitCode).toBe(2);
+      expect(stderr).toContain("--search");
+    }
+  });
+});
+
 describe("eval command: where the dataset comes from", () => {
   /** A repository root with the golden dataset copied into the ignored local folder, as a real dataset would be. */
   function rootWithLocalDataset(name: string): string {

@@ -5,7 +5,8 @@ import { parseArgs } from "node:util";
 import { JobRadarError, LABEL_SCHEMA_VERSION, PROFILE_SCHEMA_VERSION, QUERY_BUILDERS, type QueryBuilderName } from "@job-radar/core";
 import { loadDataset, localDatasetPath } from "./dataset-files.js";
 import { DEFAULT_KS, EVAL_STAGES, evaluateDataset, type EvalKs, type EvalStage } from "./evaluate.js";
-import { formatReport } from "./report.js";
+import { formatReport, formatSearchReport } from "./report.js";
+import { searchAndMeasure } from "./search.js";
 import { buildRunRecord, runRecordFileName } from "./run-record.js";
 import { parseThresholdsText, thresholdFailures, thresholdsApply, type Thresholds } from "./thresholds.js";
 
@@ -33,8 +34,10 @@ export interface EvalIo {
 
 const USAGE = `usage: eval [--dataset <folder or file> | --local <name>] [--profile <file>] [--stage ${EVAL_STAGES.join("|")}]
             [--recall-k <n>] [--precision-k <n>] [--ndcg-k <n>] [--query-builder ${QUERY_BUILDERS.join("|")}]
-            [--thresholds <file>] [--no-record]
+            [--thresholds <file>] [--search] [--no-record]
   Ranks the rated postings of every variant with the stage and prints Recall@K, Precision@K, nDCG@K and MRR.
+  --search splits the ratings by a fixed rule, picks the BM25 parameters and the query builder on the training part only, and prints the chosen
+  parameters with the training and the test metrics apart; it takes no --query-builder and no --thresholds.
   Without --dataset and --local it measures the invented golden dataset against the committed thresholds.
   --local reads datasets/local/<name> (the ignored folder for real datasets; an empty name, --local "", reads datasets/local itself).
   A dataset folder holds labels.json and profile.json; for a single file the profile is --profile or profile.json beside it.
@@ -68,6 +71,7 @@ async function run(args: readonly string[], io: EvalIo): Promise<number> {
       "ndcg-k": { type: "string" },
       "query-builder": { type: "string" },
       thresholds: { type: "string" },
+      search: { type: "boolean" },
       "no-record": { type: "boolean" },
     },
     allowPositionals: false,
@@ -80,13 +84,17 @@ async function run(args: readonly string[], io: EvalIo): Promise<number> {
     precision: positiveInteger("precision-k", values["precision-k"], DEFAULT_KS.precision),
     ndcg: positiveInteger("ndcg-k", values["ndcg-k"], DEFAULT_KS.ndcg),
   };
+  const search = values.search === true;
+  if (search && values["query-builder"] !== undefined) throw new JobRadarError("INVALID_OPTION", "--search picks the query builder itself; drop --query-builder");
+  if (search && values.thresholds !== undefined) throw new JobRadarError("INVALID_OPTION", "--search measures no thresholds; drop --thresholds");
   const useGolden = values.dataset === undefined && values.local === undefined;
   const path = values.dataset ?? (values.local === undefined ? GOLDEN_DATASET : localDatasetPath(io.root ?? REPOSITORY_ROOT, values.local === "" ? undefined : values.local));
   const loaded = loadDataset(path, values.profile);
-  const result = await evaluateDataset(loaded.dataset, loaded.profile, { stage, ks, queryBuilder });
+  const searchRun = search ? await searchAndMeasure(loaded.dataset, loaded.profile, { stage, ks }) : undefined;
+  const result = searchRun?.test ?? (await evaluateDataset(loaded.dataset, loaded.profile, { stage, ks, queryBuilder }));
 
   // Thresholds the user names must apply; the committed ones are checked only when the run is the one they were picked for.
-  const thresholdFile = values.thresholds ?? (useGolden ? GOLDEN_THRESHOLDS : undefined);
+  const thresholdFile = values.thresholds ?? (useGolden && !search ? GOLDEN_THRESHOLDS : undefined);
   let thresholds: Thresholds | undefined;
   if (thresholdFile !== undefined) {
     try {
@@ -101,7 +109,7 @@ async function run(args: readonly string[], io: EvalIo): Promise<number> {
     throw new JobRadarError("INVALID_CONFIG", `The thresholds are for stage ${thresholds.stage} with K ${thresholds.ks.recall}/${thresholds.ks.precision}/${thresholds.ks.ndcg}, not for this run`);
   }
   const problems = thresholds === undefined ? undefined : applies ? thresholdFailures(result, thresholds) : "not applicable";
-  io.stdout(formatReport(result, problems));
+  io.stdout(searchRun === undefined ? formatReport(result, problems) : formatSearchReport(searchRun));
 
   if (values["no-record"] !== true) {
     const record = buildRunRecord({
@@ -114,6 +122,7 @@ async function run(args: readonly string[], io: EvalIo): Promise<number> {
         postings: new Set(loaded.dataset.labels.map((label) => label.snapshot.id)).size,
         sha256: loaded.sha256,
       },
+      search: searchRun,
     });
     const directory = resolve(io.recordDirectory ?? DEFAULT_RECORD_DIRECTORY);
     mkdirSync(directory, { recursive: true });
