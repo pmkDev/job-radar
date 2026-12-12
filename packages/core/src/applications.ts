@@ -146,7 +146,7 @@ export function withAppliedOn(application: Application, appliedOn: string): Appl
 
 /** Where the user's applications are kept. */
 export interface ApplicationStore {
-  /** Every stored application, in ascending order of id. A stored value that cannot be read rejects with `INVALID_APPLICATION` and stays as it is. */
+  /** Every stored application, in a stable order. A stored value that cannot be read rejects with `INVALID_APPLICATION` and stays as it is. */
   list(): Promise<Application[]>;
   /** The application with the id; undefined when there is none. */
   get(id: string): Promise<Application | undefined>;

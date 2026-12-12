@@ -84,8 +84,9 @@ export function useApplications(store: ApplicationStore | undefined, loadText: T
       if (!store) return;
       enqueue(async () => {
         const loaded = await text(row.id, knownText);
-        await store.create(applicationFor({ snapshot: snapshotOf(row, ""), text: loaded, variantId, appliedOn: day }));
-        setTextMissing(loaded === undefined ? row.title : undefined);
+        // An application kept from an earlier time stays as it was; the notice follows what is stored.
+        const stored = await store.create(applicationFor({ snapshot: snapshotOf(row, ""), text: loaded, variantId, appliedOn: day }));
+        setTextMissing(stored.textMissing ? row.title : undefined);
       });
     },
     onLeavingApplied(id, proceed) {
