@@ -1640,6 +1640,42 @@ button.rate[aria-pressed="true"] {
   margin: 0;
 }
 
+.mail-paste {
+  display: grid;
+  gap: 8px;
+  margin-block-end: 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.mail-paste form,
+.mail-paste > div {
+  display: grid;
+  gap: 8px;
+}
+
+.mail-paste h3 {
+  margin: 0;
+}
+
+.mail-paste label {
+  display: grid;
+  gap: 4px;
+}
+
+.mail-paste textarea {
+  inline-size: 100%;
+  max-inline-size: 80ch;
+  font: inherit;
+}
+
+.mail-paste-actions {
+  display: flex;
+  gap: 8px;
+}
+
 .application-notes textarea {
   inline-size: 100%;
   max-inline-size: 70ch;
