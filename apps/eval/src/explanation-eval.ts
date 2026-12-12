@@ -1,0 +1,114 @@
+import {
+  EXPLANATION_ANSWER_SCHEMA_VERSION,
+  EXPLANATION_PROMPT_VERSION,
+  explainFit,
+  instrumentAiProvider,
+  JobRadarError,
+  type AiCallRecord,
+  type AiProvider,
+  type FitExplanation,
+  type AiTelemetrySink,
+  type StatementStatus,
+  type StructuredRequest,
+} from "@job-radar/core";
+import { EXPLANATION_RUNS, type ExplanationEvalDataset, type ScriptedAnswer } from "./explanation-dataset.js";
+import { schemaValidityRate, scoreSpread, unsupportedStatementRate, type ExplanationOutcome, type ScoreSpread } from "./explanation-metrics.js";
+
+/** The name of the fake explanation model; a change to how it answers changes the name, so that records of different scriptings are not compared. */
+export const FAKE_EXPLAINER_MODEL = "fake-explainer-v1";
+
+/** The language of the UI the evals ask the explanation in. */
+const EVAL_UI_LANGUAGE = "en";
+
+/**
+ * A fake explanation model for the runner, with no network and no cost: it gives the scripted answers of one run, in
+ * order, and fails with `UNEXPECTED_RESPONSE` when asked more often than scripted. Its token counts are a deterministic
+ * stand-in for a real model's (about four characters per token), so that the telemetry has tokens to add up.
+ */
+export function fakeExplainerProvider(answers: readonly ScriptedAnswer[]): AiProvider {
+  const queue = answers.map((answer) => (typeof answer === "string" ? answer : JSON.stringify(answer)));
+  return {
+    id: "fake-explainer",
+    capabilities: { structuredOutput: true, pdfInput: false, embeddings: false, webSearch: false },
+    async generateStructured(request: StructuredRequest) {
+      const text = queue.shift();
+      if (text === undefined) throw new JobRadarError("UNEXPECTED_RESPONSE", "The fake explainer has no scripted answer left");
+      return { text, usage: { inputTokens: Math.ceil(request.prompt.length / 4), outputTokens: Math.ceil(text.length / 4) } };
+    },
+  };
+}
+
+export interface ExplanationEvalOptions {
+  /** Receives one record per explanation request, like the app's telemetry sink. */
+  telemetry?: AiTelemetrySink;
+}
+
+/** What the explanation task measured. Counts and numbers only: no posting, quote or statement text. */
+export interface ExplanationEvalResult {
+  model: string;
+  promptVersion: string;
+  /** The version of the model's answer schema. */
+  answerSchemaVersion: number;
+  runsPerPosting: number;
+  postings: number;
+  /** Requests made: postings times runs. */
+  requests: number;
+  schemaValidity: { rate: number | undefined; valid: number; repaired: number; failed: number };
+  /** The statements of the verdicts that were answered (met must-haves and met nice-to-haves, every run). */
+  statements: { total: number; supported: number; unchecked: number; unsupported: number; unsupportedRate: number | undefined };
+  scoreSpread: ScoreSpread | undefined;
+}
+
+/**
+ * Asks the explanation task for every posting of the dataset three times, with a fake provider that gives the scripted
+ * answers, and measures the schema validity (first answers that followed the schema), the share of unsupported
+ * statements and the spread of the score over the runs of a posting. A request whose answers never follow the schema
+ * counts as `failed` and adds no statements and no score. Any other failure (for example an exhausted script) is thrown.
+ */
+export async function evaluateExplanations({ cases, profile }: ExplanationEvalDataset, options: ExplanationEvalOptions = {}): Promise<ExplanationEvalResult> {
+  const outcomes: ExplanationOutcome[] = [];
+  const statuses: StatementStatus[] = [];
+  const scoresPerPosting: number[][] = [];
+  for (const entry of cases) {
+    const variant = profile.variants.find((candidate) => candidate.id === entry.variantId);
+    if (variant === undefined) throw new JobRadarError("INVALID_CONFIG", `The profile has no variant "${entry.variantId}"`);
+    const scores: number[] = [];
+    for (const answers of entry.runs) {
+      let call: AiCallRecord | undefined;
+      const sink: AiTelemetrySink = {
+        record(record) {
+          call = record;
+          options.telemetry?.record(record);
+        },
+      };
+      const provider = instrumentAiProvider(fakeExplainerProvider(answers), sink, { task: "explanation", promptVersion: EXPLANATION_PROMPT_VERSION });
+      let verdict: FitExplanation;
+      try {
+        verdict = await explainFit(provider, { model: FAKE_EXPLAINER_MODEL, variant, master: profile.master, posting: entry.posting, uiLanguage: EVAL_UI_LANGUAGE });
+      } catch (error) {
+        if (!(error instanceof JobRadarError && error.code === "INVALID_MODEL_OUTPUT")) throw error;
+        outcomes.push("failed");
+        continue;
+      }
+      // One request is one telemetry record; its schema failures say whether the first answer was valid.
+      if (call === undefined) throw new JobRadarError("UNEXPECTED_RESPONSE", "The explanation request left no telemetry record");
+      outcomes.push(call.schemaFailures > 0 ? "repaired" : "valid");
+      scores.push(verdict.score);
+      statuses.push(...[...verdict.mustHavesMet, ...verdict.niceToHavesMet].map((statement) => statement.status));
+    }
+    scoresPerPosting.push(scores);
+  }
+  const count = (status: StatementStatus): number => statuses.filter((candidate) => candidate === status).length;
+  const countOutcome = (outcome: ExplanationOutcome): number => outcomes.filter((candidate) => candidate === outcome).length;
+  return {
+    model: FAKE_EXPLAINER_MODEL,
+    promptVersion: EXPLANATION_PROMPT_VERSION,
+    answerSchemaVersion: EXPLANATION_ANSWER_SCHEMA_VERSION,
+    runsPerPosting: EXPLANATION_RUNS,
+    postings: cases.length,
+    requests: outcomes.length,
+    schemaValidity: { rate: schemaValidityRate(outcomes), valid: countOutcome("valid"), repaired: countOutcome("repaired"), failed: countOutcome("failed") },
+    statements: { total: statuses.length, supported: count("supported"), unchecked: count("unchecked"), unsupported: count("unsupported"), unsupportedRate: unsupportedStatementRate(statuses) },
+    scoreSpread: scoreSpread(scoresPerPosting),
+  };
+}
