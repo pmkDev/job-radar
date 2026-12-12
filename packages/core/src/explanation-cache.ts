@@ -1,7 +1,7 @@
 import { textHash } from "./dense.js";
 import type { DocumentStore } from "./document-store.js";
 import { JobRadarError } from "./errors.js";
-import { explainFit, type EvidenceProblem, type ExplainedStatement, type ExplainFitOptions, type FitExplanation, type StatementStatus } from "./explain.js";
+import { explainFit, type EvidenceProblem, type ExplainedStatement, type ExplainFitOptions, type FitExplanation, type StatementStatus, type SuggestedSkill } from "./explain.js";
 import { fieldParser, type Fields } from "./field-parser.js";
 import type { AiProvider } from "./ai-provider.js";
 import { explanationPostingText, EXPLANATION_PROMPT_VERSION } from "./prompts/explanation.js";
@@ -116,9 +116,25 @@ function parseStatements(where: string, fields: Fields, name: string): Explained
   return listAt(where, fields, name).map((item, index) => parseStatement(`${where}.${name}[${index}]`, item));
 }
 
+function parseSuggestedSkill(where: string, value: unknown): SuggestedSkill {
+  const fields = objectAt(where, value, ["skill", "reason", "quote", "quoteRange", "quoteInPosting"]);
+  const quoteInPosting = fields["quoteInPosting"];
+  if (typeof quoteInPosting !== "boolean") throw invalid(`${where}.quoteInPosting`, "expected true or false");
+  const range = fields["quoteRange"];
+  if (quoteInPosting !== (range !== undefined)) throw invalid(`${where}.quoteRange`, "expected a range exactly when the quote is in the posting");
+  let quoteRange: SuggestedSkill["quoteRange"];
+  if (range !== undefined) {
+    const at = `${where}.quoteRange`;
+    const rangeFields = objectAt(at, range, ["start", "end"]);
+    const start = wholeNumberAt(at, rangeFields, "start", 0);
+    quoteRange = { start, end: wholeNumberAt(at, rangeFields, "end", start + 1) };
+  }
+  return { skill: textAt(where, fields, "skill"), reason: modelTextAt(where, fields, "reason"), quote: modelTextAt(where, fields, "quote"), ...(quoteRange === undefined ? {} : { quoteRange }), quoteInPosting };
+}
+
 /** An explanation from untrusted data (a stored entry, a backup file). Throws `INVALID_EXPLANATION` with a message that names the field at fault. */
 export function parseFitExplanation(value: unknown, where = "explanation"): FitExplanation {
-  const fields = objectAt(where, value, ["mustHavesMet", "mustHavesMissing", "niceToHavesMet", "niceToHavesMissing", "impression", "score", "promptVersion", "model", "textCut", "usage"]);
+  const fields = objectAt(where, value, ["mustHavesMet", "mustHavesMissing", "niceToHavesMet", "niceToHavesMissing", "suggestedSkills", "impression", "score", "promptVersion", "model", "textCut", "usage"]);
   const textCut = fields["textCut"];
   if (typeof textCut !== "boolean") throw invalid(`${where}.textCut`, "expected true or false");
   let usage: FitExplanation["usage"];
@@ -132,6 +148,8 @@ export function parseFitExplanation(value: unknown, where = "explanation"): FitE
     mustHavesMissing: textListAt(where, fields, "mustHavesMissing"),
     niceToHavesMet: parseStatements(where, fields, "niceToHavesMet"),
     niceToHavesMissing: textListAt(where, fields, "niceToHavesMissing"),
+    // An explanation stored before suggestions existed has none.
+    suggestedSkills: fields["suggestedSkills"] === undefined ? [] : listAt(where, fields, "suggestedSkills").map((item, index) => parseSuggestedSkill(`${where}.suggestedSkills[${index}]`, item)),
     impression: modelTextAt(where, fields, "impression"),
     score: wholeNumberAt(where, fields, "score", 0, 100),
     promptVersion: textAt(where, fields, "promptVersion"),
