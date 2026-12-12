@@ -153,6 +153,22 @@ export const en = {
     importFailed: (message: string) => `The file could not be imported: ${message}`,
   },
   setup: enSetup,
+  rerankConfirmation: {
+    title: "Rerank with the AI model?",
+    /** Why the question comes: the reason of the cost guard, in the user's language. */
+    reasons: {
+      "above-limit": "The estimated cost is above the limit of this task.",
+      "price-unknown": "The price of this model is not known, so the cost cannot be estimated.",
+    },
+    estimate: (cost: string) => `Estimated cost: up to ${cost}`,
+    estimateUnknown: "Estimated cost: unknown",
+    limit: (limit: string) => `Limit of this task: ${limit}`,
+    scope: (postings: number, calls: number) => `${counted(postings, { one: "posting", other: "postings" })} to rerank in ${counted(calls, { one: "request", other: "requests" })}`,
+    cached: (count: number) => `${counted(count, { one: "posting is", other: "postings are" })} not part of the estimate: their results from earlier runs are reused.`,
+    confirm: "Rerank anyway",
+    decline: "Use the fused ranking",
+    declineHint: "Without reranking, the scores follow each posting's place in the fused ranking, not how well it fits.",
+  },
   /** Where the app runs: the snapshot view and live queries in the claude.ai artifact. */
   runtime: {
     starting: "Starting …",
@@ -270,6 +286,8 @@ export const en = {
   noDate: "no date",
   /** A posting day (`YYYY-MM-DD`) in the date column. */
   day: formats.day,
+  /** An amount of US dollars, for cost estimates and limits. */
+  usd: formats.usd,
   workModels: {
     remote: "Remote",
     hybrid: "Hybrid",

@@ -184,14 +184,26 @@ export {
   DEFAULT_RERANK_BATCH_SIZE,
   DEFAULT_RERANK_TOP,
   fallbackMatch,
+  planRerankRun,
   planReranking,
   type MatchScore,
   type MatchSource,
   type NoRerankerReason,
+  type RerankCacheOptions,
   type RerankOptions,
   type Reranker,
   type RerankRun,
+  type RerankRunPlan,
 } from "./rerank.js";
+export {
+  cachedRerankOf,
+  memoryRerankCache,
+  rerankCacheKey,
+  rerankTextHash,
+  type CachedRerank,
+  type RerankCache,
+  type RerankCacheKeyInput,
+} from "./rerank-cache.js";
 export { buildRerankingBatchPrompt, labelOfScore, MATCH_BANDS, MATCH_LABELS, RERANKING_PROMPT_VERSION, type MatchLabel } from "./prompts/reranking.js";
 export { checkChunking, chunkText, DEFAULT_CHUNKING, type ChunkingOptions } from "./chunking.js";
 export { chunkVectorKey, DEFAULT_BEST_CHUNKS, providerEmbedder, queryVectorKey, scoreFromChunks, textHash, type ChunkKeyInput, type Embedder } from "./dense.js";

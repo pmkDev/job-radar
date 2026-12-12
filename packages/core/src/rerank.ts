@@ -4,6 +4,7 @@ import { generateStructuredObserved, type AiProvider, type AiUsage } from "./ai-
 import { JobRadarError, type JobRadarErrorCode } from "./errors.js";
 import type { RankableJob } from "./hard-filters.js";
 import type { ProfileMaster, ProfileVariant } from "./profile.js";
+import { cachedRerankOf, rerankCacheKey, rerankTextHash, type CachedRerank, type RerankCache } from "./rerank-cache.js";
 import {
   buildRerankingBatchPrompt,
   buildRerankingPrefix,
@@ -56,6 +57,13 @@ export interface Reranker {
   model: string;
 }
 
+/** Where results are kept between runs, and the profile version they are kept for. */
+export interface RerankCacheOptions {
+  store: RerankCache;
+  /** The profile's `profileVersion`; a raised version scores every posting again. */
+  profileVersion: number;
+}
+
 export interface RerankOptions {
   /** Without it (task switched off or no provider) no posting is reranked and every score follows the fallback rule. */
   reranker?: Reranker;
@@ -65,10 +73,20 @@ export interface RerankOptions {
   top?: number;
   /** About how many postings one request holds, a whole number of 1 or more; `DEFAULT_RERANK_BATCH_SIZE` (10) by default. */
   batchSize?: number;
+  /**
+   * Keeps the results per posting, text, profile version, variant, prompt version and model. A later run sends only the
+   * postings it holds no result for. The cache is an optimisation: when it fails, the run goes on as if it held nothing.
+   */
+  cache?: RerankCacheOptions;
+  /**
+   * The user declined the cost estimate: nothing is sent and nothing is read from the cache, so every score follows the
+   * fallback rule, and the run says so (`reason: "declined"`).
+   */
+  declined?: boolean;
 }
 
-/** Why no reranker ran. */
-export type NoRerankerReason = "no-reranker" | "unsupported-provider";
+/** Why no reranker ran: none is set up, its provider cannot do the task, or the user declined the cost estimate. */
+export type NoRerankerReason = "no-reranker" | "unsupported-provider" | "declined";
 
 /** What the reranking stage did in one run; part of the run record. */
 export interface RerankRun {
@@ -81,6 +99,10 @@ export interface RerankRun {
   model?: string;
   /** How many postings were sent to the reranker, how many requests that took, and how many of those failed or needed a repair. */
   sent: number;
+  /** How many postings of the top took their result from the cache and were not sent; 0 without a cache. */
+  cached: number;
+  /** True when the cache failed to read or to write during the run. */
+  cacheFailed?: true;
   batches: number;
   failedBatches: number;
   repairedBatches: number;
@@ -129,12 +151,22 @@ export async function rerankJobs(jobs: readonly RankableJob[], ranks: readonly n
   checkRerankOptions(options);
   const matches = jobs.map((_, index) => fallbackMatch(ranks[index] ?? index + 1));
   const { reranker } = options;
-  const none = (reason: NoRerankerReason): RerankOutcome => ({ matches, run: { reranker: false, reason, sent: 0, batches: 0, failedBatches: 0, repairedBatches: 0 } });
+  const none = (reason: NoRerankerReason): RerankOutcome => ({ matches, run: { reranker: false, reason, sent: 0, cached: 0, batches: 0, failedBatches: 0, repairedBatches: 0 } });
   if (reranker === undefined) return none("no-reranker");
+  if (options.declined) return none("declined");
   const { provider, model } = reranker;
   if (!provider.capabilities.structuredOutput || !provider.generateStructured) return none("unsupported-provider");
 
   const window = Math.min(jobs.length, options.top ?? DEFAULT_RERANK_TOP);
+  const lookup = await lookUpCached(jobs, window, variant, model, options.cache);
+  let cacheFailed = lookup.failed;
+  // The postings of the top that need a request, in the order of the ranking; the cached ones have their result already.
+  const pending: number[] = [];
+  for (let index = 0; index < window; index++) {
+    const result = lookup.found[index];
+    if (result === undefined) pending.push(index);
+    else matches[index] = { score: result.score, label: result.label, source: "reranker" };
+  }
   const cachePrefix = buildRerankingPrefix({ variant, ...(options.master === undefined ? {} : { master: options.master }) });
   let usage: AiUsage | undefined;
   let batches = 0;
@@ -142,9 +174,8 @@ export async function rerankJobs(jobs: readonly RankableJob[], ranks: readonly n
   let repairedBatches = 0;
   let stopped: JobRadarErrorCode | undefined;
   let start = 0;
-  for (const size of batchSizes(window, options.batchSize ?? DEFAULT_RERANK_BATCH_SIZE)) {
-    const first = start;
-    const indexes = Array.from({ length: size }, (_, offset) => first + offset);
+  for (const size of batchSizes(pending.length, options.batchSize ?? DEFAULT_RERANK_BATCH_SIZE)) {
+    const indexes = pending.slice(start, start + size);
     start += size;
     batches += 1;
     const fail = (code: JobRadarErrorCode): void => {
@@ -166,8 +197,18 @@ export async function rerankJobs(jobs: readonly RankableJob[], ranks: readonly n
         (answer) => rerankingAnswerProblems(answer, size),
       );
       if (repaired) repairedBatches += 1;
+      const fresh: { key: string; result: CachedRerank }[] = [];
       for (const { posting, score, label } of (value as { results: { posting: number; score: number; label: MatchLabel }[] }).results) {
-        matches[first + posting - 1] = { score, label, source: "reranker" };
+        const index = indexes[posting - 1] as number;
+        matches[index] = { score, label, source: "reranker" };
+        if (lookup.keys[index] !== undefined) fresh.push({ key: lookup.keys[index] as string, result: { score, label } });
+      }
+      if (options.cache && fresh.length > 0) {
+        try {
+          await options.cache.store.put(fresh);
+        } catch {
+          cacheFailed = true;
+        }
       }
     } catch (error) {
       if (!(error instanceof JobRadarError)) throw error;
@@ -177,8 +218,40 @@ export async function rerankJobs(jobs: readonly RankableJob[], ranks: readonly n
   }
   return {
     matches,
-    run: { reranker: true, promptVersion: RERANKING_PROMPT_VERSION, model, sent: window, batches, failedBatches, repairedBatches, ...(usage ? { usage } : {}) },
+    run: {
+      reranker: true,
+      promptVersion: RERANKING_PROMPT_VERSION,
+      model,
+      sent: pending.length,
+      cached: window - pending.length,
+      batches,
+      failedBatches,
+      repairedBatches,
+      ...(usage ? { usage } : {}),
+      ...(cacheFailed ? { cacheFailed: true as const } : {}),
+    },
   };
+}
+
+/** The cache keys of the first `window` jobs and the results the cache holds for them; `failed` when the cache could not be read, which then holds nothing. */
+async function lookUpCached(
+  jobs: readonly RankableJob[],
+  window: number,
+  variant: ProfileVariant,
+  model: string,
+  cache: RerankCacheOptions | undefined,
+): Promise<{ keys: (string | undefined)[]; found: (CachedRerank | undefined)[]; failed: boolean }> {
+  if (cache === undefined) return { keys: [], found: [], failed: false };
+  const keys = jobs
+    .slice(0, window)
+    .map((job) => rerankCacheKey({ postingId: job.id, textHash: rerankTextHash(job), profileVersion: cache.profileVersion, variantId: variant.id, promptVersion: RERANKING_PROMPT_VERSION, model }));
+  try {
+    // A stored value that is no usable result is as good as none.
+    const found = (await cache.store.get(keys)).map((value) => cachedRerankOf(value));
+    return { keys, found, failed: false };
+  } catch {
+    return { keys, found: [], failed: true };
+  }
 }
 
 /** Characters of one posting's listing fields in the prompt, besides its text. */
@@ -205,4 +278,29 @@ export function planReranking(setting: AiTaskSetting, postings: number, variant:
     inputCharsPerCall: prefix.length + SCHEMA_CHARS + largest * (MAX_POSTING_CHARS + LISTING_CHARS),
     outputCharsPerCall: largest * ANSWER_CHARS_PER_POSTING + 30,
   });
+}
+
+/** A reranking plan for the postings that still need a request, with how many the cache already holds. */
+export interface RerankRunPlan {
+  plan: BulkOperationPlan;
+  /** How many postings of the top the cache holds a result for; they cost nothing and are not part of the estimate. */
+  cached: number;
+  /** How many postings of the top the estimate covers: the ones without a cached result. */
+  uncached: number;
+}
+
+/**
+ * Plans one run of `rerankJobs` for the cost guard: the same as `planReranking`, but for the postings of the top that
+ * the cache holds no result for. A run whose postings are all cached makes no request and costs nothing. A cache that
+ * cannot be read counts as empty, so the estimate stays an upper bound. The model of the cache keys is the one of
+ * `options.reranker`, or the task setting's model when there is none. The caller asks the user when the plan needs
+ * confirmation; a declined run goes to `rerankJobs` with `declined: true`.
+ */
+export async function planRerankRun(setting: AiTaskSetting, jobs: readonly RankableJob[], variant: ProfileVariant, options: RerankOptions = {}): Promise<RerankRunPlan> {
+  checkRerankOptions(options);
+  const window = Math.min(jobs.length, options.top ?? DEFAULT_RERANK_TOP);
+  const { found } = await lookUpCached(jobs, window, variant, options.reranker?.model ?? setting.model, options.cache);
+  const cached = found.filter((result) => result !== undefined).length;
+  const uncached = window - cached;
+  return { plan: planReranking(setting, uncached, variant, options), cached, uncached };
 }
