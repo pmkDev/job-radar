@@ -225,6 +225,6 @@ describe("eval command: --task explanation", () => {
   it("refuses an unknown task with exit code 2", async () => {
     let stderr = "";
     expect(await runEval(["--task", "ranking"], { stdout: () => undefined, stderr: (text) => (stderr += text) })).toBe(2);
-    expect(stderr).toContain("--task must be one of matching, explanation");
+    expect(stderr).toContain("--task must be one of matching, explanation, mail-classification");
   });
 });
