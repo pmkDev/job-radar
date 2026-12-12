@@ -209,15 +209,29 @@ describe("changing and removing a rating", () => {
 });
 
 describe("a rating that cannot be saved", () => {
-  it("saves nothing and says why when the full text cannot be loaded in this view", async () => {
+  it("disables a first rating where the full text cannot be loaded, as in the snapshot view", async () => {
     const labelStore = labelStoreOn(memoryDocumentStore());
     const root = await mount({ labelStore, loadText: undefined, variantId: first.id });
 
-    act(() => rateButton(rowOf(root, "Backend Engineer"), 2)?.click());
+    const button = rateButton(rowOf(root, "Backend Engineer"), 2);
+    expect(button?.disabled).toBe(true);
+    act(() => button?.click());
 
-    await vi.waitFor(() => expect(root.querySelector("[role=alert]")?.textContent).toBe(en.ratings.noText));
+    expect(root.querySelector("[role=alert]")).toBeNull();
     expect(await labelStore.list()).toEqual([]);
-    expect(pressed(rowOf(root, "Backend Engineer"))).toEqual([]);
+  });
+
+  it("still lets a stored rating be changed and removed where no text can be loaded", async () => {
+    const labelStore = labelStoreOn(memoryDocumentStore());
+    const rated = await mount({ labelStore, variantId: first.id });
+    act(() => rateButton(rowOf(rated, "Backend Engineer"), 1)?.click());
+    await vi.waitFor(() => expect(pressed(rowOf(rated, "Backend Engineer"))).toEqual(["1"]));
+
+    const snapshotView = await mount({ labelStore, loadText: undefined, variantId: first.id });
+    await vi.waitFor(() => expect(pressed(rowOf(snapshotView, "Backend Engineer"))).toEqual(["1"]));
+    expect(rateButton(rowOf(snapshotView, "Backend Engineer"), 3)?.disabled).toBe(false);
+    act(() => rateButton(rowOf(snapshotView, "Backend Engineer"), 3)?.click());
+    await vi.waitFor(() => expect(pressed(rowOf(snapshotView, "Backend Engineer"))).toEqual(["3"]));
   });
 
   it("saves nothing and names the reason when loading the full text fails", async () => {
@@ -239,13 +253,62 @@ describe("a rating that cannot be saved", () => {
     expect(pressed(rowOf(root, "Backend Engineer"))).toEqual([]);
   });
 
-  it("offers no rating and says so when the stored labels cannot be read, and never replaces them", async () => {
+  it("skips one unreadable label, reports it, and keeps the other ratings working and the damaged one untouched", async () => {
     const documents = memoryDocumentStore();
+    const labelStore = labelStoreOn(documents);
     await documents.put("x/y", { schemaVersion: 1, rating: 9 });
-    const root = await mount({ labelStore: labelStoreOn(documents), variantId: first.id });
+    const root = await mount({ labelStore, variantId: first.id });
+    await vi.waitFor(() => expect(root.querySelector("[role=alert]")?.textContent).toContain("could not be read"));
+
+    act(() => rateButton(rowOf(root, "Backend Engineer"), 2)?.click());
+
+    await vi.waitFor(() => expect(pressed(rowOf(root, "Backend Engineer"))).toEqual(["2"]));
+    expect(await documents.get("x/y")).toMatchObject({ rating: 9 });
+  });
+
+  it("offers no rating and says so when the store cannot be read at all", async () => {
+    const labelStore: LabelStore = { ...labelStoreOn(memoryDocumentStore()), listReadable: async () => Promise.reject(new Error("The database is locked")) };
+    const root = await mount({ labelStore, variantId: first.id });
     await vi.waitFor(() => expect(root.querySelector("[role=alert]")?.textContent).toContain("Your ratings could not be read"));
     expect(root.querySelector(".rating")).toBeNull();
-    expect(await documents.get("x/y")).toMatchObject({ rating: 9 });
+  });
+});
+
+describe("quick rate and remove", () => {
+  it("keeps the screen and the store in step when a rating is removed and set again before the removal finished", async () => {
+    const real = labelStoreOn(memoryDocumentStore());
+    const labelStore: LabelStore = {
+      ...real,
+      remove: async (variantId, postingId) => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        return real.remove(variantId, postingId);
+      },
+    };
+    const root = await mount({ labelStore, variantId: first.id });
+    act(() => rateButton(rowOf(root, "Backend Engineer"), 2)?.click());
+    await vi.waitFor(() => expect(pressed(rowOf(root, "Backend Engineer"))).toEqual(["2"]));
+
+    act(() => rowOf(root, "Backend Engineer").querySelector<HTMLButtonElement>("button.rate-remove")?.click());
+    act(() => rateButton(rowOf(root, "Backend Engineer"), 3)?.click());
+
+    await vi.waitFor(async () => {
+      expect(pressed(rowOf(root, "Backend Engineer"))).toEqual(["3"]);
+      expect(await real.list()).toMatchObject([{ rating: 3 }]);
+    });
+    expect(root.querySelector("[role=alert]")).toBeNull();
+  });
+
+  it("shows what the store holds after a write failed", async () => {
+    const real = labelStoreOn(memoryDocumentStore());
+    const labelStore: LabelStore = { ...real, remove: async () => Promise.reject(new Error("The disk is full")) };
+    const root = await mount({ labelStore, variantId: first.id });
+    act(() => rateButton(rowOf(root, "Backend Engineer"), 2)?.click());
+    await vi.waitFor(() => expect(pressed(rowOf(root, "Backend Engineer"))).toEqual(["2"]));
+
+    act(() => rowOf(root, "Backend Engineer").querySelector<HTMLButtonElement>("button.rate-remove")?.click());
+
+    await vi.waitFor(() => expect(root.querySelector("[role=alert]")?.textContent).toBe(en.ratings.saveFailed("The disk is full")));
+    expect(pressed(rowOf(root, "Backend Engineer"))).toEqual(["2"]);
   });
 });
 

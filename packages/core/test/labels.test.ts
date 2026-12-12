@@ -158,6 +158,18 @@ describe("the label store on a document store", () => {
     expect(await documents.get("backend/fakeboard%3Ap1")).toMatchObject({ rating: 7 });
   });
 
+  it("lists the readable labels and reports the damaged one without touching it", async () => {
+    const documents = memoryDocumentStore();
+    const store = labelStoreOn(documents);
+    await store.rate(request({ rating: 2 }));
+    await documents.put("backend/fakeboard%3Ap9", { ...label(), rating: 7 });
+    const { labels, unreadable } = await store.listReadable();
+    expect(labels).toMatchObject([{ rating: 2 }]);
+    expect(unreadable).toHaveLength(1);
+    expect(unreadable[0]).toContain("fakeboard%3Ap9");
+    expect(await documents.get("backend/fakeboard%3Ap9")).toMatchObject({ rating: 7 });
+  });
+
   it("refuses a rating whose snapshot is not valid and stores nothing", async () => {
     const documents = memoryDocumentStore();
     const store = labelStoreOn(documents);
