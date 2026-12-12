@@ -8,7 +8,8 @@ interface ApplicationNoticesProps {
 
 /**
  * What the applications tell the user: that an application was made without the posting's text, that one could not be
- * saved, and the question before an application with recorded progress is discarded together with its applied mark.
+ * saved, that earlier applied marks could not be migrated, and the question before an application with recorded
+ * progress is discarded together with its applied mark.
  */
 export function ApplicationNotices({ messages, notices }: ApplicationNoticesProps) {
   const text = messages.applications;
@@ -35,6 +36,11 @@ export function ApplicationNotices({ messages, notices }: ApplicationNoticesProp
       {notices.textMissing !== undefined && (
         <p class="notice" role="status" data-part="application-text-missing">
           {text.textMissing(notices.textMissing)}
+        </p>
+      )}
+      {notices.migrationProblems.length > 0 && (
+        <p class="problem" role="alert" data-part="application-migration-problem">
+          {text.migrationFailed(notices.migrationProblems.join(" "))}
         </p>
       )}
       {notices.problem !== undefined && (

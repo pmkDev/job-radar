@@ -289,6 +289,8 @@ export function App({ load, messages, language, storage, markStore, starterCompa
       );
   };
   const applications = useApplications(applicationStore, loadText);
+  // Applied marks from before the application log become applications once; a later start finds them and makes nothing.
+  useEffect(() => applications.migrate(markStore), [markStore, applicationStore]);
   const toggle = ({ row }: Posting, kind: MarkKind) => {
     const day = today(now());
     const wasApplied = markOf(latestMarks.current, row.id)?.kind === "applied";
