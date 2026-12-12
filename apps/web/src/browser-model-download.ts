@@ -36,14 +36,18 @@ async function matchesPin(bytes: Uint8Array, file: BrowserModelFile): Promise<bo
   return bytes.byteLength === file.bytes && (await sha256Hex(bytes)) === file.sha256;
 }
 
-/** Reads a response body to the end, reporting the bytes as they arrive; stops with `UNEXPECTED_RESPONSE` as soon as more than `limit` bytes come. */
+/**
+ * Reads a response body to the end into one buffer of the pinned size, reporting the bytes as they arrive. Stops with
+ * `UNEXPECTED_RESPONSE` as soon as more than `limit` bytes come, and cancels the rest of the download. The result is
+ * shorter than `limit` when the body was; the caller's check against the pin then fails.
+ */
 async function readBody(response: Response, limit: number, onChunk: (bytes: number) => void, name: string): Promise<Uint8Array> {
-  const chunks: Uint8Array[] = [];
+  const buffer = new Uint8Array(limit);
   let size = 0;
   const take = (chunk: Uint8Array) => {
+    if (size + chunk.byteLength > limit) throw new JobRadarError("UNEXPECTED_RESPONSE", `${name} is larger than the pinned ${limit} bytes, so it is not the pinned file`);
+    buffer.set(chunk, size);
     size += chunk.byteLength;
-    if (size > limit) throw new JobRadarError("UNEXPECTED_RESPONSE", `${name} is larger than the pinned ${limit} bytes, so it is not the pinned file`);
-    chunks.push(chunk);
     onChunk(chunk.byteLength);
   };
   if (response.body) {
@@ -54,19 +58,16 @@ async function readBody(response: Response, limit: number, onChunk: (bytes: numb
         if (done) break;
         take(value);
       }
+    } catch (error) {
+      await reader.cancel().catch(() => undefined);
+      throw error;
     } finally {
       reader.releaseLock();
     }
   } else {
     take(new Uint8Array(await response.arrayBuffer()));
   }
-  const bytes = new Uint8Array(size);
-  let at = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, at);
-    at += chunk.byteLength;
-  }
-  return bytes;
+  return size === limit ? buffer : buffer.slice(0, size);
 }
 
 /**

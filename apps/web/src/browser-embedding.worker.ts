@@ -34,12 +34,12 @@ const createEmbedTexts: CreateEmbedTexts = async (files) => {
     throw new JobRadarError("NETWORK", "The embedding worker does not use the network");
   };
   const wasm = env.backends.onnx.wasm;
-  if (wasm) {
-    wasm.wasmPaths = { mjs: ortWasmFactoryUrl, wasm: ortWasmUrl };
-    // The worker is the thread that runs the model; a page that is not cross-origin isolated has no threads to add.
-    wasm.numThreads = 1;
-    wasm.proxy = false;
-  }
+  // Without it the runtime would load its WebAssembly from a CDN, which the page's policy does not cover in a worker.
+  if (!wasm) throw new JobRadarError("UNSUPPORTED_CAPABILITY", "The WebAssembly backend of the runtime is not available");
+  wasm.wasmPaths = { mjs: ortWasmFactoryUrl, wasm: ortWasmUrl };
+  // The worker is the thread that runs the model; a page that is not cross-origin isolated has no threads to add.
+  wasm.numThreads = 1;
+  wasm.proxy = false;
   const extractor = await pipeline("feature-extraction", BROWSER_MODEL.id, { revision: BROWSER_MODEL.revision, dtype: "q8", device: "wasm" });
   return async (texts) => {
     const vectors: number[][] = [];

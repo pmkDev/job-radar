@@ -83,7 +83,7 @@ function dropUnusedRuntimeBuild(): Plugin {
 export default defineConfig({
   base: "./",
   resolve: { conditions },
-  // The embedding worker imports the runtime lazily from its own chunk; workers are ES modules.
+  // The embedding worker carries the runtime in its own chunk, so it is an ES module.
   worker: {
     format: "es",
     rolldownOptions: {
