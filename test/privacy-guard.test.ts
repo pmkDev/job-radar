@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  findBaselineIssues,
   findDatasetIssues,
   findJobDataIssues,
   findLocalDataPathIssues,
@@ -208,5 +209,48 @@ describe("privacy guard: rating datasets", () => {
     const paths = sampleDataPaths(root);
     expect(scanForPrivacyIssues(root, paths)).toEqual(["packages/alpha/test/fixtures/labels.json: email address jane.doe@personal-mail.net"]);
     expect(scanForSecretIssues(root, paths)).toEqual(["packages/alpha/test/fixtures/labels.json: API key value"]);
+  });
+});
+
+describe("baseline guard", () => {
+  const SHA = "a".repeat(64);
+  const PATH = "apps/eval/baselines/bm25-golden.json";
+  const baseline = (change: (copy: Record<string, any>) => void = () => undefined): string => {
+    const copy: Record<string, any> = {
+      schemaVersion: 1,
+      date: "2026-12-12T08:30:00.000Z",
+      stage: "bm25",
+      ks: { recall: 100, precision: 20, ndcg: 20 },
+      runSchemaVersion: 1,
+      labelSchema: 1,
+      profileSchema: 1,
+      models: ["fake-reranker-v1"],
+      embeddingModel: null,
+      promptVersion: null,
+      dataset: { labels: 228, postings: 114, sha256: SHA },
+      metrics: { mean: { recall: 1, precision: 0.7, ndcg: 0.8, mrr: 1 } },
+    };
+    change(copy);
+    return JSON.stringify(copy);
+  };
+
+  it("accepts aggregate numbers, models and dates of the golden dataset", () => {
+    expect(findBaselineIssues(PATH, baseline(), SHA)).toEqual([]);
+  });
+
+  it("flags a dataset other than the golden one", () => {
+    expect(findBaselineIssues(PATH, baseline((copy) => (copy["dataset"].sha256 = "b".repeat(64))), SHA)).toEqual([`${PATH}: baseline was not measured on the invented golden dataset`]);
+  });
+
+  it("flags extra keys, text in the metrics and long or spaced model names", () => {
+    expect(findBaselineIssues(PATH, baseline((copy) => (copy["notes"] = "applied to a real company")), SHA)).toEqual([`${PATH}: baseline key notes is not allowed`]);
+    expect(findBaselineIssues(PATH, baseline((copy) => (copy["dataset"].title = "x")), SHA)).toEqual([`${PATH}: baseline dataset key title is not allowed`]);
+    expect(findBaselineIssues(PATH, baseline((copy) => (copy["metrics"].mean.company = "Acme")), SHA)).toHaveLength(1);
+    expect(findBaselineIssues(PATH, baseline((copy) => (copy["models"] = ["a note about an application"])), SHA)).toHaveLength(1);
+  });
+
+  it("flags a file that is not an object", () => {
+    expect(findBaselineIssues(PATH, "[]", SHA)).toHaveLength(1);
+    expect(findBaselineIssues(PATH, "nope", SHA)).toHaveLength(1);
   });
 });

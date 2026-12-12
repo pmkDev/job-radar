@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "tolerances": {
+    "recall": 0.02,
+    "precision": 0.02,
+    "ndcg": 0.02,
+    "mrr": 0.02
+  }
+}
