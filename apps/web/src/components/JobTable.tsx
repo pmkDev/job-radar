@@ -1,15 +1,16 @@
+import type { ComponentChildren } from "preact";
 import type { Messages } from "../i18n/en.js";
 import type { SortKey, SortState } from "../job-sort.js";
 import type { Posting } from "../mark-views.js";
 import { useNarrowScreen } from "../narrow-screen.js";
-import { MarkControls, type MarkActions } from "./MarkControls.js";
 
 interface JobTableProps {
   postings: readonly Posting[];
   sort: SortState;
   messages: Messages;
   onSort: (key: SortKey) => void;
-  marking?: MarkActions | undefined;
+  /** The controls of one posting (its marks, later its rating); without it the table has no controls column. */
+  actions?: ((posting: Posting) => ComponentChildren) | undefined;
   /** Opens the posting's detail page; a click on a row does, except one on a link, a button or the date field in it. */
   onOpen: (posting: Posting) => void;
 }
@@ -26,7 +27,7 @@ const OWN_CLICK = "a, button, input, label, select, textarea";
  * as cards by styles.css: the column headers give way to one select of the columns with a button for the direction, and
  * every row is a card.
  */
-export function JobTable({ postings, sort, messages, onSort, marking, onOpen }: JobTableProps) {
+export function JobTable({ postings, sort, messages, onSort, actions, onOpen }: JobTableProps) {
   const { columns } = messages;
   const narrow = useNarrowScreen();
   return (
@@ -62,7 +63,7 @@ export function JobTable({ postings, sort, messages, onSort, marking, onOpen }: 
             <th scope="col" class="unsortable">
               {columns.link}
             </th>
-            {marking && (
+            {actions && (
               <th scope="col" class="unsortable">
                 {columns.mark}
               </th>
@@ -118,10 +119,10 @@ export function JobTable({ postings, sort, messages, onSort, marking, onOpen }: 
                     </a>
                   )}
                 </td>
-                {marking && (
+                {actions && (
                   <td class="marks">
                     {status === "gone" && <span class="note">{messages.marks.gone}</span>}
-                    <MarkControls posting={posting} messages={messages} marking={marking} />
+                    {actions(posting)}
                   </td>
                 )}
               </tr>
