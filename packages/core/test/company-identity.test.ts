@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { companyIdentity, jobSummary, type JobFields, type JobSummary } from "@job-radar/core";
+import { companyIdentity, jobSummary, namesCompany, type JobFields, type JobSummary } from "@job-radar/core";
 
 function posting(fields: Partial<JobFields> = {}): JobSummary {
   return jobSummary({
@@ -86,5 +86,15 @@ describe("companyIdentity", () => {
   it("is usable as a plain string key", () => {
     expect(typeof identityOf()).toBe("string");
     expect(identityOf()).not.toBe("");
+  });
+});
+
+describe("namesCompany", () => {
+  it("is true for a name and false for an empty one, a legal form only, or a placeholder", () => {
+    expect(namesCompany("Northwind Robotics GmbH")).toBe(true);
+    expect(namesCompany("")).toBe(false);
+    expect(namesCompany("  GmbH ")).toBe(false);
+    expect(namesCompany("Confidential")).toBe(false);
+    expect(namesCompany("Unknown Company")).toBe(false);
   });
 });

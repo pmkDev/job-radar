@@ -6,10 +6,12 @@ import {
   withEventAdded,
   withEventChanged,
   withEventRemoved,
+  withMailRecorded,
   withNotes,
   type Application,
   type ApplicationEventKind,
   type ApplicationStore,
+  type MailRecord,
   type ProfileVariant,
 } from "@job-radar/core";
 import type { ComponentChildren } from "preact";
@@ -17,6 +19,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { Messages } from "../i18n/en.js";
 import { isWebUrl } from "../radar.js";
 import { ApplicationBackfillForm } from "./ApplicationBackfillForm.js";
+import { ApplicationStatistics } from "./ApplicationStatistics.js";
 import { MailPasteDialog, type MailClassifyActions } from "./MailPasteDialog.js";
 import { PostingText } from "./PostingText.js";
 import { useApplicationLog, type ApplicationLogState } from "./use-application-log.js";
@@ -143,6 +146,11 @@ function Timeline({ application, messages, log }: { application: Application; me
               ) : (
                 <>
                   <span class="event-kind">{kind}</span> <time dateTime={event.on}>{day}</time>
+                  {event.excerpt !== undefined && (
+                    <q class="event-excerpt" data-part="excerpt">
+                      {event.excerpt}
+                    </q>
+                  )}
                   {index > 0 && (
                     <span class="event-actions">
                       <button type="button" class="plain" aria-label={text.editEvent(kind, day)} onClick={() => setEditing(index)}>
@@ -296,8 +304,16 @@ function ApplicationDetail({ application, messages, log, variants, route, menu, 
   );
 }
 
-function ApplicationList({ applications, messages, route, menu, clock, classify, log, newId }: { applications: readonly Application[]; messages: Messages; route: ApplicationLogRoute; menu: ComponentChildren; clock: StatusClock; classify: MailClassifyActions | undefined; log: Ready; newId: () => string }) {
+function ApplicationList({ applications, messages, route, menu, clock, classify, variants, log, newId }: { applications: readonly Application[]; messages: Messages; route: ApplicationLogRoute; menu: ComponentChildren; clock: StatusClock; classify: MailClassifyActions | undefined; variants: readonly ProfileVariant[]; log: Ready; newId: () => string }) {
   const text = messages.applicationLog;
+  /** Puts a confirmed mail into an application; resolves to why it was refused, or undefined when it is stored. */
+  const record = async (id: string, mail: MailRecord): Promise<string | undefined> => {
+    const current = applications.find((application) => application.id === id);
+    if (!current) return messages.mailPaste.match.notSaved;
+    const problem = refusal(() => withMailRecorded(current, mail));
+    if (problem !== undefined) return problem;
+    return (await log.change(id, (stored) => withMailRecorded(stored, mail))) ? undefined : messages.mailPaste.match.notSaved;
+  };
   const [pasting, setPasting] = useState(false);
   const pasteButton = useRef<HTMLButtonElement>(null);
   const closePaste = () => {
@@ -329,7 +345,7 @@ function ApplicationList({ applications, messages, route, menu, clock, classify,
         )}
       </div>
       {adding && <ApplicationBackfillForm messages={messages} newId={newId} onAdd={log.add} onClose={close} />}
-      {pasting && <MailPasteDialog messages={messages} classify={classify} onClose={closePaste} />}
+      {pasting && <MailPasteDialog messages={messages} classify={classify} matching={{ applications, today: clock.today, record }} onClose={closePaste} />}
       {applications.length === 0 ? (
         <p class="empty">{text.empty}</p>
       ) : (
@@ -360,6 +376,7 @@ function ApplicationList({ applications, messages, route, menu, clock, classify,
           </tbody>
         </table>
       )}
+      {applications.length > 0 && <ApplicationStatistics applications={applications} messages={messages} variants={variants} today={clock.today} periodDays={clock.periodDays} />}
     </div>
   );
 }
@@ -399,7 +416,7 @@ export function ApplicationLog({ store, messages, route, clock, variants, classi
       {open ? (
         <ApplicationDetail application={open} messages={messages} log={log} variants={variants} route={route} menu={menu} clock={clock} />
       ) : (
-        <ApplicationList applications={log.applications} messages={messages} route={route} menu={menu} clock={clock} classify={classify} log={log} newId={newId} />
+        <ApplicationList applications={log.applications} messages={messages} route={route} menu={menu} clock={clock} classify={classify} variants={variants} log={log} newId={newId} />
       )}
     </>
   );

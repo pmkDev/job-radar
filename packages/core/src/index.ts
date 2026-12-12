@@ -150,6 +150,12 @@ export {
   type SkillFact,
   type SkillWeight,
   suggestionFactIds,
+  addSkillFact,
+  findSkillFact,
+  MAX_SKILL_NAME_LENGTH,
+  sameSkillName,
+  skillFactIdFor,
+  type AddedSkill,
 } from "./profile.js";
 export { extractFacts, extractProfile, type EstimatedValue, type ExtractFactsOptions, type ExtractProfileOptions, type FactsDraft, type ProfileDraft } from "./profile-extraction.js";
 export { CV_EXTRACTION_PROMPT_VERSION } from "./prompts/cv-extraction.js";
@@ -180,6 +186,7 @@ export {
   applicationFor,
   applicationStoreOn,
   hasProgress,
+  MAX_EXCERPT_CHARS,
   parseApplication,
   parseApplicationDataset,
   withAppliedOn,
@@ -205,13 +212,21 @@ export {
   withNotes,
   type ApplicationDisplayStatus,
 } from "./application-timeline.js";
+export {
+  applicationStatistics,
+  THIN_GROUP_SIZE,
+  type ApplicationStatistics,
+  type StatisticsGroup,
+  type StatisticsOptions,
+} from "./application-statistics.js";
+export { rankApplicationsForMail, statusForMailClass, withMailRecorded, type ApplicationProposal, type MailRecord, type MailSubject } from "./mail-match.js";
 export { redactMail, type MailRedaction } from "./mail-redaction.js";
 export { classifyMail, planMailClassification, type ClassifyMailOptions, type MailClassification } from "./mail-classification.js";
 export { MAIL_CLASSES, MAIL_CLASSIFICATION_PROMPT_VERSION, MAX_MAIL_CHARS, type MailClass } from "./prompts/mail-classification.js";
 export { PROFILE_DOCUMENT_ID, profileStoreOn, type ProfileStore } from "./profile-store.js";
 export { redactingStore, withoutSecrets } from "./secrets.js";
 export { testCredential, type CredentialTestResult } from "./credential-test.js";
-export { companyIdentity } from "./company-identity.js";
+export { companyIdentity, namesCompany } from "./company-identity.js";
 export {
   MIN_TREND_OBSERVATIONS,
   MIN_TREND_SPAN_DAYS,
@@ -245,6 +260,7 @@ export {
   RISK_WEIGHTS,
   SIZE_CLASSES,
   type RiskAssessment,
+  type ResearchCitation,
   type RiskPenaltyKey,
   type RiskSignal,
   type RiskSignalId,
@@ -254,6 +270,17 @@ export {
   type RiskWeights,
   type SizeClass,
 } from "./employer-risk.js";
+export {
+  assessEmployer,
+  planEmployerResearch,
+  researchRiskSignals,
+  type AssessEmployerOptions,
+  type EmployerAssessment,
+  type EmployerResearchOptions,
+  type EmployerSignal,
+  type UnknownReason,
+} from "./employer-research.js";
+export { EMPLOYER_RESEARCH_PROMPT_VERSION, RESEARCHED_SIGNAL_IDS, type ResearchedSignalId } from "./prompts/employer-research.js";
 export { dedupeJobs } from "./dedupe.js";
 export { loadDescriptionWith, type DescriptionOptions } from "./descriptions.js";
 export { JOB_RADAR_ERROR_CODES, JobRadarError, type JobRadarErrorCode } from "./errors.js";
@@ -327,8 +354,9 @@ export {
   type ExplanationStore,
   type StoredExplanation,
 } from "./explanation-cache.js";
-export { explainFit, planExplanation, type EvidenceProblem, type ExplainedStatement, type ExplainFitOptions, type FitExplanation, type StatementStatus } from "./explain.js";
-export { EXPLANATION_PROMPT_VERSION, EXPLANATION_ANSWER_SCHEMA_VERSION, explanationSchema, explanationTextCut, MAX_EXPLANATION_POSTING_CHARS } from "./prompts/explanation.js";
+export { explainFit, planExplanation, type EvidenceProblem, type ExplainedStatement, type ExplainFitOptions, type FitExplanation, type StatementStatus, type SuggestedSkill } from "./explain.js";
+export { confirmSuggestedSkill, type ConfirmedSkill } from "./confirm-skill.js";
+export { EXPLANATION_PROMPT_VERSION, EXPLANATION_ANSWER_SCHEMA_VERSION, explanationSchema, explanationTextCut, MAX_EXPLANATION_POSTING_CHARS, MAX_SUGGESTED_SKILLS } from "./prompts/explanation.js";
 export { buildRerankingBatchPrompt, labelOfScore, MATCH_BANDS, MATCH_LABELS, RERANKING_PROMPT_VERSION, type MatchLabel } from "./prompts/reranking.js";
 export { checkChunking, chunkText, DEFAULT_CHUNKING, type ChunkingOptions } from "./chunking.js";
 export { chunkVectorKey, DEFAULT_BEST_CHUNKS, providerEmbedder, queryVectorKey, scoreFromChunks, textHash, type ChunkKeyInput, type Embedder } from "./dense.js";
@@ -355,6 +383,18 @@ export type {
 export { WORK_MODELS, type JobPosting, type JobSummary, type WorkModel } from "./posting.js";
 export { findRegion, genericRegionId, inRegion, parseRegionDefinitions, REGIONS, type RegionDefinition } from "./regions.js";
 export { parseSkillSynonyms, quoteSupportsClaim, SKILL_SYNONYMS, type SkillSynonymGroup } from "./skill-synonyms.js";
+export {
+  DEFAULT_DEMOTION_WEIGHT,
+  DEMOTION_WEIGHT_MAX,
+  findPatternMatches,
+  MAX_PATTERN_LENGTH,
+  MIN_PATTERN_LENGTH,
+  parseDemotionPatterns,
+  patternProblem,
+  type DemotionPattern,
+  type PatternProblem,
+  type TextRange,
+} from "./demotion-patterns.js";
 export { matchesRole, matchingRoles, parseRolePresets, ROLE_PRESETS, searchTermsOf, type RolePreset } from "./roles.js";
 export { resolveWith, type ResolveOptions } from "./resolve.js";
 export { dataQuality, type DataQuality } from "./data-quality.js";

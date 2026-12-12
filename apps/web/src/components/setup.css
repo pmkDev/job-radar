@@ -659,3 +659,25 @@ input.switch:checked::after {
   box-sizing: border-box;
   font: inherit;
 }
+
+.pattern-test {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.pattern-test-text {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.pattern-test-text mark {
+  background: var(--accent-soft);
+  color: var(--ink);
+  border-radius: 2px;
+  outline: 1px solid var(--accent);
+}

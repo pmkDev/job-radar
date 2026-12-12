@@ -1,5 +1,6 @@
 import { JobRadarError } from "./errors.js";
 import { WORK_MODELS, type WorkModel } from "./posting.js";
+import { foldText } from "./text.js";
 
 /**
  * The versioned profile: the master part holds facts with stable ids, the variants hold goals only and point
@@ -478,4 +479,58 @@ export function changeVariant(profile: Profile, variant: ProfileVariant): Profil
 /** The ids of the facts a variant may refer to and a suggestion may build on: every fact of the master part except contact details. */
 export function suggestionFactIds(master: ProfileMaster): Set<string> {
   return new Set([...master.positions, ...master.skills, ...master.languages, ...master.education, ...master.certifications].map(({ id }) => id));
+}
+
+/** The longest skill name a confirmation adds; a longer text is a sentence, not a skill. */
+export const MAX_SKILL_NAME_LENGTH = 80;
+
+/** A skill name as it is compared: whitespace squashed, accents and case folded. */
+function comparableSkill(name: string): string {
+  return foldText(name.replace(/\s+/g, " ").trim());
+}
+
+/** Whether two skill names are the same skill by spelling: equal ignoring case, accents and spacing. */
+export function sameSkillName(a: string, b: string): boolean {
+  const left = comparableSkill(a);
+  return left !== "" && left === comparableSkill(b);
+}
+
+/** The fact of the master profile that names the skill (ignoring case, accents and spacing), or undefined when the profile does not list it. */
+export function findSkillFact(master: ProfileMaster, name: string): SkillFact | undefined {
+  return master.skills.find((skill) => sameSkillName(skill.name, name));
+}
+
+/** A stable id for a new skill fact: `skill-` and the name in lower case letters and hyphens, made unique among the ids `taken`. */
+export function skillFactIdFor(name: string, taken: ReadonlySet<string>): string {
+  const slug = foldText(name).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\+/g, "-plus").replace(/#/g, "-sharp").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  const base = slug === "" ? "skill" : `skill-${slug}`;
+  let id = base;
+  for (let number = 2; taken.has(id); number += 1) id = `${base}-${number}`;
+  return id;
+}
+
+/** What `addSkillFact` returns: the profile with the skill, and the id of the fact that names it. */
+export interface AddedSkill {
+  profile: Profile;
+  factId: string;
+  /** False when the profile already listed the skill: nothing was added and the profile is returned as it is. */
+  added: boolean;
+}
+
+/**
+ * The profile with one more skill fact, named as given (trimmed, whitespace squashed), with a stable id that no other
+ * fact uses. A skill the profile already lists is not added twice. Variants are not changed: a variant takes up the
+ * fact only when the user selects it there. The input is never changed, and `profileVersion` stays as it is, because
+ * `ProfileStore.save` raises it once when the profile is stored. Throws `INVALID_PROFILE` for an empty name or one
+ * longer than `MAX_SKILL_NAME_LENGTH`.
+ */
+export function addSkillFact(profile: Profile, name: string): AddedSkill {
+  const skill = name.replace(/\s+/g, " ").trim();
+  if (skill === "" || skill.length > MAX_SKILL_NAME_LENGTH) throw invalid("master.skills", `a skill name must have 1 to ${MAX_SKILL_NAME_LENGTH} characters`);
+  const existing = findSkillFact(profile.master, skill);
+  if (existing) return { profile, factId: existing.id, added: false };
+  const taken = new Set(FACT_LISTS.flatMap((list) => profile.master[list].map(({ id }) => id)));
+  const factId = skillFactIdFor(skill, taken);
+  const master: ProfileMaster = { ...structuredClone(profile.master), skills: [...structuredClone(profile.master.skills), { id: factId, name: skill }] };
+  return { profile: parseProfile({ ...structuredClone(profile), master }), factId, added: true };
 }

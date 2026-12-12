@@ -21,7 +21,7 @@ function checked(application: Application, event: ApplicationEvent): Application
   if (event.kind === "no-answer") throw invalid('"no-answer" is derived from the last event and the period; it cannot be added');
   if (!isDay(event.on)) throw invalid("expected a day as YYYY-MM-DD");
   if (event.on < application.appliedOn) throw invalid(`the day ${event.on} is before the application on ${application.appliedOn}`);
-  return { kind: event.kind, on: event.on };
+  return { kind: event.kind, on: event.on, ...(event.excerpt === undefined ? {} : { excerpt: event.excerpt }) };
 }
 
 function withEvents(application: Application, first: ApplicationEvent, rest: readonly ApplicationEvent[]): Application {
@@ -40,12 +40,13 @@ export function withEventAdded(application: Application, event: ApplicationEvent
 
 /**
  * The application with the event at `index` of its timeline replaced (index 0 is "applied" and cannot be changed here:
- * its day is the day of the application). Throws `INVALID_APPLICATION` for an invalid replacement or index.
+ * its day is the day of the application). The replacement keeps the excerpt of the event it replaces unless it brings
+ * its own. Throws `INVALID_APPLICATION` for an invalid replacement or index.
  */
 export function withEventChanged(application: Application, index: number, event: ApplicationEvent): Application {
   const [first, ...rest] = application.events;
   if (!first || !Number.isInteger(index) || index < 1 || index >= application.events.length) throw invalid(`no event to change at ${index}`);
-  return withEvents(application, first, rest.map((current, at) => (at === index - 1 ? checked(application, event) : current)));
+  return withEvents(application, first, rest.map((current, at) => (at === index - 1 ? checked(application, { ...event, ...(event.excerpt === undefined && current.excerpt !== undefined ? { excerpt: current.excerpt } : {}) }) : current)));
 }
 
 /** The application without the event at `index` (not 0, "applied"). Throws `INVALID_APPLICATION` when there is no such event. */

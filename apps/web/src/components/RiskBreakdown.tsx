@@ -1,11 +1,11 @@
-import { assessRisk, growthSignal, RISK_PENALTY_CAP, type RiskAssessment, type RiskSignalLine } from "@job-radar/core";
+import { assessRisk, growthSignal, researchRiskSignals, RISK_PENALTY_CAP, type EmployerAssessment, type RiskAssessment, type RiskSignalLine } from "@job-radar/core";
 import type { Messages } from "../i18n/en.js";
 import type { OpenPositionsState } from "./use-open-positions.js";
 
-/** The signals the app knows without research: today the growth of the open positions, when their history is long enough. */
-function knownSignals(openPositions: OpenPositionsState | undefined) {
-  const signal = openPositions?.name === "ready" ? growthSignal(openPositions.trend) : undefined;
-  return signal ? [signal] : [];
+/** The signals the app knows: the growth of the open positions, when their history is long enough, and what the employer research found, when it was made. */
+function knownSignals(openPositions: OpenPositionsState | undefined, research: EmployerAssessment | undefined) {
+  const growth = openPositions?.name === "ready" ? growthSignal(openPositions.trend) : undefined;
+  return [...(growth ? [growth] : []), ...(research ? researchRiskSignals(research.signals) : [])];
 }
 
 function SignalLine({ line, messages }: { line: RiskSignalLine; messages: Messages }) {
@@ -19,14 +19,25 @@ function SignalLine({ line, messages }: { line: RiskSignalLine; messages: Messag
     );
   }
   const { source } = line;
-  // The only source today is the app's own record of the open positions, whose finding is the trend's direction.
+  const penalty = line.penalty > 0 ? text.costs(line.penalty) : text.noPenalty;
+  if (source.kind === "research") {
+    return (
+      <li class="risk-signal" data-signal={line.id} data-state="known">
+        <span class="statement-label">{name}</span> {messages.research.findings[line.finding] ?? line.finding} ({penalty}){" "}
+        <a href={source.url} target="_blank" rel="noopener noreferrer">
+          {messages.research.source}
+        </a>
+      </li>
+    );
+  }
+  // The finding of the app's own record of the open positions is the trend's direction.
   const finding =
     line.id === "growth" && (line.finding === "growing" || line.finding === "stable" || line.finding === "shrinking")
       ? messages.detail.openPositions.trend({ kind: line.finding, open: source.open, earlier: source.earlier, daysEarlier: source.daysEarlier })
       : line.finding;
   return (
     <li class="risk-signal" data-signal={line.id} data-state="known">
-      <span class="statement-label">{name}</span> {finding} ({line.penalty > 0 ? text.costs(line.penalty) : text.noPenalty})
+      <span class="statement-label">{name}</span> {finding} ({penalty})
     </li>
   );
 }
@@ -43,11 +54,12 @@ function Figure({ name, label, value }: { name: "fit" | "penalty" | "total"; lab
 /**
  * The employer risk of one posting next to its fit: fit, risk penalty and total as three separate figures, the signals behind
  * the penalty with their source, how many are unknown, and an expandable description of the calculation. The signals are the
- * ones the app knows without research (the growth of the open positions); the rest are unknown and cost nothing. No AI call.
+ * growth of the open positions and, once the employer was researched, its size, funding and layoffs with a link to each source;
+ * the rest are unknown and cost nothing. No AI call.
  */
-export function RiskBreakdown({ fit, openPositions, messages }: { fit: number; openPositions: OpenPositionsState | undefined; messages: Messages }) {
+export function RiskBreakdown({ fit, openPositions, research, messages }: { fit: number; openPositions: OpenPositionsState | undefined; research?: EmployerAssessment | undefined; messages: Messages }) {
   const text = messages.explanation.risk;
-  const risk: RiskAssessment = assessRisk(fit, knownSignals(openPositions));
+  const risk: RiskAssessment = assessRisk(fit, knownSignals(openPositions, research));
   const sizeClass = text.sizeClasses[risk.sizeClass];
   return (
     <section class="risk" aria-label={text.heading}>

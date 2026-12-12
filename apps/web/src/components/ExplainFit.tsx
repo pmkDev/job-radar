@@ -5,12 +5,15 @@ import {
   explanationCacheKey,
   explanationKeyFor,
   explanationTextCut,
+  findSkillFact,
   MAX_EXPLANATION_POSTING_CHARS,
   planExplanation,
   storedExplanation,
   type AiProvider,
   type AiTaskSetting,
   type BulkOperationPlan,
+  type EmployerAssessment,
+  type ConfirmedSkill,
   type ExplainedStatement,
   type ExplanationStore,
   type FitExplanation,
@@ -25,6 +28,7 @@ import type { Posting } from "../mark-views.js";
 import { labelOf } from "../ratings.js";
 import { RatingControl, type RatingActions } from "./RatingControl.js";
 import { RiskBreakdown } from "./RiskBreakdown.js";
+import { SuggestedSkills } from "./SuggestedSkills.js";
 import type { TextState } from "./use-full-text.js";
 import type { OpenPositionsState } from "./use-open-positions.js";
 
@@ -44,6 +48,12 @@ export interface ExplainActions {
   profileVersion: number;
   /** Rating the posting for a variant, the same actions and labels as the list and the detail view; undefined where this view cannot rate. */
   rating?: RatingActions | undefined;
+  /**
+   * Adds a skill the user confirmed to the saved profile (raising its version, so that this view's `profileVersion` and
+   * `master` change and the verdict reads as stale). Undefined where the profile cannot be changed from this view: the
+   * suggested skills are then not shown, as they could not be confirmed.
+   */
+  confirmSkill?: ((skill: string) => Promise<ConfirmedSkill>) | undefined;
 }
 
 interface ExplainFitProps {
@@ -54,6 +64,8 @@ interface ExplainFitProps {
   actions: ExplainActions;
   /** The company's open-position history, which feeds the growth signal; none while it is not read or the app has no history. */
   openPositions?: OpenPositionsState | undefined;
+  /** The employer research of the posting's company in this visit, which feeds the size, funding and layoffs signals; none when it was not made. */
+  research?: EmployerAssessment | undefined;
 }
 
 /** What the panel says besides the verdicts. `confirm`: the estimate is above the limit of the task (or has no price), and the user is asked first. */
@@ -154,10 +166,14 @@ interface VerdictPanelProps {
   verdict: Verdict;
   openPositions: OpenPositionsState | undefined;
   rating: RatingActions | undefined;
+  research: EmployerAssessment | undefined;
+  /** The skills the profile lists now; a suggested skill among them is not offered. */
+  master: ProfileMaster;
+  onConfirmSkill: ((skill: string) => Promise<void>) | undefined;
   messages: Messages;
 }
 
-function VerdictPanel({ posting, variant, verdict, openPositions, rating, messages }: VerdictPanelProps) {
+function VerdictPanel({ posting, variant, verdict, openPositions, rating, research, master, onConfirmSkill, messages }: VerdictPanelProps) {
   const text = messages.explanation;
   const { explanation } = verdict;
   return (
@@ -167,11 +183,12 @@ function VerdictPanel({ posting, variant, verdict, openPositions, rating, messag
         <h4>{text.fitScore}</h4>
         <p class="explanation-score">{text.score(explanation.score)}</p>
       </section>
-      <RiskBreakdown fit={explanation.score} openPositions={openPositions} messages={messages} />
+      <RiskBreakdown fit={explanation.score} openPositions={openPositions} research={research} messages={messages} />
       <StatementList title={text.mustHavesMet} statements={explanation.mustHavesMet} messages={messages} />
       <MissingList title={text.mustHavesMissing} items={explanation.mustHavesMissing} messages={messages} />
       <StatementList title={text.niceToHavesMet} statements={explanation.niceToHavesMet} messages={messages} />
       <MissingList title={text.niceToHavesMissing} items={explanation.niceToHavesMissing} messages={messages} />
+      {onConfirmSkill && <SuggestedSkills suggestions={explanation.suggestedSkills.filter(({ skill }) => !findSkillFact(master, skill))} messages={messages} onConfirm={onConfirmSkill} />}
       <section class="explanation-part">
         <h4>{text.impression}</h4>
         <p>{explanation.impression}</p>
@@ -240,10 +257,12 @@ function CostQuestion({ messages, plan, onConfirm, onDecline }: { messages: Mess
  * explanation. A task that is switched off, or whose provider is not set up, answers the press with the reason and
  * sends nothing, and a press whose estimate is above the task's limit asks first.
  */
-export function ExplainFit({ posting, text, messages, actions, openPositions }: ExplainFitProps) {
+export function ExplainFit({ posting, text, messages, actions, openPositions, research }: ExplainFitProps) {
   const t = messages.explanation;
-  const { variants, master, setting, plan, providerFor, store, profileVersion, rating } = actions;
+  const { variants, master, setting, plan, providerFor, store, profileVersion, rating, confirmSkill } = actions;
   const [shown, setShown] = useState<Shown | undefined>();
+  // The skill the user confirmed last: the verdict it was suggested in is out of date from then on, and this says why.
+  const [added, setAdded] = useState<{ skill: string; version: number; listed: boolean } | undefined>();
   const [verdicts, setVerdicts] = useState<Readonly<Record<string, Verdict>>>({});
   // Only the latest request counts; a slower earlier one, or one that finishes after the page moved on, is dropped.
   const latest = useRef(0);
@@ -289,9 +308,17 @@ export function ExplainFit({ posting, text, messages, actions, openPositions }: 
     return held !== undefined && held.key === keys?.get(variant.id) ? held : undefined;
   };
 
+  const confirmSuggested = confirmSkill
+    ? async (skill: string) => {
+        const result = await confirmSkill(skill);
+        setAdded({ skill, version: result.profile.profileVersion, listed: !result.added });
+      }
+    : undefined;
+
   const run = (variant: ProfileVariant, provider: AiProvider, sentText: string, key: string | undefined) => {
     if (!master) return;
     const mine = (latest.current += 1);
+    setAdded(undefined);
     setShown({ name: "running" });
     const options = { model, variant, master, posting: { title: posting.row.title, company: posting.row.company, text: sentText }, uiLanguage: messages.locale };
     const made = cache ? explainFitCached(provider, options, cache) : explainFit(provider, options).then((explanation) => ({ explanation, cached: false, cacheFailed: undefined }));
@@ -388,6 +415,11 @@ export function ExplainFit({ posting, text, messages, actions, openPositions }: 
       })}
       {store && <p class="detail-note">{t.keeps}</p>}
       {postingText !== undefined && explanationTextCut(postingText) && pending.length > 0 && <p class="detail-note">{t.textLong(MAX_EXPLANATION_POSTING_CHARS)}</p>}
+      {added && (
+        <p class="notice" role="status" data-part="skill-added">
+          {added.listed ? t.skills.alreadyListed(added.skill) : t.skills.added(added.skill, added.version)}
+        </p>
+      )}
       {shown?.name === "running" && (
         <p class="detail-note" role="status">
           {t.running}
@@ -405,7 +437,7 @@ export function ExplainFit({ posting, text, messages, actions, openPositions }: 
         </p>
       )}
       {shownVerdicts.map(({ variant, verdict }) => (
-        <VerdictPanel key={variant.id} posting={posting} variant={variant} verdict={verdict} openPositions={openPositions} rating={rating} messages={messages} />
+        <VerdictPanel key={variant.id} posting={posting} variant={variant} verdict={verdict} openPositions={openPositions} rating={rating} research={research} master={master} onConfirmSkill={confirmSuggested} messages={messages} />
       ))}
     </section>
   );

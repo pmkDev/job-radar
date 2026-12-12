@@ -792,3 +792,119 @@ describe("the fit score of the explanation", () => {
     expect(root.querySelector(".explanation-result [data-part='fit-score'] h4")?.textContent).toBe("Passungswert");
   });
 });
+
+describe("suggested skills as questions", () => {
+  const suggestion = (skill: string, quote: string, reason = "Your position shows work that needs it.") => ({ skill, reason, quote });
+  const mentoring = suggestion("Mentoring", "led a team of engineers for at least a year");
+  const nodejs = suggestion("Node.js", "TypeScript or Node.js");
+  const budgeting = suggestion("Budgeting", "owns the department budget");
+  const questions = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".suggested-skill")];
+  const confirmButton = (root: HTMLElement, skill: string) => root.querySelector<HTMLButtonElement>(`.suggested-skill[data-skill="${skill}"] button.confirm-skill`)!;
+
+  it("shows each skill as a question with the reason and the quote, flags a quote that is not in the posting, and leaves out a skill the profile lists", async () => {
+    const { root } = await mount({ answers: [verdict({ suggestedSkills: [mentoring, budgeting, suggestion("typescript", "TypeScript or Node.js")] })] });
+    await explainOnce(root);
+
+    const [first, second, ...rest] = questions(root);
+    expect(rest).toHaveLength(0);
+    expect(first?.textContent).toContain("Do you have Mentoring?");
+    expect(first?.textContent).toContain("Your position shows work that needs it.");
+    expect(first?.querySelector("q")?.textContent).toBe("led a team of engineers for at least a year");
+    expect(first?.querySelector(".flag")).toBeNull();
+    expect(second?.textContent).toContain("Do you have Budgeting?");
+    expect(second?.querySelector(".flag.unsupported")).not.toBeNull();
+    expect(second?.textContent).toContain("The quote is not in the posting.");
+    expect(root.textContent).not.toContain("Do you have typescript?");
+  });
+
+  it("shows no part when the verdict suggests nothing", async () => {
+    const { root } = await mount();
+    await explainOnce(root);
+    expect(root.querySelector("[data-part='suggested-skills']")).toBeNull();
+  });
+
+  it("adds exactly one skill fact with one click, raises the profile version once, keeps the variants and persists the profile", async () => {
+    const { root, profileStore, fake } = await mount({ answers: [verdict({ suggestedSkills: [mentoring, nodejs] })] });
+    await explainOnce(root);
+    const before = (await profileStore.load())!;
+
+    act(() => confirmButton(root, "Mentoring").click());
+    await vi.waitFor(() => expect(root.querySelector("[data-part='skill-added']")).not.toBeNull());
+
+    const after = (await profileStore.load())!;
+    expect(after.master.skills).toEqual([...before.master.skills, { id: "skill-mentoring", name: "Mentoring" }]);
+    expect(after.profileVersion).toBe(before.profileVersion + 1);
+    expect(after.variants).toEqual(before.variants);
+    expect(after.master.positions).toEqual(before.master.positions);
+    expect(fake.requests).toHaveLength(1);
+  });
+
+  it("reads the explanation as out of date after the confirmation, offers a new run and does not suggest the confirmed skill again", async () => {
+    const { root, fake } = await mount({ answers: [verdict({ suggestedSkills: [mentoring, nodejs] }), verdict({ score: 90, suggestedSkills: [mentoring, nodejs] })] });
+    await explainOnce(root);
+    act(() => confirmButton(root, "Mentoring").click());
+    await vi.waitFor(() => expect(root.querySelector("[data-part='skill-added']")).not.toBeNull());
+
+    // The verdict made for the earlier profile is not shown as current; the note says why, and the button is back.
+    expect(root.querySelector(".explanation-result")).toBeNull();
+    expect(root.querySelector("[data-part='skill-added']")?.textContent).toContain("Mentoring is now in your profile");
+    expect(root.querySelector("[data-part='skill-added']")?.textContent).toContain("out of date");
+    expect(explainButtons(root)).toHaveLength(1);
+    expect(fake.requests).toHaveLength(1);
+
+    await vi.waitFor(() => expect(explainButtons(root)[0]?.disabled).toBe(false));
+    act(() => explainButtons(root)[0]!.click());
+    await vi.waitFor(() => expect(root.querySelector(".explanation-result")).not.toBeNull());
+    expect(fake.requests).toHaveLength(2);
+    // The model suggests Mentoring again; the profile lists it now, so only Node.js is asked.
+    expect(questions(root).map((item) => item.getAttribute("data-skill"))).toEqual(["Node.js"]);
+    expect(root.querySelector("[data-part='skill-added']")).toBeNull();
+  });
+
+  it("does not add a skill twice when the button is clicked twice", async () => {
+    const { root, profileStore } = await mount({ answers: [verdict({ suggestedSkills: [mentoring] })] });
+    await explainOnce(root);
+    const before = (await profileStore.load())!;
+    const button = confirmButton(root, "Mentoring");
+    act(() => {
+      button.click();
+      button.click();
+    });
+    await vi.waitFor(() => expect(root.querySelector("[data-part='skill-added']")).not.toBeNull());
+    const after = (await profileStore.load())!;
+    expect(after.master.skills.filter(({ name }) => name === "Mentoring")).toHaveLength(1);
+    expect(after.profileVersion).toBe(before.profileVersion + 1);
+  });
+
+  it("says why when the profile cannot be saved, and keeps the verdict and the question", async () => {
+    const real = profileStoreOn(memoryDocumentStore());
+    await real.save(profile([lead]));
+    const broken: ProfileStore = { ...real, save: () => Promise.reject(new Error("storage is full")) };
+    const { root } = await mount({ profileStore: broken, answers: [verdict({ suggestedSkills: [mentoring] })] });
+    await explainOnce(root);
+
+    act(() => confirmButton(root, "Mentoring").click());
+    await vi.waitFor(() => expect(root.querySelector(".suggested-skills .problem")?.textContent).toContain("storage is full"));
+    expect(root.querySelector(".explanation-result")).not.toBeNull();
+    expect(questions(root)).toHaveLength(1);
+    expect(confirmButton(root, "Mentoring").disabled).toBe(false);
+    expect((await real.load())?.master.skills.map(({ name }) => name)).toEqual(["TypeScript"]);
+  });
+
+  it("shows the questions again when the stored explanation is opened again", async () => {
+    const first = await mount({ answers: [verdict({ suggestedSkills: [mentoring] })] });
+    await explainOnce(first.root);
+    const again = await reopen(first, { answers: [] });
+    await vi.waitFor(() => expect(questions(again.root)).toHaveLength(1));
+    expect(again.fake.requests).toHaveLength(0);
+  });
+
+  it("is worded in German", async () => {
+    const { root } = await mount({ messages: de, answers: [verdict({ suggestedSkills: [mentoring] })] });
+    await explainOnce(root);
+    expect(root.querySelector(".suggested-skill")?.textContent).toContain("Hast du Mentoring?");
+    expect(confirmButton(root, "Mentoring").textContent).toBe("Ja, Mentoring zu meinem Profil hinzufügen");
+    act(() => confirmButton(root, "Mentoring").click());
+    await vi.waitFor(() => expect(root.querySelector("[data-part='skill-added']")?.textContent).toContain("steht jetzt in deinem Profil"));
+  });
+});
