@@ -24,7 +24,7 @@ import { FilterCard } from "./FilterCard.js";
 import { JobDetail } from "./JobDetail.js";
 import { JobTable } from "./JobTable.js";
 import { MenuButton } from "./MenuButton.js";
-import type { MarkActions } from "./MarkControls.js";
+import { MarkControls, type MarkActions } from "./MarkControls.js";
 import type { AiKeyTester, AiProviderFactory } from "../ai-keys.js";
 import { ExportReminder } from "./ExportReminder.js";
 import { SettingsDialog, type SettingsSection } from "./SettingsDialog.js";
@@ -410,6 +410,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   const marking: MarkActions | undefined = canMark
     ? { onToggle: toggle, onAppliedOn: (id: string, date: string) => changeMarks((current) => setAppliedOn(current, id, date)) }
     : undefined;
+  const actions = marking && ((posting: Posting) => <MarkControls posting={posting} messages={messages} marking={marking} />);
   const menu = <MenuButton messages={messages} open={drawer.open} controls={sidebarId} onToggle={drawer.toggle} />;
   return (
     <div class="shell">
@@ -483,7 +484,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
             posting={detail}
             messages={messages}
             text={text}
-            marking={marking}
+            actions={actions}
             listName={messages.marks.viewNames[settings.markView]}
             stepper={{ position: position < 0 ? undefined : position + 1, total: shown.length, onStep: stepTo }}
             menu={menu}
@@ -502,7 +503,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
               postings={shown}
               sort={settings.sort}
               messages={messages}
-              marking={marking}
+              actions={actions}
               onOpen={openDetail}
               onSort={(key: SortKey) => changeSettings((current) => ({ ...current, sort: toggleSort(current.sort, key) }))}
             />

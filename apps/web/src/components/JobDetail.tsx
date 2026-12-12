@@ -3,7 +3,6 @@ import { useEffect, useRef } from "preact/hooks";
 import type { Messages } from "../i18n/en.js";
 import type { Posting } from "../mark-views.js";
 import { Icon } from "./Icon.js";
-import { MarkControls, type MarkActions } from "./MarkControls.js";
 import { PostingText } from "./PostingText.js";
 import type { TextState } from "./use-full-text.js";
 
@@ -12,8 +11,8 @@ interface JobDetailProps {
   messages: Messages;
   /** The posting's full text, or why there is none. */
   text: TextState;
-  /** Without it (the marks cannot be read) the card has no marks. */
-  marking?: MarkActions | undefined;
+  /** The posting's controls (its marks, later its rating); without it the card has none. */
+  actions?: ((posting: Posting) => ComponentChildren) | undefined;
   /** The name of the list the posting was opened from, for the breadcrumb. */
   listName: string;
   stepper: StepperProps;
@@ -75,7 +74,7 @@ function TextBody({ text, messages }: { text: TextState; messages: Messages }) {
  * text on the left, and on the right a card with "Open posting", the marks, the application date and the facts (above
  * the text on narrow screens).
  */
-export function JobDetail({ posting, messages, text, marking, listName, stepper, menu, onBack, onCompany }: JobDetailProps) {
+export function JobDetail({ posting, messages, text, actions, listName, stepper, menu, onBack, onCompany }: JobDetailProps) {
   const { row, status } = posting;
   const back = useRef<HTMLButtonElement>(null);
   // The page opens with the focus on "Back": the row that was clicked is gone.
@@ -138,9 +137,9 @@ export function JobDetail({ posting, messages, text, marking, listName, stepper,
               {messages.openPosting}
             </a>
           )}
-          {marking && (
+          {actions && (
             <div class="detail-marks">
-              <MarkControls posting={posting} messages={messages} marking={marking} />
+              {actions(posting)}
             </div>
           )}
           <h3>{messages.detail.facts}</h3>
