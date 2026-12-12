@@ -199,6 +199,20 @@ export const en = {
     },
     /** Said under the verdict when some statement has no flag: the list could not decide it. */
     unchecked: "Statements without a flag were not found to be wrong, but they are not confirmed: the list of skills and synonyms could not tell whether the quote supports them, and no further check exists yet.",
+    /** Skills the posting asks for that the profile does not list: asked as questions, added to the profile on a click. */
+    skills: {
+      heading: "Skills you may have",
+      intro: "The posting asks for these skills and your profile does not list them. Confirm only the ones you really have.",
+      question: (skill: string) => `Do you have ${skill}?`,
+      reasonLabel: "Why we ask",
+      confirm: (skill: string) => `Yes, add ${skill} to my profile`,
+      adding: "Adding …",
+      hint: "Confirming adds the skill to your master profile only. Your role variants stay as they are. The version of your profile rises, so this explanation is out of date afterwards and can be requested again.",
+      /** Said after a confirmation, where the verdict was: it was made for the earlier profile. */
+      added: (skill: string, version: number) => `${skill} is now in your profile (profile version ${version}). This explanation was made for the earlier profile and is out of date: explain again to take the skill into account.`,
+      alreadyListed: (skill: string) => `${skill} is already in your profile, so nothing was added.`,
+      failed: (message: string) => `The skill could not be added: ${message}`,
+    },
     /** The employer risk next to the fit: fit, penalty and total as three figures, the signals behind the penalty, and how it is calculated. */
     risk: {
       heading: "Employer risk",

@@ -1,5 +1,5 @@
 import type { PersistentStorage } from "../persistent-storage.js";
-import { findRegion, openPositionsKey, today, type Label, type ApplicationStore, type ExplanationStore, type LabelStore, type OpenPositionStore, type Rating, type ProfileMaster, type ProfileStore, type ProfileVariant, type FindResult, type FoundBoard, type RegionDefinition, type SourcePlugin, type TelemetryStore } from "@job-radar/core";
+import { confirmSuggestedSkill, findRegion, openPositionsKey, today, type Label, type ApplicationStore, type ExplanationStore, type LabelStore, type OpenPositionStore, type Rating, type ProfileMaster, type ProfileStore, type ProfileVariant, type FindResult, type FoundBoard, type RegionDefinition, type SourcePlugin, type TelemetryStore } from "@job-radar/core";
 import type { CompanyEntry } from "@job-radar/sources";
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
@@ -605,8 +605,19 @@ export function App({ load, messages, language, storage, markStore, starterCompa
         )
       : undefined;
   // The explanation runs on the explanation task as the user set it up, for the variants and facts of the saved profile.
+  const confirmSkill = profileStore
+    ? async (skill: string) => {
+        const confirmed = await confirmSuggestedSkill(profileStore, skill);
+        // The saved profile has a new version, so a stored explanation for the earlier one is no longer valid here.
+        setVariants(confirmed.profile.variants);
+        setMaster(confirmed.profile.master);
+        setProfileVersion(confirmed.profile.profileVersion);
+        setHasProfile(true);
+        return confirmed;
+      }
+    : undefined;
   const explain: ExplainActions | undefined = profileStore
-    ? { variants, master, setting: setup.aiTasks.settings.explanation, plan: aiTaskPlan("explanation", setup.aiTasks.settings, setup.aiTasks.configured), providerFor: setup.aiTasks.providerFor, store: explanationStore, profileVersion, rating }
+    ? { confirmSkill, variants, master, setting: setup.aiTasks.settings.explanation, plan: aiTaskPlan("explanation", setup.aiTasks.settings, setup.aiTasks.configured), providerFor: setup.aiTasks.providerFor, store: explanationStore, profileVersion, rating }
     : undefined;
   const menu = <MenuButton messages={messages} open={drawer.open} controls={sidebarId} onToggle={drawer.toggle} />;
   return (

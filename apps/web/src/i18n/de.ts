@@ -191,6 +191,18 @@ export const de: Messages = {
       "fact-not-in-profile": "Der Fakt steht nicht in deinem Profil.",
     },
     unchecked: "Aussagen ohne Markierung wurden nicht als falsch erkannt, sind aber nicht bestätigt: Die Liste der Fähigkeiten und Synonyme konnte nicht entscheiden, ob das Zitat sie stützt, und eine weitere Prüfung gibt es noch nicht.",
+    skills: {
+      heading: "Fähigkeiten, die du vielleicht hast",
+      intro: "Die Stelle verlangt diese Fähigkeiten, und dein Profil führt sie nicht auf. Bestätige nur die, die du wirklich hast.",
+      question: (skill: string) => `Hast du ${skill}?`,
+      reasonLabel: "Warum wir fragen",
+      confirm: (skill: string) => `Ja, ${skill} zu meinem Profil hinzufügen`,
+      adding: "Wird hinzugefügt …",
+      hint: "Die Bestätigung fügt die Fähigkeit nur deinem Stammprofil hinzu. Deine Rollenvarianten bleiben, wie sie sind. Die Version deines Profils steigt, deshalb ist diese Erklärung danach veraltet und kann neu angefordert werden.",
+      added: (skill: string, version: number) => `${skill} steht jetzt in deinem Profil (Profilversion ${version}). Diese Erklärung wurde für das frühere Profil erstellt und ist veraltet: Erkläre neu, damit die Fähigkeit berücksichtigt wird.`,
+      alreadyListed: (skill: string) => `${skill} steht schon in deinem Profil, es wurde nichts hinzugefügt.`,
+      failed: (message: string) => `Die Fähigkeit konnte nicht hinzugefügt werden: ${message}`,
+    },
     risk: {
       heading: "Risiko des Arbeitgebers",
       fit: "Passungswert",

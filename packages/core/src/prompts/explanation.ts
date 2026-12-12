@@ -10,7 +10,7 @@ import { factTexts } from "./fact-text.js";
  * of the posting. The verdict starts from the shape of the n8n example (must-have and nice-to-have matches and gaps, an
  * impression, a rating), with a quote and a fact id on every match so that each statement can be checked.
  */
-export const EXPLANATION_PROMPT_VERSION = "explanation@2";
+export const EXPLANATION_PROMPT_VERSION = "explanation@3";
 
 /**
  * The most characters of the posting's text that go into the prompt; a quote is checked against the text that was sent.
@@ -29,6 +29,20 @@ const MET_ITEM: JsonSchema = {
   },
 };
 
+/** The most skills the verdict suggests as questions; a longer list asks the user more than they will answer. */
+export const MAX_SUGGESTED_SKILLS = 5;
+
+const SUGGESTED_SKILL_ITEM: JsonSchema = {
+  type: "object",
+  required: ["skill", "reason", "quote"],
+  additionalProperties: false,
+  properties: {
+    skill: { type: "string", minLength: 1, description: "The skill the posting asks for, as a short name" },
+    reason: { type: "string", minLength: 1, description: "One sentence on why the person probably has it, based on the profile, in the answer language" },
+    quote: { type: "string", minLength: 1, description: "A short passage copied word for word from the posting that asks for the skill, in the posting's language" },
+  },
+};
+
 const MISSING_ITEM: JsonSchema = { type: "string", minLength: 1, description: "A requirement the profile does not show, in the answer language" };
 
 /** What the model answers: the verdict on one posting. */
@@ -42,6 +56,7 @@ export function explanationSchema(): JsonSchema {
       mustHavesMissing: { type: "array", items: MISSING_ITEM, description: "Must-haves of the posting that the profile does not show" },
       niceToHavesMet: { type: "array", items: MET_ITEM, description: "Nice-to-haves of the posting that the profile shows" },
       niceToHavesMissing: { type: "array", items: MISSING_ITEM, description: "Nice-to-haves of the posting that the profile does not show" },
+      suggestedSkills: { type: "array", items: SUGGESTED_SKILL_ITEM, description: `Skills the posting asks for that the profile does not list but that the person probably has, at most ${MAX_SUGGESTED_SKILLS}` },
       impression: { type: "string", minLength: 1, description: "Two to three sentences with the overall impression, in the answer language" },
       score: { type: "integer", minimum: 0, maximum: 100, description: "How well the posting fits the profile, 0 not at all, 100 perfectly" },
     },
@@ -116,6 +131,7 @@ export function buildExplanationPrompt({ variant, master, posting, uiLanguage, u
     "- Split the posting's requirements into must-haves and nice-to-haves, as the posting words them. A requirement the posting does not mark either way is a nice-to-have.",
     "- A requirement is met only when a fact of the profile shows it. Give such a requirement with `quote`, a short passage copied word for word from the posting, and `factId`, the id in square brackets of the profile fact that shows it. Never invent a quote or an id, and never claim experience the profile does not show.",
     "- A requirement no fact shows goes to the missing list, in a few words. Be honest about gaps. When the text is marked as cut, the end of the posting is missing: judge only what you can see and do not guess what the rest says.",
+    `- \`suggestedSkills\` are skills the posting asks for that the profile does not list as a skill but that the person probably has, because their facts imply it (a position that cannot be done without it, for example). Give the skill, one sentence on why, and a quote from the posting. At most ${MAX_SUGGESTED_SKILLS}. Never suggest a skill the profile lists, and never one that nothing in the profile hints at (that is a gap, and goes to the missing lists). Use an empty list when nothing fits. The person is asked to confirm each suggestion.`,
     "- `impression` is two to three sentences on how well the posting fits the target role and what stands out.",
     "- `score` is a whole number from 0 (does not fit at all) to 100 (fits perfectly); judge the must-haves first, then the nice-to-haves.",
     `- Answer language: ${language}. Write requirements, gaps and the impression in that language. Keep every quote in the language of the posting; do not translate it.`,

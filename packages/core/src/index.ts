@@ -150,6 +150,12 @@ export {
   type SkillFact,
   type SkillWeight,
   suggestionFactIds,
+  addSkillFact,
+  findSkillFact,
+  MAX_SKILL_NAME_LENGTH,
+  sameSkillName,
+  skillFactIdFor,
+  type AddedSkill,
 } from "./profile.js";
 export { extractFacts, extractProfile, type EstimatedValue, type ExtractFactsOptions, type ExtractProfileOptions, type FactsDraft, type ProfileDraft } from "./profile-extraction.js";
 export { CV_EXTRACTION_PROMPT_VERSION } from "./prompts/cv-extraction.js";
@@ -326,8 +332,9 @@ export {
   type ExplanationStore,
   type StoredExplanation,
 } from "./explanation-cache.js";
-export { explainFit, planExplanation, type EvidenceProblem, type ExplainedStatement, type ExplainFitOptions, type FitExplanation, type StatementStatus } from "./explain.js";
-export { EXPLANATION_PROMPT_VERSION, explanationTextCut, MAX_EXPLANATION_POSTING_CHARS } from "./prompts/explanation.js";
+export { explainFit, planExplanation, type EvidenceProblem, type ExplainedStatement, type ExplainFitOptions, type FitExplanation, type StatementStatus, type SuggestedSkill } from "./explain.js";
+export { confirmSuggestedSkill, type ConfirmedSkill } from "./confirm-skill.js";
+export { EXPLANATION_PROMPT_VERSION, explanationTextCut, MAX_EXPLANATION_POSTING_CHARS, MAX_SUGGESTED_SKILLS } from "./prompts/explanation.js";
 export { buildRerankingBatchPrompt, labelOfScore, MATCH_BANDS, MATCH_LABELS, RERANKING_PROMPT_VERSION, type MatchLabel } from "./prompts/reranking.js";
 export { checkChunking, chunkText, DEFAULT_CHUNKING, type ChunkingOptions } from "./chunking.js";
 export { chunkVectorKey, DEFAULT_BEST_CHUNKS, providerEmbedder, queryVectorKey, scoreFromChunks, textHash, type ChunkKeyInput, type Embedder } from "./dense.js";
