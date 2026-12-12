@@ -109,6 +109,13 @@ The "AI tasks" section of the settings lists every task of the task registry (CV
 - The page offers the four presets as buttons. A preset uses the providers that are set up (the buttons are disabled while none is), replaces the settings of every task including the cost limits, and lists what it switched off and why until a task is changed by hand. The same function (`applyAiPreset` in `@job-radar/core`) serves the setup assistant.
 - The warning that judge and explanation share a model family shows while both are on and share one, and goes when that changes. The registry and the checks live in `@job-radar/core`; the tests (`apps/web/test/settings-ai-tasks.test.tsx`) cover the rows, the persistence across a reload, the disabled choices with their reasons, the warning, the presets and both languages; `apps/web/test/setup-ai-step.test.tsx` covers the assistant step.
 
+## Ratings
+
+- A posting can be rated 0 to 3 for a role variant: in the list for the variant chosen in the sidebar (or the only one), in the detail page for every variant of the profile. Buttons 0 to 3 set the rating, a cross removes it; a rating is shown again after a reload.
+- The first rating of a posting for a variant stores a label: the variant id, the rating, the day and a frozen snapshot of the posting's fields and full text, so the label outlives the posting. The text is loaded on demand when the detail page has not loaded it. Where it cannot be loaded (the snapshot-file view, a failing source) nothing is saved and the user is told why.
+- Changing a rating updates the rating and the day and keeps the first snapshot. Ratings are separate from marks: marking or hiding never creates or changes a rating, and rating never changes a mark.
+- Labels are kept in the object store `labels` of the IndexedDB database `job-radar-data` (database version 2), behind the core's `LabelStore`; they are not yet part of the export file. The core's `parseLabel` and `parseLabelDataset` read the versioned label and dataset format and throw `INVALID_LABEL` for invalid data; labels that cannot be read are left untouched and not editable.
+
 ### Profile storage
 
 - The profile (master facts and role variants) is kept in the browser's IndexedDB, in the object store `profile` of the database `job-radar-data`. That database is separate from the cache database `job-radar-cache`, so clearing the cache never touches the profile; later stores of the user's own data (labels, applications) join it. `indexedDbProfileStore()` implements the core's `ProfileStore`.
