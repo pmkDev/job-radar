@@ -153,6 +153,17 @@ export const en = {
     importFailed: (message: string) => `The file could not be imported: ${message}`,
   },
   setup: enSetup,
+  applications: {
+    /** Said after marking a posting applied when its text could not be loaded: the application is made all the same. */
+    textMissing: (title: string) => `Marked as applied. The text of "${title}" could not be loaded, so the application keeps the posting without its text.`,
+    saveFailed: (message: string) => `Your application could not be saved: ${message}`,
+    discardTitle: "Discard the application?",
+    discardBody: (posting: { title: string; company: string }) =>
+      `The application for ${posting.title} at ${posting.company} has more than the date: events after "applied" or notes. Removing the mark can discard it with them.`,
+    discard: "Discard application",
+    keep: "Keep application",
+    cancel: "Cancel",
+  },
   rerankConfirmation: {
     title: "Rerank with the AI model?",
     /** Why the question comes: the reason of the cost guard, in the user's language. */
