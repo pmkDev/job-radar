@@ -58,8 +58,8 @@ export function postingLanguage(text: string): PostingLanguage {
 }
 
 const SENIORITY_PATTERNS: readonly [level: Exclude<Seniority, "unknown">, pattern: RegExp][] = [
-  ["intern", /(?<![a-z])(?:intern(?:ship)?|working student|trainee|azubi|auszubildende[rn]?|werkstudent(?:in)?)(?![a-z])|praktikum|praktikant(?:in)?(?![a-z])/],
-  ["junior", /(?<![a-z])(?:junior|jr|entry[ -]level|graduate|berufseinsteiger(?:in)?|absolvent(?:in)?)(?![a-z])/],
+  ["intern", /(?<![a-z])(?:intern(?:ship)?|azubi|auszubildende[rn]?)(?![a-z])|praktikum|praktikant(?:in)?(?![a-z])/],
+  ["junior", /(?<![a-z])(?:junior|jr|entry[ -]level|graduate|trainee|working student|werkstudent(?:in)?|berufseinsteiger(?:in)?|absolvent(?:in)?)(?![a-z])/],
   ["mid", /(?<![a-z])(?:mid(?![ -]market)|midlevel|mid[ -]level|intermediate)(?![a-z])/],
   ["senior", /(?<![a-z])(?:senior|sr)(?![a-z])/],
   [

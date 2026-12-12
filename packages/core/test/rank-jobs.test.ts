@@ -347,6 +347,12 @@ describe("hard conditions", () => {
       expect(await outcomeOf(job({ descriptionText: `${GERMAN} Vollzeit oder Teilzeit mit 30 Stunden pro Woche.` }, ["employmentType"]), thirtyTwo)).toBe("kept, unknown:hours");
     });
 
+    it("keeps a full-time job whose hours are near the wished full-time hours", async () => {
+      const forty = variantWith({ hours: { partTime: false, hoursPerWeek: 40 } });
+      expect(await outcomeOf(job({ descriptionText: `${ENGLISH} Full-time, 38 hours per week.` }), forty)).toBe("kept");
+      expect(await outcomeOf(job({ employmentType: "Part-time", descriptionText: `${ENGLISH} Part-time, 30 hours per week.` }), forty)).toBe("dropped:hours");
+    });
+
     it("keeps a job that states no weekly hours and marks the hours unknown", async () => {
       expect(await outcomeOf(job({ descriptionText: `${ENGLISH} Full-time.` }), thirtyTwo)).toBe("kept, unknown:hours");
     });
@@ -394,6 +400,13 @@ describe("hard conditions", () => {
       expect(await outcomeOf(job({ title: "Junior Backend Engineer" }), senior)).toBe("dropped:seniority");
       expect(await outcomeOf(job({ title: "Backend Engineer Intern" }), senior)).toBe("dropped:seniority");
       expect(await outcomeOf(job({ title: "Mid-level Backend Engineer" }), senior)).toBe("dropped:seniority");
+    });
+
+    it("keeps trainee and working-student titles when a junior level is wished", async () => {
+      const junior = variantWith({}, ["junior"]);
+      expect(await outcomeOf(job({ title: "Trainee Backend Engineering" }), junior)).toBe("kept");
+      expect(await outcomeOf(job({ title: "Werkstudent:in Backend" }), junior)).toBe("kept");
+      expect(await outcomeOf(job({ title: "Backend Engineer Intern" }), junior)).toBe("dropped:seniority");
     });
 
     it("keeps a job whose title names a wished level", async () => {

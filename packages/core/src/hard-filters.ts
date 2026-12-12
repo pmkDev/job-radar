@@ -60,6 +60,14 @@ function asksForHours(wish: HoursWish): boolean {
   return wish.partTime === false || wish.hoursPerWeek !== undefined;
 }
 
+const FULL_TIME_HOURS = { min: 35, max: 42 } as const;
+
+/** A full-time wish (35 to 42 hours) is met by any full-time hour count in that range: 38 hours satisfy a wish for 40. */
+function nearFullTime(offered: number, wished: number): boolean {
+  const inRange = (hours: number) => hours >= FULL_TIME_HOURS.min && hours <= FULL_TIME_HOURS.max;
+  return inRange(offered) && inRange(wished);
+}
+
 /**
  * `partTime: false` asks for full-time: a part-time posting fails, a posting with no readable kind is unknown.
  * `hoursPerWeek` is the weekly hours wished: a posting that states weekly hours fails only when its upper end is below
@@ -76,7 +84,7 @@ function hoursOutcome(job: RankableJob, wish: HoursWish): Outcome {
     const offered = facts.weeklyHours?.max;
     // A posting that offers full-time as well ("Vollzeit oder Teilzeit mit 30 Stunden") states its part-time hours, not its limit.
     if (offered === undefined) outcomes.push("unknown");
-    else outcomes.push(offered >= wish.hoursPerWeek ? "met" : facts.kind === "flexible" ? "unknown" : "failed");
+    else outcomes.push(offered >= wish.hoursPerWeek || nearFullTime(offered, wish.hoursPerWeek) ? "met" : facts.kind === "flexible" ? "unknown" : "failed");
   }
   return worst(outcomes);
 }
