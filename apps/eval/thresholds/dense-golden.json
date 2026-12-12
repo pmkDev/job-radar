@@ -1,0 +1,23 @@
+{
+  "note": "Minimums for the dense stage (fake hashing embedding model fake-hashing-v1, chunks of 120 words overlapping by 20, best 2 chunks, query builder goals-and-facts) on the invented golden dataset (packages/core/test/fixtures/golden-dataset). Picked from the first measurement: each value is the measured one rounded down to two decimals, minus 0.02. This guards the stage's chunking, caching and scoring, not the quality of a real embedding model. Raise them when a better setting is adopted; lower them only with a reason in the pull request.",
+  "stage": "dense",
+  "ks": {
+    "recall": 100,
+    "precision": 20,
+    "ndcg": 20
+  },
+  "minimums": {
+    "backend-platform": {
+      "recall": 0.98,
+      "precision": 0.68,
+      "ndcg": 0.77,
+      "mrr": 0.98
+    },
+    "data-platform": {
+      "recall": 0.98,
+      "precision": 0.58,
+      "ndcg": 0.6,
+      "mrr": 0.98
+    }
+  }
+}

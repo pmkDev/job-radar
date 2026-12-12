@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { JobRadarError, type Label, type LabelDataset, type Profile, type Rating } from "@job-radar/core";
+import { JobRadarError, type Embedder, type Label, type LabelDataset, type Profile, type Rating } from "@job-radar/core";
 import { loadDataset } from "../src/dataset-files.js";
 import { evaluateDataset } from "../src/evaluate.js";
 import { goldenFolder } from "./support.js";
@@ -56,5 +56,41 @@ describe("evaluateDataset", () => {
     const a = await evaluateDataset(golden.dataset, copy, { stage: "bm25" });
     const b = await evaluateDataset(golden.dataset, golden.profile, { stage: "bm25" });
     expect(a).toEqual(b);
+  });
+});
+
+describe("evaluateDataset: the dense stage", () => {
+  const secondVariantId = golden.profile.variants[1]?.id ?? "";
+  const dataset: LabelDataset = {
+    schemaVersion: 1,
+    labels: [
+      labelOf(variantId, "x1", "Gardener", "Plants and lawns.", 0),
+      labelOf(variantId, "x2", query, `${query}. ${query}.`, 3),
+      labelOf(secondVariantId, "x1", "Gardener", "Plants and lawns.", 0),
+      labelOf(secondVariantId, "x2", query, `${query}. ${query}.`, 3),
+    ],
+  };
+
+  it("ranks with the embedding model it is given and records the model and the settings", async () => {
+    // The gardening posting gets a vector orthogonal to the queries and to the other posting.
+    const embedder: Embedder = { model: "toy-model", embed: async (texts) => texts.map((text) => (text.includes("Gardener") ? [0, 1] : [1, 0])) };
+    const result = await evaluateDataset(dataset, golden.profile, { stage: "dense", ks: { recall: 1, precision: 1, ndcg: 2 }, embedder, dense: { chunking: { size: 50, overlap: 5 }, bestChunks: 1 } });
+    expect(result.dense).toEqual({ embeddingModel: "toy-model", chunkSize: 50, chunkOverlap: 5, bestChunks: 1 });
+    expect(result.variants.map((variant) => variant.metrics)).toEqual([
+      { recall: 1, precision: 1, ndcg: 1, mrr: 1 },
+      { recall: 1, precision: 1, ndcg: 1, mrr: 1 },
+    ]);
+  });
+
+  it("embeds a posting rated for several variants once", async () => {
+    const texts: string[] = [];
+    const embedder: Embedder = { model: "counting", embed: async (batch) => (texts.push(...batch), batch.map(() => [1, 1])) };
+    await evaluateDataset(dataset, golden.profile, { stage: "dense", embedder });
+    const queries = 2;
+    expect(texts).toHaveLength(2 + queries);
+  });
+
+  it("reports no dense settings for the BM25 stages", async () => {
+    expect((await evaluateDataset(dataset, golden.profile, { stage: "bm25" })).dense).toBeUndefined();
   });
 });

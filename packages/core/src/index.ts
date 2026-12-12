@@ -158,6 +158,8 @@ export {
   RANK_STAGES,
   rankJobs,
   type Bm25Options,
+  type DenseOptions,
+  type DenseScore,
   type DroppedJob,
   type FullTextOptions,
   type HardCondition,
@@ -172,6 +174,9 @@ export {
   type TextLoader,
   type TextMissingReason,
 } from "./rank-jobs.js";
+export { checkChunking, chunkText, DEFAULT_CHUNKING, type ChunkingOptions } from "./chunking.js";
+export { chunkVectorKey, DEFAULT_BEST_CHUNKS, providerEmbedder, queryVectorKey, scoreFromChunks, textHash, type ChunkKeyInput, type Embedder } from "./dense.js";
+export { cosineSimilarity, memoryVectorStore, type VectorEntry, type VectorHit, type VectorSearch, type VectorStore } from "./vector-store.js";
 export { bm25Scores, DEFAULT_BM25_B, DEFAULT_BM25_K1, type Bm25Parameters } from "./bm25.js";
 export { buildQuery, DEFAULT_QUERY_BUILDER, QUERY_BUILDERS, type QueryBuilderName, type QueryInput } from "./query-builders.js";
 export { tokenize, tokenizeQuery, type TokenLanguage } from "./tokenize.js";

@@ -1,10 +1,15 @@
 import {
   DEFAULT_BM25_B,
   DEFAULT_BM25_K1,
+  DEFAULT_BEST_CHUNKS,
+  DEFAULT_CHUNKING,
   DEFAULT_QUERY_BUILDER,
   JobRadarError,
+  memoryVectorStore,
   rankJobs,
   type Bm25Parameters,
+  type ChunkingOptions,
+  type Embedder,
   type LabelDataset,
   type PostingSnapshot,
   type Profile,
@@ -12,10 +17,14 @@ import {
   type RankableJob,
   type RankOptions,
 } from "@job-radar/core";
+import { fakeHashingEmbedder } from "./fake-embedder.js";
 import { clearlyFittingMissing, isClearlyFitting, isInteresting, meanOf, ndcgAtK, precisionAtK, recallAtK, reciprocalRank, type Judgments } from "./metrics.js";
 
-/** The stages the runner can measure: BM25 alone over every rated posting, or the hard filters first and then BM25. */
-export const EVAL_STAGES = ["bm25", "hard-filters+bm25"] as const;
+/**
+ * The stages the runner can measure: BM25 alone over every rated posting, or the hard filters first and then BM25;
+ * and the same two with the dense stage (embedding similarity of the best chunks) in place of BM25.
+ */
+export const EVAL_STAGES = ["bm25", "hard-filters+bm25", "dense", "hard-filters+dense"] as const;
 
 export type EvalStage = (typeof EVAL_STAGES)[number];
 
@@ -35,12 +44,25 @@ export const DEFAULT_KS: EvalKs = { recall: 100, precision: 20, ndcg: 20 };
  */
 export const SUCCESS_TARGET = { topK: 20, minInterestingShare: 0.5, clearlyFittingWithin: 100 } as const;
 
+/** Whether a stage ranks with the dense stage instead of BM25. */
+export const isDenseStage = (stage: EvalStage): boolean => stage === "dense" || stage === "hard-filters+dense";
+
+/** The settings of the dense stage that a run can vary. */
+export interface DenseSettings {
+  chunking?: ChunkingOptions;
+  bestChunks?: number;
+}
+
 export interface EvalOptions {
   stage: EvalStage;
   ks?: EvalKs;
   /** The query builder of the lexical stage; the core's default when left out. */
   queryBuilder?: QueryBuilderName;
   bm25?: Bm25Parameters;
+  /** For the dense stages; the core's defaults when left out. */
+  dense?: DenseSettings;
+  /** The embedding model of the dense stages; the runner's fake hashing model when left out (real providers come later). */
+  embedder?: Embedder;
 }
 
 /** The four metrics of one variant. Recall and nDCG are undefined when the variant has no posting rated high enough. */
@@ -77,6 +99,8 @@ export interface EvalResult {
   ks: EvalKs;
   queryBuilder: QueryBuilderName;
   bm25: { k1: number; b: number };
+  /** Set for the dense stages: the model and the settings the ranking was made with. */
+  dense?: { embeddingModel: string; chunkSize: number; chunkOverlap: number; bestChunks: number };
   variants: VariantResult[];
   /** The mean of every metric over the variants (the mean of the reciprocal ranks is the MRR). */
   mean: Metrics;
@@ -101,9 +125,15 @@ export async function evaluateDataset(dataset: LabelDataset, profile: Profile, o
       throw new JobRadarError("INVALID_CONFIG", `The dataset rates the variant "${variantId}", which the profile does not have`);
     }
   }
+  const dense = isDenseStage(options.stage);
+  const embedder = options.embedder ?? fakeHashingEmbedder();
+  const chunking = options.dense?.chunking ?? DEFAULT_CHUNKING;
+  const bestChunks = options.dense?.bestChunks ?? DEFAULT_BEST_CHUNKS;
+  // One store for the whole run: a posting rated for several variants is embedded once.
+  const store = memoryVectorStore();
   const rankOptions: RankOptions = {
-    stages: options.stage === "bm25" ? { "hard-filters": false } : {},
-    bm25: { ...options.bm25, queryBuilder, master: profile.master },
+    stages: options.stage.startsWith("hard-filters") ? {} : { "hard-filters": false },
+    ...(dense ? { dense: { embedder, store, chunking, bestChunks, queryBuilder, master: profile.master } } : { bm25: { ...options.bm25, queryBuilder, master: profile.master } }),
   };
   const variants: VariantResult[] = [];
   for (const variant of profile.variants) {
@@ -134,6 +164,7 @@ export async function evaluateDataset(dataset: LabelDataset, profile: Profile, o
     ks,
     queryBuilder,
     bm25: { k1: options.bm25?.k1 ?? DEFAULT_BM25_K1, b: options.bm25?.b ?? DEFAULT_BM25_B },
+    ...(dense ? { dense: { embeddingModel: embedder.model, chunkSize: chunking.size, chunkOverlap: chunking.overlap, bestChunks } } : {}),
     variants,
     mean: { recall: mean((m) => m.recall), precision: mean((m) => m.precision) ?? 0, ndcg: mean((m) => m.ndcg), mrr: mean((m) => m.mrr) ?? 0 },
     unratedVariants: profile.variants.filter((variant) => !rated.has(variant.id)).map((variant) => variant.id),

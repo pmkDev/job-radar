@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { loadDataset } from "../src/dataset-files.js";
 import { DEFAULT_KS, evaluateDataset, METRIC_NAMES } from "../src/evaluate.js";
-import { GOLDEN_THRESHOLDS } from "../src/eval.js";
+import { GOLDEN_DENSE_THRESHOLDS, GOLDEN_THRESHOLDS } from "../src/eval.js";
 import { parseThresholdsText, thresholdFailures, thresholdsApply } from "../src/thresholds.js";
 import { goldenFolder } from "./support.js";
 
@@ -45,6 +45,33 @@ describe("BM25 on the invented golden dataset", () => {
     expect(bm25.variants.every((variant) => variant.postings === 114)).toBe(true);
     expect(filtered.variants.map((variant) => variant.metrics)).not.toEqual(bm25.variants.map((variant) => variant.metrics));
     expect(thresholdsApply(thresholds, filtered)).toBe(false);
+  });
+});
+
+describe("the dense stage on the invented golden dataset", () => {
+  const denseThresholds = parseThresholdsText(readFileSync(GOLDEN_DENSE_THRESHOLDS, "utf8"));
+
+  it("keeps every metric of every variant at or above the committed threshold, with the fake hashing model", async () => {
+    const result = await evaluateDataset(golden.dataset, golden.profile, { stage: "dense" });
+    expect(result.dense).toMatchObject({ embeddingModel: "fake-hashing-v1", chunkSize: 120, chunkOverlap: 20, bestChunks: 2 });
+    expect(thresholdsApply(denseThresholds, result)).toBe(true);
+    expect(thresholdFailures(result, denseThresholds)).toEqual([]);
+  });
+
+  it("has a threshold for every variant of the profile and every metric, and does not apply to BM25", async () => {
+    expect(Object.keys(denseThresholds.minimums).sort()).toEqual(golden.profile.variants.map((variant) => variant.id).sort());
+    for (const minimum of Object.values(denseThresholds.minimums)) expect(Object.keys(minimum).sort()).toEqual([...METRIC_NAMES].sort());
+    expect(denseThresholds.stage).toBe("dense");
+    const bm25 = await evaluateDataset(golden.dataset, golden.profile, { stage: "bm25" });
+    expect(thresholdsApply(denseThresholds, bm25)).toBe(false);
+  });
+
+  it("ranks differently from BM25, and the hard filters change the dense ranking", async () => {
+    const dense = await evaluateDataset(golden.dataset, golden.profile, { stage: "dense" });
+    const bm25 = await evaluateDataset(golden.dataset, golden.profile, { stage: "bm25" });
+    const filtered = await evaluateDataset(golden.dataset, golden.profile, { stage: "hard-filters+dense" });
+    expect(dense.variants.map((variant) => variant.metrics)).not.toEqual(bm25.variants.map((variant) => variant.metrics));
+    expect(filtered.variants.map((variant) => variant.metrics)).not.toEqual(dense.variants.map((variant) => variant.metrics));
   });
 });
 

@@ -74,3 +74,32 @@ describe("searchAndMeasure", () => {
     await expect(searchAndMeasure({ ...golden.dataset, labels: [first] }, golden.profile, { stage: "bm25" })).rejects.toThrow(/too small/);
   });
 });
+
+describe("the search on the dense stage", () => {
+  const denseSpace = SEARCH_SPACES.dense;
+
+  it("has the chunk size, the overlap, the best chunks and the query builder in its space", () => {
+    expect(denseSpace.dimensions.map((dimension) => dimension.name)).toEqual(["chunkSize", "chunkOverlap", "bestChunks", "queryBuilder"]);
+    expect(SEARCH_SPACES["hard-filters+dense"]).toBe(denseSpace);
+    expect(denseSpace.dimensions[0]?.values.length).toBeGreaterThan(1);
+    for (const candidate of enumerateCandidates(denseSpace)) {
+      const { dense } = denseSpace.optionsOf(candidate);
+      expect(dense?.chunking?.overlap).toBeLessThan(dense?.chunking?.size ?? 0);
+    }
+  });
+
+  it("picks a candidate of the grid on the training set, measures it on the test set and is deterministic", async () => {
+    const first = await searchAndMeasure(golden.dataset, golden.profile, { stage: "dense" });
+    const second = await searchAndMeasure(golden.dataset, golden.profile, { stage: "dense" });
+    expect(second).toEqual(first);
+    expect(first.candidates).toBe(enumerateCandidates(denseSpace).length);
+    expect(enumerateCandidates(denseSpace)).toContainEqual(first.chosen);
+    expect(first.test.dense).toMatchObject({ chunkSize: first.chosen["chunkSize"], chunkOverlap: first.chosen["chunkOverlap"], bestChunks: first.chosen["bestChunks"] });
+    expect(first.train.dense).toEqual(first.test.dense);
+  });
+
+  it("uses the embedding model it is given", async () => {
+    const run = await searchAndMeasure(golden.dataset, golden.profile, { stage: "dense", embedder: { model: "other-model", embed: async (texts) => texts.map((text) => [text.length, 1]) } });
+    expect(run.test.dense?.embeddingModel).toBe("other-model");
+  });
+});
