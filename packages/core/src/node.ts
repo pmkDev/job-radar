@@ -118,15 +118,15 @@ export function loadEnvFile(path: string): void {
 /**
  * A telemetry sink that appends each record as one JSON line to `file`, creating its folder when needed. Put the file
  * in an ignored folder (such as `.job-radar/`), never in a tracked one. The records hold no prompt, answer or key (see
- * `AiCallRecord`). Each record is one `appendFileSync` of a whole line, so a crash can leave at most the last line
- * partly written; `readTelemetryFile` skips such a line. A write that fails throws, which the instrumented provider
+ * `AiCallRecord`). Each record is one `appendFileSync` that starts a new line, so a crash can leave at most one line partly
+ * written and the next record still starts on a fresh line; `readTelemetryFile` skips the damaged line and blank lines. A write that fails throws, which the instrumented provider
  * ignores, so telemetry never breaks a call.
  */
 export function jsonlTelemetrySink(file: string): AiTelemetrySink {
   return {
     record(call) {
       mkdirSync(dirname(file), { recursive: true });
-      appendFileSync(file, `${JSON.stringify(call)}\n`);
+      appendFileSync(file, `\n${JSON.stringify(call)}`);
     },
   };
 }

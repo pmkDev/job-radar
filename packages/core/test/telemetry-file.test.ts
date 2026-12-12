@@ -36,7 +36,7 @@ describe("jsonlTelemetrySink", () => {
     const sink = jsonlTelemetrySink(file);
     sink.record(RECORD);
     sink.record(OTHER);
-    expect(readFileSync(file, "utf8").split("\n")).toHaveLength(3);
+    expect(readFileSync(file, "utf8").split("\n").filter((line) => line !== "")).toHaveLength(2);
     expect(await readTelemetryFile(file)).toEqual([RECORD, OTHER]);
   });
 
@@ -44,10 +44,12 @@ describe("jsonlTelemetrySink", () => {
     const file = join(folder, "calls.jsonl");
     const sink = jsonlTelemetrySink(file);
     sink.record(RECORD);
-    appendFileSync(file, "not json\n{\"provider\":\"x\"}\n");
+    appendFileSync(file, "\nnot json\n{\"provider\":\"x\"}\n");
     sink.record(OTHER);
     appendFileSync(file, JSON.stringify(RECORD).slice(0, 40));
     expect(await readTelemetryFile(file)).toEqual([RECORD, OTHER]);
+    sink.record(RECORD);
+    expect(await readTelemetryFile(file)).toEqual([RECORD, OTHER, RECORD]);
   });
 
   it("finds no records in a missing file", async () => {
