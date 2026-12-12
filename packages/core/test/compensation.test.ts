@@ -71,7 +71,8 @@ describe("parseCompensation", () => {
 
   it("does not make a range of amounts that differ by orders of magnitude", () => {
     expect(parseCompensation("EUR 60,000 und 70 Tage Urlaub")).toEqual({ kind: "known", min: 60000, max: 60000, currency: "EUR" });
-    expect(parseCompensation("EUR 60 und 70,000")).toEqual({ kind: "unknown" });
+    expect(parseCompensation("EUR 60,000 and 1,000,000 customers")).toMatchObject({ min: 60000, max: 60000 });
+    expect(parseCompensation("EUR 10 - 100 per hour")).toMatchObject({ min: 10, max: 100, period: "hour" });
     expect(parseCompensation("EUR 60 - 70,000")).toEqual({ kind: "unknown" });
   });
 

@@ -82,6 +82,7 @@ describe("postingSeniority", () => {
     expect(postingSeniority("Sachbearbeiter (intern)")).toBe("unknown");
     expect(postingSeniority("Kundenberater intern/extern")).toBe("unknown");
     expect(postingSeniority("Vertriebsmitarbeiter [intern]")).toBe("unknown");
+    expect(postingSeniority("Data Analyst (Intern)")).toBe("intern");
   });
 });
 
@@ -134,6 +135,8 @@ describe("postingHours", () => {
   it("does not take hours per week of a perk for the working time", () => {
     expect(postingHours("10 hours per week of learning time")).toEqual({ kind: "unknown" });
     expect(postingHours("Up to 8 hours per week learning time")).toEqual({ kind: "unknown" });
+    expect(postingHours("Wir bieten eine 40-Stunden-Woche mit flexiblen Zeiten").weeklyHours).toEqual({ min: 40, max: 40 });
+    expect(postingHours("Teilzeit 80% möglich")).toEqual({ kind: "part-time", percent: { min: 80, max: 80 } });
     expect(postingHours("Vollzeit. 6 Stunden pro Woche für Weiterbildung").weeklyHours).toBeUndefined();
   });
 

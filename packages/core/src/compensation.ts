@@ -137,8 +137,8 @@ function foundIn(match: RegExpMatchArray, before: string): Found | undefined {
   const high = second.suffix ? second.value * 1000 : second.value;
   const range = { min: roundCents(low), max: roundCents(high), marked: marked || second.suffix };
   // "EUR 60 - 70,000" or "30 days and EUR 60,000" joins unrelated numbers, not the ends of one range.
-  if (range.min <= range.max && range.max < range.min * 10) return range;
-  if (range.min <= range.max) return undefined;
+  if (range.min <= range.max && range.max <= range.min * 10) return range;
+  if (range.min <= range.max) return /[a-z]/.test(separator ?? "") && !(secondBefore ?? secondAfter) ? single() : undefined;
   // "EUR 60,000 and 30 days of leave": a word before a smaller number does not make a range; a reversed "90,000 - 60,000" is no salary.
   return /[a-z]/.test(separator ?? "") ? single() : undefined;
 }
