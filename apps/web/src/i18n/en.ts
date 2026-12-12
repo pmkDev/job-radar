@@ -152,6 +152,8 @@ export const en = {
     /** The accessible name of the sidebar. */
     sidebar: "Main navigation",
     lists: "Lists",
+    /** The heading of the role variants in the sidebar; choosing one presets the region, work model and role filters. */
+    variants: "Role variants",
     searchLabel: "Search jobs",
     searchPlaceholder: "Search title, department or team",
     /** The accessible name of the button that opens the filter card; `active` is the number of filters that narrow the list. */

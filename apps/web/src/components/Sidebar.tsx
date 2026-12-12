@@ -22,6 +22,8 @@ interface SidebarProps {
   /** The ids of the selected sources. */
   selectedSources: readonly string[];
   onToggleSource: (source: string) => void;
+  /** The role variants of the profile; the sidebar shows them only when there is at least one. */
+  variants?: { items: readonly { id: string; label: string }[]; selected: string | undefined; onSelect: (id: string) => void } | undefined;
   companyCount: number;
   companiesOpen: boolean;
   onToggleCompanies: () => void;
@@ -36,7 +38,7 @@ const VIEW_ICONS: Record<MarkView, IconName> = { open: "inbox", interesting: "st
  * The navigation that stays in place while the table scrolls: the lists, every source with its state, then companies and settings.
  * On narrow screens it is hidden until the menu button opens it as a drawer over the page.
  */
-export function Sidebar({ messages, id, open, drawerRef, onCloseDrawer, selected, counts, onSelect, sources, selectedSources, onToggleSource, companyCount, companiesOpen, onToggleCompanies, settingsOpen = false, onToggleSettings }: SidebarProps) {
+export function Sidebar({ messages, id, open, drawerRef, onCloseDrawer, selected, counts, onSelect, sources, selectedSources, onToggleSource, variants, companyCount, companiesOpen, onToggleCompanies, settingsOpen = false, onToggleSettings }: SidebarProps) {
   return (
     <>
       {open && <div class="drawer-backdrop" aria-hidden="true" onClick={onCloseDrawer} />}
@@ -57,6 +59,17 @@ export function Sidebar({ messages, id, open, drawerRef, onCloseDrawer, selected
             </button>
           ))}
         </nav>
+        {variants && variants.items.length > 0 && (
+          <nav aria-label={messages.layout.variants}>
+            <p class="group">{messages.layout.variants}</p>
+            {variants.items.map(({ id, label }) => (
+              <button type="button" class="nav-item" key={id} data-variant={id} aria-pressed={id === variants.selected} onClick={() => variants.onSelect(id)}>
+                <Icon name="target" size={16} />
+                <span class="label">{label}</span>
+              </button>
+            ))}
+          </nav>
+        )}
         {sources && sources.length > 0 && (
           <div>
             <p class="group">{messages.sourcesLabel}</p>
