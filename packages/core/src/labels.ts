@@ -75,7 +75,7 @@ function textAt(where: string, fields: Fields, name: string, { empty = false } =
 }
 
 function optionalTextAt(where: string, fields: Fields, name: string): string | undefined {
-  return fields[name] === undefined ? undefined : textAt(where, fields, name);
+  return fields[name] === undefined ? undefined : textAt(where, fields, name, { empty: true });
 }
 
 function dayAt(where: string, fields: Fields, name: string): string {
@@ -100,9 +100,10 @@ function parseSnapshot(where: string, value: unknown): PostingSnapshot {
   return {
     id: textAt(where, fields, "id"),
     sourceId: textAt(where, fields, "sourceId"),
-    source: textAt(where, fields, "source"),
-    company: textAt(where, fields, "company"),
-    title: textAt(where, fields, "title"),
+    // A source may leave a name empty; the snapshot keeps the posting as it was, so only the ids must be there.
+    source: textAt(where, fields, "source", { empty: true }),
+    company: textAt(where, fields, "company", { empty: true }),
+    title: textAt(where, fields, "title", { empty: true }),
     ...optional("department"),
     ...optional("team"),
     ...optional("employmentType"),

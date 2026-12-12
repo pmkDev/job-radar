@@ -276,6 +276,8 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   // Like the other problems, a rating problem keeps how to word itself, so that it is worded in the current language.
   const [ratingProblem, setRatingProblem] = useState<{ text: (texts: Messages) => string } | undefined>();
   useEffect(() => {
+    setLabels(undefined);
+    setLabelsUnreadable(undefined);
     if (!labelStore) return;
     let current = true;
     labelStore.list().then(

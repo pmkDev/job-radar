@@ -39,6 +39,11 @@ describe("parseLabel", () => {
     for (const rating of [0, 1, 2, 3]) expect(parseLabel(label({ rating: rating as 0 })).rating).toBe(rating);
   });
 
+  it("keeps a posting whose source left a field empty", () => {
+    const sparse = snapshot({ company: "", department: "", compensation: "" });
+    expect(parseLabel(label({ snapshot: sparse })).snapshot).toEqual(sparse);
+  });
+
   it.each([
     ["a rating of 4", { ...label(), rating: 4 }, "label.rating"],
     ["a fractional rating", { ...label(), rating: 1.5 }, "label.rating"],
