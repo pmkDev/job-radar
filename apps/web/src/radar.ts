@@ -1,9 +1,11 @@
 import {
   loadDescriptionWith,
+  openPositionCounts,
   runSources,
   searchTermsFor,
   type CacheOptions,
   type JobSummary,
+  type OpenPositionCount,
   type PageOrigin,
   type RegionDefinition,
   type RunConfig,
@@ -81,6 +83,8 @@ export interface RadarView {
   fetchedAt?: number;
   /** The summary of every job in `rows` by job id (board and change stamp included), which loading a job's full text needs. */
   summaries?: ReadonlyMap<string, JobSummary>;
+  /** The open positions per company that this run observed completely (see `openPositionCounts`); what the history records after a live load. */
+  openPositions?: readonly OpenPositionCount[];
 }
 
 export interface LoadRadarOptions {
@@ -221,7 +225,7 @@ export function radarView(plugins: readonly SourcePlugin[], result: RunResult, r
       ...(note === undefined ? {} : { note }),
     };
   });
-  return { rows: result.jobs.map((job) => jobRow(job, labels, sites)), sources, ...(region ? { region } : {}), summaries: new Map(result.jobs.map((job) => [job.id, job])) };
+  return { rows: result.jobs.map((job) => jobRow(job, labels, sites)), sources, ...(region ? { region } : {}), summaries: new Map(result.jobs.map((job) => [job.id, job])), openPositions: openPositionCounts(result) };
 }
 
 /** The sources a load with `options` runs. */

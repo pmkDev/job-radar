@@ -1,5 +1,5 @@
 import type { PersistentStorage } from "../persistent-storage.js";
-import { findRegion, today, type Label, type LabelStore, type Rating, type ProfileStore, type ProfileVariant, type FindResult, type FoundBoard, type RegionDefinition, type SourcePlugin } from "@job-radar/core";
+import { findRegion, openPositionsKey, today, type Label, type LabelStore, type OpenPositionStore, type Rating, type ProfileStore, type ProfileVariant, type FindResult, type FoundBoard, type RegionDefinition, type SourcePlugin } from "@job-radar/core";
 import type { CompanyEntry } from "@job-radar/sources";
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
@@ -43,6 +43,7 @@ import { useDetailRoute } from "./use-detail-route.js";
 import { useDrawer } from "./use-drawer.js";
 import { useBackup } from "./use-backup.js";
 import { useFullText } from "./use-full-text.js";
+import { useOpenPositions } from "./use-open-positions.js";
 import { useSetup } from "./use-setup.js";
 
 /** The view stays on screen while it reloads and when a reload fails. */
@@ -87,6 +88,8 @@ interface AppProps {
   profileStore?: ProfileStore;
   /** Where the ratings of postings are kept; without it postings cannot be rated. */
   labelStore?: LabelStore;
+  /** Where the open positions per company board are recorded after each live load and read for the detail page; without it nothing is recorded or shown. */
+  openPositionStore?: OpenPositionStore;
   /** The id of a profile that is saved for the first time; defaults to a random one. */
   newProfileId?: () => string;
   /** Asks the browser to keep the local data and tells whether it will; without it nothing is asked. */
@@ -117,7 +120,7 @@ class TextUnavailable extends Error {
 }
 
 /** The radar: the sidebar (lists, sources, companies, settings), the top bar with the search and the filter card, the active filters and the job table. */
-export function App({ load, messages, language, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, plugins, loadText, testKey = untested, testAiKey, customEndpoints = false, createAiProvider, profileStore, labelStore, newProfileId, credits = [], now = Date.now, reach = "browser", banner, requestPersistence, reload }: AppProps) {
+export function App({ load, messages, language, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, plugins, loadText, testKey = untested, testAiKey, customEndpoints = false, createAiProvider, profileStore, labelStore, openPositionStore, newProfileId, credits = [], now = Date.now, reach = "browser", banner, requestPersistence, reload }: AppProps) {
   const colorScheme = useColorScheme(storage);
   const [phase, setPhase] = useState<Phase>({ name: "loading" });
   // When the data on screen is from: for a live load, now less the age of its oldest cached page; for a snapshot, when it was taken.
@@ -229,7 +232,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
 
   // The settings, the keys and the setup assistant. `setup.run` is undefined without `plugins`.
   const setup = useSetup({ plugins, storage, messages, roles: settings.filters.roles, saveFile, reach, testAiKey, customEndpoints, createAiProvider });
-  const backup = useBackup({ storage, markStore, profileStore, labelStore, customEndpoints, saveFile, now, hasProfile, requestPersistence, reload });
+  const backup = useBackup({ storage, markStore, profileStore, labelStore, openPositionStore, customEndpoints, saveFile, now, hasProfile, requestPersistence, reload });
   const importCompaniesForSetup = (text: string) => {
     const result = importCompanies(latestCompanies.current, text);
     changeCompanies(() => result.list);
@@ -379,6 +382,8 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   // instead of the first pages of every region. Reloads within the freshness window come from the cache.
   const region = findRegion(settings.filters.region);
   const requests = useRef(0);
+  // How many runs recorded their open positions; the detail page reads the history again after each.
+  const [recorded, setRecorded] = useState(0);
   const refresh = useCallback(() => {
     const request = ++requests.current;
     const isCurrent = () => request === requests.current;
@@ -387,6 +392,14 @@ export function App({ load, messages, language, storage, markStore, starterCompa
       (view) => {
         if (!isCurrent()) return;
         setPhase({ name: "ready", view });
+        // Only a live load records: a snapshot shows an earlier day. The history is a best-effort log: a run that cannot record still shows its jobs.
+        if (openPositionStore && view.fetchedAt === undefined && view.openPositions && view.openPositions.length > 0) {
+          // The page reads the history again either way.
+          openPositionStore
+            .record(view.openPositions, today(now()))
+            .catch(() => undefined)
+            .then(() => isCurrent() && setRecorded((count) => count + 1));
+        }
         setDataFrom(view.fetchedAt ?? now() - Math.max(0, ...view.sources.map(({ cacheAgeMs }) => cacheAgeMs ?? 0)));
       },
       (error: unknown) => {
@@ -394,7 +407,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
         if (isCurrent()) setPhase(({ view }) => ({ name: "failed", message, ...(view ? { view } : {}) }));
       },
     );
-  }, [load, region, companies, setup.run]);
+  }, [load, region, companies, setup.run, openPositionStore]);
   useEffect(refresh, [refresh]);
 
   const { view } = phase;
@@ -434,6 +447,8 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   const openId = route.openId;
   const detail = openId === undefined ? undefined : everything.find(({ row }) => row.id === openId);
   const text = useFullText(loadText, detail?.row.id);
+  const detailSummary = detail ? view?.summaries?.get(detail.row.id) : undefined;
+  const openPositions = useOpenPositions(openPositionStore, detailSummary ? openPositionsKey(detailSummary) : undefined, today(now()), recorded);
   // The place in the list and where the list was when the page opened, so that closing returns to it.
   const listPlace = useRef<{ scrollY: number; id: string } | undefined>(undefined);
   const wasOpen = useRef(false);
@@ -639,6 +654,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
             posting={detail}
             messages={messages}
             text={text}
+            openPositions={openPositions}
             actions={detailActions}
             listName={messages.marks.viewNames[settings.markView]}
             stepper={{ position: position < 0 ? undefined : position + 1, total: shown.length, onStep: stepTo }}
