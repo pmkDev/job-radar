@@ -7,6 +7,7 @@ import { jsonlTelemetrySink } from "@job-radar/core/node";
 import { buildBaseline } from "./baseline.js";
 import { loadDataset, localDatasetPath } from "./dataset-files.js";
 import { DEFAULT_KS, EVAL_STAGES, evaluateDataset, type EvalKs, type EvalStage } from "./evaluate.js";
+import { GOLDEN_EXPLANATION_DATASET, GOLDEN_EXPLANATION_THRESHOLDS, runExplanationTask } from "./explanation-task.js";
 import { formatReport, formatSearchReport } from "./report.js";
 import { searchAndMeasure } from "./search.js";
 import { buildRunRecord, runRecordFileName, runTelemetryFileName } from "./run-record.js";
@@ -30,6 +31,11 @@ export const GOLDEN_FUSED_THRESHOLDS = fileURLToPath(new URL("../thresholds/fuse
 /** The thresholds picked from the first measurement of the reranked stage (the fused ranking reranked by the fake reranker) on the golden dataset. */
 export const GOLDEN_RERANKED_THRESHOLDS = fileURLToPath(new URL("../thresholds/reranked-golden.json", import.meta.url));
 
+export { GOLDEN_EXPLANATION_DATASET, GOLDEN_EXPLANATION_THRESHOLDS };
+
+/** The tasks the runner measures: the matching stages (the default) and the explanation of a posting's fit. */
+export const EVAL_TASKS = ["matching", "explanation"] as const;
+
 /** Where run records go: inside `.job-radar/`, which git ignores. */
 export const DEFAULT_RECORD_DIRECTORY = join(".job-radar", "eval-runs");
 
@@ -43,9 +49,12 @@ export interface EvalIo {
   now?: () => Date;
 }
 
-const USAGE = `usage: eval [--dataset <folder or file> | --local <name>] [--profile <file>] [--stage ${EVAL_STAGES.join("|")}]
+const USAGE = `usage: eval [--task ${EVAL_TASKS.join("|")}] [--dataset <folder or file> | --local <name>] [--profile <file>] [--stage ${EVAL_STAGES.join("|")}]
             [--recall-k <n>] [--precision-k <n>] [--ndcg-k <n>] [--query-builder ${QUERY_BUILDERS.join("|")}]
             [--fusion-constant <n>] [--thresholds <file>] [--search] [--no-record] [--update-baseline <file>]
+  --task explanation asks the explanation task for every posting of an explanation dataset (a folder with cases.json and profile.json) three times with a fake explainer that gives scripted answers (no network, no cost),
+  and prints the schema validity, the share of unsupported statements and the score spread over the three runs, with the model, prompt version and answer schema version. Without --dataset and --local it measures the
+  invented explanation dataset against the committed thresholds (thresholds/explanation-golden.json); --thresholds names another file. It takes no stage, K, query builder, fusion constant, --search or --update-baseline.
   Ranks the rated postings of every variant with the stage and prints Recall@K, Precision@K, nDCG@K and MRR.
   The fused stages rank with the Reciprocal Rank Fusion of BM25 and dense and print BM25, dense and fused metrics side by side.
   The reranked stages rerank the fused top 100 with a fake reranker (it scores each posting from its rating; no network, no cost) and add the reranked metrics to that table.
@@ -85,6 +94,7 @@ async function run(args: readonly string[], io: EvalIo): Promise<number> {
   const { values } = parseArgs({
     args: [...args],
     options: {
+      task: { type: "string" },
       dataset: { type: "string" },
       local: { type: "string" },
       profile: { type: "string" },
@@ -102,6 +112,8 @@ async function run(args: readonly string[], io: EvalIo): Promise<number> {
     allowPositionals: false,
   });
   if (values.dataset !== undefined && values.local !== undefined) throw new JobRadarError("INVALID_OPTION", "Give --dataset or --local, not both");
+  const task = oneOf("task", values.task, EVAL_TASKS, "matching");
+  if (task === "explanation") return runExplanation(values, io);
   const stage: EvalStage = oneOf("stage", values.stage, EVAL_STAGES, "bm25");
   const queryBuilder: QueryBuilderName = oneOf("query-builder", values["query-builder"], QUERY_BUILDERS, "goals-and-facts");
   const ks: EvalKs = {
@@ -186,6 +198,27 @@ async function run(args: readonly string[], io: EvalIo): Promise<number> {
     }
   }
   return Array.isArray(problems) && problems.length > 0 ? 1 : 0;
+}
+
+/** The options that only the matching task knows. */
+const MATCHING_ONLY_OPTIONS = ["stage", "recall-k", "precision-k", "ndcg-k", "query-builder", "fusion-constant", "search", "update-baseline"] as const;
+
+async function runExplanation(values: Record<string, string | boolean | undefined>, io: EvalIo): Promise<number> {
+  const foreign = MATCHING_ONLY_OPTIONS.find((name) => values[name] !== undefined);
+  if (foreign !== undefined) throw new JobRadarError("INVALID_OPTION", `--${foreign} is an option of the matching task; drop it for --task explanation`);
+  const dataset = typeof values["dataset"] === "string" ? values["dataset"] : typeof values["local"] === "string" ? localDatasetPath(io.root ?? REPOSITORY_ROOT, values["local"] === "" ? undefined : values["local"]) : undefined;
+  return runExplanationTask(
+    {
+      ...(dataset === undefined ? {} : { dataset }),
+      ...(typeof values["profile"] === "string" ? { profile: values["profile"] } : {}),
+      ...(typeof values["thresholds"] === "string" ? { thresholds: values["thresholds"] } : {}),
+      writeRecord: values["no-record"] !== true,
+      recordDirectory: io.recordDirectory ?? DEFAULT_RECORD_DIRECTORY,
+      date: (io.now ?? (() => new Date()))(),
+      evalApp: appVersion(),
+    },
+    io.stdout,
+  );
 }
 
 function appVersion(): string {

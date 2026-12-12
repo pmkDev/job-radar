@@ -1,0 +1,62 @@
+import type { AiCallTotals } from "@job-radar/core";
+import type { ExplanationEvalResult } from "./explanation-eval.js";
+import type { RunVersions } from "./run-record.js";
+
+export const EXPLANATION_RECORD_SCHEMA_VERSION = 1;
+
+/** The versions an explanation run depends on: those of a matching run, and the version of the model's answer schema. */
+export interface ExplanationRunVersions extends Pick<RunVersions, "evalApp" | "node" | "profileSchema"> {
+  answerSchema: number;
+}
+
+export interface ExplanationRecordInput {
+  result: ExplanationEvalResult;
+  date: Date;
+  versions: ExplanationRunVersions;
+  profile: { profileId: string; profileVersion: number };
+  /** Counts and a hash of the cases file, never its content. */
+  dataset: { cases: number; sha256: string };
+  ai: AiCallTotals;
+}
+
+/**
+ * What one explanation run leaves behind: when, with what versions, model and prompt, and the three metrics. It holds
+ * counts only, no posting, quote or statement of the dataset.
+ */
+export interface ExplanationRunRecord {
+  schemaVersion: typeof EXPLANATION_RECORD_SCHEMA_VERSION;
+  task: "explanation";
+  /** ISO 8601, UTC. */
+  date: string;
+  versions: ExplanationRunVersions;
+  model: string;
+  promptVersion: string;
+  runsPerPosting: number;
+  requests: number;
+  profile: ExplanationRecordInput["profile"];
+  dataset: ExplanationRecordInput["dataset"];
+  schemaValidity: ExplanationEvalResult["schemaValidity"];
+  unsupportedStatements: ExplanationEvalResult["statements"];
+  scoreSpread: ExplanationEvalResult["scoreSpread"] | null;
+  /** The AI calls of the run, summed from the telemetry lines written beside the record. */
+  ai: AiCallTotals;
+}
+
+export function buildExplanationRecord({ result, date, versions, profile, dataset, ai }: ExplanationRecordInput): ExplanationRunRecord {
+  return {
+    schemaVersion: EXPLANATION_RECORD_SCHEMA_VERSION,
+    task: "explanation",
+    date: date.toISOString(),
+    versions,
+    model: result.model,
+    promptVersion: result.promptVersion,
+    runsPerPosting: result.runsPerPosting,
+    requests: result.requests,
+    profile,
+    dataset,
+    schemaValidity: result.schemaValidity,
+    unsupportedStatements: result.statements,
+    scoreSpread: result.scoreSpread ?? null,
+    ai,
+  };
+}

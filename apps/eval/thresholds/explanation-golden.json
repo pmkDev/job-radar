@@ -1,0 +1,7 @@
+{
+  "task": "explanation",
+  "note": "Limits of the explanation task with the fake explainer on the invented explanation dataset: schema validity at least 0.9 (one of fifteen requests needs a repair), no unsupported statement, no score spread above 10 points.",
+  "schemaValidityMin": 0.9,
+  "unsupportedRateMax": 0,
+  "scoreSpreadMax": 10
+}

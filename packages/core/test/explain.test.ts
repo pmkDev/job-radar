@@ -1,5 +1,6 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { explainFit, EXPLANATION_PROMPT_VERSION, fakeAiProvider, JobRadarError, MAX_EXPLANATION_POSTING_CHARS, planExplanation, type AiTaskSetting, type ProfileMaster, type ProfileVariant, type StructuredRequest } from "@job-radar/core";
+import { explainFit, EXPLANATION_ANSWER_SCHEMA_VERSION, EXPLANATION_PROMPT_VERSION, explanationSchema, fakeAiProvider, JobRadarError, MAX_EXPLANATION_POSTING_CHARS, planExplanation, type AiTaskSetting, type ProfileMaster, type ProfileVariant, type StructuredRequest } from "@job-radar/core";
 
 /** Invented data only. */
 const master: ProfileMaster = {
@@ -320,5 +321,13 @@ describe("planExplanation", () => {
 
   it("rejects an UI language that is no code", () => {
     expect(() => planExplanation(setting(), { ...planOptions, uiLanguage: "Deutsch, please" })).toThrowError(expect.objectContaining({ code: "INVALID_OPTION" }));
+  });
+});
+
+describe("the answer schema version", () => {
+  it("is raised together with the schema: the evals record it next to the prompt version", () => {
+    const fingerprint = createHash("sha256").update(JSON.stringify(explanationSchema())).digest("hex");
+    // When this fails, the schema changed: raise EXPLANATION_ANSWER_SCHEMA_VERSION and update both values here.
+    expect([EXPLANATION_ANSWER_SCHEMA_VERSION, fingerprint]).toEqual([2, "8127dd3269d694a24722947f23e0b386880f18513ece987ea92ddf93cdfad442"]);
   });
 });

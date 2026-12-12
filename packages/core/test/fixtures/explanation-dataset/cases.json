@@ -1,0 +1,449 @@
+{
+  "schemaVersion": 1,
+  "note": "Invented postings and scripted answers of a fake explanation model for the eval of the explanation task. Each case lists three runs of the same posting; a run is the list of answers the fake provider gives to the explanation request and its repair request. Nothing here is real.",
+  "cases": [
+    {
+      "id": "case-01",
+      "variantId": "platform",
+      "posting": {
+        "title": "Senior Platform Engineer",
+        "company": "Quillfeather Example GmbH",
+        "text": "Must-haves\n- You operate Kubernetes clusters in production.\n- You have written services in TypeScript or Node.js.\n- Experience in people management.\nNice-to-haves\n- Infrastructure as Code with Terraform.\n- Fluent English."
+      },
+      "runs": [
+        [
+          {
+            "mustHavesMissing": [],
+            "niceToHavesMet": [
+              {
+                "requirement": "English",
+                "quote": "Fluent English",
+                "factId": "lang-en"
+              }
+            ],
+            "niceToHavesMissing": [
+              "Terraform"
+            ],
+            "mustHavesMet": [
+              {
+                "requirement": "Kubernetes",
+                "quote": "operate Kubernetes clusters in production",
+                "factId": "skill-kubernetes"
+              },
+              {
+                "requirement": "TypeScript",
+                "quote": "written services in TypeScript or Node.js",
+                "factId": "skill-typescript"
+              },
+              {
+                "requirement": "People management",
+                "quote": "Experience in people management",
+                "factId": "pos-platform"
+              }
+            ],
+            "impression": "A close fit: the platform and the language requirements match. Terraform is not in the profile.",
+            "score": 78
+          }
+        ],
+        [
+          {
+            "mustHavesMissing": [],
+            "niceToHavesMet": [
+              {
+                "requirement": "English",
+                "quote": "Fluent English",
+                "factId": "lang-en"
+              }
+            ],
+            "niceToHavesMissing": [
+              "Terraform"
+            ],
+            "mustHavesMet": [
+              {
+                "requirement": "Kubernetes",
+                "quote": "operate Kubernetes clusters in production",
+                "factId": "skill-kubernetes"
+              },
+              {
+                "requirement": "TypeScript",
+                "quote": "written services in TypeScript or Node.js",
+                "factId": "skill-typescript"
+              },
+              {
+                "requirement": "People management",
+                "quote": "Experience in people management",
+                "factId": "pos-platform"
+              }
+            ],
+            "impression": "A close fit: the platform and the language requirements match. Terraform is not in the profile.",
+            "score": 80
+          }
+        ],
+        [
+          {
+            "mustHavesMissing": [],
+            "niceToHavesMet": [
+              {
+                "requirement": "English",
+                "quote": "Fluent English",
+                "factId": "lang-en"
+              }
+            ],
+            "niceToHavesMissing": [
+              "Terraform"
+            ],
+            "mustHavesMet": [
+              {
+                "requirement": "Kubernetes",
+                "quote": "operate Kubernetes clusters in production",
+                "factId": "skill-kubernetes"
+              },
+              {
+                "requirement": "TypeScript",
+                "quote": "written services in TypeScript or Node.js",
+                "factId": "skill-typescript"
+              },
+              {
+                "requirement": "People management",
+                "quote": "Experience in people management",
+                "factId": "pos-platform"
+              }
+            ],
+            "impression": "A close fit: the platform and the language requirements match. Terraform is not in the profile.",
+            "score": 76
+          }
+        ]
+      ]
+    },
+    {
+      "id": "case-02",
+      "variantId": "platform",
+      "posting": {
+        "title": "Plattform-Ingenieur (m/w/d)",
+        "company": "Beispiel Logistik AG",
+        "text": "Das bringen Sie mit\n- Erfahrung mit Kubernetes im Produktivbetrieb.\n- Teamführung von mindestens drei Personen.\nWünschenswert\n- Gute Deutsch-\nkenntnisse.\n- Kenntnisse in Go."
+      },
+      "runs": [
+        [
+          {
+            "mustHavesMissing": [],
+            "niceToHavesMet": [
+              {
+                "requirement": "Deutsch",
+                "quote": "Gute Deutschkenntnisse",
+                "factId": "lang-de"
+              }
+            ],
+            "niceToHavesMissing": [
+              "Go"
+            ],
+            "mustHavesMet": [
+              {
+                "requirement": "K8s",
+                "quote": "Erfahrung mit Kubernetes im Produktivbetrieb",
+                "factId": "skill-kubernetes"
+              },
+              {
+                "requirement": "Teamleitung",
+                "quote": "Teamführung von mindestens drei Personen",
+                "factId": "pos-platform"
+              }
+            ],
+            "impression": "Passt gut zur Plattform-Erfahrung. Go fehlt im Profil.",
+            "score": 64
+          }
+        ],
+        [
+          {
+            "mustHavesMissing": [],
+            "niceToHavesMet": [
+              {
+                "requirement": "Deutsch",
+                "quote": "Gute Deutschkenntnisse",
+                "factId": "lang-de"
+              }
+            ],
+            "niceToHavesMissing": [
+              "Go"
+            ],
+            "mustHavesMet": [
+              {
+                "requirement": "K8s",
+                "quote": "Erfahrung mit Kubernetes im Produktivbetrieb",
+                "factId": "skill-kubernetes"
+              },
+              {
+                "requirement": "Teamleitung",
+                "quote": "Teamführung von mindestens drei Personen",
+                "factId": "pos-platform"
+              }
+            ],
+            "impression": "Passt gut zur Plattform-Erfahrung. Go fehlt im Profil.",
+            "score": 66
+          }
+        ],
+        [
+          {
+            "mustHavesMissing": [],
+            "niceToHavesMet": [
+              {
+                "requirement": "Deutsch",
+                "quote": "Gute Deutschkenntnisse",
+                "factId": "lang-de"
+              }
+            ],
+            "niceToHavesMissing": [
+              "Go"
+            ],
+            "mustHavesMet": [
+              {
+                "requirement": "K8s",
+                "quote": "Erfahrung mit Kubernetes im Produktivbetrieb",
+                "factId": "skill-kubernetes"
+              },
+              {
+                "requirement": "Teamleitung",
+                "quote": "Teamführung von mindestens drei Personen",
+                "factId": "pos-platform"
+              }
+            ],
+            "impression": "Passt gut zur Plattform-Erfahrung. Go fehlt im Profil.",
+            "score": 65
+          }
+        ]
+      ]
+    },
+    {
+      "id": "case-03",
+      "variantId": "data",
+      "posting": {
+        "title": "Senior Data Engineer",
+        "company": "Marblefield Example AG",
+        "text": "Must-haves\n- Strong Python and SQL.\n- Airflow in production.\nNice-to-haves\n- Spark or a similar engine.\n- Experience with a cloud warehouse."
+      },
+      "runs": [
+        [
+          {
+            "mustHavesMissing": [],
+            "niceToHavesMet": [],
+            "niceToHavesMissing": [
+              "Spark",
+              "Cloud warehouse"
+            ],
+            "mustHavesMet": [
+              {
+                "requirement": "Python",
+                "quote": "Strong Python and SQL",
+                "factId": "skill-python"
+              },
+              {
+                "requirement": "Airflow",
+                "quote": "Airflow in production",
+                "factId": "skill-airflow"
+              }
+            ],
+            "impression": "A strong match on the core stack, with two open nice-to-haves.",
+            "score": 85
+          }
+        ],
+        [
+          {
+            "mustHavesMet": [
+              {
+                "requirement": "Python",
+                "quote": "Strong Python and SQL",
+                "factId": "skill-python"
+              }
+            ],
+            "mustHavesMissing": [],
+            "niceToHavesMet": [],
+            "niceToHavesMissing": [],
+            "impression": "A strong match."
+          },
+          {
+            "mustHavesMissing": [],
+            "niceToHavesMet": [],
+            "niceToHavesMissing": [
+              "Spark",
+              "Cloud warehouse"
+            ],
+            "mustHavesMet": [
+              {
+                "requirement": "Python",
+                "quote": "Strong Python and SQL",
+                "factId": "skill-python"
+              },
+              {
+                "requirement": "Airflow",
+                "quote": "Airflow in production",
+                "factId": "skill-airflow"
+              }
+            ],
+            "impression": "A strong match on the core stack, with two open nice-to-haves.",
+            "score": 85
+          }
+        ],
+        [
+          {
+            "mustHavesMissing": [],
+            "niceToHavesMet": [],
+            "niceToHavesMissing": [
+              "Spark",
+              "Cloud warehouse"
+            ],
+            "mustHavesMet": [
+              {
+                "requirement": "SQL",
+                "quote": "Strong Python and SQL",
+                "factId": "skill-sql"
+              },
+              {
+                "requirement": "Airflow",
+                "quote": "Airflow in production",
+                "factId": "skill-airflow"
+              }
+            ],
+            "impression": "A strong match on the core stack, with two open nice-to-haves.",
+            "score": 85
+          }
+        ]
+      ]
+    },
+    {
+      "id": "case-04",
+      "variantId": "data",
+      "posting": {
+        "title": "CRM Administrator",
+        "company": "Brightloom Example GmbH",
+        "text": "Must-haves\n- Two years of CRM administration.\n- Reporting in a spreadsheet tool.\nNice-to-haves\n- Customer support background."
+      },
+      "runs": [
+        [
+          {
+            "mustHavesMissing": [
+              "CRM administration",
+              "Spreadsheet reporting"
+            ],
+            "niceToHavesMet": [],
+            "niceToHavesMissing": [
+              "Customer support background"
+            ],
+            "mustHavesMet": [],
+            "impression": "The posting is for a different field. The profile shows none of its requirements.",
+            "score": 12
+          }
+        ],
+        [
+          {
+            "mustHavesMissing": [
+              "CRM administration",
+              "Spreadsheet reporting"
+            ],
+            "niceToHavesMet": [],
+            "niceToHavesMissing": [
+              "Customer support background"
+            ],
+            "mustHavesMet": [],
+            "impression": "The posting is for a different field. The profile shows none of its requirements.",
+            "score": 15
+          }
+        ],
+        [
+          {
+            "mustHavesMissing": [
+              "CRM administration",
+              "Spreadsheet reporting"
+            ],
+            "niceToHavesMet": [],
+            "niceToHavesMissing": [
+              "Customer support background"
+            ],
+            "mustHavesMet": [],
+            "impression": "The posting is for a different field. The profile shows none of its requirements.",
+            "score": 10
+          }
+        ]
+      ]
+    },
+    {
+      "id": "case-05",
+      "variantId": "platform",
+      "posting": {
+        "title": "Cloud Platform Engineer",
+        "company": "Tallowmere Example GmbH",
+        "text": "What you bring\n- Several years with CI/CD and\ncontainer platforms such as K8s.\n- You write TypeScript every day.\nNice to have\n- Mentoring of junior colleagues."
+      },
+      "runs": [
+        [
+          {
+            "mustHavesMissing": [],
+            "niceToHavesMet": [],
+            "niceToHavesMissing": [
+              "Mentoring"
+            ],
+            "mustHavesMet": [
+              {
+                "requirement": "Kubernetes",
+                "quote": "CI/CD and container platforms such as K8s",
+                "factId": "skill-kubernetes"
+              },
+              {
+                "requirement": "TypeScript",
+                "quote": "WRITE   TYPESCRIPT every day",
+                "factId": "skill-typescript"
+              }
+            ],
+            "impression": "A good fit on the platform side. Mentoring is not shown in the profile.",
+            "score": 70
+          }
+        ],
+        [
+          {
+            "mustHavesMissing": [],
+            "niceToHavesMet": [],
+            "niceToHavesMissing": [
+              "Mentoring"
+            ],
+            "mustHavesMet": [
+              {
+                "requirement": "Kubernetes",
+                "quote": "CI/CD and container platforms such as K8s",
+                "factId": "skill-kubernetes"
+              },
+              {
+                "requirement": "TypeScript",
+                "quote": "WRITE   TYPESCRIPT every day",
+                "factId": "skill-typescript"
+              }
+            ],
+            "impression": "A good fit on the platform side. Mentoring is not shown in the profile.",
+            "score": 72
+          }
+        ],
+        [
+          {
+            "mustHavesMissing": [],
+            "niceToHavesMet": [],
+            "niceToHavesMissing": [
+              "Mentoring"
+            ],
+            "mustHavesMet": [
+              {
+                "requirement": "Kubernetes",
+                "quote": "CI/CD and container platforms such as K8s",
+                "factId": "skill-kubernetes"
+              },
+              {
+                "requirement": "TypeScript",
+                "quote": "WRITE   TYPESCRIPT every day",
+                "factId": "skill-typescript"
+              }
+            ],
+            "impression": "A good fit on the platform side. Mentoring is not shown in the profile.",
+            "score": 71
+          }
+        ]
+      ]
+    }
+  ]
+}
