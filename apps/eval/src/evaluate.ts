@@ -3,6 +3,7 @@ import {
   DEFAULT_BM25_K1,
   DEFAULT_BEST_CHUNKS,
   DEFAULT_CHUNKING,
+  DEFAULT_FUSION_CONSTANT,
   DEFAULT_QUERY_BUILDER,
   JobRadarError,
   memoryVectorStore,
@@ -22,9 +23,10 @@ import { clearlyFittingMissing, isClearlyFitting, isInteresting, meanOf, ndcgAtK
 
 /**
  * The stages the runner can measure: BM25 alone over every rated posting, or the hard filters first and then BM25;
- * and the same two with the dense stage (embedding similarity of the best chunks) in place of BM25.
+ * the same two with the dense stage (embedding similarity of the best chunks) in place of BM25; and the same two with
+ * the fusion of both rankings (Reciprocal Rank Fusion), which also reports BM25 and dense apart from the same run.
  */
-export const EVAL_STAGES = ["bm25", "hard-filters+bm25", "dense", "hard-filters+dense"] as const;
+export const EVAL_STAGES = ["bm25", "hard-filters+bm25", "dense", "hard-filters+dense", "fused", "hard-filters+fused"] as const;
 
 export type EvalStage = (typeof EVAL_STAGES)[number];
 
@@ -47,6 +49,9 @@ export const SUCCESS_TARGET = { topK: 20, minInterestingShare: 0.5, clearlyFitti
 /** Whether a stage ranks with the dense stage instead of BM25. */
 export const isDenseStage = (stage: EvalStage): boolean => stage === "dense" || stage === "hard-filters+dense";
 
+/** Whether a stage ranks with the fusion of BM25 and dense. */
+export const isFusedStage = (stage: EvalStage): boolean => stage === "fused" || stage === "hard-filters+fused";
+
 /** The settings of the dense stage that a run can vary. */
 export interface DenseSettings {
   chunking?: ChunkingOptions;
@@ -61,6 +66,8 @@ export interface EvalOptions {
   bm25?: Bm25Parameters;
   /** For the dense stages; the core's defaults when left out. */
   dense?: DenseSettings;
+  /** For the fused stages; the core's default constant when left out. */
+  fusion?: { constant: number };
   /** The embedding model of the dense stages; the runner's fake hashing model when left out (real providers come later). */
   embedder?: Embedder;
 }
@@ -94,16 +101,33 @@ export interface VariantResult {
   target: TargetResult;
 }
 
+/** The rankings a fused run measures side by side: the two it fuses and their fusion. */
+export const FUSED_RANKINGS = ["bm25", "dense", "fused"] as const;
+
+export type FusedRanking = (typeof FUSED_RANKINGS)[number];
+
+/** The metrics of one ranking of a fused run, per variant and as the mean over the variants. */
+export interface RankingMetrics {
+  ranking: FusedRanking;
+  variants: VariantResult[];
+  mean: Metrics;
+}
+
 export interface EvalResult {
   stage: EvalStage;
   ks: EvalKs;
   queryBuilder: QueryBuilderName;
   bm25: { k1: number; b: number };
-  /** Set for the dense stages: the model and the settings the ranking was made with. */
+  /** Set for the fused stages: the constant of the Reciprocal Rank Fusion. */
+  fusion?: { constant: number };
+  /** Set for the dense and fused stages: the model and the settings the ranking was made with. */
   dense?: { embeddingModel: string; chunkSize: number; chunkOverlap: number; bestChunks: number };
+  /** The variants measured with the stage's own ranking (for a fused stage, the fused one). */
   variants: VariantResult[];
   /** The mean of every metric over the variants (the mean of the reciprocal ranks is the MRR). */
   mean: Metrics;
+  /** Set for the fused stages: BM25, dense and fused measured on the same postings, side by side. `variants` and `mean` are the fused entry. */
+  rankings?: RankingMetrics[];
   /** Variants of the profile that the dataset has no rating for. */
   unratedVariants: string[];
 }
@@ -125,48 +149,81 @@ export async function evaluateDataset(dataset: LabelDataset, profile: Profile, o
       throw new JobRadarError("INVALID_CONFIG", `The dataset rates the variant "${variantId}", which the profile does not have`);
     }
   }
-  const dense = isDenseStage(options.stage);
+  const fused = isFusedStage(options.stage);
+  const dense = isDenseStage(options.stage) || fused;
+  const lexical = !isDenseStage(options.stage);
   const embedder = options.embedder ?? fakeHashingEmbedder();
   const chunking = options.dense?.chunking ?? DEFAULT_CHUNKING;
   const bestChunks = options.dense?.bestChunks ?? DEFAULT_BEST_CHUNKS;
+  const fusionConstant = options.fusion?.constant ?? DEFAULT_FUSION_CONSTANT;
   // One store for the whole run: a posting rated for several variants is embedded once.
   const store = memoryVectorStore();
   const rankOptions: RankOptions = {
     stages: options.stage.startsWith("hard-filters") ? {} : { "hard-filters": false },
-    ...(dense ? { dense: { embedder, store, chunking, bestChunks, queryBuilder, master: profile.master } } : { bm25: { ...options.bm25, queryBuilder, master: profile.master } }),
+    ...(lexical ? { bm25: { ...options.bm25, queryBuilder, master: profile.master } } : {}),
+    ...(dense ? { dense: { embedder, store, chunking, bestChunks, queryBuilder, master: profile.master } } : {}),
+    ...(fused ? { fusion: { constant: fusionConstant } } : {}),
   };
+  /** The variants measured with the stage's own ranking; for a fused stage also the two rankings it fuses, from the same run. */
   const variants: VariantResult[] = [];
+  const fusedParts: Record<"bm25" | "dense", VariantResult[]> = { bm25: [], dense: [] };
   for (const variant of profile.variants) {
     const labels = rated.get(variant.id);
     if (labels === undefined) continue;
     const judgments: Judgments = new Map(labels.map((label) => [label.snapshot.id, label.rating]));
     const result = await rankJobs(labels.map((label) => jobOf(label.snapshot)), variant, rankOptions);
-    const ranking = result.jobs.map((entry) => entry.job.id);
-    const share = precisionAtK(ranking, judgments, SUCCESS_TARGET.topK);
-    const missing = clearlyFittingMissing(ranking, judgments, SUCCESS_TARGET.clearlyFittingWithin).length;
-    variants.push({
-      variantId: variant.id,
-      postings: judgments.size,
-      interesting: labels.filter((label) => isInteresting(label.rating)).length,
-      clearlyFitting: labels.filter((label) => isClearlyFitting(label.rating)).length,
-      metrics: {
-        recall: recallAtK(ranking, judgments, ks.recall),
-        precision: precisionAtK(ranking, judgments, ks.precision),
-        ndcg: ndcgAtK(ranking, judgments, ks.ndcg),
-        mrr: reciprocalRank(ranking, judgments),
-      },
-      target: { interestingShare: share, clearlyFittingMissing: missing, met: share >= SUCCESS_TARGET.minInterestingShare && missing === 0 },
-    });
+    const measure = (ranking: readonly string[]): VariantResult => measureVariant(variant.id, labels, judgments, ranking, ks);
+    variants.push(measure(result.jobs.map((entry) => entry.job.id)));
+    if (!fused) continue;
+    // The result order is the fused one; the two it fuses are read from the ranks every job keeps.
+    const ranked = (rankOf: (entry: (typeof result.jobs)[number]) => number | undefined): string[] =>
+      result.jobs.flatMap((entry) => {
+        const rank = rankOf(entry);
+        return rank === undefined ? [] : [{ id: entry.job.id, rank }];
+      }).sort((a, z) => a.rank - z.rank).map(({ id }) => id);
+    fusedParts.bm25.push(measure(ranked((entry) => entry.lexical?.rank)));
+    fusedParts.dense.push(measure(ranked((entry) => entry.dense?.rank)));
   }
-  const mean = (pick: (metrics: Metrics) => number | undefined): number | undefined => meanOf(variants.map(({ metrics }) => pick(metrics)));
+  const meanOfVariants = (variants: readonly VariantResult[]): Metrics => {
+    const mean = (pick: (metrics: Metrics) => number | undefined): number | undefined => meanOf(variants.map(({ metrics }) => pick(metrics)));
+    return { recall: mean((m) => m.recall), precision: mean((m) => m.precision) ?? 0, ndcg: mean((m) => m.ndcg), mrr: mean((m) => m.mrr) ?? 0 };
+  };
   return {
     stage: options.stage,
     ks,
     queryBuilder,
     bm25: { k1: options.bm25?.k1 ?? DEFAULT_BM25_K1, b: options.bm25?.b ?? DEFAULT_BM25_B },
+    ...(fused ? { fusion: { constant: fusionConstant } } : {}),
     ...(dense ? { dense: { embeddingModel: embedder.model, chunkSize: chunking.size, chunkOverlap: chunking.overlap, bestChunks } } : {}),
     variants,
-    mean: { recall: mean((m) => m.recall), precision: mean((m) => m.precision) ?? 0, ndcg: mean((m) => m.ndcg), mrr: mean((m) => m.mrr) ?? 0 },
+    mean: meanOfVariants(variants),
+    ...(fused
+      ? {
+          rankings: FUSED_RANKINGS.map((ranking) => {
+            const own = ranking === "fused" ? variants : fusedParts[ranking];
+            return { ranking, variants: own, mean: meanOfVariants(own) };
+          }),
+        }
+      : {}),
     unratedVariants: profile.variants.filter((variant) => !rated.has(variant.id)).map((variant) => variant.id),
+  };
+}
+
+/** The metrics and the success target of one variant for a ranking of its rated postings. */
+function measureVariant(variantId: string, labels: LabelDataset["labels"], judgments: Judgments, ranking: readonly string[], ks: EvalKs): VariantResult {
+  const share = precisionAtK(ranking, judgments, SUCCESS_TARGET.topK);
+  const missing = clearlyFittingMissing(ranking, judgments, SUCCESS_TARGET.clearlyFittingWithin).length;
+  return {
+    variantId,
+    postings: judgments.size,
+    interesting: labels.filter((label) => isInteresting(label.rating)).length,
+    clearlyFitting: labels.filter((label) => isClearlyFitting(label.rating)).length,
+    metrics: {
+      recall: recallAtK(ranking, judgments, ks.recall),
+      precision: precisionAtK(ranking, judgments, ks.precision),
+      ndcg: ndcgAtK(ranking, judgments, ks.ndcg),
+      mrr: reciprocalRank(ranking, judgments),
+    },
+    target: { interestingShare: share, clearlyFittingMissing: missing, met: share >= SUCCESS_TARGET.minInterestingShare && missing === 0 },
   };
 }

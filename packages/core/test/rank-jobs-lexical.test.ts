@@ -58,7 +58,7 @@ const variant: ProfileVariant = {
 
 describe("rankJobs: the lexical stage", () => {
   it("follows the full-text stage and does not run without options.bm25", async () => {
-    expect(RANK_STAGES.slice(-2)).toEqual(["bm25", "dense"]);
+    expect(RANK_STAGES.slice(-3)).toEqual(["bm25", "dense", "fused"]);
     const jobs = [job("t1", "Cook"), job("t2", "Rust Backend Engineer")];
     const result = await rankJobs(jobs, variant);
     expect(result.jobs.map((entry) => entry.job.id)).toEqual(["t1", "t2"]);

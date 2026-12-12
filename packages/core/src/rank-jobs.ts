@@ -2,6 +2,7 @@ import { bm25ParametersOf, bm25Scores, type Bm25Parameters } from "./bm25.js";
 import { checkChunking, chunkText, DEFAULT_CHUNKING, type ChunkingOptions } from "./chunking.js";
 import { checkBestChunks, chunkVectorKey, DEFAULT_BEST_CHUNKS, queryVectorKey, scoreFromChunks, textHash, vectorsOf, type Embedder } from "./dense.js";
 import { JobRadarError } from "./errors.js";
+import { checkFusionConstant, DEFAULT_FUSION_CONSTANT, fuseRanks } from "./fusion.js";
 import { judgeHardConditions, regionsOfVariant, type HardCondition, type RankableJob } from "./hard-filters.js";
 import type { ProfileMaster, ProfileVariant } from "./profile.js";
 import { buildQuery, DEFAULT_QUERY_BUILDER, type QueryBuilderName } from "./query-builders.js";
@@ -25,7 +26,7 @@ const TEXT_LOAD_CONCURRENCY = 4;
  */
 
 /** The stages, in the order they run. */
-export const RANK_STAGES = ["hard-filters", "full-text", "bm25", "dense"] as const;
+export const RANK_STAGES = ["hard-filters", "full-text", "bm25", "dense", "fused"] as const;
 
 export type RankStage = (typeof RANK_STAGES)[number];
 
@@ -71,12 +72,22 @@ export interface DenseOptions {
   master?: ProfileMaster;
 }
 
+export interface FusionOptions {
+  /** The constant of Reciprocal Rank Fusion, a number of 0 or more; `DEFAULT_FUSION_CONSTANT` (60) by default. */
+  constant?: number;
+}
+
 export interface RankOptions {
   stages?: RankStageSwitches;
   /** Without it the lexical stage has no query to build and does not run. `{}` runs it with the defaults (which need `master`). */
   bm25?: Bm25Options;
   /** Without it the dense stage has no embedder and does not run. */
   dense?: DenseOptions;
+  /**
+   * Without it the fusion stage does not run. `{}` runs it with the defaults. It fuses the rankings that the lexical and
+   * the dense stage made; if only one of them ran it fuses that one, so the order stays as the stage made it.
+   */
+  fusion?: FusionOptions;
   /** Without it the full-text stage has nothing to load with and does not run. */
   fullText?: FullTextOptions;
   /** The region definitions the variant's region ids refer to; the core's `REGIONS` by default. */
@@ -111,6 +122,22 @@ export interface RankedJob {
   lexical?: LexicalScore;
   /** Set when the dense stage ran. */
   dense?: DenseScore;
+  /** Set when the fusion stage ran: the fused rank and score, next to the ranks of the stages that were fused. */
+  fused?: FusedScore;
+}
+
+/**
+ * Where the fusion stage put a job: rank 1 is the best fused job. The job keeps its `lexical` and `dense` ranks, so a
+ * job that only one stage ranked shows which one (`lexicalRank` or `denseRank` is then missing).
+ */
+export interface FusedScore {
+  rank: number;
+  /** The sum of 1 / (constant + rank) over the rankings that hold the job. */
+  score: number;
+  /** The BM25 rank the fusion read; missing when the lexical stage did not rank the job. */
+  lexicalRank?: number;
+  /** The dense rank the fusion read; missing when the dense stage did not rank the job. */
+  denseRank?: number;
 }
 
 /** Where the dense stage put a job: rank 1 is the job whose best chunks are closest to the variant's query. */
@@ -165,6 +192,7 @@ interface StageContext {
   fullText: FullTextOptions | undefined;
   bm25: Bm25Options | undefined;
   dense: DenseOptions | undefined;
+  fusion: FusionOptions | undefined;
 }
 
 interface StageOutcome {
@@ -302,7 +330,7 @@ const bm25: StageDefinition = {
  * cut into chunks, every chunk and the query are embedded (what the vector store holds is not embedded again), and a
  * job's score is the mean cosine similarity of its best chunks. Nothing is dropped; the kept jobs come back in rank
  * order, ties in the order they came in. This stage orders by the dense score alone, so when the lexical stage ran
- * before, its `lexical` data stays on the job but its order is replaced; combining both is a later stage's work.
+ * before, its `lexical` data stays on the job but its order is replaced; the fusion stage combines both.
  */
 const dense: StageDefinition = {
   id: "dense",
@@ -344,7 +372,29 @@ const dense: StageDefinition = {
   },
 };
 
-const STAGES: readonly StageDefinition[] = [hardFilters, fullText, bm25, dense];
+/**
+ * Fuses the lexical and the dense ranking with Reciprocal Rank Fusion: a job scores the sum of 1 / (constant + rank)
+ * over the rankings that hold it, so no score of either stage is compared with the other. Each job keeps its own ranks
+ * and gets its fused rank and score; a job that one ranking lacks scores with the other one alone. Nothing is dropped;
+ * the kept jobs come back in fused order. When no candidate carries a rank (both stages switched off) the candidates pass on unchanged; without options for either stage the fusion stage does not run.
+ */
+const fused: StageDefinition = {
+  id: "fused",
+  available: ({ fusion: options, bm25: lexicalOptions, dense: denseOptions }) => options !== undefined && (lexicalOptions !== undefined || denseOptions !== undefined),
+  async run(candidates, { fusion: options }) {
+    if (options === undefined || candidates.every(({ lexical, dense: denseScore }) => lexical === undefined && denseScore === undefined)) return { kept: [...candidates], dropped: [] };
+    const positions = fuseRanks(candidates.map(({ lexical, dense: denseScore }) => [lexical?.rank, denseScore?.rank]), checkFusionConstant(options.constant ?? DEFAULT_FUSION_CONSTANT));
+    const order = candidates.map((_, index) => index).sort((a, z) => (positions[a]?.rank ?? 0) - (positions[z]?.rank ?? 0));
+    const kept = order.map((index): Candidate => {
+      const candidate = candidates[index] as Candidate;
+      const { rank, score } = positions[index] as (typeof positions)[number];
+      return { ...candidate, fused: { rank, score, ...(candidate.lexical === undefined ? {} : { lexicalRank: candidate.lexical.rank }), ...(candidate.dense === undefined ? {} : { denseRank: candidate.dense.rank }) } };
+    });
+    return { kept, dropped: [] };
+  },
+};
+
+const STAGES: readonly StageDefinition[] = [hardFilters, fullText, bm25, dense, fused];
 
 /**
  * Ranks `jobs` for `variant`. Hard filters check the variant's conditions (region, work model, minimum salary, hours,
@@ -371,6 +421,10 @@ const STAGES: readonly StageDefinition[] = [hardFilters, fullText, bm25, dense];
  * (see the dense stage above): each job carries its `dense` rank and score and the jobs come back in that rank order,
  * after the lexical order if both run. Vectors are cached in `options.dense.store` by posting, text, model and chunking.
  *
+ * With `options.fusion`, the lexical and the dense ranking are then fused with Reciprocal Rank Fusion (see the fusion
+ * stage above): each job carries its `fused` rank and score next to its `lexical` and `dense` ranks, and the jobs come
+ * back in fused order. A job that only one of the stages ranked is fused with that rank alone.
+ *
  * Apart from the loader and the embedder (and the vector store) it is given, the function reads nothing but its arguments. A region id of the variant
  * that no definition has throws a `JobRadarError` with the code `INVALID_CONFIG` when the hard filters run.
  */
@@ -378,6 +432,7 @@ export async function rankJobs(jobs: readonly RankableJob[], variant: ProfileVar
   // Checked before any stage runs, so that a bad limit fails the call whatever the stages do.
   if (options.fullText !== undefined) maxLoadsOf(options.fullText);
   if (options.bm25 !== undefined) bm25ParametersOf(options.bm25);
+  if (options.fusion !== undefined) checkFusionConstant(options.fusion.constant ?? DEFAULT_FUSION_CONSTANT);
   if (options.dense !== undefined) {
     checkChunking(options.dense.chunking ?? DEFAULT_CHUNKING);
     checkBestChunks(options.dense.bestChunks ?? DEFAULT_BEST_CHUNKS);
@@ -389,6 +444,7 @@ export async function rankJobs(jobs: readonly RankableJob[], variant: ProfileVar
     fullText: options.fullText,
     bm25: options.bm25,
     dense: options.dense,
+    fusion: options.fusion,
   };
   let candidates: Candidate[] = jobs.map((job) => ({ job, unknownConditions: [] }));
   const stages: RankStageReport[] = [];

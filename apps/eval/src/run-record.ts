@@ -1,5 +1,5 @@
 import { RATING_MAPPING } from "./metrics.js";
-import { SUCCESS_TARGET, type EvalResult, type Metrics, type VariantResult } from "./evaluate.js";
+import { SUCCESS_TARGET, type EvalResult, type Metrics, type RankingMetrics, type VariantResult } from "./evaluate.js";
 import type { SearchRun } from "./search.js";
 
 export const RUN_RECORD_SCHEMA_VERSION = 1;
@@ -52,7 +52,9 @@ export interface RunRecord {
   profile: { profileId: string; profileVersion: number };
   queryBuilder: string;
   bm25: { k1: number; b: number };
-  /** The settings of the dense stage; null for the stages that rank with BM25. */
+  /** The constant of the Reciprocal Rank Fusion; null for the stages that do not fuse. */
+  fusion: { constant: number } | null;
+  /** The settings of the dense stage (also set for the fused stages); null for the stages that rank with BM25 alone. */
   dense: { chunkSize: number; chunkOverlap: number; bestChunks: number } | null;
   ks: EvalResult["ks"];
   ratingMapping: typeof RATING_MAPPING;
@@ -61,6 +63,8 @@ export interface RunRecord {
   /** The metrics of the run. For a parameter search these are the test set metrics; the training metrics are under `search`. */
   variants: VariantResult[];
   mean: Metrics;
+  /** For the fused stages: BM25, dense and fused measured side by side (`variants` and `mean` are the fused entry); null otherwise. */
+  rankings: RankingMetrics[] | null;
   /** The split rule and the chosen parameters of a parameter search; null for a plain run. */
   search: SearchRecord | null;
 }
@@ -77,6 +81,7 @@ export function buildRunRecord({ result, date, versions, profile, dataset, searc
     profile: { profileId: profile.profileId, profileVersion: profile.profileVersion },
     queryBuilder: result.queryBuilder,
     bm25: result.bm25,
+    fusion: result.fusion === undefined ? null : { constant: result.fusion.constant },
     dense: result.dense === undefined ? null : { chunkSize: result.dense.chunkSize, chunkOverlap: result.dense.chunkOverlap, bestChunks: result.dense.bestChunks },
     ks: result.ks,
     ratingMapping: RATING_MAPPING,
@@ -84,6 +89,7 @@ export function buildRunRecord({ result, date, versions, profile, dataset, searc
     dataset,
     variants: result.variants,
     mean: result.mean,
+    rankings: result.rankings ?? null,
     search:
       search === undefined
         ? null

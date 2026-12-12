@@ -16,7 +16,7 @@ export interface SearchDimension {
 /** What a stage lets the search vary, and how a candidate becomes the options of a run. */
 export interface SearchSpace {
   dimensions: readonly SearchDimension[];
-  optionsOf: (candidate: Candidate) => Pick<EvalOptions, "bm25" | "queryBuilder" | "dense">;
+  optionsOf: (candidate: Candidate) => Pick<EvalOptions, "bm25" | "queryBuilder" | "dense" | "fusion">;
 }
 
 const numberOf = (candidate: Candidate, name: string): number => {
@@ -58,12 +58,26 @@ const DENSE_SPACE: SearchSpace = {
   }),
 };
 
+/**
+ * The fusion of BM25 and dense: the constant of the Reciprocal Rank Fusion and the query builder both stages share.
+ * BM25 and dense run with their defaults here; tune them on their own stages first.
+ */
+const FUSED_SPACE: SearchSpace = {
+  dimensions: [
+    { name: "fusionConstant", values: [1, 10, 30, 60, 100] },
+    { name: "queryBuilder", values: QUERY_BUILDERS },
+  ],
+  optionsOf: (candidate) => ({ fusion: { constant: numberOf(candidate, "fusionConstant") }, queryBuilder: queryBuilderOf(candidate) }),
+};
+
 /** The search space of every stage. A later stage adds its own entry with its parameters. */
 export const SEARCH_SPACES: Readonly<Record<EvalStage, SearchSpace>> = {
   bm25: BM25_SPACE,
   "hard-filters+bm25": BM25_SPACE,
   dense: DENSE_SPACE,
   "hard-filters+dense": DENSE_SPACE,
+  fused: FUSED_SPACE,
+  "hard-filters+fused": FUSED_SPACE,
 };
 
 /** Every combination of the dimensions' values; the first dimension changes slowest. Deterministic. */

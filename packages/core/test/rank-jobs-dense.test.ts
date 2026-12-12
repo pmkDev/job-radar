@@ -64,13 +64,13 @@ const dense = (embedder: Embedder, more: { store?: VectorStore; chunking?: Chunk
 const ids = (result: Awaited<ReturnType<typeof rankJobs>>): string[] => result.jobs.map((entry) => entry.job.id);
 
 describe("rankJobs: the dense stage", () => {
-  it("is the last stage and does not run without options.dense", async () => {
-    expect(RANK_STAGES.at(-1)).toBe("dense");
+  it("is followed only by the fusion stage and does not run without options.dense", async () => {
+    expect(RANK_STAGES.slice(-2)).toEqual(["dense", "fused"]);
     const result = await rankJobs([job("t1", "Cook"), job("t2", "Backend Engineer")], variant);
     expect(ids(result)).toEqual(["t1", "t2"]);
     expect(result.jobs[0]?.dense).toBeUndefined();
-    expect(result.stages.at(-1)).toMatchObject({ stage: "dense", ran: false, received: 2, kept: 2 });
-    expect(result.stages.at(-1)?.embedded).toBeUndefined();
+    expect(result.stages.find((stage) => stage.stage === "dense")).toMatchObject({ stage: "dense", ran: false, received: 2, kept: 2 });
+    expect(result.stages.find((stage) => stage.stage === "dense")?.embedded).toBeUndefined();
   });
 
   it("ranks by the cosine similarity to the query, best first, with hand-computed scores", async () => {
@@ -81,7 +81,7 @@ describe("rankJobs: the dense stage", () => {
     expect(result.jobs.map((entry) => entry.dense?.rank)).toEqual([1, 2, 3]);
     // t2 = [1,1,0,0] -> 1. t3 = [1,0,0,1] -> 1/sqrt(2) * 1/... = 1 / (sqrt(2) * sqrt(2)) = 0.5. t1 = [0,0,1,1] -> 0.
     expect(result.jobs.map((entry) => entry.dense?.score)).toEqual([expect.closeTo(1, 12), expect.closeTo(0.5, 12), expect.closeTo(0, 12)]);
-    expect(result.stages.at(-1)).toMatchObject({ stage: "dense", ran: true, received: 3, kept: 3, dropped: [] });
+    expect(result.stages.find((stage) => stage.stage === "dense")).toMatchObject({ stage: "dense", ran: true, received: 3, kept: 3, dropped: [] });
   });
 
   it("keeps jobs with equal scores in the order they came in", async () => {
@@ -110,7 +110,7 @@ describe("rankJobs: the dense stage", () => {
     const embedder = countingEmbedder();
     const result = await rankJobs([], variant, { dense: dense(embedder) });
     expect(result.jobs).toEqual([]);
-    expect(result.stages.at(-1)).toMatchObject({ ran: true, received: 0, kept: 0 });
+    expect(result.stages.find((stage) => stage.stage === "dense")).toMatchObject({ ran: true, received: 0, kept: 0 });
   });
 
   it("only embeds what the hard filters kept, and orders by the dense score after the lexical stage", async () => {
@@ -133,7 +133,7 @@ describe("rankJobs: the dense stage", () => {
     const result = await rankJobs([job("t1", "Cook"), job("t2", "Backend Engineer")], variant, { dense: dense(embedder), stages: { dense: false } });
     expect(ids(result)).toEqual(["t1", "t2"]);
     expect(embedder.calls).toBe(0);
-    expect(result.stages.at(-1)?.ran).toBe(false);
+    expect(result.stages.find((stage) => stage.stage === "dense")?.ran).toBe(false);
   });
 
   it("fails with INVALID_CONFIG for a bad chunking or number of best chunks, whatever the stages do", async () => {
@@ -167,11 +167,11 @@ describe("rankJobs: the vector cache of the dense stage", () => {
     const embedder = countingEmbedder();
     const first = await rankJobs(jobs(), variant, { dense: dense(embedder, { store }) });
     expect(embedder.calls).toBeGreaterThan(0);
-    expect(first.stages.at(-1)?.embedded).toBe(4);
+    expect(first.stages.find((stage) => stage.stage === "dense")?.embedded).toBe(4);
     const callsAfterFirst = embedder.calls;
     const second = await rankJobs(jobs(), variant, { dense: dense(embedder, { store }) });
     expect(embedder.calls).toBe(callsAfterFirst);
-    expect(second.stages.at(-1)?.embedded).toBe(0);
+    expect(second.stages.find((stage) => stage.stage === "dense")?.embedded).toBe(0);
     expect(second.jobs).toEqual(first.jobs);
   });
 
@@ -191,7 +191,7 @@ describe("rankJobs: the vector cache of the dense stage", () => {
     const changed = jobs().map((entry) => (entry.id === "t3" ? { ...entry, descriptionText: "engineer" } : entry));
     const result = await rankJobs(changed, variant, { dense: dense(embedder, { store }) });
     expect(embedder.texts).toEqual(["Backend engineer"]);
-    expect(result.stages.at(-1)?.embedded).toBe(1);
+    expect(result.stages.find((stage) => stage.stage === "dense")?.embedded).toBe(1);
   });
 
   it("computes everything again for another model, another chunking, and the query again for another query", async () => {

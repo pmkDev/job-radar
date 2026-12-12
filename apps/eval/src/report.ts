@@ -1,5 +1,5 @@
 import { RATING_MAPPING } from "./metrics.js";
-import { SUCCESS_TARGET, type EvalResult, type Metrics } from "./evaluate.js";
+import { SUCCESS_TARGET, type EvalResult, type Metrics, type RankingMetrics } from "./evaluate.js";
 import type { SearchRun } from "./search.js";
 
 const number = (value: number | undefined): string => (value === undefined ? "n/a" : value.toFixed(3));
@@ -19,6 +19,27 @@ function metricsTable(result: EvalResult): string {
   ]);
 }
 
+const RANKING_LABELS = { bm25: "BM25", dense: "dense", fused: "fused" } as const;
+
+/** The metrics of BM25, dense and fused side by side: one row per variant and ranking, then the mean of each ranking. */
+function rankingsTable(rankings: readonly RankingMetrics[], result: EvalResult): string {
+  const { ks } = result;
+  const metricCells = (metrics: Metrics): string[] => [number(metrics.recall), number(metrics.precision), number(metrics.ndcg), number(metrics.mrr)];
+  const variantIds = rankings[0]?.variants.map((variant) => variant.variantId) ?? [];
+  const rows: string[][] = [["variant", "ranking", `Recall@${ks.recall}`, `Precision@${ks.precision}`, `nDCG@${ks.ndcg}`, "MRR"]];
+  for (const variantId of variantIds) {
+    for (const { ranking, variants } of rankings) {
+      const found = variants.find((variant) => variant.variantId === variantId);
+      if (found !== undefined) rows.push([variantId, RANKING_LABELS[ranking], ...metricCells(found.metrics)]);
+    }
+  }
+  for (const { ranking, mean } of rankings) rows.push(["mean", RANKING_LABELS[ranking], ...metricCells(mean)]);
+  return pad(rows);
+}
+
+/** The metrics table of a run: BM25, dense and fused side by side for a fused stage, the one ranking's table otherwise. */
+const resultTable = (result: EvalResult): string => (result.rankings === undefined ? metricsTable(result) : rankingsTable(result.rankings, result));
+
 const targetLines = (result: EvalResult): string[] =>
   result.variants.map(
     (variant) =>
@@ -30,7 +51,10 @@ const successTargetLine = `Success target per variant: at least half of the top 
 
 /** The settings of the stage that ranked, as a phrase. */
 function settingsOf(result: EvalResult): string {
-  const { dense } = result;
+  const { dense, fusion } = result;
+  if (fusion !== undefined && dense !== undefined) {
+    return `query builder ${result.queryBuilder}, BM25 k1 ${result.bm25.k1}, b ${result.bm25.b}, embedding model ${dense.embeddingModel}, chunks of ${dense.chunkSize} words overlapping by ${dense.chunkOverlap}, best ${dense.bestChunks} chunks, Reciprocal Rank Fusion constant ${fusion.constant}`;
+  }
   if (dense === undefined) return `query builder ${result.queryBuilder}, BM25 k1 ${result.bm25.k1}, b ${result.bm25.b}`;
   return `query builder ${result.queryBuilder}, embedding model ${dense.embeddingModel}, chunks of ${dense.chunkSize} words overlapping by ${dense.chunkOverlap}, best ${dense.bestChunks} chunks`;
 }
@@ -40,8 +64,9 @@ export function formatReport(result: EvalResult, thresholdProblems?: readonly st
   const lines = [
     `stage: ${result.stage} (${settingsOf(result)})`,
     "",
-    metricsTable(result),
+    resultTable(result),
     "",
+    ...(result.rankings === undefined ? [] : ["The fused ranking is the stage's result; BM25 and dense are measured on the same postings and ranks, so the table shows what fusion adds.", ""]),
     ratingScaleLine,
     successTargetLine,
     ...targetLines(result),
@@ -69,10 +94,10 @@ export function formatSearchReport(run: SearchRun): string {
     `Chosen parameters: ${Object.entries(chosen).map(([name, value]) => `${name} ${value}`).join(", ")}`,
     "",
     "Training metrics (the set the parameters were picked on, so they are optimistic):",
-    metricsTable(train),
+    resultTable(train),
     "",
     "Test metrics (labels the search never read):",
-    metricsTable(test),
+    resultTable(test),
     "",
     ratingScaleLine,
     successTargetLine,

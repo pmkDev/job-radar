@@ -1,0 +1,23 @@
+{
+  "note": "Minimums for the fused stage (Reciprocal Rank Fusion with constant 60 of BM25 and the dense stage with the fake hashing embedding model fake-hashing-v1, query builder goals-and-facts, default settings of both stages) on the invented golden dataset (packages/core/test/fixtures/golden-dataset). Picked from the first measurement: each value is the measured one rounded down to two decimals, minus 0.02. This guards the fusion and the stages it combines, not the quality of a real embedding model. Raise them when a better setting is adopted; lower them only with a reason in the pull request.",
+  "stage": "fused",
+  "ks": {
+    "recall": 100,
+    "precision": 20,
+    "ndcg": 20
+  },
+  "minimums": {
+    "backend-platform": {
+      "recall": 0.98,
+      "precision": 0.73,
+      "ndcg": 0.79,
+      "mrr": 0.98
+    },
+    "data-platform": {
+      "recall": 0.98,
+      "precision": 0.78,
+      "ndcg": 0.71,
+      "mrr": 0.98
+    }
+  }
+}
