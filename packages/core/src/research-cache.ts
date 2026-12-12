@@ -1,10 +1,10 @@
-import { assessRisk, type ResearchCitation } from "./employer-risk.js";
+import { assessRisk, LEGAL_DISPUTE_KINDS, type LegalDisputeKind, type ResearchCitation } from "./employer-risk.js";
 import { today, daysBetween } from "./day.js";
 import type { DocumentStore } from "./document-store.js";
-import { researchRiskSignals, UNKNOWN_REASONS, type EmployerAssessment, type EmployerSignal } from "./employer-research.js";
+import { researchRiskSignals, UNKNOWN_REASONS, type DisputeSignal, type EmployerAssessment, type EmployerSignal } from "./employer-research.js";
 import { JobRadarError } from "./errors.js";
 import { fieldParser, type Fields } from "./field-parser.js";
-import { EMPLOYER_RESEARCH_PROMPT_VERSION, RESEARCHED_SIGNAL_IDS, researchLabels, type ResearchedSignalId } from "./prompts/employer-research.js";
+import { DISPUTE_FINDINGS, EMPLOYER_RESEARCH_PROMPT_VERSION, RESEARCHED_SIGNAL_IDS, researchLabels, type ResearchedSignalId } from "./prompts/employer-research.js";
 
 /**
  * The version of the stored research format (the shape of `EmployerAssessment` as kept); raise it when that shape changes,
@@ -21,7 +21,7 @@ export const RESEARCH_VALIDITY_DAYS = 30;
  * and the signals behind it are derived from the signals when read (`assessmentOf`), so a stored result cannot disagree
  * with itself; the growth signal is no part of it, as it comes from the history of the day it is shown.
  */
-export type ResearchRecord = Pick<EmployerAssessment, "company" | "signals" | "researchedOn" | "promptVersion" | "model" | "usage">;
+export type ResearchRecord = Pick<EmployerAssessment, "company" | "signals" | "disputes" | "researchedOn" | "promptVersion" | "model" | "usage">;
 
 /** One stored result: the research of a company, found by the company's identity (`companyIdentity`), which every posting of the company shares. It is also one entry of the backup file. */
 export interface StoredResearch {
@@ -31,13 +31,13 @@ export interface StoredResearch {
 
 /** The assessment a record stands for: its signals, and the penalty of the researched ones (the growth signal is the history's of today and is added by the caller). */
 export function assessmentOf(record: ResearchRecord): EmployerAssessment {
-  const riskSignals = researchRiskSignals(record.signals);
+  const riskSignals = researchRiskSignals(record.signals, record.disputes);
   return { ...record, riskSignals, penalty: assessRisk(100, riskSignals).penalty };
 }
 
 /** What of an assessment is kept. */
-export function recordOf({ company, signals, researchedOn, promptVersion, model, usage }: EmployerAssessment): ResearchRecord {
-  return { company, signals, researchedOn, promptVersion, model, ...(usage ? { usage } : {}) };
+export function recordOf({ company, signals, disputes, researchedOn, promptVersion, model, usage }: EmployerAssessment): ResearchRecord {
+  return { company, signals, disputes, researchedOn, promptVersion, model, ...(usage ? { usage } : {}) };
 }
 
 /** The stored research results as one file or one backup section. */
@@ -84,8 +84,34 @@ function parseSignal(where: string, value: unknown, expected: ResearchedSignalId
   return { id: expected, state: "known", finding, citation: parseCitation(`${where}.citation`, fields["citation"]) };
 }
 
+function parseDispute(where: string, value: unknown, expected: LegalDisputeKind): DisputeSignal {
+  const fields = objectAt(where, value, ["kind", "state", "reason", "finding", "citation"]);
+  if (fields["kind"] !== expected) throw invalid(`${where}.kind`, `expected "${expected}"`);
+  if (fields["state"] === "unknown") {
+    const reason = UNKNOWN_REASONS.find((allowed) => allowed === fields["reason"]);
+    if (reason === undefined) throw invalid(`${where}.reason`, `expected one of ${UNKNOWN_REASONS.join(", ")}`);
+    if (fields["finding"] !== undefined || fields["citation"] !== undefined) throw invalid(where, "an unknown dispute has no finding and no source");
+    return { kind: expected, state: "unknown", reason };
+  }
+  if (fields["state"] !== "known") throw invalid(`${where}.state`, 'expected "known" or "unknown"');
+  const finding = DISPUTE_FINDINGS.find((allowed) => allowed === fields["finding"]);
+  if (finding === undefined) throw invalid(`${where}.finding`, `expected one of ${DISPUTE_FINDINGS.join(", ")}`);
+  // A dispute is never kept without its source.
+  if (fields["reason"] !== undefined || fields["citation"] === undefined) throw invalid(`${where}.citation`, "a known dispute has a source and no reason");
+  return { kind: expected, state: "known", finding, citation: parseCitation(`${where}.citation`, fields["citation"]) };
+}
+
+/** The disputes of a record: one for each kind in order, or none at all for a result kept for an older prompt version, which has no disputes and is never offered. */
+function parseDisputes(where: string, value: unknown): DisputeSignal[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || (value.length !== 0 && value.length !== LEGAL_DISPUTE_KINDS.length)) {
+    throw invalid(where, `expected ${LEGAL_DISPUTE_KINDS.length} disputes (${LEGAL_DISPUTE_KINDS.join(", ")}) in that order, or none`);
+  }
+  return value.map((item, index) => parseDispute(`${where}[${index}]`, item, LEGAL_DISPUTE_KINDS[index]!));
+}
+
 function parseRecord(where: string, value: unknown): ResearchRecord {
-  const fields = objectAt(where, value, ["company", "signals", "researchedOn", "promptVersion", "model", "usage"]);
+  const fields = objectAt(where, value, ["company", "signals", "disputes", "researchedOn", "promptVersion", "model", "usage"]);
   const list = fields["signals"];
   if (!Array.isArray(list) || list.length !== RESEARCHED_SIGNAL_IDS.length) throw invalid(`${where}.signals`, `expected ${RESEARCHED_SIGNAL_IDS.length} signals (${RESEARCHED_SIGNAL_IDS.join(", ")}) in that order`);
   const signals = RESEARCHED_SIGNAL_IDS.map((id, index) => parseSignal(`${where}.signals[${index}]`, list[index], id));
@@ -98,6 +124,7 @@ function parseRecord(where: string, value: unknown): ResearchRecord {
   return {
     company: textAt(where, fields, "company"),
     signals,
+    disputes: parseDisputes(`${where}.disputes`, fields["disputes"]),
     researchedOn: dayAt(where, fields, "researchedOn"),
     promptVersion: textAt(where, fields, "promptVersion"),
     model: textAt(where, fields, "model"),
@@ -233,7 +260,7 @@ export async function cachedResearch(store: ResearchStore, companyKey: string, n
   } catch {
     return undefined;
   }
-  if (record === undefined || record.promptVersion !== EMPLOYER_RESEARCH_PROMPT_VERSION) return undefined;
+  if (record === undefined || record.promptVersion !== EMPLOYER_RESEARCH_PROMPT_VERSION || record.disputes.length === 0) return undefined;
   return { assessment: assessmentOf(record), ...researchFreshness(record.researchedOn, now) };
 }
 

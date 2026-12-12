@@ -11,11 +11,15 @@ export type SizeClass = (typeof SIZE_CLASSES)[number];
 /** The size class whose weights apply while the company's size is unknown. */
 export const DEFAULT_SIZE_CLASS: SizeClass = "50-250";
 
+/** The kinds of legal dispute, by the party the company is in dispute with. */
+export const LEGAL_DISPUTE_KINDS = ["customers", "employees", "competitors", "authorities"] as const;
+export type LegalDisputeKind = (typeof LEGAL_DISPUTE_KINDS)[number];
+
 /** What a signal can find. A finding that is not in `RISK_PENALTY_KEYS` (`sound`, `stable`, ...) is known and carries no risk. */
 export const RISK_FINDINGS = {
   size: SIZE_CLASSES,
   funding: ["strained", "sound"],
-  legal: ["customers", "employees", "competitors", "authorities", "none"],
+  legal: [...LEGAL_DISPUTE_KINDS, "none"],
   layoffs: ["recent", "none"],
   rating: ["low", "fine"],
   growth: ["shrinking", "stable", "growing"],
@@ -41,7 +45,7 @@ export interface ResearchCitation {
  */
 export type RiskSource = { kind: "open-positions"; open: number; earlier: number; daysEarlier: number } | ({ kind: "research" } & ResearchCitation);
 
-/** A known signal: what was found, and its source. A signal that is not given is unknown. The size finding picks the weight row and has no penalty of its own. */
+/** A known signal: what was found, and its source. A signal that is not given is unknown. The legal signal is given once for each kind of dispute that was found (or once as `none`, never together with a kind). The size finding picks the weight row and has no penalty of its own. */
 export type RiskSignal = { [Id in RiskSignalId]: { id: Id; finding: FindingOf[Id]; source: RiskSource } }[RiskSignalId];
 
 /** The findings that cost points, as `<signal>.<finding>`. */
@@ -116,10 +120,21 @@ export function parseRiskWeights(input: unknown): RiskWeightRow[] {
   return sizes.map((size) => ({ size: size as RiskWeightRow["size"], weights: rows.get(size)! }));
 }
 
-/** One signal in an assessment: known with its finding, source and the points it costs before the cap, or unknown. */
+/** One dispute of the legal signal: its kind, its source and the points it costs before the cap. */
+export interface RiskDisputeLine {
+  kind: LegalDisputeKind;
+  source: RiskSource;
+  penalty: number;
+}
+
+/**
+ * One signal in an assessment: known with its finding, source and the points it costs before the cap, or unknown. The legal
+ * signal with disputes lists each dispute in `disputes`; its `finding` names their kinds, its `source` is the first one's and
+ * its `penalty` their sum.
+ */
 export type RiskSignalLine =
   | { id: RiskSignalId; state: "unknown" }
-  | { id: RiskSignalId; state: "known"; finding: string; source: RiskSource; penalty: number };
+  | { id: RiskSignalId; state: "known"; finding: string; source: RiskSource; penalty: number; disputes?: RiskDisputeLine[] };
 
 /** Fit, penalty and total of one posting, and what the penalty is made of. */
 export interface RiskAssessment {
@@ -145,25 +160,49 @@ export interface RiskAssessment {
  * The risk penalty and the total score, a pure and deterministic function of the fit and the known signals. A signal that is
  * not given is unknown: it adds no penalty but is counted. Each penalising finding costs the points of the weight row of the
  * company's size class (the row for an unknown size while the size signal is unknown); the sum is capped at
- * `RISK_PENALTY_CAP`, and total = fit × (1 − penalty). Throws `INVALID_OPTION` for a fit outside 0 to 100 or a signal given twice.
+ * `RISK_PENALTY_CAP`, and total = fit × (1 − penalty). Each kind of legal dispute costs its own points, so the same dispute
+ * costs less at a larger company. Throws `INVALID_OPTION` for a fit outside 0 to 100, a signal given twice (the legal signal
+ * may be given once for each kind) or a legal `none` given together with a dispute.
  */
 export function assessRisk(fit: number, signals: readonly RiskSignal[], table: readonly RiskWeightRow[] = RISK_WEIGHTS): RiskAssessment {
   if (!Number.isFinite(fit) || fit < 0 || fit > 100) throw new JobRadarError("INVALID_OPTION", "The fit must be a number from 0 to 100");
   const given = new Map<RiskSignalId, RiskSignal>();
+  const legal: RiskSignal[] = [];
   for (const signal of signals) {
+    if (signal.id === "legal") {
+      if (legal.some((other) => other.finding === signal.finding)) throw new JobRadarError("INVALID_OPTION", `The legal finding ${signal.finding} is given twice`);
+      legal.push(signal);
+      continue;
+    }
     if (given.has(signal.id)) throw new JobRadarError("INVALID_OPTION", `The signal ${signal.id} is given twice`);
     given.set(signal.id, signal);
   }
+  if (legal.length > 1 && legal.some((signal) => signal.finding === "none")) throw new JobRadarError("INVALID_OPTION", "The legal finding none cannot be given together with a dispute");
   const size = given.get("size");
   const sizeClass = size && (SIZE_CLASSES as readonly string[]).includes(size.finding) ? (size.finding as SizeClass) : DEFAULT_SIZE_CLASS;
   const weights = table.find((row) => row.size === sizeClass)?.weights;
   if (!weights) throw new JobRadarError("INVALID_OPTION", `The weight table has no row for ${sizeClass}`);
+  const penaltyOf = (signal: RiskSignal): number => {
+    const key = `${signal.id}.${signal.finding}`;
+    return (RISK_PENALTY_KEYS as readonly string[]).includes(key) ? weights[key as RiskPenaltyKey] : 0;
+  };
   const lines = RISK_SIGNAL_IDS.map((id): RiskSignalLine => {
+    if (id === "legal") {
+      const [first] = legal;
+      if (!first) return { id, state: "unknown" };
+      const disputes = legal.flatMap((signal): RiskDisputeLine[] => (signal.finding === "none" ? [] : [{ kind: signal.finding as LegalDisputeKind, source: signal.source, penalty: penaltyOf(signal) }]));
+      return {
+        id,
+        state: "known",
+        finding: legal.map((signal) => signal.finding).join(", "),
+        source: first.source,
+        penalty: disputes.reduce((points, dispute) => points + dispute.penalty, 0),
+        ...(disputes.length > 0 ? { disputes } : {}),
+      };
+    }
     const signal = given.get(id);
     if (!signal) return { id, state: "unknown" };
-    const key = `${id}.${signal.finding}`;
-    const penalty = (RISK_PENALTY_KEYS as readonly string[]).includes(key) ? weights[key as RiskPenaltyKey] : 0;
-    return { id, state: "known", finding: signal.finding, source: signal.source, penalty };
+    return { id, state: "known", finding: signal.finding, source: signal.source, penalty: penaltyOf(signal) };
   });
   const sum = lines.reduce((points, line) => points + (line.state === "known" ? line.penalty : 0), 0);
   const penalty = Math.min(RISK_PENALTY_CAP, sum);

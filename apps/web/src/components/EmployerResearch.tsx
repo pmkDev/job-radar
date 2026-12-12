@@ -8,6 +8,7 @@ import {
   type AiTaskSetting,
   type BulkOperationPlan,
   type EmployerAssessment,
+  type DisputeSignal,
   type EmployerSignal,
   type OpenPositionStore,
   AI_PROVIDERS,
@@ -80,6 +81,36 @@ function SignalItem({ signal, messages }: { signal: EmployerSignal; messages: Me
     <li class="research-signal" data-signal={signal.id} data-state="known">
       <p>
         <span class="statement-label">{name}</span> {t.findings[signal.finding] ?? signal.finding}
+      </p>
+      <p class="research-source">
+        <span class="statement-label">{t.source}</span>{" "}
+        <a href={citation.url} target="_blank" rel="noopener noreferrer">
+          {citation.title}
+        </a>{" "}
+        <span class="research-retrieved">({t.retrieved(citation.retrievedOn)})</span>
+      </p>
+      <p class="research-quote">
+        <span class="statement-label">{t.quote}</span> <q>{citation.quote}</q>
+      </p>
+    </li>
+  );
+}
+
+function DisputeItem({ dispute, messages }: { dispute: DisputeSignal; messages: Messages }) {
+  const t = messages.research;
+  const name = t.disputes.kinds[dispute.kind];
+  if (dispute.state === "unknown") {
+    return (
+      <li class="research-dispute" data-kind={dispute.kind} data-state="unknown">
+        <span class="statement-label">{name}</span> {messages.explanation.risk.unknown}. {t.unknownReasons[dispute.reason]}
+      </li>
+    );
+  }
+  const { citation } = dispute;
+  return (
+    <li class="research-dispute" data-kind={dispute.kind} data-state="known" data-finding={dispute.finding}>
+      <p>
+        <span class="statement-label">{name}</span> {dispute.finding === "dispute" ? t.disputes.found : t.disputes.none}
       </p>
       <p class="research-source">
         <span class="statement-label">{t.source}</span>{" "}
@@ -265,6 +296,20 @@ export function EmployerResearch({ company, companyKey, messages, actions }: Emp
                 })}
               </ul>
               <p class="research-unknown">{t.signalsUnknown(unknown, result.signals.length)}</p>
+              {result.disputes.length > 0 && (
+                <div class="research-disputes">
+                  <h4>{t.disputes.heading}</h4>
+                  <ul class="research-dispute-list">
+                    {result.disputes.map((dispute) => (
+                      <DisputeItem key={dispute.kind} dispute={dispute} messages={messages} />
+                    ))}
+                  </ul>
+                  <p class="research-unknown" data-part="research-disputes-unknown">
+                    {t.disputes.unknown(result.disputes.filter((dispute) => dispute.state === "unknown").length, result.disputes.length)}
+                  </p>
+                  <p class="detail-note">{t.disputes.note}</p>
+                </div>
+              )}
               <p class="detail-note">{t.researchedOn(result.researchedOn)}</p>
               {age?.freshness === "stale" ? (
                 <p class="notice research-stale" data-part="research-stale">
