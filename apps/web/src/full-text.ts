@@ -1,4 +1,4 @@
-import { JobRadarError, type JobSummary } from "@job-radar/core";
+import { JobRadarError, type JobSummary, type RankableJob } from "@job-radar/core";
 import { loadJobText, type LoadRadarOptions, type RadarView } from "./radar.js";
 
 /** Loads the full text of the posting with the given job id. */
@@ -17,9 +17,19 @@ interface KeptJob {
  * loaded by its id alone. The summaries (board and change stamp included) are not part of the table's rows. Owned by
  * whoever creates it: there is no state outside the returned object.
  */
-export function jobTexts(): { load: (options: LoadRadarOptions, loadView: (options: LoadRadarOptions) => Promise<RadarView>) => Promise<RadarView>; text: TextLoader } {
+export function jobTexts(): {
+  load: (options: LoadRadarOptions, loadView: (options: LoadRadarOptions) => Promise<RadarView>) => Promise<RadarView>;
+  text: TextLoader;
+  /** The loader `rankJobs` takes (`fullText.load`): the same description loading and cache as `text`, asked by posting. */
+  rankText: (job: RankableJob) => Promise<string>;
+} {
   const kept = new Map<string, KeptJob>();
   let started = 0;
+  const text: TextLoader = async (id) => {
+    const entry = kept.get(id);
+    if (!entry) throw new JobRadarError("POSTING_NOT_FOUND", `The radar has no posting ${id} to load a text for`);
+    return loadJobText(entry.job, entry.options);
+  };
   return {
     /** Runs `loadView` and keeps the jobs of its view; a load that finishes after a newer one has started does not replace newer entries. */
     async load(options, loadView) {
@@ -33,10 +43,7 @@ export function jobTexts(): { load: (options: LoadRadarOptions, loadView: (optio
       if (order === started) for (const [id, { order: entryOrder }] of kept) if (entryOrder < order) kept.delete(id);
       return view;
     },
-    async text(id) {
-      const entry = kept.get(id);
-      if (!entry) throw new JobRadarError("POSTING_NOT_FOUND", `The radar has no posting ${id} to load a text for`);
-      return loadJobText(entry.job, entry.options);
-    },
+    text,
+    rankText: (job) => text(job.id),
   };
 }
