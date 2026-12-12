@@ -78,7 +78,7 @@ describe("scoreFromChunks", () => {
 });
 
 describe("vector cache keys", () => {
-  const base = { postingId: "p1", text: "Backend Engineer, Rust", model: "embed-a", chunking: { size: 50, overlap: 10 }, index: 0 };
+  const base = { postingId: "p1", textHash: textHash("Backend Engineer, Rust"), model: "embed-a", chunking: { size: 50, overlap: 10 }, index: 0 };
 
   it("gives the same key for the same input", () => {
     expect(chunkVectorKey({ ...base })).toBe(chunkVectorKey({ ...base, chunking: { ...base.chunking } }));
@@ -89,7 +89,7 @@ describe("vector cache keys", () => {
     const key = chunkVectorKey(base);
     const changed = [
       { ...base, postingId: "p2" },
-      { ...base, text: "Backend Engineer, Rust." },
+      { ...base, textHash: textHash("Backend Engineer, Rust.") },
       { ...base, model: "embed-b" },
       { ...base, chunking: { size: 60, overlap: 10 } },
       { ...base, chunking: { size: 50, overlap: 0 } },

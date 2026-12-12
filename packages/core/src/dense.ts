@@ -42,8 +42,8 @@ export function textHash(text: string): string {
 
 export interface ChunkKeyInput {
   postingId: string;
-  /** The text that was chunked, whole. */
-  text: string;
+  /** `textHash` of the text that was chunked, whole. */
+  textHash: string;
   /** The embedder's `model`. */
   model: string;
   chunking: ChunkingOptions;
@@ -56,9 +56,9 @@ export interface ChunkKeyInput {
  * gives the same key, so its vector is found again; a changed text, model or chunking gives another key, so it is
  * computed again. The parts are length-prefixed, so no two different inputs run together into one key.
  */
-export function chunkVectorKey({ postingId, text, model, chunking, index }: ChunkKeyInput): string {
+export function chunkVectorKey({ postingId, textHash: hash, model, chunking, index }: ChunkKeyInput): string {
   const part = (value: string): string => `${value.length}:${value}`;
-  return ["chunk", part(postingId), textHash(text), part(model), `${chunking.size}/${chunking.overlap}`, String(index)].join("|");
+  return ["chunk", part(postingId), hash, part(model), `${chunking.size}/${chunking.overlap}`, String(index)].join("|");
 }
 
 /** The key of a query's vector: the hash of the query text and the embedding model. */

@@ -1,6 +1,6 @@
 import { bm25ParametersOf, bm25Scores, type Bm25Parameters } from "./bm25.js";
 import { checkChunking, chunkText, DEFAULT_CHUNKING, type ChunkingOptions } from "./chunking.js";
-import { checkBestChunks, chunkVectorKey, DEFAULT_BEST_CHUNKS, queryVectorKey, scoreFromChunks, vectorsOf, type Embedder } from "./dense.js";
+import { checkBestChunks, chunkVectorKey, DEFAULT_BEST_CHUNKS, queryVectorKey, scoreFromChunks, textHash, vectorsOf, type Embedder } from "./dense.js";
 import { JobRadarError } from "./errors.js";
 import { judgeHardConditions, regionsOfVariant, type HardCondition, type RankableJob } from "./hard-filters.js";
 import type { ProfileMaster, ProfileVariant } from "./profile.js";
@@ -318,7 +318,8 @@ const dense: StageDefinition = {
 
     const chunked = candidates.map(({ job }) => {
       const text = lexicalText(job);
-      return chunkText(text, chunking).map((chunk, index) => ({ key: chunkVectorKey({ postingId: job.id, text, model: embedder.model, chunking, index }), text: chunk }));
+      const hash = textHash(text);
+      return chunkText(text, chunking).map((chunk, index) => ({ key: chunkVectorKey({ postingId: job.id, textHash: hash, model: embedder.model, chunking, index }), text: chunk }));
     });
     const { vectors, embedded } = await vectorsOf(store, embedder, [{ key: queryKey, text: queryText }, ...chunked.flat()]);
     const query = vectors.get(queryKey) as readonly number[];
