@@ -224,7 +224,7 @@ Only the web app uses an AI model today; the CLI and the MCP server do not. Ever
 | OpenAI | required | yes (text) | no | yes | no |
 | Ollama | optional | yes (text) | no | yes | no |
 
-The table is what the adapters declare; "Settings > AI providers" shows the same with the reason for each gap and tests each key with one request of a few tokens. Today four features send prompts: importing a CV, adding facts, suggesting role variants and "Explain fit" on a posting. Embeddings and web search are not used by any feature yet.
+The table is what the adapters declare; "Settings > AI providers" shows the same with the reason for each gap and tests each key with one request of a few tokens. Among the features that send prompts are importing a CV, adding facts, suggesting role variants, "Explain fit" on a posting and, with web search, "Research employer" (which sends only the company name and the research request). Embeddings are not used by any feature yet.
 
 **Keys.** An AI key is kept in memory for the visit by default, so a reload forgets it. Only "Remember the key in this browser" writes it, in plain text, to the browser's `localStorage`. A key in a browser can be read by any script on the page and by anyone who uses the browser profile, so use a dedicated key with a spending limit (for example from a provider workspace with a limit). Keys are never exported, cached or shown in messages.
 

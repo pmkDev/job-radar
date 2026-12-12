@@ -137,8 +137,8 @@ export const en = {
     noProfile: "Save a profile in the settings first: the explanation relies on its facts.",
     /** Why the explanation does not run; the first one is said when the user presses the button. */
     off: 'The explanation task is switched off. Switch it on under "AI tasks" in the settings.',
-    notSetUp: (provider: string) => `${provider} is not set up. Add its key under "AI providers" in the settings.`,
-    noKey: (provider: string) => `${provider} has no key in this visit. Enter it again under "AI providers" in the settings.`,
+    notSetUp: (provider: string) => `Employer research is unavailable: ${provider} is not set up. Add its key under "AI providers" in the settings.`,
+    noKey: (provider: string) => `Employer research is unavailable: ${provider} has no key in this visit. Enter it again under "AI providers" in the settings.`,
     missingCapability: (provider: string) => `${provider} cannot do structured output, which the explanation needs. Choose another provider under "AI tasks".`,
     /** Said before the first result: what is sent where. */
     sends: (provider: string, model: string) => `Pressing the button sends this posting's text and the facts of the role variant to ${provider} (${model}).`,
@@ -371,16 +371,18 @@ export const en = {
   research: {
     heading: "Employer research",
     intro: (company: string) =>
-      `Searches the web for public sources about ${company}, and only about the company: its size, its funding and financial situation, and layoffs in the last 24 months. Results can be wrong or outdated, so open the sources and check them. A signal needs a source with a quoted text; without one it stays unknown.`,
+      `Searches the web for public sources about ${company}, and only about the company: its size, its funding and financial situation, and layoffs in the last 24 months. A signal needs a source with a quoted text; without one it stays unknown.`,
+    /** Said in the panel in every state: how far the result can be trusted, and what is searched. */
+    notice: "Results can be wrong or outdated, so open the sources and check them. Only public sources about the company are used, never about individuals.",
     button: "Research employer",
     again: "Research again",
     running: "Researching …",
     noCompany: "This posting names no company, so there is nothing to research.",
-    /** Why the research does not run; said when the button is pressed, and under it while it cannot work. */
-    off: 'Employer research is switched off. It needs a provider with web search (Anthropic or Gemini); switch it on under "AI tasks" in the settings.',
-    notSetUp: (provider: string) => `${provider} is not set up. Add its key under "AI providers" in the settings.`,
-    noKey: (provider: string) => `${provider} has no key in this visit. Enter it again under "AI providers" in the settings.`,
-    missingCapability: (provider: string) => `${provider} has no web search, which employer research needs. Choose Anthropic or Gemini for it under "AI tasks".`,
+    /** Why the research is unavailable; said in the panel before any press, with the button off. */
+    off: 'Employer research is unavailable: it is switched off. It needs a provider with web search (Anthropic or Gemini); switch it on under "AI tasks" in the settings.',
+    notSetUp: (provider: string) => `Employer research is unavailable: ${provider} is not set up. Add its key under "AI providers" in the settings.`,
+    noKey: (provider: string) => `Employer research is unavailable: ${provider} has no key in this visit. Enter it again under "AI providers" in the settings.`,
+    missingCapability: (provider: string) => `Employer research is unavailable with ${provider}: it has no web search, which employer research needs. Choose Anthropic or Gemini for it under "AI tasks".`,
     /** Said before the first result: what is sent where. */
     sends: (provider: string, model: string, company: string) => `Pressing the button sends the name "${company}" to ${provider} (${model}) in three web searches, one for each signal. Nothing else is sent. It researches this one company only.`,
     /** The estimate, said before the press, and the question asked when it is above the limit of the task or the model has no known price. */
@@ -459,8 +461,8 @@ export const en = {
       sends: (provider: string, model: string) => `Pressing "Classify mail" sends this text, as shown above, to ${provider} (${model}). Nothing else of the mail is sent.`,
       sendsLocal: (provider: string, model: string) => `Pressing "Classify mail" sends this text, as shown above, to ${provider} (${model}), which runs on this device: nothing leaves it.`,
       off: 'The mail classification task is switched off. Switch it on under "AI tasks" in the settings.',
-      notSetUp: (provider: string) => `${provider} is not set up. Add it under "AI providers" in the settings.`,
-      noKey: (provider: string) => `${provider} has no key in this visit. Enter it again under "AI providers" in the settings.`,
+      notSetUp: (provider: string) => `Employer research is unavailable: ${provider} is not set up. Add it under "AI providers" in the settings.`,
+      noKey: (provider: string) => `Employer research is unavailable: ${provider} has no key in this visit. Enter it again under "AI providers" in the settings.`,
       missingCapability: (provider: string) => `${provider} cannot do structured output, which mail classification needs. Choose another provider under "AI tasks".`,
       moreRemoved: "More was removed from the text: it still held something that redaction takes out. Check the text and press the button again.",
       running: "Classifying …",
