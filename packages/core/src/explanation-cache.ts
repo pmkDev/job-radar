@@ -67,9 +67,14 @@ function listAt(where: string, fields: Fields, name: string): unknown[] {
   return value;
 }
 
+/** A text the model wrote: the schema it answered to asks for at least one character, so a text of only whitespace is stored as it came. */
+function modelTextAt(where: string, fields: Fields, name: string): string {
+  return textAt(where, fields, name, { empty: true });
+}
+
 function textListAt(where: string, fields: Fields, name: string): string[] {
   return listAt(where, fields, name).map((item, index) => {
-    if (typeof item !== "string" || item.trim() === "") throw invalid(`${where}.${name}[${index}]`, "expected a non-empty text");
+    if (typeof item !== "string") throw invalid(`${where}.${name}[${index}]`, "expected a text");
     return item;
   });
 }
@@ -97,10 +102,10 @@ function parseStatement(where: string, value: unknown): ExplainedStatement {
     quoteRange = { start, end };
   }
   return {
-    requirement: textAt(where, fields, "requirement"),
-    quote: textAt(where, fields, "quote"),
-    factId: textAt(where, fields, "factId"),
-    ...(fields["factText"] === undefined ? {} : { factText: textAt(where, fields, "factText") }),
+    requirement: modelTextAt(where, fields, "requirement"),
+    quote: modelTextAt(where, fields, "quote"),
+    factId: modelTextAt(where, fields, "factId"),
+    ...(fields["factText"] === undefined ? {} : { factText: modelTextAt(where, fields, "factText") }),
     ...(quoteRange === undefined ? {} : { quoteRange }),
     status,
     problems,
@@ -127,7 +132,7 @@ export function parseFitExplanation(value: unknown, where = "explanation"): FitE
     mustHavesMissing: textListAt(where, fields, "mustHavesMissing"),
     niceToHavesMet: parseStatements(where, fields, "niceToHavesMet"),
     niceToHavesMissing: textListAt(where, fields, "niceToHavesMissing"),
-    impression: textAt(where, fields, "impression"),
+    impression: modelTextAt(where, fields, "impression"),
     score: wholeNumberAt(where, fields, "score", 0, 100),
     promptVersion: textAt(where, fields, "promptVersion"),
     model: textAt(where, fields, "model"),

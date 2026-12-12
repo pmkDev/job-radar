@@ -196,6 +196,7 @@ describe("parseExplanationDataset", () => {
     ["an unsupported statement without a problem", dataset((entry) => ((explanationOf(entry)["niceToHavesMet"] as Record<string, unknown>[])[0]!["problems"] = []))],
     ["an unknown problem", dataset((entry) => ((explanationOf(entry)["niceToHavesMet"] as Record<string, unknown>[])[0]!["problems"] = ["bad"]))],
     ["a missing list that holds a number", dataset((entry) => (explanationOf(entry)["mustHavesMissing"] = [3]))],
+    ["an impression that is no text", dataset((entry) => (explanationOf(entry)["impression"] = 7))],
     ["no textCut flag", dataset((entry) => delete explanationOf(entry)["textCut"])],
     ["usage with a negative count", dataset((entry) => (explanationOf(entry)["usage"] = { inputTokens: -1, outputTokens: 1 }))],
     ["an invalid quote range", dataset((entry) => ((explanationOf(entry)["mustHavesMet"] as Record<string, unknown>[])[0]!["quoteRange"] = { start: 9, end: 2 }))],
@@ -279,6 +280,14 @@ describe("explainFitCached", () => {
     const result = await explainFitCached(fake.provider, options, { store: explanationStoreOn(broken), postingId: "p1", profileVersion: 1 });
     expect(result.cached).toBe(false);
     expect(fake.requests).toHaveLength(1);
+  });
+
+  it("stores a verdict whose texts are only whitespace, as the model wrote them", async () => {
+    const odd = JSON.stringify({ ...JSON.parse(answer()), mustHavesMissing: [" "], impression: " " });
+    const { fake, cache } = setup([odd]);
+    const result = await explainFitCached(fake.provider, options, cache);
+    expect(result.cacheFailed).toBeUndefined();
+    await expect(storedExplanation(cache, options)).resolves.toMatchObject({ mustHavesMissing: [" "] });
   });
 
   it("stores nothing when the provider fails", async () => {
