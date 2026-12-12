@@ -118,7 +118,7 @@ describe("the explanation task on the invented explanation dataset", () => {
 
   it("says that a metric is undefined instead of passing it", () => {
     const failures = explanationThresholdFailures(
-      { model: "m", promptVersion: "p", answerSchemaVersion: 1, runsPerPosting: 3, postings: 0, requests: 0, schemaValidity: { rate: undefined, valid: 0, repaired: 0, failed: 0 }, statements: { total: 0, supported: 0, unchecked: 0, unsupported: 0, unsupportedRate: undefined }, scoreSpread: undefined },
+      { model: "m", promptVersion: "p", answerSchemaVersion: 1, runsPerPosting: 3, postings: 0, requests: 0, schemaValidity: { rate: undefined, valid: 0, repaired: 0, failed: 0 }, statements: { total: 0, supported: 0, unchecked: 0, unsupported: 0, unsupportedRate: undefined }, scoreSpread: undefined, ratingAgreement: { overall: { kind: "too-few-labels", labels: 0, needed: 3 }, variants: [] } },
       thresholds,
     );
     expect(failures).toHaveLength(3);
