@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-12T11:40:38.055Z",
+  "stage": "bm25",
+  "ks": {
+    "recall": 100,
+    "precision": 20,
+    "ndcg": 20
+  },
+  "runSchemaVersion": 1,
+  "labelSchema": 1,
+  "profileSchema": 1,
+  "models": [],
+  "embeddingModel": null,
+  "promptVersion": null,
+  "dataset": {
+    "labels": 228,
+    "postings": 114,
+    "sha256": "e76ea1c28aa91788f46461263024135cd702f551691c3026a5f8c6e078f73cd0"
+  },
+  "metrics": {
+    "backend-platform": {
+      "recall": 1,
+      "precision": 0.7,
+      "ndcg": 0.7899587568332744,
+      "mrr": 1
+    },
+    "data-platform": {
+      "recall": 1,
+      "precision": 0.7,
+      "ndcg": 0.7157259503702899,
+      "mrr": 1
+    },
+    "mean": {
+      "recall": 1,
+      "precision": 0.7,
+      "ndcg": 0.7528423536017821,
+      "mrr": 1
+    }
+  }
+}

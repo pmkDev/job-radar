@@ -1,8 +1,9 @@
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { JobRadarError, LABEL_SCHEMA_VERSION, PROFILE_SCHEMA_VERSION, QUERY_BUILDERS, type QueryBuilderName } from "@job-radar/core";
+import { buildBaseline } from "./baseline.js";
 import { loadDataset, localDatasetPath } from "./dataset-files.js";
 import { DEFAULT_KS, EVAL_STAGES, evaluateDataset, type EvalKs, type EvalStage } from "./evaluate.js";
 import { formatReport, formatSearchReport } from "./report.js";
@@ -43,7 +44,7 @@ export interface EvalIo {
 
 const USAGE = `usage: eval [--dataset <folder or file> | --local <name>] [--profile <file>] [--stage ${EVAL_STAGES.join("|")}]
             [--recall-k <n>] [--precision-k <n>] [--ndcg-k <n>] [--query-builder ${QUERY_BUILDERS.join("|")}]
-            [--fusion-constant <n>] [--thresholds <file>] [--search] [--no-record]
+            [--fusion-constant <n>] [--thresholds <file>] [--search] [--no-record] [--update-baseline <file>]
   Ranks the rated postings of every variant with the stage and prints Recall@K, Precision@K, nDCG@K and MRR.
   The fused stages rank with the Reciprocal Rank Fusion of BM25 and dense and print BM25, dense and fused metrics side by side.
   The reranked stages rerank the fused top 100 with a fake reranker (it scores each posting from its rating; no network, no cost) and add the reranked metrics to that table.
@@ -54,6 +55,7 @@ const USAGE = `usage: eval [--dataset <folder or file> | --local <name>] [--prof
   Without --dataset and --local it measures the invented golden dataset against the committed thresholds.
   --local reads datasets/local/<name> (the ignored folder for real datasets; an empty name, --local "", reads datasets/local itself).
   A dataset folder holds labels.json and profile.json; for a single file the profile is --profile or profile.json beside it.
+  --update-baseline writes the metrics of this run (aggregate numbers, models, date; no dataset content) as the new baseline file; commit it in a pull request. Only for the invented golden dataset: it takes no --local and no --search.
   A run record (no dataset content) is written to .job-radar/eval-runs/ unless --no-record is given.
   Exit code: 0 success, 1 a threshold is not met, 2 wrong usage or invalid input.
 `;
@@ -94,6 +96,7 @@ async function run(args: readonly string[], io: EvalIo): Promise<number> {
       thresholds: { type: "string" },
       search: { type: "boolean" },
       "no-record": { type: "boolean" },
+      "update-baseline": { type: "string" },
     },
     allowPositionals: false,
   });
@@ -110,6 +113,10 @@ async function run(args: readonly string[], io: EvalIo): Promise<number> {
   if (search && fusionConstant !== undefined) throw new JobRadarError("INVALID_OPTION", "--search picks the fusion constant itself; drop --fusion-constant");
   if (search && values["query-builder"] !== undefined) throw new JobRadarError("INVALID_OPTION", "--search picks the query builder itself; drop --query-builder");
   if (search && values.thresholds !== undefined) throw new JobRadarError("INVALID_OPTION", "--search measures no thresholds; drop --thresholds");
+  const baselineFile = values["update-baseline"];
+  if (baselineFile !== undefined && baselineFile === "") throw new JobRadarError("INVALID_OPTION", "--update-baseline needs a file");
+  if (baselineFile !== undefined && search) throw new JobRadarError("INVALID_OPTION", "--update-baseline keeps a plain measurement; drop --search");
+  if (baselineFile !== undefined && values.local !== undefined) throw new JobRadarError("INVALID_OPTION", "--update-baseline is for the invented golden dataset only; drop --local");
   const useGolden = values.dataset === undefined && values.local === undefined;
   const path = values.dataset ?? (values.local === undefined ? GOLDEN_DATASET : localDatasetPath(io.root ?? REPOSITORY_ROOT, values.local === "" ? undefined : values.local));
   const loaded = loadDataset(path, values.profile);
@@ -135,7 +142,8 @@ async function run(args: readonly string[], io: EvalIo): Promise<number> {
   const problems = thresholds === undefined ? undefined : applies ? thresholdFailures(result, thresholds) : "not applicable";
   io.stdout(searchRun === undefined ? formatReport(result, problems) : formatSearchReport(searchRun));
 
-  if (values["no-record"] !== true) {
+  const writeRecord = values["no-record"] !== true;
+  if (writeRecord || baselineFile !== undefined) {
     const record = buildRunRecord({
       result,
       date: (io.now ?? (() => new Date()))(),
@@ -148,11 +156,19 @@ async function run(args: readonly string[], io: EvalIo): Promise<number> {
       },
       search: searchRun,
     });
-    const directory = resolve(io.recordDirectory ?? DEFAULT_RECORD_DIRECTORY);
-    mkdirSync(directory, { recursive: true });
-    const file = join(directory, runRecordFileName(record));
-    writeFileSync(file, `${JSON.stringify(record, null, 2)}\n`);
-    io.stdout(`Run record: ${file}\n`);
+    if (writeRecord) {
+      const directory = resolve(io.recordDirectory ?? DEFAULT_RECORD_DIRECTORY);
+      mkdirSync(directory, { recursive: true });
+      const file = join(directory, runRecordFileName(record));
+      writeFileSync(file, `${JSON.stringify(record, null, 2)}\n`);
+      io.stdout(`Run record: ${file}\n`);
+    }
+    if (baselineFile !== undefined) {
+      const file = resolve(baselineFile);
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, `${JSON.stringify(buildBaseline(record), null, 2)}\n`);
+      io.stdout(`Baseline: ${file}\n`);
+    }
   }
   return Array.isArray(problems) && problems.length > 0 ? 1 : 0;
 }
