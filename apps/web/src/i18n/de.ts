@@ -160,6 +160,21 @@ export const de: Messages = {
     importFailed: (message: string) => `Die Datei konnte nicht importiert werden: ${message}`,
   },
   setup: deSetup,
+  rerankConfirmation: {
+    title: "Mit dem KI-Modell neu bewerten?",
+    reasons: {
+      "above-limit": "Die geschätzten Kosten liegen über dem Limit dieser Aufgabe.",
+      "price-unknown": "Der Preis dieses Modells ist nicht bekannt, die Kosten lassen sich nicht schätzen.",
+    },
+    estimate: (cost: string) => `Geschätzte Kosten: bis zu ${cost}`,
+    estimateUnknown: "Geschätzte Kosten: unbekannt",
+    limit: (limit: string) => `Limit dieser Aufgabe: ${limit}`,
+    scope: (postings: number, calls: number) => `${counted(postings, { one: "Anzeige", other: "Anzeigen" })} neu zu bewerten in ${counted(calls, { one: "Anfrage", other: "Anfragen" })}`,
+    cached: (count: number) => `${counted(count, { one: "Anzeige zählt", other: "Anzeigen zählen" })} nicht zur Schätzung: ihre Ergebnisse aus früheren Läufen werden wiederverwendet.`,
+    confirm: "Trotzdem bewerten",
+    decline: "Fusionierte Rangfolge nutzen",
+    declineHint: "Ohne Neubewertung folgen die Werte dem Platz jeder Anzeige in der fusionierten Rangfolge, nicht ihrer Passung.",
+  },
   runtime: {
     starting: "Wird gestartet …",
     snapshotTitle: "Momentaufnahme",
@@ -257,6 +272,8 @@ export const de: Messages = {
   via: "über",
   noDate: "kein Datum",
   day: formats.day,
+  /** An amount of US dollars, for cost estimates and limits. */
+  usd: formats.usd,
   workModels: {
     remote: "Remote",
     hybrid: "Hybrid",

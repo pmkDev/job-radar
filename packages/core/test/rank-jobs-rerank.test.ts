@@ -86,7 +86,7 @@ describe("rankJobs: the reranking stage", () => {
       { score: 20, label: "weak", source: "reranker" },
       { score: 10, label: "weak", source: "reranker" },
     ]);
-    expect(result.reranking).toEqual({ reranker: true, promptVersion: RERANKING_PROMPT_VERSION, model: "reranker-model-1", sent: 6, batches: 2, failedBatches: 0, repairedBatches: 0 });
+    expect(result.reranking).toEqual({ reranker: true, promptVersion: RERANKING_PROMPT_VERSION, model: "reranker-model-1", sent: 6, cached: 0, batches: 2, failedBatches: 0, repairedBatches: 0 });
     expect(result.stages.at(-1)).toMatchObject({ stage: "reranked", ran: true, received: 6, kept: 6 });
   });
 
@@ -206,7 +206,7 @@ describe("rankJobs: the reranking stage without a reranker", () => {
     const many = Array.from({ length: 40 }, (_, index) => job(`r${index + 1}`, `Role r${index + 1}`));
     const result = await rankJobs(many, variant, { rerank: {} });
     expect(ids(result)).toEqual(many.map(({ id }) => id));
-    expect(result.reranking).toEqual({ reranker: false, reason: "no-reranker", sent: 0, batches: 0, failedBatches: 0, repairedBatches: 0 });
+    expect(result.reranking).toEqual({ reranker: false, reason: "no-reranker", sent: 0, cached: 0, batches: 0, failedBatches: 0, repairedBatches: 0 });
     const at = (rank: number) => result.jobs[rank - 1]?.match;
     expect(at(1)).toEqual({ score: 100, label: "strong", source: "fallback-rule" });
     expect(at(16)).toEqual({ score: 70, label: "strong", source: "fallback-rule" });
