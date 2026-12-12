@@ -14,6 +14,8 @@ export interface ViewSettings {
   filters: JobFilters;
   sort: SortState;
   markView: MarkView;
+  /** The id of the role variant that preset the filters; left out while none is selected. Choosing it never changes the variant, and changing a filter afterwards leaves it selected. */
+  variantId?: string;
 }
 
 export const DEFAULT_VIEW: ViewSettings = { filters: DEFAULT_FILTERS, sort: DEFAULT_SORT, markView: "open" };
@@ -74,7 +76,13 @@ export function loadViewSettings(storage: KeyValueStore | undefined): ViewSettin
     return DEFAULT_VIEW;
   }
   if (!isRecord(parsed)) return DEFAULT_VIEW;
-  return { filters: filtersFrom(parsed["filters"]), sort: sortFrom(parsed["sort"]), markView: MARK_VIEWS.find((view) => view === parsed["markView"]) ?? "open" };
+  const { variantId } = parsed;
+  return {
+    filters: filtersFrom(parsed["filters"]),
+    sort: sortFrom(parsed["sort"]),
+    markView: MARK_VIEWS.find((view) => view === parsed["markView"]) ?? "open",
+    ...(typeof variantId === "string" && variantId !== "" ? { variantId } : {}),
+  };
 }
 
 /** Saves the view settings; a missing or failing storage only means they are not kept. */

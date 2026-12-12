@@ -1,4 +1,4 @@
-import { findRegion, type ProfileStore, type FindResult, type FoundBoard, type RegionDefinition, type SourcePlugin } from "@job-radar/core";
+import { findRegion, type ProfileStore, type ProfileVariant, type FindResult, type FoundBoard, type RegionDefinition, type SourcePlugin } from "@job-radar/core";
 import type { CompanyEntry } from "@job-radar/sources";
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
@@ -16,6 +16,7 @@ import { markOf, markPosting, NO_MARKS, refreshPostings, setAppliedOn, today, un
 import type { RadarView, Reach } from "../radar.js";
 import type { SourceCredit } from "../source-credits.js";
 import type { RunSettings } from "../radar-settings.js";
+import { filtersForVariant } from "../variant-filters.js";
 import { DEFAULT_VIEW, loadViewSettings, saveViewSettings, type KeyValueStore, type ViewSettings } from "../view-settings.js";
 import { ActiveFilters, activeFilterCount } from "./ActiveFilters.js";
 import { FilterCard } from "./FilterCard.js";
@@ -116,6 +117,32 @@ export function App({ load, messages, language, storage, markStore, starterCompa
     latest.current = change(latest.current);
     setSettings(latest.current);
     saveViewSettings(storage, latest.current);
+  };
+
+  // The role variants of the saved profile, read on start and again whenever the settings dialog closes, where they are
+  // managed. A profile that cannot be read has no variants to offer; the settings report why.
+  const [variants, setVariants] = useState<readonly ProfileVariant[]>([]);
+  const settingsClosed = settingsSection === undefined;
+  useEffect(() => {
+    if (!profileStore || !settingsClosed) return;
+    let current = true;
+    profileStore.load().then(
+      (profile) => current && setVariants(profile?.variants ?? []),
+      () => current && setVariants([]),
+    );
+    return () => {
+      current = false;
+    };
+  }, [profileStore, settingsClosed]);
+  // Choosing a variant presets the region, work model and role filters once; the filters stay the user's to change. A
+  // variant that is not in the profile any more is not shown as selected.
+  const selectedVariant = variants.find(({ id }) => id === settings.variantId);
+  const selectVariant = (id: string) => {
+    drawer.close();
+    leaveForList();
+    const chosen = variants.find((candidate) => candidate.id === id);
+    if (!chosen) return;
+    changeSettings(({ variantId: previous, ...current }) => (id === previous ? current : { ...current, filters: filtersForVariant(current.filters, chosen), variantId: id }));
   };
 
   // The company list is the user's own once they change it; until then it is the starter list. A stored list that cannot
@@ -386,6 +413,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
           leaveForList();
           changeSettings((current) => ({ ...current, filters: { ...current.filters, sources: toggleSource(current.filters.sources, source) } }));
         }}
+        variants={{ items: variants, selected: selectedVariant?.id, onSelect: selectVariant }}
         companyCount={companies.length}
         companiesOpen={settingsSection === "companies"}
         onToggleCompanies={() => openSettings("companies")}

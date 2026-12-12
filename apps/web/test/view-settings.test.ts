@@ -40,6 +40,19 @@ describe("view settings", () => {
     expect(loadViewSettings(storage)).toEqual(chosen);
   });
 
+  it("keep the selected role variant, and none when it is missing or no text", () => {
+    const storage = memoryStorage();
+    saveViewSettings(storage, { ...chosen, variantId: "platform" });
+    expect(loadViewSettings(storage).variantId).toBe("platform");
+
+    saveViewSettings(storage, chosen);
+    expect(loadViewSettings(storage).variantId).toBeUndefined();
+    storage.values.set(VIEW_STORAGE_KEY, JSON.stringify({ variantId: 7 }));
+    expect(loadViewSettings(storage).variantId).toBeUndefined();
+    storage.values.set(VIEW_STORAGE_KEY, JSON.stringify({ variantId: "" }));
+    expect(loadViewSettings(storage).variantId).toBeUndefined();
+  });
+
   it("are stored under one key as JSON", () => {
     const storage = memoryStorage();
     saveViewSettings(storage, chosen);

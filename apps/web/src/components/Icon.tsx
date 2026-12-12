@@ -26,6 +26,12 @@ const PATHS = {
   close: <path d="M6 6l12 12M18 6 6 18" />,
   inbox: <path d="M3 13h5l2 3h4l2-3h5M5 5h14l2 8v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6z" />,
   layers: <path d="m12 3 9 5-9 5-9-5zM3 13l9 5 9-5" />,
+  target: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="4" />
+    </>
+  ),
   radar: (
     <>
       <circle cx="12" cy="12" r="9" />
