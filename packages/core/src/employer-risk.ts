@@ -27,8 +27,19 @@ export type RiskSignalId = (typeof RISK_SIGNAL_IDS)[number];
 
 type FindingOf = { [Id in RiskSignalId]: (typeof RISK_FINDINGS)[Id][number] };
 
-/** Where a known signal comes from: today only the app's own record of the open positions on the company's board. */
-export type RiskSource = { kind: "open-positions"; open: number; earlier: number; daysEarlier: number };
+/** What the provider cited for a researched signal, and when job-radar retrieved it: the link, the quoted text, the day (`YYYY-MM-DD`). */
+export interface ResearchCitation {
+  url: string;
+  title: string;
+  quote: string;
+  retrievedOn: string;
+}
+
+/**
+ * Where a known signal comes from: the app's own record of the open positions on the company's board, or a source the AI
+ * provider's web search cited for the signal.
+ */
+export type RiskSource = { kind: "open-positions"; open: number; earlier: number; daysEarlier: number } | ({ kind: "research" } & ResearchCitation);
 
 /** A known signal: what was found, and its source. A signal that is not given is unknown. The size finding picks the weight row and has no penalty of its own. */
 export type RiskSignal = { [Id in RiskSignalId]: { id: Id; finding: FindingOf[Id]; source: RiskSource } }[RiskSignalId];

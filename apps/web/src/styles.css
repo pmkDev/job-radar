@@ -1047,7 +1047,8 @@ a.open-posting {
 
 /* The question before the reranking step or one explanation: the estimate, the limit and the two choices. */
 .rerank-confirmation,
-.explanation-cost {
+.explanation-cost,
+.research-cost {
   margin-block: 0 12px;
   padding: 8px 12px;
   border: 1px solid var(--line);
@@ -1055,7 +1056,9 @@ a.open-posting {
 }
 
 .rerank-confirmation-actions,
-.explanation-cost-actions {
+.explanation-cost-actions,
+.research-cost-actions,
+.research-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -1757,6 +1760,36 @@ button.rate[aria-pressed="true"] {
 .risk p,
 .risk details p {
   margin: 0;
+}
+
+.employer-research {
+  display: grid;
+  gap: 8px;
+  margin-block: 12px;
+}
+
+.employer-research h3,
+.employer-research p {
+  margin: 0;
+}
+
+.research-signals {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.research-signal {
+  display: grid;
+  gap: 2px;
+  padding-inline-start: 12px;
+  border-inline-start: 3px solid var(--line);
+}
+
+.research-quote q {
+  font-style: italic;
 }
 
 .suggested-skill .confirm-skill {

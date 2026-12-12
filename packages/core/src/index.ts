@@ -216,7 +216,7 @@ export { MAIL_CLASSES, MAIL_CLASSIFICATION_PROMPT_VERSION, MAX_MAIL_CHARS, type 
 export { PROFILE_DOCUMENT_ID, profileStoreOn, type ProfileStore } from "./profile-store.js";
 export { redactingStore, withoutSecrets } from "./secrets.js";
 export { testCredential, type CredentialTestResult } from "./credential-test.js";
-export { companyIdentity } from "./company-identity.js";
+export { companyIdentity, namesCompany } from "./company-identity.js";
 export {
   MIN_TREND_OBSERVATIONS,
   MIN_TREND_SPAN_DAYS,
@@ -250,6 +250,7 @@ export {
   RISK_WEIGHTS,
   SIZE_CLASSES,
   type RiskAssessment,
+  type ResearchCitation,
   type RiskPenaltyKey,
   type RiskSignal,
   type RiskSignalId,
@@ -259,6 +260,17 @@ export {
   type RiskWeights,
   type SizeClass,
 } from "./employer-risk.js";
+export {
+  assessEmployer,
+  planEmployerResearch,
+  researchRiskSignals,
+  type AssessEmployerOptions,
+  type EmployerAssessment,
+  type EmployerResearchOptions,
+  type EmployerSignal,
+  type UnknownReason,
+} from "./employer-research.js";
+export { EMPLOYER_RESEARCH_PROMPT_VERSION, RESEARCHED_SIGNAL_IDS, type ResearchedSignalId } from "./prompts/employer-research.js";
 export { dedupeJobs } from "./dedupe.js";
 export { loadDescriptionWith, type DescriptionOptions } from "./descriptions.js";
 export { JOB_RADAR_ERROR_CODES, JobRadarError, type JobRadarErrorCode } from "./errors.js";

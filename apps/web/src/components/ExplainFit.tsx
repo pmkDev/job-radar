@@ -12,6 +12,7 @@ import {
   type AiProvider,
   type AiTaskSetting,
   type BulkOperationPlan,
+  type EmployerAssessment,
   type ConfirmedSkill,
   type ExplainedStatement,
   type ExplanationStore,
@@ -63,6 +64,8 @@ interface ExplainFitProps {
   actions: ExplainActions;
   /** The company's open-position history, which feeds the growth signal; none while it is not read or the app has no history. */
   openPositions?: OpenPositionsState | undefined;
+  /** The employer research of the posting's company in this visit, which feeds the size, funding and layoffs signals; none when it was not made. */
+  research?: EmployerAssessment | undefined;
 }
 
 /** What the panel says besides the verdicts. `confirm`: the estimate is above the limit of the task (or has no price), and the user is asked first. */
@@ -163,13 +166,14 @@ interface VerdictPanelProps {
   verdict: Verdict;
   openPositions: OpenPositionsState | undefined;
   rating: RatingActions | undefined;
+  research: EmployerAssessment | undefined;
   /** The skills the profile lists now; a suggested skill among them is not offered. */
   master: ProfileMaster;
   onConfirmSkill: ((skill: string) => Promise<void>) | undefined;
   messages: Messages;
 }
 
-function VerdictPanel({ posting, variant, verdict, openPositions, rating, master, onConfirmSkill, messages }: VerdictPanelProps) {
+function VerdictPanel({ posting, variant, verdict, openPositions, rating, research, master, onConfirmSkill, messages }: VerdictPanelProps) {
   const text = messages.explanation;
   const { explanation } = verdict;
   return (
@@ -179,7 +183,7 @@ function VerdictPanel({ posting, variant, verdict, openPositions, rating, master
         <h4>{text.fitScore}</h4>
         <p class="explanation-score">{text.score(explanation.score)}</p>
       </section>
-      <RiskBreakdown fit={explanation.score} openPositions={openPositions} messages={messages} />
+      <RiskBreakdown fit={explanation.score} openPositions={openPositions} research={research} messages={messages} />
       <StatementList title={text.mustHavesMet} statements={explanation.mustHavesMet} messages={messages} />
       <MissingList title={text.mustHavesMissing} items={explanation.mustHavesMissing} messages={messages} />
       <StatementList title={text.niceToHavesMet} statements={explanation.niceToHavesMet} messages={messages} />
@@ -253,7 +257,7 @@ function CostQuestion({ messages, plan, onConfirm, onDecline }: { messages: Mess
  * explanation. A task that is switched off, or whose provider is not set up, answers the press with the reason and
  * sends nothing, and a press whose estimate is above the task's limit asks first.
  */
-export function ExplainFit({ posting, text, messages, actions, openPositions }: ExplainFitProps) {
+export function ExplainFit({ posting, text, messages, actions, openPositions, research }: ExplainFitProps) {
   const t = messages.explanation;
   const { variants, master, setting, plan, providerFor, store, profileVersion, rating, confirmSkill } = actions;
   const [shown, setShown] = useState<Shown | undefined>();
@@ -433,7 +437,7 @@ export function ExplainFit({ posting, text, messages, actions, openPositions }: 
         </p>
       )}
       {shownVerdicts.map(({ variant, verdict }) => (
-        <VerdictPanel key={variant.id} posting={posting} variant={variant} verdict={verdict} openPositions={openPositions} rating={rating} master={master} onConfirmSkill={confirmSuggested} messages={messages} />
+        <VerdictPanel key={variant.id} posting={posting} variant={variant} verdict={verdict} openPositions={openPositions} rating={rating} research={research} master={master} onConfirmSkill={confirmSuggested} messages={messages} />
       ))}
     </section>
   );
