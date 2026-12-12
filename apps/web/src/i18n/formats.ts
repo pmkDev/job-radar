@@ -8,6 +8,8 @@ export interface Formats {
   number: (value: number) => string;
   /** An amount of US dollars with the language's currency style; cents at least, and up to four decimals so that a small estimate does not show as zero. */
   usd: (value: number) => string;
+  /** A share from 0 to 1 as a percentage with at most one decimal, in the language's style ("12.5%", "12,5 %"). */
+  percent: (value: number) => string;
   /** `count` with the noun in the plural form the language picks. A language with more plural categories passes them all in `forms`. */
   counted: (count: number, forms: PluralForms) => string;
   /** How long ago, in the largest unit that fits after rounding: minutes, hours or days. */
@@ -24,12 +26,14 @@ export function formatsFor(locale: string): Formats {
   const numbers = new Intl.NumberFormat(locale);
   const relativeTime = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
   const plural = new Intl.PluralRules(locale);
+  const percentages = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 1 });
   const dollars = new Intl.NumberFormat(locale, { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 4 });
   // A posting day has no time zone: it is read and shown in UTC so that it never moves to the day before or after.
   const days = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" });
   return {
     number: (value) => numbers.format(value),
     usd: (value) => dollars.format(value),
+    percent: (value) => percentages.format(value),
     counted: (count, forms) => `${numbers.format(count)} ${forms[plural.select(count)] ?? forms.other}`,
     ago: (ms) => {
       const minutes = Math.round(ms / MINUTE_MS);

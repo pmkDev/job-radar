@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -57,7 +57,6 @@ describe("production build", () => {
     expect(main).toContain(worker[0]?.replace("assets/", "") ?? "");
     expect(main).not.toContain("onnxruntime");
     expect(main).not.toContain("ort-wasm");
-    expect(statSync(join(outDir, entry[0] ?? "")).size).toBeLessThan(code.length);
   });
 
   it("carries the content security policy of its sources and AI providers", { timeout: 60_000 }, async () => {

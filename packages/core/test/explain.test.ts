@@ -1,5 +1,6 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { explainFit, EXPLANATION_PROMPT_VERSION, fakeAiProvider, JobRadarError, type ProfileMaster, type ProfileVariant, type StructuredRequest } from "@job-radar/core";
+import { explainFit, EXPLANATION_ANSWER_SCHEMA_VERSION, EXPLANATION_PROMPT_VERSION, explanationSchema, fakeAiProvider, JobRadarError, MAX_EXPLANATION_POSTING_CHARS, planExplanation, type AiTaskSetting, type ProfileMaster, type ProfileVariant, type StructuredRequest } from "@job-radar/core";
 
 /** Invented data only. */
 const master: ProfileMaster = {
@@ -34,7 +35,7 @@ const verdict = (changes: object = {}) =>
 const options = { model: "claude-sonnet-5-5", variant, master, posting, uiLanguage: "de" };
 
 describe("explainFit", () => {
-  it("returns the validated verdict with every part, and statements without contradiction stay unchecked", async () => {
+  it("returns the validated verdict with every part; a statement the list cannot decide stays unchecked", async () => {
     const { provider } = fakeAiProvider({ structured: [{ text: verdict(), usage: { inputTokens: 900, outputTokens: 200 } }] });
 
     const explanation = await explainFit(provider, options);
@@ -44,13 +45,53 @@ describe("explainFit", () => {
     expect(explanation.mustHavesMet[0]).toMatchObject({ requirement: "People leadership", quote: "led a team of engineers for at least a year", factId: "pos-lead", status: "unchecked", problems: [] });
     expect(explanation.mustHavesMet[0]?.factText).toContain("Team Lead");
     expect(explanation.mustHavesMet[0]?.quoteRange).toBeDefined();
-    expect(explanation.niceToHavesMet[0]).toMatchObject({ factId: "skill-ts", status: "unchecked" });
+    expect(explanation.niceToHavesMet[0]).toMatchObject({ factId: "skill-ts", status: "supported", problems: [] });
   });
 
   it("finds a quote that differs from the posting in case and spacing only", async () => {
     const { provider } = fakeAiProvider({ structured: [verdict({ mustHavesMet: [statement("Leadership", "LED A TEAM   of engineers\nfor at least a year", "pos-lead")] })] });
     const explanation = await explainFit(provider, options);
     expect(explanation.mustHavesMet[0]?.status).toBe("unchecked");
+  });
+
+  describe("the support check", () => {
+    const statusOf = async (requirement: string, quote: string, text: string, factId = "skill-ts") => {
+      const { provider } = fakeAiProvider({ structured: [verdict({ mustHavesMet: [statement(requirement, quote, factId)] })] });
+      const explanation = await explainFit(provider, { ...options, posting: { ...posting, text } });
+      return explanation.mustHavesMet[0]?.status;
+    };
+
+    it.each([
+      ["Kubernetes", "Erfahrung mit K8s im Produktivbetrieb", "Muss: Erfahrung mit K8s im Produktivbetrieb."],
+      ["Kubernetes experience", "hands-on experience with k8s", "You bring hands-on experience with K8s."],
+      ["People management", "Team Lead experience", "We expect Team Lead experience."],
+      ["Personalführung", "Teamleiter oder Teamleiterin", "Wir suchen Teamleiter oder Teamleiterin für das Backend."],
+      ["Testautomatisierung", "Automated Testing", "You write Automated Testing for every release."],
+      ["TypeScript", "TYPESCRIPT-Kenntnisse", "TYPESCRIPT-Kenntnisse sind von Vorteil."],
+      ["Kunstliche Intelligenz", "Künstliche Intelligenz", "Grundlagen der Künstliche Intelligenz."],
+    ])("marks %s as supported by %s", async (requirement, quote, text) => {
+      expect(await statusOf(requirement, quote, text)).toBe("supported");
+    });
+
+    it("leaves a claim the list cannot decide unchecked, and does not call it unsupported", async () => {
+      expect(await statusOf("Project budgets", "You plan the roadmap", "You plan the roadmap.")).toBe("unchecked");
+      expect(await statusOf("Kubernetes", "You run Docker containers", "You run Docker containers.")).toBe("unchecked");
+    });
+
+    it("needs every skill the claim names in the quote", async () => {
+      expect(await statusOf("Kubernetes and PostgreSQL", "You know K8s", "You know K8s.")).toBe("unchecked");
+    });
+
+    it("does not confuse a skill with a longer word", async () => {
+      expect(await statusOf("Java", "Experience with JavaScript", "Experience with JavaScript.")).toBe("unchecked");
+    });
+
+    it("keeps a statement with a missing quote or fact unsupported, even when the list would confirm the wording", async () => {
+      const { provider } = fakeAiProvider({ structured: [verdict({ mustHavesMet: [statement("TypeScript", "TypeScript wizardry", "skill-ts"), statement("TypeScript", "worked with TypeScript or Node.js", "skill-invented")] })] });
+      const [missingQuote, missingFact] = (await explainFit(provider, options)).mustHavesMet;
+      expect(missingQuote).toMatchObject({ status: "unsupported", problems: ["quote-not-in-posting"] });
+      expect(missingFact).toMatchObject({ status: "unsupported", problems: ["fact-not-in-profile"] });
+    });
   });
 
   it("flags a quote that is not in the posting as unsupported", async () => {
@@ -148,5 +189,84 @@ describe("explainFit", () => {
     const { provider } = fakeAiProvider({ structured: [verdict({ mustHavesMet: [statement("Leadership", "People leadership at the very end", "pos-lead")] })] });
     const [first] = (await explainFit(provider, { ...options, posting: long })).mustHavesMet;
     expect(first?.problems).toEqual(["quote-not-in-posting"]);
+  });
+
+  describe("the length limit", () => {
+    const filler = "filler words ";
+    const longText = (extra: string) => `${filler.repeat(Math.ceil(MAX_EXPLANATION_POSTING_CHARS / filler.length))}${extra}`;
+
+    it("says that the text was cut when it is longer than the limit, and not otherwise", async () => {
+      const long = fakeAiProvider({ structured: [verdict()] });
+      expect((await explainFit(long.provider, { ...options, posting: { ...posting, text: longText("The end.") } })).textCut).toBe(true);
+      const exact = fakeAiProvider({ structured: [verdict()] });
+      expect((await explainFit(exact.provider, { ...options, posting: { ...posting, text: "x".repeat(MAX_EXPLANATION_POSTING_CHARS) } })).textCut).toBe(false);
+      const short = fakeAiProvider({ structured: [verdict()] });
+      expect((await explainFit(short.provider, options)).textCut).toBe(false);
+    });
+
+    it("tells the model that the text was cut, with the limit, and only then", async () => {
+      const long = fakeAiProvider({ structured: [verdict()] });
+      await explainFit(long.provider, { ...options, posting: { ...posting, text: longText("The end.") } });
+      const sentLong = (long.requests[0] as StructuredRequest).prompt;
+      expect(sentLong).toContain(`cut after ${MAX_EXPLANATION_POSTING_CHARS} characters`);
+      expect(sentLong).not.toContain("The end.");
+      const short = fakeAiProvider({ structured: [verdict()] });
+      await explainFit(short.provider, options);
+      expect((short.requests[0] as StructuredRequest).prompt).not.toContain("cut after");
+    });
+  });
+});
+
+describe("planExplanation", () => {
+  const setting = (changes: Partial<AiTaskSetting> = {}): AiTaskSetting => ({ provider: "anthropic", model: "claude-sonnet-5-5", enabled: true, costLimitUsd: 0.25, ...changes });
+  const planOptions = { variant, master, posting, uiLanguage: "en" };
+
+  it("is within the limit for a normal posting on the default model", () => {
+    const plan = planExplanation(setting(), planOptions);
+    expect(plan).toMatchObject({ task: "explanation", status: "within-limit", estimate: { calls: 1, model: "claude-sonnet-5-5" } });
+  });
+
+  it("needs confirmation when the estimate is above the task's limit, and says so", () => {
+    const plan = planExplanation(setting({ costLimitUsd: 0.0001 }), planOptions);
+    expect(plan).toMatchObject({ status: "needs-confirmation", limitUsd: 0.0001 });
+    expect(plan.status === "needs-confirmation" && plan.reason).toContain("above the limit");
+  });
+
+  it("needs confirmation for a model without a price", () => {
+    expect(planExplanation(setting({ model: "unpriced-model-1" }), planOptions)).toMatchObject({ status: "needs-confirmation", estimate: { calls: 1 } });
+  });
+
+  it("costs nothing on a local model, and is disabled when the task is off", () => {
+    expect(planExplanation(setting({ provider: "ollama", model: "qwen3:14b", costLimitUsd: 0 }), planOptions)).toMatchObject({ status: "within-limit", estimate: { costUsd: 0 } });
+    expect(planExplanation(setting({ enabled: false }), planOptions)).toMatchObject({ status: "disabled" });
+  });
+
+  it("estimates a long posting at the length limit, not at its full length", () => {
+    const long = planExplanation(setting(), { ...planOptions, posting: { ...posting, text: "x".repeat(MAX_EXPLANATION_POSTING_CHARS * 2) } });
+    const longer = planExplanation(setting(), { ...planOptions, posting: { ...posting, text: "x".repeat(MAX_EXPLANATION_POSTING_CHARS * 5) } });
+    expect(longer).toMatchObject({ estimate: { tokens: (long as { estimate: { tokens: object } }).estimate.tokens } });
+  });
+
+  it("estimates from the posting length, the size of the profile and the model", () => {
+    const tokens = (plan: ReturnType<typeof planExplanation>) => (plan.status === "disabled" ? 0 : plan.estimate.tokens.inputTokens);
+    const base = tokens(planExplanation(setting(), planOptions));
+    expect(tokens(planExplanation(setting(), { ...planOptions, posting: { ...posting, text: `${posting.text}\n${"More about the team. ".repeat(100)}` } }))).toBeGreaterThan(base);
+    const skills = Array.from({ length: 30 }, (_, index) => ({ id: `skill-extra-${index}`, name: `Invented skill ${index}`, years: 1 }));
+    const bigger = { ...master, skills: [...master.skills, ...skills] };
+    expect(tokens(planExplanation(setting(), { ...planOptions, master: bigger, variant: { ...variant, factIds: [...variant.factIds, ...skills.map((skill) => skill.id)] } }))).toBeGreaterThan(base);
+    const cost = (plan: ReturnType<typeof planExplanation>) => (plan.status === "disabled" ? undefined : plan.estimate.costUsd);
+    expect(cost(planExplanation(setting({ model: "claude-haiku-5-5" }), planOptions))).toBeLessThan(cost(planExplanation(setting(), planOptions))!);
+  });
+
+  it("rejects an UI language that is no code", () => {
+    expect(() => planExplanation(setting(), { ...planOptions, uiLanguage: "Deutsch, please" })).toThrowError(expect.objectContaining({ code: "INVALID_OPTION" }));
+  });
+});
+
+describe("the answer schema version", () => {
+  it("is raised together with the schema: the evals record it next to the prompt version", () => {
+    const fingerprint = createHash("sha256").update(JSON.stringify(explanationSchema())).digest("hex");
+    // When this fails, the schema changed: raise EXPLANATION_ANSWER_SCHEMA_VERSION and update both values here.
+    expect([EXPLANATION_ANSWER_SCHEMA_VERSION, fingerprint]).toEqual([1, "0c03ccabe4210398f2edd5aadbed3c4790b791a0f62fd9ad7577e45f192c1ee5"]);
   });
 });

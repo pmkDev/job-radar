@@ -42,6 +42,14 @@ export {
   type InstrumentOptions,
 } from "./ai-telemetry.js";
 export {
+  callQuality,
+  costByMonthAndTask,
+  qualityByTaskAndProvider,
+  type CallQuality,
+  type MonthlyTaskCost,
+  type TaskProviderQuality,
+} from "./telemetry-aggregates.js";
+export {
   memoryTelemetryStore,
   normalizeTelemetryRange,
   parseTelemetryDataset,
@@ -194,14 +202,21 @@ export {
 } from "./applications.js";
 export {
   ADDABLE_EVENT_KINDS,
+  applicationDisplayStatus,
   applicationsNewestFirst,
   applicationStatus,
+  DEFAULT_NO_ANSWER_DAYS,
+  isNoAnswerPeriod,
   lastEventOn,
   withEventAdded,
   withEventChanged,
   withEventRemoved,
   withNotes,
+  type ApplicationDisplayStatus,
 } from "./application-timeline.js";
+export { redactMail, type MailRedaction } from "./mail-redaction.js";
+export { classifyMail, planMailClassification, type ClassifyMailOptions, type MailClassification } from "./mail-classification.js";
+export { MAIL_CLASSES, MAIL_CLASSIFICATION_PROMPT_VERSION, MAX_MAIL_CHARS, type MailClass } from "./prompts/mail-classification.js";
 export { PROFILE_DOCUMENT_ID, profileStoreOn, type ProfileStore } from "./profile-store.js";
 export { redactingStore, withoutSecrets } from "./secrets.js";
 export { testCredential, type CredentialTestResult } from "./credential-test.js";
@@ -227,6 +242,27 @@ export {
   type OpenPositionStore,
   type OpenPositionTrend,
 } from "./open-positions.js";
+export {
+  assessRisk,
+  DEFAULT_SIZE_CLASS,
+  growthSignal,
+  parseRiskWeights,
+  RISK_FINDINGS,
+  RISK_PENALTY_CAP,
+  RISK_PENALTY_KEYS,
+  RISK_SIGNAL_IDS,
+  RISK_WEIGHTS,
+  SIZE_CLASSES,
+  type RiskAssessment,
+  type RiskPenaltyKey,
+  type RiskSignal,
+  type RiskSignalId,
+  type RiskSignalLine,
+  type RiskSource,
+  type RiskWeightRow,
+  type RiskWeights,
+  type SizeClass,
+} from "./employer-risk.js";
 export { dedupeJobs } from "./dedupe.js";
 export { loadDescriptionWith, type DescriptionOptions } from "./descriptions.js";
 export { JOB_RADAR_ERROR_CODES, JobRadarError, type JobRadarErrorCode } from "./errors.js";
@@ -283,8 +319,25 @@ export {
   type RerankCache,
   type RerankCacheKeyInput,
 } from "./rerank-cache.js";
-export { explainFit, type EvidenceProblem, type ExplainedStatement, type ExplainFitOptions, type FitExplanation, type StatementStatus } from "./explain.js";
-export { EXPLANATION_PROMPT_VERSION } from "./prompts/explanation.js";
+export {
+  explainFitCached,
+  explanationCacheKey,
+  explanationKeyFor,
+  explanationStoreOn,
+  explanationTextHash,
+  EXPLANATION_SCHEMA_VERSION,
+  parseExplanationDataset,
+  parseFitExplanation,
+  storedExplanation,
+  type CachedExplanation,
+  type ExplanationCacheKeyInput,
+  type ExplanationCacheOptions,
+  type ExplanationDataset,
+  type ExplanationStore,
+  type StoredExplanation,
+} from "./explanation-cache.js";
+export { explainFit, planExplanation, type EvidenceProblem, type ExplainedStatement, type ExplainFitOptions, type FitExplanation, type StatementStatus } from "./explain.js";
+export { EXPLANATION_PROMPT_VERSION, EXPLANATION_ANSWER_SCHEMA_VERSION, explanationSchema, explanationTextCut, MAX_EXPLANATION_POSTING_CHARS } from "./prompts/explanation.js";
 export { buildRerankingBatchPrompt, labelOfScore, MATCH_BANDS, MATCH_LABELS, RERANKING_PROMPT_VERSION, type MatchLabel } from "./prompts/reranking.js";
 export { checkChunking, chunkText, DEFAULT_CHUNKING, type ChunkingOptions } from "./chunking.js";
 export { chunkVectorKey, DEFAULT_BEST_CHUNKS, providerEmbedder, queryVectorKey, scoreFromChunks, textHash, type ChunkKeyInput, type Embedder } from "./dense.js";
@@ -310,6 +363,7 @@ export type {
 } from "./plugin.js";
 export { WORK_MODELS, type JobPosting, type JobSummary, type WorkModel } from "./posting.js";
 export { findRegion, genericRegionId, inRegion, parseRegionDefinitions, REGIONS, type RegionDefinition } from "./regions.js";
+export { parseSkillSynonyms, quoteSupportsClaim, SKILL_SYNONYMS, type SkillSynonymGroup } from "./skill-synonyms.js";
 export { matchesRole, matchingRoles, parseRolePresets, ROLE_PRESETS, searchTermsOf, type RolePreset } from "./roles.js";
 export { resolveWith, type ResolveOptions } from "./resolve.js";
 export { dataQuality, type DataQuality } from "./data-quality.js";
@@ -343,7 +397,7 @@ export {
   type SetupState,
   type TestOutcome,
 } from "./setup-flow.js";
-export { isDay, today } from "./day.js";
+export { daysBetween, isDay, today } from "./day.js";
 export { SECTION_KINDS, splitSections, type PostingSection, type SectionKind } from "./sections.js";
 export { firstPathSegment } from "./url.js";
 export { parseXml, xmlChild, xmlChildren, xmlText, type XmlElement } from "./xml.js";

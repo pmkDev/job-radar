@@ -107,6 +107,17 @@ describe("the Data and privacy page", () => {
     expect(text).toContain('when you press "Explain fit" on a posting: the text of that one posting (its first 12,000 characters) and the facts of the role variant you chose, without contact details');
     expect(text).toContain("Nothing is sent before you press the button, and the list never sends a posting.");
     expect(text).toContain("no posting text other than the one you explain");
+    expect(text).toContain("the page asks before it sends");
+  });
+
+  it("says that fit explanations stay in the browser and go into the export", async () => {
+    const root = await mount();
+    const dialog = await openSettings(root, "privacy");
+    const text = dialog.querySelector(".privacy-page")?.textContent ?? "";
+
+    expect(text).toContain("The fit explanations you asked for, in the same database");
+    expect(text).toContain("shown again without a new request until the posting's text, your profile, the role variant, the prompt or the model changes");
+    expect(text).toContain("your profile and role variants, fit explanations, the records of your AI calls, marks");
   });
 
   it("says that the embedding step stays on the device and names the model download from Hugging Face", async () => {

@@ -450,6 +450,28 @@ input.switch:checked::after {
   color: var(--problem, inherit);
 }
 
+.telemetry-table-scroll {
+  overflow-x: auto;
+}
+
+.telemetry-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.telemetry-table th,
+.telemetry-table td {
+  padding: 0.3rem 0.5rem;
+  text-align: start;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border, transparent);
+}
+
+.telemetry-table thead th {
+  font-weight: 600;
+}
+
 .profile-import {
   display: flex;
   flex-direction: column;

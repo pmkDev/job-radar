@@ -18,7 +18,7 @@ const settings = (change: Partial<RadarSettings> = {}): RadarSettings => ({ ...D
 describe("radar settings storage", () => {
   it("round-trips the settings", () => {
     const storage = memoryStorage();
-    const saved = settings({ sources: ["fakeboard", "ba"], sourceSettings: { ba: { maxAgeDays: 7, maxPages: 2 } }, freshnessHours: { fakeboard: 12 }, setupDone: true });
+    const saved = settings({ sources: ["fakeboard", "ba"], sourceSettings: { ba: { maxAgeDays: 7, maxPages: 2 } }, freshnessHours: { fakeboard: 12 }, setupDone: true, noAnswerDays: 45 });
     expect(saveRadarSettings(storage, saved)).toBe(true);
     expect(loadRadarSettings(storage)).toEqual(saved);
   });
@@ -31,6 +31,16 @@ describe("radar settings storage", () => {
   ])("starts from the defaults for %s", (_name, stored) => {
     const storage = memoryStorage(stored === undefined ? {} : { [SETTINGS_STORAGE_KEY]: stored });
     expect(loadRadarSettings(storage)).toEqual(DEFAULT_RADAR_SETTINGS);
+  });
+
+  it("keeps the no-answer period at 30 days until the user chooses another", () => {
+    expect(DEFAULT_RADAR_SETTINGS.noAnswerDays).toBe(30);
+    expect(loadRadarSettings(memoryStorage({ [SETTINGS_STORAGE_KEY]: JSON.stringify({ setupDone: true }) })).noAnswerDays).toBe(30);
+  });
+
+  it.each([0, -3, 2.5, "30", null, 1e999])("falls back to 30 days for the stored period %j", (stored) => {
+    const storage = memoryStorage({ [SETTINGS_STORAGE_KEY]: `{"noAnswerDays":${stored === 1e999 ? "1e999" : JSON.stringify(stored)}}` });
+    expect(loadRadarSettings(storage).noAnswerDays).toBe(30);
   });
 
   it("reports that settings were not saved without a usable storage", () => {

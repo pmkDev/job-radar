@@ -1,6 +1,6 @@
 import type { BrowserModel } from "../browser-embedder.js";
 import type { PersistentStorage } from "../persistent-storage.js";
-import { findRegion, openPositionsKey, today, type Label, type ApplicationStore, type LabelStore, type OpenPositionStore, type Rating, type ProfileMaster, type ProfileStore, type ProfileVariant, type FindResult, type FoundBoard, type RegionDefinition, type SourcePlugin, type TelemetryStore } from "@job-radar/core";
+import { findRegion, openPositionsKey, today, type Label, type ApplicationStore, type ExplanationStore, type LabelStore, type OpenPositionStore, type Rating, type ProfileMaster, type ProfileStore, type ProfileVariant, type FindResult, type FoundBoard, type RegionDefinition, type SourcePlugin, type TelemetryStore } from "@job-radar/core";
 import type { CompanyEntry } from "@job-radar/sources";
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
@@ -101,6 +101,8 @@ interface AppProps {
   openPositionStore?: OpenPositionStore;
   /** Where applications are kept; without it (the claude.ai artifact) marking a posting applied creates no application. */
   applicationStore?: ApplicationStore;
+  /** Where finished fit explanations are kept; without it "Explain fit" asks the provider on every press and nothing is stored or exported. */
+  explanationStore?: ExplanationStore;
   /** Where the telemetry records are kept; the backup carries them. Without it the backup has none. */
   telemetryStore?: TelemetryStore;
   /** The id of a profile that is saved for the first time; defaults to a random one. */
@@ -133,7 +135,7 @@ class TextUnavailable extends Error {
 }
 
 /** The radar: the sidebar (lists, sources, companies, settings), the top bar with the search and the filter card, the active filters and the job table. */
-export function App({ load, messages, language, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, plugins, loadText, testKey = untested, testAiKey, customEndpoints = false, createAiProvider, browserModel, profileStore, labelStore, openPositionStore, applicationStore, telemetryStore, newProfileId, credits = [], now = Date.now, reach = "browser", banner, requestPersistence, reload }: AppProps) {
+export function App({ load, messages, language, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, plugins, loadText, testKey = untested, testAiKey, customEndpoints = false, createAiProvider, browserModel, profileStore, labelStore, openPositionStore, applicationStore, explanationStore, telemetryStore, newProfileId, credits = [], now = Date.now, reach = "browser", banner, requestPersistence, reload }: AppProps) {
   const colorScheme = useColorScheme(storage);
   const [phase, setPhase] = useState<Phase>({ name: "loading" });
   // When the data on screen is from: for a live load, now less the age of its oldest cached page; for a snapshot, when it was taken.
@@ -160,6 +162,8 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   const [variants, setVariants] = useState<readonly ProfileVariant[]>([]);
   // The facts the variants point at, for the explanation of a posting.
   const [master, setMaster] = useState<ProfileMaster | undefined>();
+  // The version of that profile: a stored explanation is valid only for the version it was made for.
+  const [profileVersion, setProfileVersion] = useState(0);
   const [hasProfile, setHasProfile] = useState(false);
   const settingsClosed = settingsSection === undefined;
   useEffect(() => {
@@ -171,6 +175,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
         const loaded = profile?.variants ?? [];
         setVariants(loaded);
         setMaster(profile?.master);
+        setProfileVersion(profile?.profileVersion ?? 0);
         setHasProfile(profile !== undefined);
         // A selection whose variant is gone (deleted in the settings) is dropped, so that a new variant with the same id does not appear selected without its preset.
         if (latest.current.variantId !== undefined && !loaded.some(({ id }) => id === latest.current.variantId)) changeSettings(({ variantId: _gone, ...rest }) => rest);
@@ -179,6 +184,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
         if (!current) return;
         setVariants([]);
         setMaster(undefined);
+        setProfileVersion(0);
         setHasProfile(false);
       },
     );
@@ -249,7 +255,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
 
   // The settings, the keys and the setup assistant. `setup.run` is undefined without `plugins`.
   const setup = useSetup({ plugins, storage, messages, roles: settings.filters.roles, saveFile, reach, testAiKey, customEndpoints, createAiProvider });
-  const backup = useBackup({ storage, markStore, profileStore, labelStore, openPositionStore, applicationStore, telemetryStore, customEndpoints, saveFile, now, hasProfile, requestPersistence, reload });
+  const backup = useBackup({ storage, markStore, profileStore, labelStore, openPositionStore, applicationStore, explanationStore, telemetryStore, customEndpoints, saveFile, now, hasProfile, requestPersistence, reload });
   const importCompaniesForSetup = (text: string) => {
     const result = importCompanies(latestCompanies.current, text);
     changeCompanies(() => result.list);
@@ -603,7 +609,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
       : undefined;
   // The explanation runs on the explanation task as the user set it up, for the variants and facts of the saved profile.
   const explain: ExplainActions | undefined = profileStore
-    ? { variants, master, setting: setup.aiTasks.settings.explanation, plan: aiTaskPlan("explanation", setup.aiTasks.settings, setup.aiTasks.configured), providerFor: setup.aiTasks.providerFor }
+    ? { variants, master, setting: setup.aiTasks.settings.explanation, plan: aiTaskPlan("explanation", setup.aiTasks.settings, setup.aiTasks.configured), providerFor: setup.aiTasks.providerFor, store: explanationStore, profileVersion, rating }
     : undefined;
   const menu = <MenuButton messages={messages} open={drawer.open} controls={sidebarId} onToggle={drawer.toggle} />;
   return (
@@ -650,7 +656,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
       />
       {logOpen ? (
         <main class="radar">
-          <ApplicationLog store={applicationStore} messages={messages} route={applicationLog} variants={variants} menu={menu} />
+          <ApplicationLog store={applicationStore} messages={messages} route={applicationLog} clock={{ today: today(now()), periodDays: setup.settings.noAnswerDays }} variants={variants} classify={{ setting: setup.aiTasks.settings["mail-classification"], plan: aiTaskPlan("mail-classification", setup.aiTasks.settings, setup.aiTasks.configured), providerFor: setup.aiTasks.providerFor }} menu={menu} />
         </main>
       ) : (
       <main class="radar">
@@ -714,7 +720,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
             text={text}
             openPositions={openPositions}
             actions={detailActions}
-            explanation={explain && <ExplainFit key={detail.row.id} posting={detail} text={text} messages={messages} actions={explain} />}
+            explanation={explain && <ExplainFit key={detail.row.id} posting={detail} text={text} messages={messages} actions={explain} openPositions={openPositions} />}
             listName={messages.marks.viewNames[settings.markView]}
             stepper={{ position: position < 0 ? undefined : position + 1, total: shown.length, onStep: stepTo }}
             menu={menu}
@@ -765,6 +771,8 @@ export function App({ load, messages, language, storage, markStore, starterCompa
           profile={profileStore ? { store: profileStore, ...(newProfileId ? { newId: newProfileId } : {}) } : undefined}
           backup={plugins ? backup : undefined}
           browserModel={browserModel}
+          applications={applicationStore !== undefined}
+          telemetry={telemetryStore ? { store: telemetryStore, saveFile, now } : undefined}
           onReopenSetup={reopenSetup}
           onClose={() => setSettingsSection(undefined)}
         />

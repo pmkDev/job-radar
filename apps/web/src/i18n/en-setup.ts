@@ -103,6 +103,8 @@ export const enSetup = {
     freshness: "Freshness window (hours)",
     maxAge: "Maximum age (days)",
     maxPages: "Page limit",
+    noAnswerDays: "Days until no answer",
+    noAnswerDaysHint: "The application log shows an application as no answer, or as overdue after an invitation, once its last event is older than this many days. Nothing is stored: a new event or another number changes it at once.",
     defaultValue: (value: number) => `default ${formats.number(value)}`,
     outOfRange: (name: string, min: number, max: number | undefined) =>
       `${name} must be a whole number ${max === undefined ? `of at least ${formats.number(min)}` : `from ${formats.number(min)} to ${formats.number(max)}`}.`,
@@ -185,7 +187,7 @@ export const enSetup = {
     /** The accessible name of the list of sections. */
     sectionsLabel: "Settings sections",
     noMatch: "No settings match.",
-    sections: { appearance: "Appearance", sources: "Sources", keys: "API keys", ai: "AI providers", aiTasks: "AI tasks", profile: "Profile", variants: "Role variants", companies: "Companies", data: "Data & setup", privacy: "Data and privacy" },
+    sections: { appearance: "Appearance", sources: "Sources", keys: "API keys", ai: "AI providers", aiTasks: "AI tasks", telemetry: "Telemetry", profile: "Profile", variants: "Role variants", applications: "Applications", companies: "Companies", data: "Data & setup", privacy: "Data and privacy" },
     /** Words the search also finds a section by, besides its name and the names inside it. */
     keywords: {
       appearance: "colour color theme scheme light dark paper system language",
@@ -193,8 +195,10 @@ export const enSetup = {
       keys: "keys token password credentials",
       ai: "ai providers anthropic claude gemini google openai ollama gpt local endpoint origin key api model llm capabilities structured output pdf embeddings web search risk remember",
       aiTasks: "ai tasks switch on off provider model cost limit budget judge explanation reranking research embeddings extraction classification family bias pinned download weights browser",
+      telemetry: "ai call calls telemetry cost costs spend month task error errors failure rate latency median percentile p95 speed cache hit tokens price estimate export json records usage",
       profile: "profile cv resume import paste text extract review facts positions skills languages education certifications contact seniority uncertain",
       variants: "role variants variant target role presets skill weights conditions region work model salary hours part-time employment languages seniority wish limit",
+      applications: "applications application log no answer overdue silence period days reply response",
       companies: "company companies list find add remove import export",
       data: "data setup assistant settings file export import backup profile restore persistent storage reminder",
       privacy: "data privacy server browser storage localstorage indexeddb key keys sent provider cv export content security policy csp tracking analytics model embeddings huggingface download weights",
@@ -300,6 +304,7 @@ export const enSetup = {
         title: "What stays in your browser",
         items: [
           "Your profile and role variants, in the browser's IndexedDB (database job-radar-data).",
+          "The fit explanations you asked for, in the same database. They hold the quotes of the postings and the profile facts they rely on, and are shown again without a new request until the posting's text, your profile, the role variant, the prompt or the model changes.",
           "A record of each AI call (time, provider, model, task, duration, tokens, estimated cost, retries and error code; never the text of a request or an answer), in the same IndexedDB database. Nothing is sent anywhere.",
           "The answers of the job sources, as a cache, in IndexedDB (database job-radar-cache).",
           "Marks, filters, sort order, source settings, AI task settings, the AI endpoint choice, your company list and the time of your last export, in the browser's localStorage. In the claude.ai artifact, marks go to the artifact's own database instead.",
@@ -312,7 +317,7 @@ export const enSetup = {
         items: [
           "Job sources you switch on: the requests that list their jobs, which carry the companies of your list or search terms from the roles you chose (depending on the source), and the key of a source that needs one. The Bundesagentur's requests go through the proxy of the build when it names one; the proxy keeps nothing (no cache, no logs, no keys).",
           "Your AI provider, when you start an AI action and confirm its notice: your CV as pasted text or as a PDF file (Profile, import a CV), text you write about yourself (Profile, add facts), or the facts of your profile without contact details (Role variants, suggestions), together with the instructions job-radar adds. The notice names the provider and the model first, and nothing is sent until you confirm it.",
-          "Your AI provider, when you press \"Explain fit\" on a posting: the text of that one posting (its first 12,000 characters) and the facts of the role variant you chose, without contact details, together with the instructions job-radar adds. The page and the button name the provider and the model of the explanation task first. Nothing is sent before you press the button, and the list never sends a posting.",
+          "Your AI provider, when you press \"Explain fit\" on a posting: the text of that one posting (its first 12,000 characters) and the facts of the role variant you chose, without contact details, together with the instructions job-radar adds. The page and the button name the provider and the model of the explanation task first. Nothing is sent before you press the button, and the list never sends a posting. When the estimated cost is above the limit of the task, or the model has no known price, the page asks before it sends. The page says so when a longer text is cut.",
           "Your AI provider also receives the test request of a key test: a few tokens, with no personal data.",
         ],
         direct: "What goes to an AI provider goes from this browser straight to the provider you chose (to Ollama at its standard address, that is to your own computer). The provider's terms apply to it, and you pay the provider yourself. job-radar sees none of it.",
@@ -335,7 +340,7 @@ export const enSetup = {
       },
       backup: {
         title: "Export and backup",
-        body: "\"Export all data\" writes one file with your profile and role variants, the records of your AI calls, marks, filters, source settings, AI task settings, AI endpoints and company list. API keys are never part of it; enter them again after a restore. The file is not encrypted and holds what your CV contained, so keep it private. The separate profile file (profile.local.json) holds the profile and its variants.",
+        body: "\"Export all data\" writes one file with your profile and role variants, fit explanations, the records of your AI calls, marks, filters, source settings, AI task settings, AI endpoints and company list. API keys are never part of it; enter them again after a restore. The file is not encrypted and holds what your CV contained, so keep it private. The separate profile file (profile.local.json) holds the profile and its variants.",
       },
       connections: {
         title: "Where the page may connect",
@@ -583,6 +588,29 @@ export const enSetup = {
         ready: "The model is ready. It runs in this browser.",
         failed: (reason: string) => `The model could not be loaded: ${reason}. Nothing was switched to another provider; try again, or choose another provider for this task.`,
       },
+    },
+    telemetry: {
+      intro: "Every AI call this browser makes leaves one record on this device: provider, model, task, latency, tokens, estimated cost, schema failures, retries and whether a cache answered. A record never holds a prompt, an answer, a document, a key or an error message. Nothing is sent anywhere.",
+      costNote: "All costs are estimates from the app's price table, not an invoice. A call whose model has no price counts as unknown, not as zero, so a sum is then a lower bound.",
+      loading: "Reading the records ...",
+      unreadable: (message: string) => `The records could not be read: ${message}`,
+      empty: "No AI call has been recorded yet. Records appear here once a feature has called a provider.",
+      summary: (calls: number, cost: string, cacheShare: string) => `${formats.counted(calls, { one: "call", other: "calls" })} recorded, estimated cost ${cost}, ${cacheShare} answered from a cache.`,
+      costTitle: "Cost per month and task",
+      qualityTitle: "Errors and latency per task and provider",
+      qualityHint: "The error rate counts calls that failed or whose answer did not follow the schema, among the calls sent to a provider. Latency is the median and the 95th percentile of those calls. Calls answered from a cache are in neither.",
+      columns: { month: "Month", task: "Task", provider: "Provider", calls: "Calls", cost: "Estimated cost", errorRate: "Error rate", median: "Latency (median)", p95: "Latency (95th percentile)", cacheShare: "Cache hits" },
+      noTask: "No task named",
+      /** The cost of a row; a row with calls of unknown cost says that the figure is a lower bound. */
+      cost: (usd: string, unknownCalls: number) => (unknownCalls === 0 ? usd : `at least ${usd} (${formats.counted(unknownCalls, { one: "call", other: "calls" })} of unknown cost)`),
+      errorRate: (rate: number | undefined, errors: number, sent: number) => (rate === undefined ? "none sent" : `${formats.percent(rate)} (${formats.number(errors)} of ${formats.number(sent)})`),
+      milliseconds: (value: number | undefined) => (value === undefined ? "none sent" : `${formats.number(Math.round(value))} ms`),
+      cacheShare: (share: number | undefined) => (share === undefined ? "-" : formats.percent(share)),
+      exportTitle: "Export telemetry",
+      exportHint: "Saves all records as one JSON file, the same records and fields as the telemetry part of the backup: no prompt, no answer, no key. The file stays on this device unless you move it.",
+      export: "Export as JSON",
+      exported: (name: string, count: number) => `Saved ${name} with ${formats.counted(count, { one: "record", other: "records" })}.`,
+      exportFailed: (message: string) => `Nothing was exported: ${message}`,
     },
     colorScheme: "Colour scheme",
     colorSchemeHint: "Light, dark, a warm paper look, or the same as your system.",

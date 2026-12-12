@@ -50,6 +50,13 @@ describe("the status of an application", () => {
   });
 });
 
+describe("the kinds a user can add", () => {
+  it("leave out applied and no answer, which are the application itself and derived", () => {
+    expect(ADDABLE_EVENT_KINDS).toEqual(["acknowledged", "invitation", "interview", "offer", "rejection"]);
+    expect(code(() => withEventAdded(application(), { kind: "no-answer", on: "2026-12-05" }))).toBe("INVALID_APPLICATION");
+  });
+});
+
 describe("editing the timeline", () => {
   it("accepts several interviews and orders them by day", () => {
     let current = application();

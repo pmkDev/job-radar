@@ -1,6 +1,6 @@
 import {
   ADDABLE_EVENT_KINDS,
-  applicationStatus,
+  applicationDisplayStatus,
   lastEventOn,
   withEventAdded,
   withEventChanged,
@@ -15,16 +15,27 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Messages } from "../i18n/en.js";
 import { isWebUrl } from "../radar.js";
+import { MailPasteDialog, type MailClassifyActions } from "./MailPasteDialog.js";
 import { PostingText } from "./PostingText.js";
 import { useApplicationLog, type ApplicationLogState } from "./use-application-log.js";
 import type { ApplicationLogRoute } from "./use-application-log-route.js";
+
+/** The day and the period the status is derived from; `periodDays` is the setting for "no answer" and "overdue". */
+interface StatusClock {
+  /** `YYYY-MM-DD`. */
+  today: string;
+  periodDays: number;
+}
 
 interface ApplicationLogProps {
   store: ApplicationStore;
   messages: Messages;
   route: ApplicationLogRoute;
+  clock: StatusClock;
   /** The role variants of the profile, to name the variant of an application; an id that is not among them is shown as it is. */
   variants: readonly ProfileVariant[];
+  /** The mail classification task as the user set it up, for the paste dialog; without it the dialog only redacts. */
+  classify?: MailClassifyActions | undefined;
   /** The button that opens the sidebar on narrow screens. */
   menu?: ComponentChildren;
 }
@@ -197,11 +208,19 @@ function Notes({ application, messages, log }: { application: Application; messa
   );
 }
 
-function ApplicationDetail({ application, messages, log, variants, route, menu }: { application: Application; messages: Messages; log: Ready; variants: readonly ProfileVariant[]; route: ApplicationLogRoute; menu: ComponentChildren }) {
+/** The label of what the log shows for an application: its real status, or "no answer" and "overdue" derived from silence. */
+function statusLabel(application: Application, messages: Messages, clock: StatusClock): string {
+  const shown = applicationDisplayStatus(application, clock.today, clock.periodDays);
+  return shown === "overdue" ? messages.applicationLog.overdue : messages.applicationLog.kinds[shown];
+}
+
+function ApplicationDetail({ application, messages, log, variants, route, menu, clock }: { application: Application; messages: Messages; log: Ready; variants: readonly ProfileVariant[]; route: ApplicationLogRoute; menu: ComponentChildren; clock: StatusClock }) {
   const text = messages.applicationLog;
   const { snapshot } = application;
   const back = useRef<HTMLButtonElement>(null);
   useEffect(() => back.current?.focus(), [application.id]);
+  const shownStatus = applicationDisplayStatus(application, clock.today, clock.periodDays);
+  const derived = shownStatus === "overdue" || shownStatus === "no-answer";
   const variant = application.variantId === undefined ? undefined : (variants.find(({ id }) => id === application.variantId)?.label ?? application.variantId);
   const stated = (value: string | undefined) => (value === undefined || value === "" ? messages.detail.notStated : value);
   const facts: [string, string][] = [
@@ -227,8 +246,13 @@ function ApplicationDetail({ application, messages, log, variants, route, menu }
           <p class="detail-company">{snapshot.company}</p>
           <h2 class="detail-title">{snapshot.title}</h2>
           <p class="detail-status" data-part="status">
-            {text.kinds[applicationStatus(application)]} · {messages.day(lastEventOn(application))}
+            {statusLabel(application, messages, clock)} · {messages.day(lastEventOn(application))}
           </p>
+          {derived && (
+            <p class="detail-note" data-part="silent-hint">
+              {text.silentHint(clock.periodDays)}
+            </p>
+          )}
           <Timeline application={application} messages={messages} log={log} />
           <Notes application={application} messages={messages} log={log} />
           <section aria-label={text.posting}>
@@ -258,14 +282,27 @@ function ApplicationDetail({ application, messages, log, variants, route, menu }
   );
 }
 
-function ApplicationList({ applications, messages, route, menu }: { applications: readonly Application[]; messages: Messages; route: ApplicationLogRoute; menu: ComponentChildren }) {
+function ApplicationList({ applications, messages, route, menu, clock, classify }: { applications: readonly Application[]; messages: Messages; route: ApplicationLogRoute; menu: ComponentChildren; clock: StatusClock; classify: MailClassifyActions | undefined }) {
   const text = messages.applicationLog;
+  const [pasting, setPasting] = useState(false);
+  const pasteButton = useRef<HTMLButtonElement>(null);
+  const closePaste = () => {
+    setPasting(false);
+    // The button comes back with the closed dialog; the focus goes to it.
+    setTimeout(() => pasteButton.current?.focus(), 0);
+  };
   return (
     <div class="application-log">
       <div class="application-log-bar">
         {menu}
         <h2>{text.title}</h2>
+        {!pasting && (
+          <button type="button" ref={pasteButton} onClick={() => setPasting(true)}>
+            {messages.mailPaste.open}
+          </button>
+        )}
       </div>
+      {pasting && <MailPasteDialog messages={messages} classify={classify} onClose={closePaste} />}
       {applications.length === 0 ? (
         <p class="empty">{text.empty}</p>
       ) : (
@@ -287,7 +324,7 @@ function ApplicationList({ applications, messages, route, menu }: { applications
                     {application.snapshot.title}
                   </button>
                 </th>
-                <td data-part="status">{text.kinds[applicationStatus(application)]}</td>
+                <td data-part="status">{statusLabel(application, messages, clock)}</td>
                 <td>
                   <time dateTime={lastEventOn(application)}>{messages.day(lastEventOn(application))}</time>
                 </td>
@@ -303,9 +340,10 @@ function ApplicationList({ applications, messages, route, menu }: { applications
 /**
  * The application log, shown in place of the radar: a list of the applications newest first with company, title, status
  * and the day of the last event, and for one application its frozen posting, its facts, the timeline the user edits and
- * the notes. The page exists only where an application store exists.
+ * the notes. The status is derived at read time: after the period without news it reads "no answer", or "overdue" after
+ * an invitation (see `applicationDisplayStatus`). The page exists only where an application store exists.
  */
-export function ApplicationLog({ store, messages, route, variants, menu }: ApplicationLogProps) {
+export function ApplicationLog({ store, messages, route, clock, variants, classify, menu }: ApplicationLogProps) {
   const log = useApplicationLog(store);
   const text = messages.applicationLog;
   if (log.name === "loading") {
@@ -332,9 +370,9 @@ export function ApplicationLog({ store, messages, route, variants, menu }: Appli
         </p>
       )}
       {open ? (
-        <ApplicationDetail application={open} messages={messages} log={log} variants={variants} route={route} menu={menu} />
+        <ApplicationDetail application={open} messages={messages} log={log} variants={variants} route={route} menu={menu} clock={clock} />
       ) : (
-        <ApplicationList applications={log.applications} messages={messages} route={route} menu={menu} />
+        <ApplicationList applications={log.applications} messages={messages} route={route} menu={menu} clock={clock} classify={classify} />
       )}
     </>
   );

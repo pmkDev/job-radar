@@ -142,9 +142,45 @@ export const en = {
     missingCapability: (provider: string) => `${provider} cannot do structured output, which the explanation needs. Choose another provider under "AI tasks".`,
     /** Said before the first result: what is sent where. */
     sends: (provider: string, model: string) => `Pressing the button sends this posting's text and the facts of the role variant to ${provider} (${model}).`,
+    /** Said before the first result: the verdict stays in this browser and when it is used again. */
+    keeps: "The verdict is stored in this browser and shown again without a new request until the posting's text, your profile, the role variant, the prompt or the model changes; then you can ask again.",
+    /** Said under a verdict that came from the store. */
+    stored: "Shown from the stored explanation: no request was made.",
+    /** Said under a new verdict that could not be stored. */
+    notStored: "The explanation could not be stored in this browser, so it will be requested again next time.",
+    /** Said next to the button when the text is longer than what is sent. */
+    textLong: (limit: number) => `This posting is long: only its first ${formats.number(limit)} characters are sent, and the explanation is based on them.`,
+    /** Said under a verdict made from a cut text. */
+    textCut: (limit: number) => `The posting text was cut after ${formats.number(limit)} characters: this verdict does not cover the end of the posting.`,
+    /** Asked before the call when the estimate is above the limit of the task, or the model has no known price. */
+    cost: {
+      title: "Explain with the AI model?",
+      reasons: {
+        "above-limit": "The estimated cost is above the limit of this task.",
+        "price-unknown": "The price of this model is not known, so the cost cannot be estimated.",
+      },
+      /** Said next to the button, before the press. */
+      beforeWithin: (cost: string, limit: string) => `Estimated cost: up to ${cost}, within the limit of this task (${limit}).`,
+      beforeAbove: (cost: string, limit: string) => `Estimated cost: up to ${cost}, above the limit of this task (${limit}): you are asked to confirm before anything is sent.`,
+      beforeUnknown: (model: string) => `Estimated cost: unknown, as the price of ${model} is not known: you are asked to confirm before anything is sent.`,
+      /** Said instead of an estimate when the model runs on the user's machine. */
+      local: (provider: string, model: string) => `${model} runs locally with ${provider}: it costs nothing here, and the quality of the explanation depends on that model, so check its statements.`,
+      estimate: (cost: string) => `Estimated cost: up to ${cost}`,
+      estimateUnknown: "Estimated cost: unknown",
+      limit: (limit: string) => `Limit of this task: ${limit}`,
+      confirm: "Explain anyway",
+      decline: "Cancel",
+    },
     failed: (message: string) => `The explanation failed: ${message}`,
     result: (variant: string) => `Fit for ${variant}`,
-    score: (score: number) => `Score ${score} of 100`,
+    /** The explanation's own score, under its own name: later adjustments (the employer risk) are shown beside it and do not change it. */
+    fitScore: "Fit score",
+    score: (score: number) => `${score} of 100`,
+    /** The rating of the explained posting for the explained variant: the same label as in the list and the detail view. */
+    rating: {
+      heading: "Your rating",
+      hint: "Saved with your other ratings, so that it feeds the same dataset.",
+    },
     mustHavesMet: "Must-haves that fit",
     mustHavesMissing: "Must-haves that are missing",
     niceToHavesMet: "Nice-to-haves that fit",
@@ -154,13 +190,38 @@ export const en = {
     quote: "Posting",
     fact: "Profile",
     factUnknown: "Not in your profile",
+    supported: "Supported",
+    supportedReason: "The quote names the requirement, by its own words or by a synonym from a list of skills.",
     unsupported: "Unsupported",
     unsupportedReasons: {
       "quote-not-in-posting": "The quote is not in the posting.",
       "fact-not-in-profile": "The fact is not in your profile.",
     },
-    /** Said under the verdict: statements without a flag are not confirmed either. */
-    unchecked: "Statements without a flag were not found to be wrong, but they are not confirmed: a check for support is not built yet.",
+    /** Said under the verdict when some statement has no flag: the list could not decide it. */
+    unchecked: "Statements without a flag were not found to be wrong, but they are not confirmed: the list of skills and synonyms could not tell whether the quote supports them, and no further check exists yet.",
+    /** The employer risk next to the fit: fit, penalty and total as three figures, the signals behind the penalty, and how it is calculated. */
+    risk: {
+      heading: "Employer risk",
+      fit: "Fit score",
+      penalty: "Risk penalty",
+      total: "Total score",
+      percent: (value: number) => `${value} %`,
+      signals: "Signals",
+      /** "4 of 6 signals unknown": an unknown signal costs nothing, but it is not a safe one. */
+      unknownCount: (unknown: number, all: number) => `${unknown} of ${all} signals unknown`,
+      unknown: "Unknown",
+      signalNames: { size: "Company size", funding: "Funding and finances", legal: "Legal disputes", layoffs: "Layoffs in the last 24 months", rating: "Employer ratings", growth: "Growth of open positions" },
+      /** The size classes in the sentence about the weights used. */
+      sizeClasses: { "under-50": "under 50 employees", "50-250": "50 to 250 employees", "250-1000": "250 to 1000 employees", "over-1000": "over 1000 employees" },
+      sizeAssumed: (sizeClass: string) => `The company size is unknown, so the weights for ${sizeClass} are assumed.`,
+      sizeKnown: (sizeClass: string) => `Weights for a company with ${sizeClass}.`,
+      costs: (points: number) => `costs ${points === 1 ? "1 point" : `${points} points`}`,
+      noPenalty: "no penalty",
+      capped: (cap: number) => `The signals add up to more than ${cap} %, so the penalty is capped at ${cap} %.`,
+      calculation: "How this is calculated",
+      calculationText: (cap: number) =>
+        `Total score = fit × (1 − risk penalty). The penalty is the sum of the points of every known signal that points to risk, from a table of weights that depends on the size of the company (under 50, 50 to 250, 250 to 1000, over 1000 employees; 50 to 250 while the size is unknown), and never more than ${cap} %, so risk only moves a posting down and never hides it. A signal that is unknown adds nothing, but it is counted: unknown does not mean safe. Nothing here is guessed, and no AI call is made for it.`,
+    },
   },
   companies: {
     open: "Companies",
@@ -223,6 +284,10 @@ export const en = {
       rejection: "Rejection",
       "no-answer": "No answer",
     } satisfies Record<ApplicationEventKind, string>,
+    /** The status shown after an invitation when nothing happened for longer than the period (see the settings). */
+    overdue: "Overdue",
+    /** Why "no answer" or "overdue" is shown, under the status on the application page; `days` is the period in force. */
+    silentHint: (days: number) => `Shown automatically because the last event is more than ${formats.number(days)} days old. Adding an event, or a longer period in the settings, shows the real status again.`,
     openApplication: (title: string, company: string) => `Open application: ${title} at ${company}`,
     back: "Back to the applications",
     detailPage: (title: string, company: string) => `Application: ${title} at ${company}`,
@@ -269,6 +334,56 @@ export const en = {
     confirm: "Rerank anyway",
     decline: "Use the fused ranking",
     declineHint: "Without reranking, the scores follow each posting's place in the fused ranking, not how well it fits.",
+  },
+  /** The dialog on the application log page where a pasted mail is shown after local redaction. */
+  mailPaste: {
+    open: "Paste a mail",
+    title: "Paste a mail",
+    pasteHint: "Paste the text of a mail about one of your applications. Before anything else happens, you see it after email addresses, phone numbers, the signature and postal addresses were removed on this device.",
+    pasteLabel: "Mail text",
+    redact: "Redact and show preview",
+    previewTitle: "Preview after redaction",
+    previewLabel: "Mail text after redaction (you can edit it)",
+    bestEffort: "Redaction is best effort and can miss things: a name in the text, an unusual number format or a signature without a sign-off can stay. Check the text below and edit it before it is used.",
+    local: "Nothing is stored in this step, and nothing is sent until you press the button below.",
+    nothingRemoved: "Nothing was removed: no email address, phone number, signature or postal address was found.",
+    removedSummary: (parts: readonly string[]) => `Removed: ${parts.join(", ")}.`,
+    emailAddresses: (count: number) => counted(count, { one: "email address", other: "email addresses" }),
+    phoneNumbers: (count: number) => counted(count, { one: "phone number", other: "phone numbers" }),
+    postalAddresses: (count: number) => counted(count, { one: "postal address", other: "postal addresses" }),
+    signature: "signature",
+    back: "Back to the pasted text",
+    close: "Close",
+    classify: {
+      button: "Classify mail",
+      sends: (provider: string, model: string) => `Pressing "Classify mail" sends this text, as shown above, to ${provider} (${model}). Nothing else of the mail is sent.`,
+      sendsLocal: (provider: string, model: string) => `Pressing "Classify mail" sends this text, as shown above, to ${provider} (${model}), which runs on this device: nothing leaves it.`,
+      off: 'The mail classification task is switched off. Switch it on under "AI tasks" in the settings.',
+      notSetUp: (provider: string) => `${provider} is not set up. Add it under "AI providers" in the settings.`,
+      noKey: (provider: string) => `${provider} has no key in this visit. Enter it again under "AI providers" in the settings.`,
+      missingCapability: (provider: string) => `${provider} cannot do structured output, which mail classification needs. Choose another provider under "AI tasks".`,
+      moreRemoved: "More was removed from the text: it still held something that redaction takes out. Check the text and press the button again.",
+      running: "Classifying …",
+      invalidAnswer: "The model's answer could not be used, even after one more try. Nothing was changed. Try again, or choose another model under \"AI tasks\".",
+      failed: (message: string) => `Classifying failed: ${message}`,
+      resultTitle: "Result",
+      classLabel: "Class",
+      company: "Company",
+      role: "Role",
+      confidence: "Confidence",
+      unknown: "unknown",
+      classes: { acknowledgement: "Acknowledgement", invitation: "Invitation", rejection: "Rejection", question: "Question", other: "Other" },
+      percent: (confidence: number) => `${Math.round(confidence * 100)} %`,
+      textCut: (limit: number) => `The mail is longer than ${limit} characters; the end was not sent.`,
+      notSaved: "Nothing is saved yet. The result is a proposal; check it against the mail.",
+      cost: {
+        title: "Confirm the cost",
+        unknown: (model: string) => `${model} has no known price, so the cost of this call cannot be estimated.`,
+        above: (estimate: string, limit: string) => `This call is estimated at up to ${estimate}, above the limit of ${limit} for mail classification.`,
+        confirm: "Classify anyway",
+        decline: "Do not classify",
+      },
+    },
   },
   /** Where the app runs: the snapshot view and live queries in the claude.ai artifact. */
   runtime: {
