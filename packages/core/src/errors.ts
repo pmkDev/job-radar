@@ -19,6 +19,7 @@ export const JOB_RADAR_ERROR_CODES = [
   "INVALID_LABEL",
   "INVALID_HISTORY",
   "INVALID_APPLICATION",
+  "INVALID_EXPLANATION",
 ] as const;
 
 export type JobRadarErrorCode = (typeof JOB_RADAR_ERROR_CODES)[number];

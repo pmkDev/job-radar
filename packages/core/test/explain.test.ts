@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { explainFit, EXPLANATION_PROMPT_VERSION, fakeAiProvider, JobRadarError, type ProfileMaster, type ProfileVariant, type StructuredRequest } from "@job-radar/core";
+import { explainFit, EXPLANATION_PROMPT_VERSION, fakeAiProvider, JobRadarError, MAX_EXPLANATION_POSTING_CHARS, planExplanation, type AiTaskSetting, type ProfileMaster, type ProfileVariant, type StructuredRequest } from "@job-radar/core";
 
 /** Invented data only. */
 const master: ProfileMaster = {
@@ -148,5 +148,65 @@ describe("explainFit", () => {
     const { provider } = fakeAiProvider({ structured: [verdict({ mustHavesMet: [statement("Leadership", "People leadership at the very end", "pos-lead")] })] });
     const [first] = (await explainFit(provider, { ...options, posting: long })).mustHavesMet;
     expect(first?.problems).toEqual(["quote-not-in-posting"]);
+  });
+
+  describe("the length limit", () => {
+    const filler = "filler words ";
+    const longText = (extra: string) => `${filler.repeat(Math.ceil(MAX_EXPLANATION_POSTING_CHARS / filler.length))}${extra}`;
+
+    it("says that the text was cut when it is longer than the limit, and not otherwise", async () => {
+      const long = fakeAiProvider({ structured: [verdict()] });
+      expect((await explainFit(long.provider, { ...options, posting: { ...posting, text: longText("The end.") } })).textCut).toBe(true);
+      const exact = fakeAiProvider({ structured: [verdict()] });
+      expect((await explainFit(exact.provider, { ...options, posting: { ...posting, text: "x".repeat(MAX_EXPLANATION_POSTING_CHARS) } })).textCut).toBe(false);
+      const short = fakeAiProvider({ structured: [verdict()] });
+      expect((await explainFit(short.provider, options)).textCut).toBe(false);
+    });
+
+    it("tells the model that the text was cut, with the limit, and only then", async () => {
+      const long = fakeAiProvider({ structured: [verdict()] });
+      await explainFit(long.provider, { ...options, posting: { ...posting, text: longText("The end.") } });
+      const sentLong = (long.requests[0] as StructuredRequest).prompt;
+      expect(sentLong).toContain(`cut after ${MAX_EXPLANATION_POSTING_CHARS} characters`);
+      expect(sentLong).not.toContain("The end.");
+      const short = fakeAiProvider({ structured: [verdict()] });
+      await explainFit(short.provider, options);
+      expect((short.requests[0] as StructuredRequest).prompt).not.toContain("cut after");
+    });
+  });
+});
+
+describe("planExplanation", () => {
+  const setting = (changes: Partial<AiTaskSetting> = {}): AiTaskSetting => ({ provider: "anthropic", model: "claude-sonnet-5-5", enabled: true, costLimitUsd: 0.25, ...changes });
+  const planOptions = { variant, master, posting, uiLanguage: "en" };
+
+  it("is within the limit for a normal posting on the default model", () => {
+    const plan = planExplanation(setting(), planOptions);
+    expect(plan).toMatchObject({ task: "explanation", status: "within-limit", estimate: { calls: 1, model: "claude-sonnet-5-5" } });
+  });
+
+  it("needs confirmation when the estimate is above the task's limit, and says so", () => {
+    const plan = planExplanation(setting({ costLimitUsd: 0.0001 }), planOptions);
+    expect(plan).toMatchObject({ status: "needs-confirmation", limitUsd: 0.0001 });
+    expect(plan.status === "needs-confirmation" && plan.reason).toContain("above the limit");
+  });
+
+  it("needs confirmation for a model without a price", () => {
+    expect(planExplanation(setting({ model: "unpriced-model-1" }), planOptions)).toMatchObject({ status: "needs-confirmation", estimate: { calls: 1 } });
+  });
+
+  it("costs nothing on a local model, and is disabled when the task is off", () => {
+    expect(planExplanation(setting({ provider: "ollama", model: "qwen3:14b", costLimitUsd: 0 }), planOptions)).toMatchObject({ status: "within-limit", estimate: { costUsd: 0 } });
+    expect(planExplanation(setting({ enabled: false }), planOptions)).toMatchObject({ status: "disabled" });
+  });
+
+  it("estimates a long posting at the length limit, not at its full length", () => {
+    const long = planExplanation(setting(), { ...planOptions, posting: { ...posting, text: "x".repeat(MAX_EXPLANATION_POSTING_CHARS * 2) } });
+    const longer = planExplanation(setting(), { ...planOptions, posting: { ...posting, text: "x".repeat(MAX_EXPLANATION_POSTING_CHARS * 5) } });
+    expect(longer).toMatchObject({ estimate: { tokens: (long as { estimate: { tokens: object } }).estimate.tokens } });
+  });
+
+  it("rejects an UI language that is no code", () => {
+    expect(() => planExplanation(setting(), { ...planOptions, uiLanguage: "Deutsch, please" })).toThrowError(expect.objectContaining({ code: "INVALID_OPTION" }));
   });
 });

@@ -1,9 +1,11 @@
+import { planBulkOperation, type BulkOperationPlan } from "./ai-cost-guard.js";
 import { generateStructuredObserved, type AiProvider, type AiUsage } from "./ai-provider.js";
+import type { AiTaskSetting } from "./ai-tasks.js";
 import { JobRadarError } from "./errors.js";
 import { findQuote, type QuoteRange } from "./find-quote.js";
 import { LANGUAGE_CODE, languageName } from "./language.js";
 import type { ProfileMaster, ProfileVariant } from "./profile.js";
-import { buildExplanationPrompt, explanationFacts, explanationPostingText, explanationSchema, EXPLANATION_PROMPT_VERSION } from "./prompts/explanation.js";
+import { buildExplanationPrompt, explanationFacts, explanationPostingText, explanationSchema, explanationTextCut, EXPLANATION_PROMPT_VERSION } from "./prompts/explanation.js";
 
 /** Why a statement is not backed by the posting or the profile. */
 export type EvidenceProblem = "quote-not-in-posting" | "fact-not-in-profile";
@@ -40,6 +42,8 @@ export interface FitExplanation {
   score: number;
   promptVersion: string;
   model: string;
+  /** Whether the posting's text was longer than `MAX_EXPLANATION_POSTING_CHARS` and its end was not sent; the quotes were checked against the part that was. */
+  textCut: boolean;
   /** The tokens of every answer that reached the provider, when it reports them. */
   usage?: AiUsage;
 }
@@ -82,6 +86,26 @@ function checkStatement(statement: RawStatement, sent: string, facts: ReadonlyMa
   };
 }
 
+function promptFor({ variant, master, posting, uiLanguage }: ExplainFitOptions): string {
+  if (!LANGUAGE_CODE.test(uiLanguage)) throw new JobRadarError("INVALID_OPTION", "The UI language must be a language code such as en or de");
+  const uiLanguageName = languageName(uiLanguage);
+  return buildExplanationPrompt({ variant, master, posting, uiLanguage, ...(uiLanguageName ? { uiLanguageName } : {}) });
+}
+
+/** Characters of an answer: a verdict with a dozen statements, each with a quote and a fact, and the impression. An upper bound, not a forecast. */
+const ANSWER_CHARS = 6000;
+
+/**
+ * Plans the one call of `explainFit` for the cost guard: what the prompt and the schema send for this posting (its text
+ * at most up to the limit) and an upper bound of the answer, priced with the model of the task's setting. The caller asks
+ * the user when the plan needs confirmation and does not call `explainFit` when the task is switched off. Fails with
+ * `INVALID_OPTION` like `explainFit`.
+ */
+export function planExplanation(setting: AiTaskSetting, options: Omit<ExplainFitOptions, "model">): BulkOperationPlan {
+  const prompt = promptFor({ ...options, model: setting.model });
+  return planBulkOperation(setting, { task: "explanation", calls: 1, inputCharsPerCall: prompt.length + JSON.stringify(explanationSchema()).length, outputCharsPerCall: ANSWER_CHARS });
+}
+
 /**
  * Asks the provider why the posting fits the variant, and checks the evidence of every statement: a quote that is not
  * in the posting, or a fact id that is not in the profile, makes the statement `unsupported`. The answer is validated
@@ -90,10 +114,8 @@ function checkStatement(statement: RawStatement, sent: string, facts: ReadonlyMa
  * UI language that is no code. Nothing of the posting or the profile appears in an error.
  */
 export async function explainFit(provider: AiProvider, options: ExplainFitOptions): Promise<FitExplanation> {
-  const { model, variant, master, posting, uiLanguage } = options;
-  if (!LANGUAGE_CODE.test(uiLanguage)) throw new JobRadarError("INVALID_OPTION", "The UI language must be a language code such as en or de");
-  const uiLanguageName = languageName(uiLanguage);
-  const prompt = buildExplanationPrompt({ variant, master, posting, uiLanguage, ...(uiLanguageName ? { uiLanguageName } : {}) });
+  const { model, master, posting } = options;
+  const prompt = promptFor(options);
   let usage: AiUsage | undefined;
   const { value } = await generateStructuredObserved(provider, { model, prompt, schema: explanationSchema() }, ({ answer }) => {
     if (answer.usage) usage = { inputTokens: (usage?.inputTokens ?? 0) + answer.usage.inputTokens, outputTokens: (usage?.outputTokens ?? 0) + answer.usage.outputTokens };
@@ -110,6 +132,7 @@ export async function explainFit(provider: AiProvider, options: ExplainFitOption
     score: verdict.score,
     promptVersion: EXPLANATION_PROMPT_VERSION,
     model,
+    textCut: explanationTextCut(posting.text),
     ...(usage ? { usage } : {}),
   };
 }

@@ -142,6 +142,29 @@ export const en = {
     missingCapability: (provider: string) => `${provider} cannot do structured output, which the explanation needs. Choose another provider under "AI tasks".`,
     /** Said before the first result: what is sent where. */
     sends: (provider: string, model: string) => `Pressing the button sends this posting's text and the facts of the role variant to ${provider} (${model}).`,
+    /** Said before the first result: the verdict stays in this browser and when it is used again. */
+    keeps: "The verdict is stored in this browser and shown again without a new request until the posting's text, your profile, the role variant, the prompt or the model changes; then you can ask again.",
+    /** Said under a verdict that came from the store. */
+    stored: "Shown from the stored explanation: no request was made.",
+    /** Said under a new verdict that could not be stored. */
+    notStored: "The explanation could not be stored in this browser, so it will be requested again next time.",
+    /** Said next to the button when the text is longer than what is sent. */
+    textLong: (limit: number) => `This posting is long: only its first ${formats.number(limit)} characters are sent, and the explanation is based on them.`,
+    /** Said under a verdict made from a cut text. */
+    textCut: (limit: number) => `The posting text was cut after ${formats.number(limit)} characters: this verdict does not cover the end of the posting.`,
+    /** Asked before the call when the estimate is above the limit of the task, or the model has no known price. */
+    cost: {
+      title: "Explain with the AI model?",
+      reasons: {
+        "above-limit": "The estimated cost is above the limit of this task.",
+        "price-unknown": "The price of this model is not known, so the cost cannot be estimated.",
+      },
+      estimate: (cost: string) => `Estimated cost: up to ${cost}`,
+      estimateUnknown: "Estimated cost: unknown",
+      limit: (limit: string) => `Limit of this task: ${limit}`,
+      confirm: "Explain anyway",
+      decline: "Cancel",
+    },
     failed: (message: string) => `The explanation failed: ${message}`,
     result: (variant: string) => `Fit for ${variant}`,
     score: (score: number) => `Score ${score} of 100`,

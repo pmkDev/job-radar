@@ -1045,15 +1045,17 @@ a.open-posting {
   color: var(--muted);
 }
 
-/* The question before the reranking step: the estimate, the limit and the two choices. */
-.rerank-confirmation {
+/* The question before the reranking step or one explanation: the estimate, the limit and the two choices. */
+.rerank-confirmation,
+.explanation-cost {
   margin-block: 0 12px;
   padding: 8px 12px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
 }
 
-.rerank-confirmation-actions {
+.rerank-confirmation-actions,
+.explanation-cost-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;

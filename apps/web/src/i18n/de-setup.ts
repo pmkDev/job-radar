@@ -296,6 +296,7 @@ export const deSetup: typeof enSetup = {
         title: "Was in deinem Browser bleibt",
         items: [
           "Dein Profil und deine Rollenvarianten, in der IndexedDB des Browsers (Datenbank job-radar-data).",
+          "Die Erklärungen der Passung, die du angefragt hast, in derselben Datenbank. Sie enthalten die Zitate der Stellen und die Profilfakten, auf die sie sich stützen, und werden ohne neue Anfrage wieder gezeigt, bis sich der Text der Stelle, dein Profil, die Rollenvariante, der Prompt oder das Modell ändert.",
           "Ein Eintrag je KI-Aufruf (Zeit, Anbieter, Modell, Aufgabe, Dauer, Tokens, geschätzte Kosten, Wiederholungen und Fehlercode; nie der Text einer Anfrage oder Antwort), in derselben IndexedDB-Datenbank. Nichts wird irgendwohin gesendet.",
           "Die Antworten der Jobquellen als Zwischenspeicher, in der IndexedDB (Datenbank job-radar-cache).",
           "Markierungen, Filter, Sortierung, Quelleneinstellungen, KI-Aufgabeneinstellungen, die Wahl des KI-Endpunkts, deine Firmenliste und der Zeitpunkt deines letzten Exports, im localStorage des Browsers. Im claude.ai-Artifact liegen die Markierungen stattdessen in der eigenen Datenbank des Artifacts.",
@@ -308,7 +309,7 @@ export const deSetup: typeof enSetup = {
         items: [
           "Jobquellen, die du einschaltest: die Anfragen, die ihre Jobs auflisten. Sie enthalten je nach Quelle die Firmen deiner Liste oder Suchbegriffe aus den gewählten Rollen und den Schlüssel einer Quelle, die einen braucht. Die Anfragen an die Bundesagentur laufen über den Proxy des Builds, wenn er einen nennt; der Proxy behält nichts (kein Cache, keine Logs, keine Schlüssel).",
           "Dein KI-Anbieter, wenn du eine KI-Aktion startest und ihren Hinweis bestätigst: dein Lebenslauf als eingefügter Text oder als PDF-Datei (Profil, Lebenslauf importieren), Text, den du über dich schreibst (Profil, Fakten ergänzen), oder die Fakten deines Profils ohne Kontaktdaten (Rollenvarianten, Vorschläge), zusammen mit den Anweisungen, die job-radar hinzufügt. Der Hinweis nennt zuerst Anbieter und Modell, und gesendet wird erst, wenn du ihn bestätigst.",
-          "Dein KI-Anbieter, wenn du bei einer Stelle auf „Passung erklären“ drückst: der Text dieser einen Stelle (die ersten 12.000 Zeichen) und die Fakten der gewählten Rollenvariante ohne Kontaktdaten, zusammen mit den Anweisungen, die job-radar hinzufügt. Die Seite und der Knopf nennen zuerst Anbieter und Modell der Aufgabe „Erklärung“. Vor dem Druck auf den Knopf wird nichts gesendet, und die Liste sendet nie eine Stelle.",
+          "Dein KI-Anbieter, wenn du bei einer Stelle auf „Passung erklären“ drückst: der Text dieser einen Stelle (die ersten 12.000 Zeichen) und die Fakten der gewählten Rollenvariante ohne Kontaktdaten, zusammen mit den Anweisungen, die job-radar hinzufügt. Die Seite und der Knopf nennen zuerst Anbieter und Modell der Aufgabe „Erklärung“. Vor dem Druck auf den Knopf wird nichts gesendet, und die Liste sendet nie eine Stelle. Liegen die geschätzten Kosten über dem Limit der Aufgabe oder ist der Preis des Modells nicht bekannt, fragt die Seite vor dem Senden nach. Die Seite sagt es, wenn ein längerer Text gekürzt wird.",
           "Dein KI-Anbieter erhält außerdem die Testanfrage eines Schlüsseltests: wenige Token, ohne personenbezogene Daten.",
         ],
         direct: "Was an einen KI-Anbieter geht, geht von diesem Browser direkt an den Anbieter, den du gewählt hast (bei Ollama unter seiner Standardadresse, also an deinen eigenen Rechner). Es gelten die Bedingungen des Anbieters, und du bezahlst den Anbieter selbst. job-radar sieht nichts davon.",
@@ -326,7 +327,7 @@ export const deSetup: typeof enSetup = {
       },
       backup: {
         title: "Export und Sicherung",
-        body: "„Alle Daten exportieren“ schreibt eine Datei mit deinem Profil und deinen Rollenvarianten, den Einträgen deiner KI-Aufrufe, Markierungen, Filtern, Quelleneinstellungen, KI-Aufgabeneinstellungen, KI-Endpunkten und deiner Firmenliste. API-Schlüssel sind nie darin; gib sie nach einer Wiederherstellung neu ein. Die Datei ist nicht verschlüsselt und enthält, was in deinem Lebenslauf stand, also halte sie privat. Die separate Profildatei (profile.local.json) enthält das Profil mit seinen Varianten.",
+        body: "„Alle Daten exportieren“ schreibt eine Datei mit deinem Profil und deinen Rollenvarianten, Erklärungen der Passung, den Einträgen deiner KI-Aufrufe, Markierungen, Filtern, Quelleneinstellungen, KI-Aufgabeneinstellungen, KI-Endpunkten und deiner Firmenliste. API-Schlüssel sind nie darin; gib sie nach einer Wiederherstellung neu ein. Die Datei ist nicht verschlüsselt und enthält, was in deinem Lebenslauf stand, also halte sie privat. Die separate Profildatei (profile.local.json) enthält das Profil mit seinen Varianten.",
       },
       connections: {
         title: "Wohin die Seite sich verbinden darf",
