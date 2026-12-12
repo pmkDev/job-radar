@@ -150,6 +150,14 @@ describe("rankJobs: the reranking stage", () => {
     expect(ids(result)).toEqual(["p1", "p2"]);
   });
 
+  it("adds up the tokens of every answer, repairs included", async () => {
+    const fake = fakeAiProvider({
+      structured: [{ text: "not json", usage: { inputTokens: 100, outputTokens: 5 } }, { text: answer(50, 60, 70), usage: { inputTokens: 110, outputTokens: 20 } }, { text: answer(10, 20, 30), usage: { inputTokens: 90, outputTokens: 15 } }],
+    });
+    const result = await rankJobs(jobs, variant, { rerank: { reranker: { provider: fake.provider, model: "m" }, batchSize: 3 } });
+    expect(result.reranking?.usage).toEqual({ inputTokens: 300, outputTokens: 40 });
+  });
+
   it("flags the postings of a batch that stays invalid, keeps their fused-rank score and does not fail the run", async () => {
     const fake = fakeAiProvider({ structured: [answer(20, 90, 55), "not json", "still not json"] });
     const result = await rankJobs(jobs, variant, { rerank: { reranker: { provider: fake.provider, model: "m" }, batchSize: 3 } });
