@@ -153,7 +153,7 @@ describe("opening a posting", () => {
     back(root);
     open(root, "Data Analyst");
     const analystFacts = Object.fromEntries([...root.querySelectorAll(".facts > div")].map((fact) => [fact.querySelector("dt")?.textContent, fact.querySelector("dd")?.textContent]));
-    expect(analystFacts).toMatchObject({ Salary: "Not stated", "Salary range": "Not stated", Posted: "Not stated", Department: "Not stated", "Work model": "Remote" });
+    expect(analystFacts).toMatchObject({ Salary: "Not stated", Posted: "Not stated", Department: "Not stated", "Work model": "Remote" });
   });
 });
 

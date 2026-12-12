@@ -25,7 +25,7 @@ export type ParsedCompensation = KnownCompensation | { kind: "unknown" };
 const UNKNOWN: ParsedCompensation = { kind: "unknown" };
 
 /** Currency words, codes and signs. A dollar sign is US dollars unless a prefix names another country ("CA$"). */
-const CURRENCY = "(?:€|£|(?<![a-z])(?:us|ca|c|au|a)?\\$|(?<![a-z])(?:eur|euros?|usd|gbp|chf|cad|aud|dollars?|pounds?)(?![a-z]))";
+const CURRENCY = "(?:€|£|(?:(?<![a-z])(?:us|ca|c|au|a))?\\$|(?<![a-z])(?:eur|euros?|usd|gbp|chf|cad|aud|dollars?|pounds?)(?![a-z]))";
 const CURRENCY_PATTERN = new RegExp(CURRENCY, "g");
 
 /** Currency by folded token. Words and codes share a table with the signs. */
@@ -57,9 +57,9 @@ function currencyOf(token: string): CompensationCurrency {
 }
 
 /** A whole number with grouping, or a plain number with an optional decimal part; the grouping may be `.`, `,`, `'` or a space. */
-const NUMBER = "\\d{1,3}(?:[.,'\\u00a0\\u202f ]\\d{3})+(?:[.,]\\d{1,2})?(?!\\d)|\\d+(?:[.,]\\d+)?";
-const AMOUNT = `(?<![\\d.,])(?:${NUMBER})(?:k(?![a-z0-9]))?`;
-const SEPARATOR = "\\s*(?:[-–—‐‑−]|(?<![a-z])(?:to|bis|and|und|till|until)(?![a-z]))\\s*";
+const NUMBER = "\\d{1,3}(?:[.,'\\u2019\\u02bc\\u00a0\\u202f ]\\d{3})+(?:[.,]\\d{1,2})?(?!\\d)|\\d+(?:[.,]\\d+)?";
+const AMOUNT = `(?<![\\d.,])(?:${NUMBER})(?![.,]?\\d)(?:k(?![a-z0-9]))?`;
+const SEPARATOR = "\\s*((?:[-–—‐‑−]|(?<![a-z])(?:to|bis|and|und|till|until)(?![a-z])))\\s*";
 /** One amount with the currency sign or code next to it; a percentage is no amount. */
 const SIDE = `(?:(${CURRENCY})\\s*)?(${AMOUNT})(?!\\s*(?:%|percent|prozent))(?:\\s*(${CURRENCY}))?`;
 const EXPRESSION = new RegExp(`${SIDE}(?:${SEPARATOR}${SIDE})?`, "g");
@@ -79,7 +79,7 @@ const OTHER_PERIOD = new RegExp(`(?<![a-z])${PER}(?:week|wk|woche|day|tag)(?![a-
 
 /** The value of an amount in the notations of both languages: "70,000", "70.000", "45.5", "60,75", "1.234,50", "70'000", "70 000". */
 function valueOf(raw: string, thousands: boolean): number {
-  const compact = raw.replace(/['   ]/g, "");
+  const compact = raw.replace(/['\u2019\u02bc\u00a0\u202f ]/g, "");
   const dot = compact.lastIndexOf(".");
   const comma = compact.lastIndexOf(",");
   let decimalAt = Math.max(dot, comma);
@@ -116,23 +116,26 @@ interface Found {
 
 /** The range in one match of `EXPRESSION`, or undefined when its amounts do not make a range. */
 function foundIn(match: RegExpMatchArray, before: string): Found | undefined {
-  const [, firstBefore, firstAmount, firstAfter, secondBefore, secondAmount, secondAfter] = match;
+  const [, firstBefore, firstAmount, firstAfter, separator, secondBefore, secondAmount, secondAfter] = match;
   const first = sideOf(firstAmount ?? "");
   if (first === undefined) return undefined;
   const marked = Boolean(firstBefore ?? firstAfter ?? secondBefore ?? secondAfter) || first.suffix;
   const second = secondAmount === undefined ? undefined : sideOf(secondAmount);
   if (secondAmount !== undefined && second === undefined) return undefined;
-  if (second === undefined) {
+  const single = (): Found => {
     const value = first.suffix ? roundCents(first.value * 1000) : first.value;
     if (LOWER_BOUND.test(before)) return { min: value, max: undefined, marked };
     if (UPPER_BOUND.test(before)) return { min: undefined, max: value, marked };
     return { min: value, max: value, marked };
-  }
+  };
+  if (second === undefined) return single();
   // "50-70k" means 50k-70k: the "k" of the second amount also counts for a small first one.
   const low = first.suffix || (second.suffix && first.value < 1000) ? first.value * 1000 : first.value;
   const high = second.suffix ? second.value * 1000 : second.value;
   const range = { min: roundCents(low), max: roundCents(high), marked: marked || second.suffix };
-  return range.min <= range.max ? range : undefined;
+  if (range.min <= range.max) return range;
+  // "EUR 60,000 and 30 days of leave": a word before a smaller number does not make a range; a reversed "90,000 - 60,000" is no salary.
+  return /[a-z]/.test(separator ?? "") ? single() : undefined;
 }
 
 /** The one currency the text names, `undefined` for none, or "conflict" for several. */
@@ -162,7 +165,7 @@ export function parseCompensation(text: string): ParsedCompensation {
   const period = periodIn(folded);
   if (currency === "conflict" || period === "conflict") return UNKNOWN;
   const all = [...folded.matchAll(EXPRESSION)].flatMap((match) => {
-    const found = foundIn(match, folded.slice(Math.max(0, (match.index ?? 0) - 12), match.index ?? 0));
+    const found = foundIn(match, folded.slice(Math.max(0, (match.index ?? 0) - 24), match.index ?? 0));
     return found === undefined ? [] : [found];
   });
   // Amounts with a sign, code or "k" are the pay; plain numbers count only when a period says they are pay.

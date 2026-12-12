@@ -15,6 +15,10 @@ describe("parseCompensation", () => {
     ["USD 45.5 - 60.75 per hour", { min: 45.5, max: 60.75, currency: "USD", period: "hour" }],
     ["£4,500 a month", { min: 4500, max: 4500, currency: "GBP", period: "month" }],
     ["CHF 8'000 - 9'500 monthly", { min: 8000, max: 9500, currency: "CHF", period: "month" }],
+    ["CHF 8\u2019000 - 9\u2019500 monthly", { min: 8000, max: 9500, currency: "CHF", period: "month" }],
+    ["50k$ - 70k$", { min: 50000, max: 70000, currency: "USD" }],
+    ["starting from EUR 50000 per year", { min: 50000, currency: "EUR", period: "year" }],
+    ["EUR 60,000 and 25 days holiday", { min: 60000, max: 60000, currency: "EUR" }],
     ["CA$90k per year", { min: 90000, max: 90000, currency: "CAD", period: "year" }],
   ])("reads the English text %j", (text, expected) => {
     expect(parseCompensation(text)).toEqual({ kind: "known", ...expected });
@@ -48,6 +52,11 @@ describe("parseCompensation", () => {
     const monthly = parseCompensation("EUR 5,000 per month");
     expect(monthly).toEqual({ kind: "known", min: 5000, max: 5000, currency: "EUR", period: "month" });
     expect(parseCompensation("EUR 30 / hour")).toMatchObject({ min: 30, max: 30, period: "hour" });
+  });
+
+  it("does not take a percentage without a sign for part of the pay", () => {
+    expect(parseCompensation("60000 per year plus 10% bonus")).toEqual({ kind: "known", min: 60000, max: 60000, period: "year" });
+    expect(parseCompensation("60000 per year plus 7.5% bonus")).toEqual({ kind: "known", min: 60000, max: 60000, period: "year" });
   });
 
   it("does not take a percentage or a bonus note for pay", () => {
