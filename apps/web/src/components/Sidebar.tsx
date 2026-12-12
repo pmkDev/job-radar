@@ -27,6 +27,8 @@ interface SidebarProps {
   companyCount: number;
   companiesOpen: boolean;
   onToggleCompanies: () => void;
+  /** The application log; without it (no application store, as in the claude.ai artifact) the sidebar has no such entry. */
+  applications?: { open: boolean; onToggle: () => void } | undefined;
   /** Without it (no sources to set up) the sidebar has no settings button. */
   settingsOpen?: boolean;
   onToggleSettings?: (() => void) | undefined;
@@ -38,7 +40,7 @@ const VIEW_ICONS: Record<MarkView, IconName> = { open: "inbox", interesting: "st
  * The navigation that stays in place while the table scrolls: the lists, every source with its state, then companies and settings.
  * On narrow screens it is hidden until the menu button opens it as a drawer over the page.
  */
-export function Sidebar({ messages, id, open, drawerRef, onCloseDrawer, selected, counts, onSelect, sources, selectedSources, onToggleSource, variants, companyCount, companiesOpen, onToggleCompanies, settingsOpen = false, onToggleSettings }: SidebarProps) {
+export function Sidebar({ messages, id, open, drawerRef, onCloseDrawer, selected, counts, onSelect, sources, selectedSources, onToggleSource, variants, companyCount, companiesOpen, onToggleCompanies, settingsOpen = false, onToggleSettings, applications }: SidebarProps) {
   return (
     <>
       {open && <div class="drawer-backdrop" aria-hidden="true" onClick={onCloseDrawer} />}
@@ -77,6 +79,12 @@ export function Sidebar({ messages, id, open, drawerRef, onCloseDrawer, selected
           </div>
         )}
         <div class="bottom">
+          {applications && (
+            <button type="button" class="nav-item" data-nav="applications" aria-pressed={applications.open} onClick={applications.onToggle}>
+              <Icon name="log" size={16} />
+              <span class="label">{messages.applicationLog.title}</span>
+            </button>
+          )}
           <button type="button" class="nav-item" aria-pressed={companiesOpen} onClick={onToggleCompanies}>
             <Icon name="building" size={16} />
             <span class="label">{messages.companies.open}</span>

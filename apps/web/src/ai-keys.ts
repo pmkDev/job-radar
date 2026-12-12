@@ -2,11 +2,14 @@ import {
   anthropicProvider,
   applyAiPreset,
   geminiProvider,
+  instrumentAiProvider,
   JobRadarError,
+  noopTelemetrySink,
   openAiCompatibleProvider,
   type AiCapabilities,
   type AiPresetId,
   type AiProvider,
+  type AiTelemetrySink,
   type Transport,
 } from "@job-radar/core";
 
@@ -157,17 +160,20 @@ function failureOf(provider: AiKeyProvider, error: unknown): AiKeyFailure {
 
 /**
  * The key test of the web app: one request of at most a few tokens to the cheapest model of the reranking task.
- * Any answer that is a success counts as a working key; the answer's content is not looked at.
+ * Any answer that is a success counts as a working key; the answer's content is not looked at. The call leaves a
+ * record in `telemetry` like any other AI call, when a sink is given.
  */
-export function aiKeyTester(transport: Transport, customEndpoint = false): AiKeyTester {
+export function aiKeyTester(transport: Transport, customEndpoint = false, telemetry: AiTelemetrySink = noopTelemetrySink): AiKeyTester {
   return async (providerId, key, endpoint) => {
     try {
-      const { generateStructured } = PROVIDERS[providerId].adapter(transport, key, { endpoint, customEndpoint });
+      const { generateStructured } = instrumentAiProvider(PROVIDERS[providerId].adapter(transport, key, { endpoint, customEndpoint }), telemetry);
       // An adapter that cannot send the request must not pass the test.
       if (!generateStructured) return { result: "failed", reason: "other" };
       await generateStructured({ model: PROVIDERS[providerId].testModel, prompt: 'Answer with {"ok": true}.', schema: KEY_TEST_SCHEMA });
       return { result: "working" };
     } catch (error) {
+      // The recording wrapper checks the answer against the schema; an answer that does not follow it still came from the provider, so the key works.
+      if (error instanceof JobRadarError && error.code === "INVALID_MODEL_OUTPUT") return { result: "working" };
       return { result: "failed", reason: failureOf(providerId, error) };
     }
   };
@@ -191,7 +197,16 @@ export function aiTestModelOf(provider: AiKeyProvider): string {
 export type AiProviderFactory = (provider: AiKeyProvider, key: string, endpoint?: string) => AiProvider;
 
 /** The provider factory of the web app: the adapters send their requests through `transport`. */
-export function aiProviderFactory(transport: Transport, customEndpoint = false): AiProviderFactory {
+export function aiProviderFactory(transport: Transport, customEndpoint = false, telemetry: AiTelemetrySink = noopTelemetrySink): AiProviderFactory {
+  return withTelemetry(adapterFactory(transport, customEndpoint), telemetry);
+}
+
+/** The same factory, with every provider it builds reporting its calls to `telemetry`; with the default sink the providers are the factory's own. */
+export function withTelemetry(factory: AiProviderFactory, telemetry: AiTelemetrySink): AiProviderFactory {
+  return (provider, apiKey, endpoint) => instrumentAiProvider(factory(provider, apiKey, endpoint), telemetry);
+}
+
+function adapterFactory(transport: Transport, customEndpoint: boolean): AiProviderFactory {
   return (provider, apiKey, endpoint) => {
     switch (provider) {
       case "anthropic":

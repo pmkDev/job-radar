@@ -166,7 +166,7 @@ export function geminiProvider(options: GeminiProviderOptions): AiProvider {
     async generateStructured(request: StructuredRequest): Promise<StructuredAnswer> {
       const parts: Json[] = [];
       if (request.document) parts.push({ inline_data: { mime_type: request.document.mediaType, data: request.document.base64 } });
-      parts.push({ text: request.prompt });
+      parts.push({ text: request.cachePrefix ? `${request.cachePrefix}\n\n${request.prompt}` : request.prompt });
       const body = await send(request.model, "generateContent", {
         contents: [{ role: "user", parts }],
         generationConfig: { responseMimeType: "application/json", responseJsonSchema: request.schema, maxOutputTokens: maxTokens },

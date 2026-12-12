@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { memoryCacheStore } from "@job-radar/core";
+import { applicationStoreOn, memoryCacheStore, memoryDocumentStore, type ApplicationStore } from "@job-radar/core";
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -22,7 +22,7 @@ const starterCompanies = [{ system: "fakeboard", slug: "acme", name: "Acme Widge
 let container: HTMLElement | undefined;
 
 /** Renders the app as `main.tsx` does, with jobs from anywhere shown and the setup assistant already done. */
-function mount(claude: ClaudeRuntime | undefined, fetch?: typeof globalThis.fetch): HTMLElement {
+function mount(claude: ClaudeRuntime | undefined, fetch?: typeof globalThis.fetch, applicationStore?: ApplicationStore): HTMLElement {
   container = document.createElement("div");
   document.body.append(container);
   const storage = memoryStorage({
@@ -39,6 +39,7 @@ function mount(claude: ClaudeRuntime | undefined, fetch?: typeof globalThis.fetc
       languages={["en"]}
       now={() => NOW}
       {...(fetch ? { fetch } : {})}
+      {...(applicationStore ? { applicationStore } : {})}
     />,
     container,
   );
@@ -92,6 +93,18 @@ describe("the app where it runs", () => {
     expect(root.querySelector(".top-bar + .snapshot-bar")).not.toBeNull();
     root.querySelector<HTMLButtonElement>('button[aria-label="Mark interesting: Data Engineer at Globex"]')?.click();
     await vi.waitFor(() => expect([...db.documents.keys()]).toEqual([`data/users/${VIEWER}/job-radar/marks/closedagg:s2`]));
+  });
+
+  it("in the artifact marks a posting applied as before and creates no application, whatever store the page offers", async () => {
+    const db = fakeDb();
+    const applications = applicationStoreOn(memoryDocumentStore());
+    const root = mount(fakeClaude({ desktop: {}, db, user: fakeUser(VIEWER) }), undefined, applications);
+    await vi.waitFor(() => expect(root.querySelector(".snapshot-bar")).not.toBeNull());
+    openFile(root, snapshotFileText("2026-12-06T09:00:00.000Z"));
+    await vi.waitFor(() => expect(titles(root)).toHaveLength(2));
+    root.querySelector<HTMLButtonElement>('button[aria-label="Mark applied: Data Engineer at Globex"]')?.click();
+    await vi.waitFor(() => expect([...db.documents.keys()]).toEqual([`data/users/${VIEWER}/job-radar/marks/closedagg:s2`]));
+    expect(await applications.list()).toEqual([]);
   });
 
   it("suggests companies from the snapshot only, and says when none matches", async () => {

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -5,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { parseProfileText } from "@job-radar/core";
 import { describe, expect, it } from "vitest";
 import {
+  findBaselineIssues,
   findDatasetIssues,
   findJobDataIssues,
   findLocalDataPathIssues,
@@ -96,6 +98,15 @@ describe("repository privacy", () => {
     expect(fixtureDatasets.length).toBeGreaterThan(0);
     expect(scanForPrivacyIssues(root, fixtureDatasets)).toEqual([]);
     expect(scanForSecretIssues(root, fixtureDatasets)).toEqual([]);
+  });
+
+  it("keeps the committed eval baselines to aggregate numbers, models and dates from the invented golden dataset", () => {
+    const goldenLabels = readFileSync(join(root, "packages/core/test/fixtures/golden-dataset/labels.json"), "utf8");
+    const goldenSha256 = createHash("sha256").update(goldenLabels).digest("hex");
+    const baselines = trackedFiles().filter((path) => /^apps\/eval\/baselines\/[^/]+\.json$/.test(path) && !path.endsWith(".thresholds.json"));
+    expect(baselines.length).toBeGreaterThan(0);
+    expect(baselines.flatMap((path) => findBaselineIssues(path, readFileSync(join(root, path), "utf8"), goldenSha256))).toEqual([]);
+    expect(scanForPrivacyIssues(root, ["apps/eval/baselines"])).toEqual([]);
   });
 
   it("has no API key or bearer value in code, fixtures or docs", () => {

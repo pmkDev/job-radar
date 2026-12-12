@@ -1,4 +1,4 @@
-import type { KnownCompensation, RegionDefinition, RolePreset } from "@job-radar/core";
+import type { ApplicationEventKind, KnownCompensation, OpenPositionTrend, RegionDefinition, RolePreset } from "@job-radar/core";
 import { formatsFor } from "./formats.js";
 import { enSetup } from "./en-setup.js";
 
@@ -125,6 +125,43 @@ export const en = {
     /** Said when some stored labels cannot be read; the readable ones still work. */
     someUnreadable: (count: number, message: string) => `Some of your ratings could not be read and stay untouched (${count}): ${message}`,
   },
+  explanation: {
+    heading: "Fit explanation",
+    /** The button of one role variant; with several variants it names the variant. */
+    button: "Explain fit",
+    buttonFor: (variant: string) => `Explain fit: ${variant}`,
+    running: "Explaining …",
+    needsText: "The full text of the posting has to be loaded first.",
+    noText: "This view has no full text of the posting, so it cannot be explained here.",
+    noVariants: "Add a role variant in the settings to explain how a posting fits it.",
+    noProfile: "Save a profile in the settings first: the explanation relies on its facts.",
+    /** Why the explanation does not run; the first one is said when the user presses the button. */
+    off: 'The explanation task is switched off. Switch it on under "AI tasks" in the settings.',
+    notSetUp: (provider: string) => `${provider} is not set up. Add its key under "AI providers" in the settings.`,
+    noKey: (provider: string) => `${provider} has no key in this visit. Enter it again under "AI providers" in the settings.`,
+    missingCapability: (provider: string) => `${provider} cannot do structured output, which the explanation needs. Choose another provider under "AI tasks".`,
+    /** Said before the first result: what is sent where. */
+    sends: (provider: string, model: string) => `Pressing the button sends this posting's text and the facts of the role variant to ${provider} (${model}).`,
+    failed: (message: string) => `The explanation failed: ${message}`,
+    result: (variant: string) => `Fit for ${variant}`,
+    score: (score: number) => `Score ${score} of 100`,
+    mustHavesMet: "Must-haves that fit",
+    mustHavesMissing: "Must-haves that are missing",
+    niceToHavesMet: "Nice-to-haves that fit",
+    niceToHavesMissing: "Nice-to-haves that are missing",
+    none: "None",
+    impression: "Impression",
+    quote: "Posting",
+    fact: "Profile",
+    factUnknown: "Not in your profile",
+    unsupported: "Unsupported",
+    unsupportedReasons: {
+      "quote-not-in-posting": "The quote is not in the posting.",
+      "fact-not-in-profile": "The fact is not in your profile.",
+    },
+    /** Said under the verdict: statements without a flag are not confirmed either. */
+    unchecked: "Statements without a flag were not found to be wrong, but they are not confirmed: a check for support is not built yet.",
+  },
   companies: {
     open: "Companies",
     title: "Your companies",
@@ -153,6 +190,86 @@ export const en = {
     importFailed: (message: string) => `The file could not be imported: ${message}`,
   },
   setup: enSetup,
+  applications: {
+    /** Said after marking a posting applied when its text could not be loaded: the application is made all the same. */
+    textMissing: (title: string) => `Marked as applied. The text of "${title}" could not be loaded, so the application keeps the posting without its text.`,
+    saveFailed: (message: string) => `Your application could not be saved: ${message}`,
+    /** Said on start when applied marks from before the application log could not all be turned into applications; nothing was overwritten. */
+    migrationFailed: (message: string) => `Some of your applied postings could not be migrated into the application log. Your marks and applications were left as they are. ${message}`,
+    discardTitle: "Discard the application?",
+    discardBody: (posting: { title: string; company: string }) =>
+      `The application for ${posting.title} at ${posting.company} has more than the date: events after "applied" or notes. Removing the mark can discard it with them.`,
+    discard: "Discard application",
+    keep: "Keep application",
+    cancel: "Cancel",
+  },
+  /** The application log: a page that lists the applications and opens each with its posting, timeline and notes. */
+  applicationLog: {
+    /** The sidebar entry and the title of the page. */
+    title: "Applications",
+    loading: "Loading applications …",
+    loadFailed: (message: string) => `The applications could not be loaded: ${message}`,
+    saveFailed: (message: string) => `The change could not be saved: ${message}`,
+    empty: "No applications yet. Mark a posting as applied to start your log.",
+    listName: "Application list",
+    columns: { company: "Company", title: "Title", status: "Status", lastEvent: "Last event", applied: "Applied" },
+    /** The label of every event kind, also used as the status of an application. */
+    kinds: {
+      applied: "Applied",
+      acknowledged: "Acknowledged",
+      invitation: "Invitation",
+      interview: "Interview",
+      offer: "Offer",
+      rejection: "Rejection",
+      "no-answer": "No answer",
+    } satisfies Record<ApplicationEventKind, string>,
+    openApplication: (title: string, company: string) => `Open application: ${title} at ${company}`,
+    back: "Back to the applications",
+    detailPage: (title: string, company: string) => `Application: ${title} at ${company}`,
+    posting: "Posting",
+    postingFrozen: "This is the posting as it was when you applied. It stays readable if the company no longer advertises it.",
+    textMissing: "The text of this posting could not be loaded when you applied, so only its facts were kept.",
+    openPosting: "Open original posting",
+    facts: "Details",
+    variant: "Role variant",
+    noVariant: "None",
+    cvVersion: "CV version",
+    appliedOn: "Applied on",
+    timeline: "Timeline",
+    timelineEmpty: "Nothing but the application yet.",
+    addEvent: "Add event",
+    eventKind: "Event",
+    eventDay: "Day",
+    add: "Add",
+    edit: "Edit",
+    editEvent: (kind: string, day: string) => `Edit ${kind} on ${day}`,
+    removeEvent: (kind: string, day: string) => `Remove ${kind} on ${day}`,
+    remove: "Remove",
+    save: "Save",
+    cancel: "Cancel",
+    /** Shown beside the day field when the entered day is refused. */
+    invalidDay: (message: string) => `This day is not valid: ${message}`,
+    notes: "Notes and feedback",
+    notesHint: "Stored on this device only.",
+    saveNotes: "Save notes",
+    notesSaved: "Notes saved.",
+  },
+  rerankConfirmation: {
+    title: "Rerank with the AI model?",
+    /** Why the question comes: the reason of the cost guard, in the user's language. */
+    reasons: {
+      "above-limit": "The estimated cost is above the limit of this task.",
+      "price-unknown": "The price of this model is not known, so the cost cannot be estimated.",
+    },
+    estimate: (cost: string) => `Estimated cost: up to ${cost}`,
+    estimateUnknown: "Estimated cost: unknown",
+    limit: (limit: string) => `Limit of this task: ${limit}`,
+    scope: (postings: number, calls: number) => `${counted(postings, { one: "posting", other: "postings" })} to rerank in ${counted(calls, { one: "request", other: "requests" })}`,
+    cached: (count: number) => `${counted(count, { one: "posting is", other: "postings are" })} not part of the estimate: their results from earlier runs are reused.`,
+    confirm: "Rerank anyway",
+    decline: "Use the fused ranking",
+    declineHint: "Without reranking, the scores follow each posting's place in the fused ranking, not how well it fits.",
+  },
   /** Where the app runs: the snapshot view and live queries in the claude.ai artifact. */
   runtime: {
     starting: "Starting …",
@@ -225,6 +342,21 @@ export const en = {
     notStated: "Not stated",
     /** Said for a derived fact the title or text does not settle, and while the text loads. */
     unknown: "Unknown",
+    /** The company's open positions over time, from the app's own record of past loads. */
+    openPositions: {
+      heading: "Open positions",
+      loading: "Reading the history …",
+      /** Said until the history holds enough observations over a long enough time. */
+      notEnough: "Not enough data yet: the radar has not recorded this company's open positions often enough or for long enough.",
+      failed: (message: string) => `The history of open positions could not be read: ${message}`,
+      /** The latest count and the earlier one, "12 open positions, 4 weeks ago 7", then the direction. */
+      trend: ({ kind, open, earlier, daysEarlier }: Exclude<OpenPositionTrend, { kind: "not-enough-data" }>) => {
+        const weeks = Math.max(1, Math.round(daysEarlier / 7));
+        const positions = counted(open, { one: "open position", other: "open positions" });
+        const direction = { growing: "The number is growing.", stable: "The number is stable.", shrinking: "The number is shrinking." }[kind];
+        return `${positions}, ${counted(weeks, { one: "week", other: "weeks" })} ago ${formats.number(earlier)}. ${direction}`;
+      },
+    },
     /** What the app derives from the posting's title and text (not stated by the source). */
     derived: {
       language: "Language",
@@ -270,6 +402,8 @@ export const en = {
   noDate: "no date",
   /** A posting day (`YYYY-MM-DD`) in the date column. */
   day: formats.day,
+  /** An amount of US dollars, for cost estimates and limits. */
+  usd: formats.usd,
   workModels: {
     remote: "Remote",
     hybrid: "Hybrid",
@@ -289,6 +423,17 @@ export const en = {
     unchanged: (count: number) => `${formats.number(count)} unchanged`,
     cache: (count: number) => `${formats.number(count)} from cache`,
     old: (count: number) => `${formats.number(count)} old state`,
+  },
+  /** The data quality of a source: the share of its jobs that lack a fact. A share under one percent but above zero shows as "<1". */
+  dataQuality: {
+    percent: (share: number) => {
+      const n = share > 0 && share < 0.005 ? "<1" : formats.number(Math.round(share * 100));
+      return `${n}%`;
+    },
+    location: (share: string) => `${share} without location`,
+    date: (share: string) => `${share} without date`,
+    text: (share: string) => `${share} without text`,
+    textNotMeasured: "text: not measured",
   },
   cacheAge: (ms: number) => `oldest cached data from ${formats.ago(ms)}`,
 };

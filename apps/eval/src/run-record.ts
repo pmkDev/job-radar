@@ -1,3 +1,4 @@
+import type { AiCallTotals } from "@job-radar/core";
 import { RATING_MAPPING } from "./metrics.js";
 import { SUCCESS_TARGET, type EvalResult, type Metrics, type RankingMetrics, type VariantResult } from "./evaluate.js";
 import type { SearchRun } from "./search.js";
@@ -23,6 +24,8 @@ export interface RunRecordInput {
   dataset: { labels: number; postings: number; sha256: string };
   /** Set for a parameter search; `result` is then the test set measurement with the chosen parameters. */
   search?: SearchRun | undefined;
+  /** The calls, tokens and estimated cost of the run, added up from its telemetry records. */
+  ai: AiCallTotals;
 }
 
 /** What a parameter search leaves in the record: the split rule, the space, the chosen parameters and the training metrics. */
@@ -46,8 +49,12 @@ export interface RunRecord {
   date: string;
   stage: EvalResult["stage"];
   versions: RunVersions;
+  /** The models of the AI stages: the reranker's, for the reranked stages (a fake model name until real providers are wired in); none for the others. */
   models: string[];
+  /** The version of the reranking prompt for the reranked stages, null for the others. */
   promptVersion: string | null;
+  /** What the reranking stage did: its requests, failed ones and repairs, summed over the variants; null for the stages without it. */
+  reranking: { sent: number; batches: number; failedBatches: number; repairedBatches: number } | null;
   embeddingModel: string | null;
   profile: { profileId: string; profileVersion: number };
   queryBuilder: string;
@@ -63,20 +70,23 @@ export interface RunRecord {
   /** The metrics of the run. For a parameter search these are the test set metrics; the training metrics are under `search`. */
   variants: VariantResult[];
   mean: Metrics;
-  /** For the fused stages: BM25, dense and fused measured side by side (`variants` and `mean` are the fused entry); null otherwise. */
+  /** For the fused stages: BM25, dense and fused (and reranked) measured side by side (`variants` and `mean` are the stage's own entry); null otherwise. */
   rankings: RankingMetrics[] | null;
   /** The split rule and the chosen parameters of a parameter search; null for a plain run. */
   search: SearchRecord | null;
+  /** The AI calls of the whole run (for a parameter search every evaluation of it), summed from the telemetry lines written beside the record. The fake models report token counts but have no price, so the cost is unknown (`unknownCostCalls`) until real providers are wired in. */
+  ai: AiCallTotals;
 }
 
-export function buildRunRecord({ result, date, versions, profile, dataset, search }: RunRecordInput): RunRecord {
+export function buildRunRecord({ result, date, versions, profile, dataset, search, ai }: RunRecordInput): RunRecord {
   return {
     schemaVersion: RUN_RECORD_SCHEMA_VERSION,
     date: date.toISOString(),
     stage: result.stage,
     versions,
-    models: [],
-    promptVersion: null,
+    models: result.reranking === undefined ? [] : [result.reranking.model],
+    promptVersion: result.reranking?.promptVersion ?? null,
+    reranking: result.reranking === undefined ? null : { sent: result.reranking.sent, batches: result.reranking.batches, failedBatches: result.reranking.failedBatches, repairedBatches: result.reranking.repairedBatches },
     embeddingModel: result.dense?.embeddingModel ?? null,
     profile: { profileId: profile.profileId, profileVersion: profile.profileVersion },
     queryBuilder: result.queryBuilder,
@@ -90,6 +100,7 @@ export function buildRunRecord({ result, date, versions, profile, dataset, searc
     variants: result.variants,
     mean: result.mean,
     rankings: result.rankings ?? null,
+    ai,
     search:
       search === undefined
         ? null
@@ -104,7 +115,17 @@ export function buildRunRecord({ result, date, versions, profile, dataset, searc
   };
 }
 
-/** The file name of a record: the date, the stage and "-search" for a parameter search, safe on every file system. */
+/** The file name without extension of a run's files: the date, the stage and "-search" for a parameter search, safe on every file system. */
+export function runFileStem(run: { date: string; stage: string; search: boolean }): string {
+  return `${run.date.replace(/[:.]/g, "-")}-${run.stage.replace(/[^a-z0-9]+/g, "-")}${run.search ? "-search" : ""}`;
+}
+
+/** The file name of a record. */
 export function runRecordFileName(record: Pick<RunRecord, "date" | "stage" | "search">): string {
-  return `${record.date.replace(/[:.]/g, "-")}-${record.stage.replace(/[^a-z0-9]+/g, "-")}${record.search === null ? "" : "-search"}.json`;
+  return `${runFileStem({ ...record, search: record.search !== null })}.json`;
+}
+
+/** The file name of the telemetry lines of the same run, next to its record. */
+export function runTelemetryFileName(run: { date: string; stage: string; search: boolean }): string {
+  return `${runFileStem(run)}.telemetry.jsonl`;
 }

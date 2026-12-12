@@ -1045,6 +1045,20 @@ a.open-posting {
   color: var(--muted);
 }
 
+/* The question before the reranking step: the estimate, the limit and the two choices. */
+.rerank-confirmation {
+  margin-block: 0 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.rerank-confirmation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 /* The snapshot view: open a file the CLI wrote; in the installed app, allow live queries. Sits under the top bar. */
 .snapshot-bar {
   margin-block: 0 12px;
@@ -1484,10 +1498,147 @@ button.rate[aria-pressed="true"] {
   margin: 4px 0 0;
 }
 
+/* The fit explanation of a posting: one button per variant and the verdict below. A statement without support carries a text flag, so that the state does not rest on colour alone. */
+.explanation {
+  display: grid;
+  gap: 8px;
+  margin-block: 16px;
+}
+
+.explanation h3,
+.explanation h4 {
+  margin: 4px 0 0;
+}
+
+.explanation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.explanation-result {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.explanation-score {
+  margin: 0;
+  font-weight: 700;
+}
+
+.statements {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.statement {
+  padding: 8px 12px;
+  border-inline-start: 3px solid var(--line);
+  background: var(--surface);
+}
+
+.statement[data-status="unsupported"] {
+  border-inline-start-color: var(--ink);
+}
+
+.statement p {
+  margin: 2px 0;
+}
+
+.statement-requirement {
+  font-weight: 700;
+}
+
+.statement-label {
+  color: var(--muted);
+  font-size: 0.85em;
+}
+
+.flag.unsupported {
+  margin-inline-start: 8px;
+  padding: 1px 6px;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius-s);
+  font-size: 0.8em;
+  font-weight: 700;
+}
+
 @media (max-width: 720px) {
   button.rate,
   button.rate-remove {
     inline-size: 40px;
     block-size: 40px;
   }
+}
+
+/* ───────── Application log ───────── */
+
+.application-log-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-block: 14px;
+}
+
+.application-log-bar h2 {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+.application-table th[scope="row"] {
+  text-align: start;
+  font-weight: 600;
+}
+
+.detail-status {
+  margin-block: 0 16px;
+  font-weight: 600;
+}
+
+.application-timeline ol {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding-inline-start: 20px;
+}
+
+.application-timeline .event-kind {
+  font-weight: 600;
+}
+
+.application-timeline .event-actions {
+  display: inline-flex;
+  gap: 8px;
+  margin-inline-start: 12px;
+}
+
+.application-event-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 12px;
+}
+
+.application-event-form label {
+  display: grid;
+  gap: 2px;
+  font-size: 0.8125rem;
+}
+
+.application-event-form .problem {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.application-notes textarea {
+  inline-size: 100%;
+  max-inline-size: 70ch;
+  font: inherit;
 }

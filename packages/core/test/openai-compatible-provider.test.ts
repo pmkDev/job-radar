@@ -122,6 +122,12 @@ describe("structured generation against an OpenAI-shaped endpoint", () => {
     });
   });
 
+  it("sends the cache prefix ahead of the prompt in the same message, so that automatic prefix caching can reuse it", async () => {
+    const { transport, requests } = scripted(ok(openAiAnswer("{}")));
+    await openAiCompatibleProvider({ transport, flavor: "openai", apiKey: KEY }).generateStructured?.({ model: "m", cachePrefix: "Instructions and profile", prompt: "The postings", schema: { type: "object" } });
+    expect((bodyOf(requests[0]).messages as unknown[])).toEqual([{ role: "user", content: "Instructions and profile\n\nThe postings" }]);
+  });
+
   it("reports the token usage", async () => {
     const { transport } = scripted(ok(openAiAnswer("{}")));
     const result = await openAiCompatibleProvider({ transport, flavor: "openai", apiKey: KEY }).generateStructured?.({ model: "m", prompt: "p", schema: { type: "object" } });

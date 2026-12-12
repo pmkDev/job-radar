@@ -1,6 +1,10 @@
-import { labelStoreOn, profileStoreOn, type LabelStore, type ProfileStore, type VectorStore } from "@job-radar/core";
+import { applicationStoreOn, labelStoreOn, openPositionStoreOn, profileStoreOn, type ApplicationStore, type LabelStore, type OpenPositionStore, type ProfileStore, type RerankCache, type TelemetryStore, type VectorStore } from "@job-radar/core";
 import { indexedDbDatabase, type IndexedDbDatabase, type IndexedDbFactory, type StoreDeclaration } from "./indexeddb-database.js";
+import { applicationStoreDeclaration } from "./indexeddb-applications.js";
 import { documentStoreIn } from "./indexeddb-document-store.js";
+import { openPositionStoreDeclaration } from "./indexeddb-open-positions.js";
+import { rerankCacheDeclaration, rerankCacheIn } from "./indexeddb-rerank-cache.js";
+import { telemetryStoreDeclaration, telemetryStoreIn } from "./indexeddb-telemetry.js";
 import { vectorStoreDeclaration, vectorStoreIn } from "./indexeddb-vector-store.js";
 
 /** The object store that holds the profile; declare it in a database that holds more stores. */
@@ -10,12 +14,12 @@ export const profileStoreDeclaration: StoreDeclaration = { name: "profile", sinc
 export const labelStoreDeclaration: StoreDeclaration = { name: "labels", since: 2 };
 
 /**
- * The browser database for what the user owns (the profile and the labels now; applications and telemetry later) and the vector cache, apart from the
+ * The browser database for what the user owns (the profile, the labels, the open-position history, the applications and the telemetry) and the vector and rerank caches, apart from the
  * cache database so that clearing the cache never touches it. A later store is added to the declarations below
  * with a `since` above every earlier one; see `indexedDbDatabase`.
  */
 export function userDataDatabase(factory?: IndexedDbFactory): IndexedDbDatabase {
-  return indexedDbDatabase("job-radar-data", [profileStoreDeclaration, labelStoreDeclaration, vectorStoreDeclaration], factory);
+  return indexedDbDatabase("job-radar-data", [profileStoreDeclaration, labelStoreDeclaration, vectorStoreDeclaration, rerankCacheDeclaration, openPositionStoreDeclaration, applicationStoreDeclaration, telemetryStoreDeclaration], factory);
 }
 
 /** The profile store in the object store `profile` of `database`. */
@@ -44,4 +48,34 @@ export function indexedDbLabelStore(factory?: IndexedDbFactory): LabelStore {
 /** The vector store of the dense stage in the object store `vectors` of the browser's IndexedDB: a cache that stays in the browser and is no part of a data export. */
 export function indexedDbVectorStore(factory?: IndexedDbFactory): VectorStore {
   return vectorStoreIn(userDataDatabase(factory));
+}
+
+/** The rerank cache of the reranking stage in the object store `rerank-results` of the browser's IndexedDB: a cache that stays in the browser and is no part of a data export. */
+export function indexedDbRerankCache(factory?: IndexedDbFactory): RerankCache {
+  return rerankCacheIn(userDataDatabase(factory));
+}
+
+/** The open-position history in the object store `open-positions` of `database`. */
+export function openPositionStoreIn(database: IndexedDbDatabase): OpenPositionStore {
+  return openPositionStoreOn(documentStoreIn(database, openPositionStoreDeclaration.name));
+}
+
+/** The open-position history in the browser's IndexedDB; like the profile it stays in the browser and is part of a data export. */
+export function indexedDbOpenPositionStore(factory?: IndexedDbFactory): OpenPositionStore {
+  return openPositionStoreIn(userDataDatabase(factory));
+}
+
+/** The applications in the object store `applications` of `database`. */
+export function applicationStoreIn(database: IndexedDbDatabase): ApplicationStore {
+  return applicationStoreOn(documentStoreIn(database, applicationStoreDeclaration.name));
+}
+
+/** The applications in the browser's IndexedDB; like the profile they stay in the browser and are part of a data export. */
+export function indexedDbApplicationStore(factory?: IndexedDbFactory): ApplicationStore {
+  return applicationStoreIn(userDataDatabase(factory));
+}
+
+/** The telemetry records in the browser's IndexedDB; like the profile they stay in the browser, are never sent anywhere and are part of a data export. */
+export function indexedDbTelemetryStore(factory?: IndexedDbFactory): TelemetryStore {
+  return telemetryStoreIn(userDataDatabase(factory));
 }

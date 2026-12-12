@@ -1,4 +1,4 @@
-import { JobRadarError, type Transport, type TransportRequest } from "@job-radar/core";
+import { JobRadarError, type AiCallRecord, type Transport, type TransportRequest } from "@job-radar/core";
 import { describe, expect, it } from "vitest";
 import { aiCapabilitiesOf, aiKeyTester, AI_KEY_VARS, splitStoredKeys, storedKeysOf } from "../src/ai-keys.js";
 
@@ -41,6 +41,27 @@ describe("AI key test", () => {
     expect(requests[0]?.headers["x-api-key"]).toBe(AI_KEY);
     expect(requests[0]?.body).not.toContain(AI_KEY);
     expect(JSON.parse(requests[0]?.body ?? "{}").max_tokens).toBeLessThanOrEqual(64);
+  });
+
+  it("reports the call to the telemetry sink and still counts an answer that does not follow the schema as a working key", async () => {
+    const records: AiCallRecord[] = [];
+    const prose = JSON.stringify({ content: [{ type: "text", text: "Sure, happy to help." }], usage: { input_tokens: 10, output_tokens: 4 } });
+    const { transport, requests } = answering(200, prose);
+
+    expect(await aiKeyTester(transport, false, { record: (call) => records.push(call) })("anthropic", AI_KEY)).toEqual({ result: "working" });
+
+    expect(requests).toHaveLength(2);
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({ provider: "anthropic", schemaFailures: 2, retries: 1, failure: "INVALID_MODEL_OUTPUT" });
+    expect(JSON.stringify(records)).not.toContain(AI_KEY);
+  });
+
+  it("reports a failed key test to the telemetry sink with the error's code", async () => {
+    const records: AiCallRecord[] = [];
+    const result = await aiKeyTester(answering(401).transport, false, { record: (call) => records.push(call) })("anthropic", AI_KEY);
+
+    expect(result).toEqual({ result: "failed", reason: "rejected" });
+    expect(records).toMatchObject([{ failure: "UNAUTHORIZED" }]);
   });
 
   it.each([

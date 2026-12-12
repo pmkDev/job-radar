@@ -28,15 +28,35 @@ export {
 } from "./ai-provider.js";
 export {
   instrumentAiProvider,
+  parseAiCallRecord,
+  summarizeAiCalls,
+  type AiCallTotals,
   noopTelemetrySink,
+  reportAiCacheHit,
+  type AiCacheHit,
+  type AiCallContext,
+  type AiCallCost,
   type AiCallRecord,
   type AiOperation,
   type AiTelemetrySink,
   type InstrumentOptions,
 } from "./ai-telemetry.js";
 export {
+  memoryTelemetryStore,
+  normalizeTelemetryRange,
+  parseTelemetryDataset,
+  readTelemetryRecord,
+  TELEMETRY_SCHEMA_VERSION,
+  telemetrySinkOn,
+  type StoredTelemetry,
+  type TelemetryDataset,
+  type TelemetryRange,
+  type TelemetryStore,
+} from "./telemetry-store.js";
+export {
   AI_PRICES,
   AI_PRICE_TABLE_VERSION,
+  costOfTokens,
   DEFAULT_SEARCHES_PER_CALL,
   estimateAiCost,
   WEB_SEARCH_USD_PER_SEARCH,
@@ -156,13 +176,62 @@ export {
   type Rating,
   type RatingRequest,
 } from "./labels.js";
+export {
+  APPLICATION_EVENT_KINDS,
+  APPLICATION_SCHEMA_VERSION,
+  applicationFor,
+  applicationStoreOn,
+  hasProgress,
+  parseApplication,
+  parseApplicationDataset,
+  withAppliedOn,
+  type Application,
+  type ApplicationDataset,
+  type ApplicationEvent,
+  type ApplicationEventKind,
+  type ApplicationStore,
+  type NewApplication,
+} from "./applications.js";
+export {
+  ADDABLE_EVENT_KINDS,
+  applicationsNewestFirst,
+  applicationStatus,
+  lastEventOn,
+  withEventAdded,
+  withEventChanged,
+  withEventRemoved,
+  withNotes,
+} from "./application-timeline.js";
 export { PROFILE_DOCUMENT_ID, profileStoreOn, type ProfileStore } from "./profile-store.js";
 export { redactingStore, withoutSecrets } from "./secrets.js";
 export { testCredential, type CredentialTestResult } from "./credential-test.js";
+export { companyIdentity } from "./company-identity.js";
+export {
+  MIN_TREND_OBSERVATIONS,
+  MIN_TREND_SPAN_DAYS,
+  OPEN_POSITIONS_RETENTION_MONTHS,
+  OPEN_POSITIONS_SCHEMA_VERSION,
+  openPositionCounts,
+  openPositionsKey,
+  openPositionStoreOn,
+  openPositionTrend,
+  parseOpenPositionDataset,
+  pruneOpenPositions,
+  recordOpenPositions,
+  STABLE_CHANGE,
+  TREND_LOOKBACK_DAYS,
+  TREND_MAX_AGE_DAYS,
+  type OpenPositionCount,
+  type OpenPositionDataset,
+  type OpenPositionEntry,
+  type OpenPositionStore,
+  type OpenPositionTrend,
+} from "./open-positions.js";
 export { dedupeJobs } from "./dedupe.js";
 export { loadDescriptionWith, type DescriptionOptions } from "./descriptions.js";
 export { JOB_RADAR_ERROR_CODES, JobRadarError, type JobRadarErrorCode } from "./errors.js";
 export { findCompany, type FindOptions, type FindResult, type FoundBoard, type ProbeFailure } from "./find.js";
+export { findQuote, type QuoteRange } from "./find-quote.js";
 export { htmlToText } from "./html-text.js";
 export { parseCompensation, type CompensationCurrency, type CompensationPeriod, type KnownCompensation, type ParsedCompensation } from "./compensation.js";
 export { postingHours, postingLanguage, postingSeniority, type NumberRange, type PostingHours, type PostingLanguage, type Seniority } from "./posting-facts.js";
@@ -190,6 +259,33 @@ export {
   type TextLoader,
   type TextMissingReason,
 } from "./rank-jobs.js";
+export {
+  DEFAULT_RERANK_BATCH_SIZE,
+  DEFAULT_RERANK_TOP,
+  fallbackMatch,
+  planRerankRun,
+  planReranking,
+  type MatchScore,
+  type MatchSource,
+  type NoRerankerReason,
+  type RerankCacheOptions,
+  type RerankOptions,
+  type Reranker,
+  type RerankRun,
+  type RerankRunPlan,
+} from "./rerank.js";
+export {
+  cachedRerankOf,
+  memoryRerankCache,
+  rerankCacheKey,
+  rerankTextHash,
+  type CachedRerank,
+  type RerankCache,
+  type RerankCacheKeyInput,
+} from "./rerank-cache.js";
+export { explainFit, type EvidenceProblem, type ExplainedStatement, type ExplainFitOptions, type FitExplanation, type StatementStatus } from "./explain.js";
+export { EXPLANATION_PROMPT_VERSION } from "./prompts/explanation.js";
+export { buildRerankingBatchPrompt, labelOfScore, MATCH_BANDS, MATCH_LABELS, RERANKING_PROMPT_VERSION, type MatchLabel } from "./prompts/reranking.js";
 export { checkChunking, chunkText, DEFAULT_CHUNKING, type ChunkingOptions } from "./chunking.js";
 export { chunkVectorKey, DEFAULT_BEST_CHUNKS, providerEmbedder, queryVectorKey, scoreFromChunks, textHash, type ChunkKeyInput, type Embedder } from "./dense.js";
 export { cosineSimilarity, memoryVectorStore, nearestVectors, type VectorEntry, type VectorHit, type VectorSearch, type VectorStore } from "./vector-store.js";
@@ -216,6 +312,7 @@ export { WORK_MODELS, type JobPosting, type JobSummary, type WorkModel } from ".
 export { findRegion, genericRegionId, inRegion, parseRegionDefinitions, REGIONS, type RegionDefinition } from "./regions.js";
 export { matchesRole, matchingRoles, parseRolePresets, ROLE_PRESETS, searchTermsOf, type RolePreset } from "./roles.js";
 export { resolveWith, type ResolveOptions } from "./resolve.js";
+export { dataQuality, type DataQuality } from "./data-quality.js";
 export {
   DEFAULT_MAX_PAGES,
   limitConcurrency,
@@ -246,6 +343,7 @@ export {
   type SetupState,
   type TestOutcome,
 } from "./setup-flow.js";
+export { isDay, today } from "./day.js";
 export { SECTION_KINDS, splitSections, type PostingSection, type SectionKind } from "./sections.js";
 export { firstPathSegment } from "./url.js";
 export { parseXml, xmlChild, xmlChildren, xmlText, type XmlElement } from "./xml.js";

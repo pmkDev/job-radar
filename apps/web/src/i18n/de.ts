@@ -1,4 +1,4 @@
-import type { KnownCompensation, RegionDefinition, RolePreset } from "@job-radar/core";
+import type { KnownCompensation, OpenPositionTrend, RegionDefinition, RolePreset } from "@job-radar/core";
 import { deSetup } from "./de-setup.js";
 import type { Messages } from "./en.js";
 import { formatsFor } from "./formats.js";
@@ -131,6 +131,39 @@ export const de: Messages = {
     /** Said when some stored labels cannot be read; the readable ones still work. */
     someUnreadable: (count: number, message: string) => `Einige deiner Bewertungen konnten nicht gelesen werden und bleiben unverändert (${count}): ${message}`,
   },
+  explanation: {
+    heading: "Erklärung der Passung",
+    button: "Passung erklären",
+    buttonFor: (variant: string) => `Passung erklären: ${variant}`,
+    running: "Wird erklärt …",
+    needsText: "Der Volltext der Stelle muss zuerst geladen sein.",
+    noText: "Diese Ansicht hat keinen Volltext der Stelle, daher kann sie hier nicht erklärt werden.",
+    noVariants: "Lege in den Einstellungen eine Rollenvariante an, um zu erklären, wie eine Stelle dazu passt.",
+    noProfile: "Speichere zuerst ein Profil in den Einstellungen: Die Erklärung stützt sich auf seine Fakten.",
+    off: 'Die Aufgabe „Erklärung“ ist ausgeschaltet. Schalte sie unter „KI-Aufgaben“ in den Einstellungen ein.',
+    notSetUp: (provider: string) => `${provider} ist nicht eingerichtet. Trage den Schlüssel unter „KI-Anbieter“ in den Einstellungen ein.`,
+    noKey: (provider: string) => `${provider} hat in diesem Besuch keinen Schlüssel. Trage ihn unter „KI-Anbieter“ in den Einstellungen erneut ein.`,
+    missingCapability: (provider: string) => `${provider} kann keine strukturierte Ausgabe, die die Erklärung braucht. Wähle unter „KI-Aufgaben“ einen anderen Anbieter.`,
+    sends: (provider: string, model: string) => `Der Knopf sendet den Text dieser Stelle und die Fakten der Rollenvariante an ${provider} (${model}).`,
+    failed: (message: string) => `Die Erklärung ist fehlgeschlagen: ${message}`,
+    result: (variant: string) => `Passung für ${variant}`,
+    score: (score: number) => `Wert ${score} von 100`,
+    mustHavesMet: "Muss-Kriterien, die passen",
+    mustHavesMissing: "Muss-Kriterien, die fehlen",
+    niceToHavesMet: "Kann-Kriterien, die passen",
+    niceToHavesMissing: "Kann-Kriterien, die fehlen",
+    none: "Keine",
+    impression: "Eindruck",
+    quote: "Stelle",
+    fact: "Profil",
+    factUnknown: "Nicht in deinem Profil",
+    unsupported: "Nicht belegt",
+    unsupportedReasons: {
+      "quote-not-in-posting": "Das Zitat steht nicht in der Stelle.",
+      "fact-not-in-profile": "Der Fakt steht nicht in deinem Profil.",
+    },
+    unchecked: "Aussagen ohne Markierung wurden nicht als falsch erkannt, sind aber nicht bestätigt: Eine Prüfung der Belege ist noch nicht gebaut.",
+  },
   companies: {
     open: "Firmen",
     title: "Deine Firmen",
@@ -160,6 +193,79 @@ export const de: Messages = {
     importFailed: (message: string) => `Die Datei konnte nicht importiert werden: ${message}`,
   },
   setup: deSetup,
+  applications: {
+    textMissing: (title: string) => `Als beworben markiert. Der Text von "${title}" konnte nicht geladen werden, die Bewerbung enthält die Stelle daher ohne Text.`,
+    saveFailed: (message: string) => `Deine Bewerbung konnte nicht gespeichert werden: ${message}`,
+    migrationFailed: (message: string) => `Einige deiner Bewerbungs-Markierungen konnten nicht ins Bewerbungslog übernommen werden. Deine Markierungen und Bewerbungen blieben unverändert. ${message}`,
+    discardTitle: "Bewerbung verwerfen?",
+    discardBody: (posting: { title: string; company: string }) =>
+      `Die Bewerbung auf ${posting.title} bei ${posting.company} enthält mehr als das Datum: Ereignisse nach "beworben" oder Notizen. Beim Entfernen der Markierung kann sie samt Inhalt verworfen werden.`,
+    discard: "Bewerbung verwerfen",
+    keep: "Bewerbung behalten",
+    cancel: "Abbrechen",
+  },
+  applicationLog: {
+    title: "Bewerbungen",
+    loading: "Bewerbungen werden geladen …",
+    loadFailed: (message: string) => `Die Bewerbungen konnten nicht geladen werden: ${message}`,
+    saveFailed: (message: string) => `Die Änderung konnte nicht gespeichert werden: ${message}`,
+    empty: "Noch keine Bewerbungen. Markiere eine Stelle als beworben, um dein Protokoll zu beginnen.",
+    listName: "Bewerbungsliste",
+    columns: { company: "Unternehmen", title: "Titel", status: "Status", lastEvent: "Letztes Ereignis", applied: "Beworben" },
+    kinds: {
+      applied: "Beworben",
+      acknowledged: "Eingangsbestätigung",
+      invitation: "Einladung",
+      interview: "Gespräch",
+      offer: "Angebot",
+      rejection: "Absage",
+      "no-answer": "Keine Antwort",
+    },
+    openApplication: (title: string, company: string) => `Bewerbung öffnen: ${title} bei ${company}`,
+    back: "Zurück zu den Bewerbungen",
+    detailPage: (title: string, company: string) => `Bewerbung: ${title} bei ${company}`,
+    posting: "Stelle",
+    postingFrozen: "Das ist die Stelle, wie sie bei deiner Bewerbung aussah. Sie bleibt lesbar, auch wenn das Unternehmen sie nicht mehr ausschreibt.",
+    textMissing: "Der Text dieser Stelle konnte bei der Bewerbung nicht geladen werden, daher wurden nur ihre Angaben gespeichert.",
+    openPosting: "Originalstelle öffnen",
+    facts: "Angaben",
+    variant: "Rollenvariante",
+    noVariant: "Keine",
+    cvVersion: "Lebenslauf-Version",
+    appliedOn: "Beworben am",
+    timeline: "Verlauf",
+    timelineEmpty: "Bisher nur die Bewerbung.",
+    addEvent: "Ereignis hinzufügen",
+    eventKind: "Ereignis",
+    eventDay: "Tag",
+    add: "Hinzufügen",
+    edit: "Bearbeiten",
+    editEvent: (kind: string, day: string) => `${kind} am ${day} bearbeiten`,
+    removeEvent: (kind: string, day: string) => `${kind} am ${day} entfernen`,
+    remove: "Entfernen",
+    save: "Speichern",
+    cancel: "Abbrechen",
+    invalidDay: (message: string) => `Dieser Tag ist ungültig: ${message}`,
+    notes: "Notizen und Feedback",
+    notesHint: "Nur auf diesem Gerät gespeichert.",
+    saveNotes: "Notizen speichern",
+    notesSaved: "Notizen gespeichert.",
+  },
+  rerankConfirmation: {
+    title: "Mit dem KI-Modell neu bewerten?",
+    reasons: {
+      "above-limit": "Die geschätzten Kosten liegen über dem Limit dieser Aufgabe.",
+      "price-unknown": "Der Preis dieses Modells ist nicht bekannt, die Kosten lassen sich nicht schätzen.",
+    },
+    estimate: (cost: string) => `Geschätzte Kosten: bis zu ${cost}`,
+    estimateUnknown: "Geschätzte Kosten: unbekannt",
+    limit: (limit: string) => `Limit dieser Aufgabe: ${limit}`,
+    scope: (postings: number, calls: number) => `${counted(postings, { one: "Anzeige", other: "Anzeigen" })} neu zu bewerten in ${counted(calls, { one: "Anfrage", other: "Anfragen" })}`,
+    cached: (count: number) => `${counted(count, { one: "Anzeige zählt", other: "Anzeigen zählen" })} nicht zur Schätzung: ihre Ergebnisse aus früheren Läufen werden wiederverwendet.`,
+    confirm: "Trotzdem bewerten",
+    decline: "Fusionierte Rangfolge nutzen",
+    declineHint: "Ohne Neubewertung folgen die Werte dem Platz jeder Anzeige in der fusionierten Rangfolge, nicht ihrer Passung.",
+  },
   runtime: {
     starting: "Wird gestartet …",
     snapshotTitle: "Momentaufnahme",
@@ -219,6 +325,18 @@ export const de: Messages = {
     position: (place: number, total: number) => `${place} / ${total}`,
     notStated: "Nicht angegeben",
     unknown: "Unbekannt",
+    openPositions: {
+      heading: "Offene Stellen",
+      loading: "Der Verlauf wird gelesen …",
+      notEnough: "Noch zu wenig Daten: Das Radar hat die offenen Stellen dieser Firma noch nicht oft genug oder nicht lange genug erfasst.",
+      failed: (message: string) => `Der Verlauf der offenen Stellen konnte nicht gelesen werden: ${message}`,
+      trend: ({ kind, open, earlier, daysEarlier }: Exclude<OpenPositionTrend, { kind: "not-enough-data" }>) => {
+        const weeks = Math.max(1, Math.round(daysEarlier / 7));
+        const positions = counted(open, { one: "offene Stelle", other: "offene Stellen" });
+        const direction = { growing: "Die Zahl wächst.", stable: "Die Zahl ist stabil.", shrinking: "Die Zahl sinkt." }[kind];
+        return `${positions}, vor ${counted(weeks, { one: "Woche", other: "Wochen" })} ${formats.number(earlier)}. ${direction}`;
+      },
+    },
     derived: {
       language: "Sprache",
       seniority: "Karrierestufe",
@@ -257,6 +375,8 @@ export const de: Messages = {
   via: "über",
   noDate: "kein Datum",
   day: formats.day,
+  /** An amount of US dollars, for cost estimates and limits. */
+  usd: formats.usd,
   workModels: {
     remote: "Remote",
     hybrid: "Hybrid",
@@ -276,6 +396,17 @@ export const de: Messages = {
     unchanged: (count: number) => `${formats.number(count)} unverändert`,
     cache: (count: number) => `${formats.number(count)} aus dem Zwischenspeicher`,
     old: (count: number) => `${formats.number(count)} alter Stand`,
+  },
+  /** The data quality of a source: the share of its jobs that lack a fact. A share under one percent but above zero shows as "<1". */
+  dataQuality: {
+    percent: (share: number) => {
+      const n = share > 0 && share < 0.005 ? "<1" : formats.number(Math.round(share * 100));
+      return `${n} %`;
+    },
+    location: (share: string) => `${share} ohne Ort`,
+    date: (share: string) => `${share} ohne Datum`,
+    text: (share: string) => `${share} ohne Text`,
+    textNotMeasured: "Text: nicht gemessen",
   },
   cacheAge: (ms: number) => `älteste zwischengespeicherte Daten: ${formats.ago(ms)}`,
 };

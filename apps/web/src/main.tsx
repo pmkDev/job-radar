@@ -4,7 +4,7 @@ import { RuntimeApp } from "./components/RuntimeApp.js";
 import { applyColorScheme, loadColorSchemeChoice, resolveColorScheme, systemPrefersDark } from "./color-scheme.js";
 import { indexedDbCacheStore } from "./indexeddb-cache-store.js";
 import { pageBrowserModel } from "./browser-model-runtime.js";
-import { indexedDbLabelStore, indexedDbProfileStore } from "./indexeddb-profile-store.js";
+import { indexedDbApplicationStore, indexedDbLabelStore, indexedDbOpenPositionStore, indexedDbProfileStore, indexedDbTelemetryStore } from "./indexeddb-profile-store.js";
 import { requestPersistentStorage } from "./persistent-storage.js";
 import { claudeRuntimeOf } from "./runtime.js";
 import "./styles.css";
@@ -69,6 +69,12 @@ if (root) {
       profileStore={indexedDbProfileStore()}
       // The ratings stay in the same database as the profile.
       labelStore={indexedDbLabelStore()}
+      // The open positions per company board stay there too, and go into the backup.
+      openPositionStore={indexedDbOpenPositionStore()}
+      // Applications (a frozen posting each) stay there as well and go into the backup; the artifact ignores them.
+      applicationStore={indexedDbApplicationStore()}
+      // One record per AI call (no prompt, no answer) stays there too and goes into the backup; nothing is sent anywhere.
+      telemetryStore={indexedDbTelemetryStore()}
       // Asks the browser not to delete the profile and the other local data when space runs low.
       requestPersistence={() => requestPersistentStorage()}
       // The weights of the embedding model are downloaded only when the user starts it; the runtime loads then too.

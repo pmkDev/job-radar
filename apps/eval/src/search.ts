@@ -1,4 +1,4 @@
-import { JobRadarError, QUERY_BUILDERS, type Embedder, type LabelDataset, type Profile, type QueryBuilderName } from "@job-radar/core";
+import { JobRadarError, QUERY_BUILDERS, type AiTelemetrySink, type Embedder, type LabelDataset, type Profile, type QueryBuilderName } from "@job-radar/core";
 import { DEFAULT_KS, evaluateDataset, type EvalKs, type EvalOptions, type EvalResult, type EvalStage } from "./evaluate.js";
 import { splitDataset, SPLIT_RULE, type DatasetSplit, type SplitRule } from "./split.js";
 
@@ -78,6 +78,8 @@ export const SEARCH_SPACES: Readonly<Record<EvalStage, SearchSpace>> = {
   "hard-filters+dense": DENSE_SPACE,
   fused: FUSED_SPACE,
   "hard-filters+fused": FUSED_SPACE,
+  reranked: FUSED_SPACE,
+  "hard-filters+reranked": FUSED_SPACE,
 };
 
 /** Every combination of the dimensions' values; the first dimension changes slowest. Deterministic. */
@@ -100,6 +102,8 @@ export interface SearchOptions {
   ks?: EvalKs;
   /** The embedding model of the dense stages; the runner's fake model when left out. */
   embedder?: Embedder;
+  /** Receives the AI call records of every evaluation of the search. */
+  telemetry?: AiTelemetrySink;
 }
 
 export interface SearchOutcome {
@@ -123,7 +127,7 @@ export async function searchParameters(train: LabelDataset, profile: Profile, op
   const candidates = enumerateCandidates(space);
   let best: { candidate: Candidate; objective: number; result: EvalResult } | undefined;
   for (const candidate of candidates) {
-    const result = await evaluateDataset(train, profile, { stage: options.stage, ks, ...(options.embedder === undefined ? {} : { embedder: options.embedder }), ...space.optionsOf(candidate) });
+    const result = await evaluateDataset(train, profile, { stage: options.stage, ks, ...(options.embedder === undefined ? {} : { embedder: options.embedder }), ...(options.telemetry === undefined ? {} : { telemetry: options.telemetry }), ...space.optionsOf(candidate) });
     const objective = result.mean.ndcg;
     if (objective !== undefined && (best === undefined || objective > best.objective + IMPROVEMENT_EPSILON)) best = { candidate, objective, result };
   }
@@ -150,7 +154,7 @@ export async function searchOnSplit(split: DatasetSplit, profile: Profile, optio
   const ks = options.ks ?? DEFAULT_KS;
   const outcome = await searchParameters(split.train, profile, { ...options, ks });
   const space = SEARCH_SPACES[options.stage];
-  const test = await evaluateDataset(split.test, profile, { stage: options.stage, ks, ...(options.embedder === undefined ? {} : { embedder: options.embedder }), ...space.optionsOf(outcome.chosen) });
+  const test = await evaluateDataset(split.test, profile, { stage: options.stage, ks, ...(options.embedder === undefined ? {} : { embedder: options.embedder }), ...(options.telemetry === undefined ? {} : { telemetry: options.telemetry }), ...space.optionsOf(outcome.chosen) });
   return {
     rule: SPLIT_RULE,
     trainLabels: split.train.labels.length,

@@ -1,9 +1,12 @@
 import {
   loadDescriptionWith,
+  openPositionCounts,
   runSources,
   searchTermsFor,
   type CacheOptions,
+  type DataQuality,
   type JobSummary,
+  type OpenPositionCount,
   type PageOrigin,
   type RegionDefinition,
   type RunConfig,
@@ -43,6 +46,8 @@ export interface SourceLine {
   errors: SourceError[];
   /** Why the source was skipped, or that it hit the page limit. */
   note?: string;
+  /** Shares of the jobs without location, date and text; absent for a source without jobs. */
+  quality?: DataQuality;
 }
 
 /** One row of the job table. */
@@ -81,6 +86,8 @@ export interface RadarView {
   fetchedAt?: number;
   /** The summary of every job in `rows` by job id (board and change stamp included), which loading a job's full text needs. */
   summaries?: ReadonlyMap<string, JobSummary>;
+  /** The open positions per company that this run observed completely (see `openPositionCounts`); what the history records after a live load. */
+  openPositions?: readonly OpenPositionCount[];
 }
 
 export interface LoadRadarOptions {
@@ -207,7 +214,7 @@ export function radarView(plugins: readonly SourcePlugin[], result: RunResult, r
       const state = reaches(plugin, reach) ? "off" : "unavailable";
       return { source: plugin.id, label: plugin.label, state, complete: false, jobs: 0, pages: { ...NO_PAGES }, errors: [] };
     }
-    const { source, label, state, jobs, pages, cacheAgeMs, errors, note, filtered } = status;
+    const { source, label, state, jobs, pages, cacheAgeMs, errors, note, filtered, quality } = status;
     const leftOut = note !== undefined || Boolean(filtered?.age || filtered?.role || filtered?.duplicates);
     return {
       source,
@@ -219,9 +226,10 @@ export function radarView(plugins: readonly SourcePlugin[], result: RunResult, r
       ...(cacheAgeMs === undefined ? {} : { cacheAgeMs }),
       errors,
       ...(note === undefined ? {} : { note }),
+      ...(quality === undefined ? {} : { quality }),
     };
   });
-  return { rows: result.jobs.map((job) => jobRow(job, labels, sites)), sources, ...(region ? { region } : {}), summaries: new Map(result.jobs.map((job) => [job.id, job])) };
+  return { rows: result.jobs.map((job) => jobRow(job, labels, sites)), sources, ...(region ? { region } : {}), summaries: new Map(result.jobs.map((job) => [job.id, job])), openPositions: openPositionCounts(result) };
 }
 
 /** The sources a load with `options` runs. */

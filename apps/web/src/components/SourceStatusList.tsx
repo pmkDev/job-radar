@@ -33,6 +33,17 @@ function details(line: SourceLine, messages: Messages): string[] {
     ...(ran(line) && line.jobs > 0 ? [messages.jobCount(line.jobs)] : []),
     ...(pages.length > 0 ? [pages.join(", ")] : []),
     ...(line.cacheAgeMs === undefined ? [] : [messages.cacheAge(line.cacheAgeMs)]),
+    ...qualityDetails(line, messages),
+  ];
+}
+
+/** The shares of a source's jobs without location, date and text; the text share says "not measured" when the source loads text only on demand. */
+function qualityDetails({ quality }: SourceLine, { dataQuality }: Messages): string[] {
+  if (!quality) return [];
+  return [
+    dataQuality.location(dataQuality.percent(quality.withoutLocation)),
+    dataQuality.date(dataQuality.percent(quality.withoutDate)),
+    quality.withoutText === "not-measured" ? dataQuality.textNotMeasured : dataQuality.text(dataQuality.percent(quality.withoutText)),
   ];
 }
 

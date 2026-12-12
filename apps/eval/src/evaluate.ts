@@ -8,6 +8,10 @@ import {
   JobRadarError,
   memoryVectorStore,
   rankJobs,
+  RERANKING_PROMPT_VERSION,
+  instrumentAiProvider,
+  type AiTelemetrySink,
+  type RerankRun,
   type Bm25Parameters,
   type ChunkingOptions,
   type Embedder,
@@ -19,14 +23,16 @@ import {
   type RankOptions,
 } from "@job-radar/core";
 import { fakeHashingEmbedder } from "./fake-embedder.js";
+import { FAKE_RERANKER_MODEL, fakeRerankerProvider } from "./fake-reranker.js";
 import { clearlyFittingMissing, isClearlyFitting, isInteresting, meanOf, ndcgAtK, precisionAtK, recallAtK, reciprocalRank, type Judgments } from "./metrics.js";
 
 /**
  * The stages the runner can measure: BM25 alone over every rated posting, or the hard filters first and then BM25;
  * the same two with the dense stage (embedding similarity of the best chunks) in place of BM25; and the same two with
- * the fusion of both rankings (Reciprocal Rank Fusion), which also reports BM25 and dense apart from the same run.
+ * the fusion of both rankings (Reciprocal Rank Fusion), which also reports BM25 and dense apart from the same run; and
+ * the same two with the reranking of the fused top by the fake reranker, which also reports the three rankings it builds on.
  */
-export const EVAL_STAGES = ["bm25", "hard-filters+bm25", "dense", "hard-filters+dense", "fused", "hard-filters+fused"] as const;
+export const EVAL_STAGES = ["bm25", "hard-filters+bm25", "dense", "hard-filters+dense", "fused", "hard-filters+fused", "reranked", "hard-filters+reranked"] as const;
 
 export type EvalStage = (typeof EVAL_STAGES)[number];
 
@@ -49,8 +55,11 @@ export const SUCCESS_TARGET = { topK: 20, minInterestingShare: 0.5, clearlyFitti
 /** Whether a stage ranks with the dense stage instead of BM25. */
 export const isDenseStage = (stage: EvalStage): boolean => stage === "dense" || stage === "hard-filters+dense";
 
-/** Whether a stage ranks with the fusion of BM25 and dense. */
-export const isFusedStage = (stage: EvalStage): boolean => stage === "fused" || stage === "hard-filters+fused";
+/** Whether a stage ranks with the fusion of BM25 and dense (the reranked stages rerank that fusion). */
+export const isFusedStage = (stage: EvalStage): boolean => stage === "fused" || stage === "hard-filters+fused" || isRerankedStage(stage);
+
+/** Whether a stage reranks the fused ranking with the fake reranker. */
+export const isRerankedStage = (stage: EvalStage): boolean => stage === "reranked" || stage === "hard-filters+reranked";
 
 /** The settings of the dense stage that a run can vary. */
 export interface DenseSettings {
@@ -70,6 +79,8 @@ export interface EvalOptions {
   fusion?: { constant: number };
   /** The embedding model of the dense stages; the runner's fake hashing model when left out (real providers come later). */
   embedder?: Embedder;
+  /** Receives one record per AI call of the run (the fake reranker's requests); nothing is recorded when left out. */
+  telemetry?: AiTelemetrySink;
 }
 
 /** The four metrics of one variant. Recall and nDCG are undefined when the variant has no posting rated high enough. */
@@ -101,8 +112,8 @@ export interface VariantResult {
   target: TargetResult;
 }
 
-/** The rankings a fused run measures side by side: the two it fuses and their fusion. */
-export const FUSED_RANKINGS = ["bm25", "dense", "fused"] as const;
+/** The rankings a fused run measures side by side: the two it fuses and their fusion; a reranked run adds the reranking of the fusion. */
+export const FUSED_RANKINGS = ["bm25", "dense", "fused", "reranked"] as const;
 
 export type FusedRanking = (typeof FUSED_RANKINGS)[number];
 
@@ -120,13 +131,15 @@ export interface EvalResult {
   bm25: { k1: number; b: number };
   /** Set for the fused stages: the constant of the Reciprocal Rank Fusion. */
   fusion?: { constant: number };
+  /** Set for the reranked stages: the prompt version and the model of the reranker, with how many requests it took over all variants. */
+  reranking?: { promptVersion: string; model: string; sent: number; batches: number; failedBatches: number; repairedBatches: number };
   /** Set for the dense and fused stages: the model and the settings the ranking was made with. */
   dense?: { embeddingModel: string; chunkSize: number; chunkOverlap: number; bestChunks: number };
   /** The variants measured with the stage's own ranking (for a fused stage, the fused one). */
   variants: VariantResult[];
   /** The mean of every metric over the variants (the mean of the reciprocal ranks is the MRR). */
   mean: Metrics;
-  /** Set for the fused stages: BM25, dense and fused measured on the same postings, side by side. `variants` and `mean` are the fused entry. */
+  /** Set for the fused stages: BM25, dense and fused (and for the reranked stages the reranked ranking) measured on the same postings, side by side. `variants` and `mean` are the stage's own entry: fused, or reranked. */
   rankings?: RankingMetrics[];
   /** Variants of the profile that the dataset has no rating for. */
   unratedVariants: string[];
@@ -150,6 +163,7 @@ export async function evaluateDataset(dataset: LabelDataset, profile: Profile, o
     }
   }
   const fused = isFusedStage(options.stage);
+  const reranked = isRerankedStage(options.stage);
   const dense = isDenseStage(options.stage) || fused;
   const lexical = !isDenseStage(options.stage);
   const embedder = options.embedder ?? fakeHashingEmbedder();
@@ -164,14 +178,18 @@ export async function evaluateDataset(dataset: LabelDataset, profile: Profile, o
     ...(dense ? { dense: { embedder, store, chunking, bestChunks, queryBuilder, master: profile.master } } : {}),
     ...(fused ? { fusion: { constant: fusionConstant } } : {}),
   };
+  const rerankRuns: RerankRun[] = [];
   /** The variants measured with the stage's own ranking; for a fused stage also the two rankings it fuses, from the same run. */
   const variants: VariantResult[] = [];
-  const fusedParts: Record<"bm25" | "dense", VariantResult[]> = { bm25: [], dense: [] };
+  const fusedParts: Record<"bm25" | "dense" | "fused", VariantResult[]> = { bm25: [], dense: [], fused: [] };
   for (const variant of profile.variants) {
     const labels = rated.get(variant.id);
     if (labels === undefined) continue;
     const judgments: Judgments = new Map(labels.map((label) => [label.snapshot.id, label.rating]));
-    const result = await rankJobs(labels.map((label) => jobOf(label.snapshot)), variant, rankOptions);
+    const jobs = labels.map((label) => jobOf(label.snapshot));
+    const rerank = reranked ? { reranker: { provider: instrumentAiProvider(fakeRerankerProvider(labels.map((label, index) => ({ job: jobs[index] as RankableJob, rating: label.rating }))), options.telemetry, { task: "reranking", promptVersion: RERANKING_PROMPT_VERSION }), model: FAKE_RERANKER_MODEL }, master: profile.master } : undefined;
+    const result = await rankJobs(jobs, variant, { ...rankOptions, ...(rerank === undefined ? {} : { rerank }) });
+    if (result.reranking !== undefined) rerankRuns.push(result.reranking);
     const measure = (ranking: readonly string[]): VariantResult => measureVariant(variant.id, labels, judgments, ranking, ks);
     variants.push(measure(result.jobs.map((entry) => entry.job.id)));
     if (!fused) continue;
@@ -183,6 +201,8 @@ export async function evaluateDataset(dataset: LabelDataset, profile: Profile, o
       }).sort((a, z) => a.rank - z.rank).map(({ id }) => id);
     fusedParts.bm25.push(measure(ranked((entry) => entry.lexical?.rank)));
     fusedParts.dense.push(measure(ranked((entry) => entry.dense?.rank)));
+    // For a reranked stage the result order is the reranked one, and the fused ranking is read from the fused ranks.
+    if (reranked) fusedParts.fused.push(measure(ranked((entry) => entry.fused?.rank)));
   }
   const meanOfVariants = (variants: readonly VariantResult[]): Metrics => {
     const mean = (pick: (metrics: Metrics) => number | undefined): number | undefined => meanOf(variants.map(({ metrics }) => pick(metrics)));
@@ -194,19 +214,26 @@ export async function evaluateDataset(dataset: LabelDataset, profile: Profile, o
     queryBuilder,
     bm25: { k1: options.bm25?.k1 ?? DEFAULT_BM25_K1, b: options.bm25?.b ?? DEFAULT_BM25_B },
     ...(fused ? { fusion: { constant: fusionConstant } } : {}),
+    ...(reranked ? { reranking: rerankingOf(rerankRuns) } : {}),
     ...(dense ? { dense: { embeddingModel: embedder.model, chunkSize: chunking.size, chunkOverlap: chunking.overlap, bestChunks } } : {}),
     variants,
     mean: meanOfVariants(variants),
     ...(fused
       ? {
-          rankings: FUSED_RANKINGS.map((ranking) => {
-            const own = ranking === "fused" ? variants : fusedParts[ranking];
+          rankings: FUSED_RANKINGS.filter((ranking) => reranked || ranking !== "reranked").map((ranking) => {
+            const own = ranking === (reranked ? "reranked" : "fused") ? variants : fusedParts[ranking as "bm25" | "dense" | "fused"];
             return { ranking, variants: own, mean: meanOfVariants(own) };
           }),
         }
       : {}),
     unratedVariants: profile.variants.filter((variant) => !rated.has(variant.id)).map((variant) => variant.id),
   };
+}
+
+/** The reranking of the whole run: the prompt version and model, and the counts of all variants added. A failed or repaired batch shows in the counts. */
+function rerankingOf(runs: readonly RerankRun[]): NonNullable<EvalResult["reranking"]> {
+  const total = (pick: (run: RerankRun) => number): number => runs.reduce((sum, run) => sum + pick(run), 0);
+  return { promptVersion: RERANKING_PROMPT_VERSION, model: FAKE_RERANKER_MODEL, sent: total((run) => run.sent), batches: total((run) => run.batches), failedBatches: total((run) => run.failedBatches), repairedBatches: total((run) => run.repairedBatches) };
 }
 
 /** The metrics and the success target of one variant for a ranking of its rated postings. */

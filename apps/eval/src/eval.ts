@@ -1,13 +1,15 @@
-import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { JobRadarError, LABEL_SCHEMA_VERSION, PROFILE_SCHEMA_VERSION, QUERY_BUILDERS, type QueryBuilderName } from "@job-radar/core";
+import { JobRadarError, LABEL_SCHEMA_VERSION, PROFILE_SCHEMA_VERSION, QUERY_BUILDERS, summarizeAiCalls, type AiCallRecord, type AiTelemetrySink, type QueryBuilderName } from "@job-radar/core";
+import { jsonlTelemetrySink } from "@job-radar/core/node";
+import { buildBaseline } from "./baseline.js";
 import { loadDataset, localDatasetPath } from "./dataset-files.js";
 import { DEFAULT_KS, EVAL_STAGES, evaluateDataset, type EvalKs, type EvalStage } from "./evaluate.js";
 import { formatReport, formatSearchReport } from "./report.js";
 import { searchAndMeasure } from "./search.js";
-import { buildRunRecord, runRecordFileName } from "./run-record.js";
+import { buildRunRecord, runRecordFileName, runTelemetryFileName } from "./run-record.js";
 import { parseThresholdsText, thresholdFailures, thresholdsApply, type Thresholds } from "./thresholds.js";
 
 /** The repository root, whether this file runs from `src` or from the build in `dist`. */
@@ -25,6 +27,9 @@ export const GOLDEN_DENSE_THRESHOLDS = fileURLToPath(new URL("../thresholds/dens
 /** The thresholds picked from the first measurement of the fused stage (BM25 and fake-model dense, Reciprocal Rank Fusion) on the golden dataset. */
 export const GOLDEN_FUSED_THRESHOLDS = fileURLToPath(new URL("../thresholds/fused-golden.json", import.meta.url));
 
+/** The thresholds picked from the first measurement of the reranked stage (the fused ranking reranked by the fake reranker) on the golden dataset. */
+export const GOLDEN_RERANKED_THRESHOLDS = fileURLToPath(new URL("../thresholds/reranked-golden.json", import.meta.url));
+
 /** Where run records go: inside `.job-radar/`, which git ignores. */
 export const DEFAULT_RECORD_DIRECTORY = join(".job-radar", "eval-runs");
 
@@ -40,9 +45,10 @@ export interface EvalIo {
 
 const USAGE = `usage: eval [--dataset <folder or file> | --local <name>] [--profile <file>] [--stage ${EVAL_STAGES.join("|")}]
             [--recall-k <n>] [--precision-k <n>] [--ndcg-k <n>] [--query-builder ${QUERY_BUILDERS.join("|")}]
-            [--fusion-constant <n>] [--thresholds <file>] [--search] [--no-record]
+            [--fusion-constant <n>] [--thresholds <file>] [--search] [--no-record] [--update-baseline <file>]
   Ranks the rated postings of every variant with the stage and prints Recall@K, Precision@K, nDCG@K and MRR.
   The fused stages rank with the Reciprocal Rank Fusion of BM25 and dense and print BM25, dense and fused metrics side by side.
+  The reranked stages rerank the fused top 100 with a fake reranker (it scores each posting from its rating; no network, no cost) and add the reranked metrics to that table.
   The dense and fused stages embed with a fake hashing model (no network, no cost) until real embedding providers are wired in.
   --search splits the ratings by a fixed rule, picks the stage's parameters (BM25 k1 and b, or the dense chunk size, overlap and best chunks, and the query builder) on the training part only, and prints the chosen
   parameters with the training and the test metrics apart; it takes no --query-builder, no --fusion-constant and no --thresholds.
@@ -50,7 +56,8 @@ const USAGE = `usage: eval [--dataset <folder or file> | --local <name>] [--prof
   Without --dataset and --local it measures the invented golden dataset against the committed thresholds.
   --local reads datasets/local/<name> (the ignored folder for real datasets; an empty name, --local "", reads datasets/local itself).
   A dataset folder holds labels.json and profile.json; for a single file the profile is --profile or profile.json beside it.
-  A run record (no dataset content) is written to .job-radar/eval-runs/ unless --no-record is given.
+  --update-baseline writes the metrics of this run (aggregate numbers, models, date; no dataset content) as the new baseline file; commit it in a pull request. Only for the invented golden dataset: it takes no --local and no --search.
+  A run record (no dataset content) is written to .job-radar/eval-runs/ unless --no-record is given, with the run's AI calls, tokens and estimated cost; each AI call (the fake reranker's) is also one line of a .telemetry.jsonl file beside it.
   Exit code: 0 success, 1 a threshold is not met, 2 wrong usage or invalid input.
 `;
 
@@ -90,6 +97,7 @@ async function run(args: readonly string[], io: EvalIo): Promise<number> {
       thresholds: { type: "string" },
       search: { type: "boolean" },
       "no-record": { type: "boolean" },
+      "update-baseline": { type: "string" },
     },
     allowPositionals: false,
   });
@@ -106,14 +114,32 @@ async function run(args: readonly string[], io: EvalIo): Promise<number> {
   if (search && fusionConstant !== undefined) throw new JobRadarError("INVALID_OPTION", "--search picks the fusion constant itself; drop --fusion-constant");
   if (search && values["query-builder"] !== undefined) throw new JobRadarError("INVALID_OPTION", "--search picks the query builder itself; drop --query-builder");
   if (search && values.thresholds !== undefined) throw new JobRadarError("INVALID_OPTION", "--search measures no thresholds; drop --thresholds");
+  const baselineFile = values["update-baseline"];
+  if (baselineFile !== undefined && baselineFile === "") throw new JobRadarError("INVALID_OPTION", "--update-baseline needs a file");
+  if (baselineFile !== undefined && search) throw new JobRadarError("INVALID_OPTION", "--update-baseline keeps a plain measurement; drop --search");
+  if (baselineFile !== undefined && values.local !== undefined) throw new JobRadarError("INVALID_OPTION", "--update-baseline is for the invented golden dataset only; drop --local");
   const useGolden = values.dataset === undefined && values.local === undefined;
   const path = values.dataset ?? (values.local === undefined ? GOLDEN_DATASET : localDatasetPath(io.root ?? REPOSITORY_ROOT, values.local === "" ? undefined : values.local));
   const loaded = loadDataset(path, values.profile);
-  const searchRun = search ? await searchAndMeasure(loaded.dataset, loaded.profile, { stage, ks }) : undefined;
-  const result = searchRun?.test ?? (await evaluateDataset(loaded.dataset, loaded.profile, { stage, ks, queryBuilder, ...(fusionConstant === undefined ? {} : { fusion: { constant: fusionConstant } }) }));
+  const date = (io.now ?? (() => new Date()))();
+  const writeRecord = values["no-record"] !== true;
+  // Every AI call of the run is collected for the totals of the record; with a record, the same calls go to a JSONL file beside it, the way the app writes its telemetry.
+  const calls: AiCallRecord[] = [];
+  const recordDirectory = resolve(io.recordDirectory ?? DEFAULT_RECORD_DIRECTORY);
+  const telemetryFile = writeRecord ? join(recordDirectory, runTelemetryFileName({ date: date.toISOString(), stage, search })) : undefined;
+  if (telemetryFile !== undefined) rmSync(telemetryFile, { force: true });
+  const fileSink = telemetryFile === undefined ? undefined : jsonlTelemetrySink(telemetryFile);
+  const telemetry: AiTelemetrySink = {
+    record(call) {
+      calls.push(call);
+      fileSink?.record(call);
+    },
+  };
+  const searchRun = search ? await searchAndMeasure(loaded.dataset, loaded.profile, { stage, ks, telemetry }) : undefined;
+  const result = searchRun?.test ?? (await evaluateDataset(loaded.dataset, loaded.profile, { stage, ks, queryBuilder, telemetry, ...(fusionConstant === undefined ? {} : { fusion: { constant: fusionConstant } }) }));
 
   // Thresholds the user names must apply; the committed ones are checked only when the run is the one they were picked for (a fusion constant of the user's is not).
-  const goldenThresholds = stage === "dense" ? GOLDEN_DENSE_THRESHOLDS : stage === "fused" ? GOLDEN_FUSED_THRESHOLDS : GOLDEN_THRESHOLDS;
+  const goldenThresholds = stage === "dense" ? GOLDEN_DENSE_THRESHOLDS : stage === "fused" ? GOLDEN_FUSED_THRESHOLDS : stage === "reranked" ? GOLDEN_RERANKED_THRESHOLDS : GOLDEN_THRESHOLDS;
   const thresholdFile = values.thresholds ?? (useGolden && !search && fusionConstant === undefined ? goldenThresholds : undefined);
   let thresholds: Thresholds | undefined;
   if (thresholdFile !== undefined) {
@@ -131,10 +157,10 @@ async function run(args: readonly string[], io: EvalIo): Promise<number> {
   const problems = thresholds === undefined ? undefined : applies ? thresholdFailures(result, thresholds) : "not applicable";
   io.stdout(searchRun === undefined ? formatReport(result, problems) : formatSearchReport(searchRun));
 
-  if (values["no-record"] !== true) {
+  if (writeRecord || baselineFile !== undefined) {
     const record = buildRunRecord({
       result,
-      date: (io.now ?? (() => new Date()))(),
+      date,
       versions: { evalApp: appVersion(), node: process.version, labelSchema: LABEL_SCHEMA_VERSION, profileSchema: PROFILE_SCHEMA_VERSION },
       profile: loaded.profile,
       dataset: {
@@ -143,12 +169,21 @@ async function run(args: readonly string[], io: EvalIo): Promise<number> {
         sha256: loaded.sha256,
       },
       search: searchRun,
+      ai: summarizeAiCalls(calls),
     });
-    const directory = resolve(io.recordDirectory ?? DEFAULT_RECORD_DIRECTORY);
-    mkdirSync(directory, { recursive: true });
-    const file = join(directory, runRecordFileName(record));
-    writeFileSync(file, `${JSON.stringify(record, null, 2)}\n`);
-    io.stdout(`Run record: ${file}\n`);
+    if (writeRecord) {
+      mkdirSync(recordDirectory, { recursive: true });
+      const file = join(recordDirectory, runRecordFileName(record));
+      writeFileSync(file, `${JSON.stringify(record, null, 2)}\n`);
+      io.stdout(`Run record: ${file}\n`);
+      if (telemetryFile !== undefined && calls.length > 0) io.stdout(`Telemetry: ${telemetryFile}\n`);
+    }
+    if (baselineFile !== undefined) {
+      const file = resolve(baselineFile);
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, `${JSON.stringify(buildBaseline(record), null, 2)}\n`);
+      io.stdout(`Baseline: ${file}\n`);
+    }
   }
   return Array.isArray(problems) && problems.length > 0 ? 1 : 0;
 }
