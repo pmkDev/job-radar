@@ -1644,3 +1644,49 @@ button.rate[aria-pressed="true"] {
   max-inline-size: 70ch;
   font: inherit;
 }
+
+.risk {
+  display: grid;
+  gap: 8px;
+  padding: 8px 12px;
+  border-inline-start: 3px solid var(--line);
+  background: var(--surface);
+}
+
+.risk h4,
+.risk h5 {
+  margin: 0;
+}
+
+.risk-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 0;
+}
+
+.risk-figure dt {
+  font-size: 0.85em;
+}
+
+.risk-figure dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.risk-figure[data-figure="total"] dd {
+  font-size: 1.25em;
+}
+
+.risk-signals {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.risk p,
+.risk details p {
+  margin: 0;
+}

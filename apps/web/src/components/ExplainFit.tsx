@@ -21,7 +21,9 @@ import type { AiKeyProvider } from "../ai-keys.js";
 import type { AiTaskPlan } from "../ai-task-settings.js";
 import type { Messages } from "../i18n/en.js";
 import type { Posting } from "../mark-views.js";
+import { RiskBreakdown } from "./RiskBreakdown.js";
 import type { TextState } from "./use-full-text.js";
+import type { OpenPositionsState } from "./use-open-positions.js";
 
 /** What the explanation needs from the app: the profile and the explanation task as the user set it up. */
 export interface ExplainActions {
@@ -45,6 +47,8 @@ interface ExplainFitProps {
   text: TextState;
   messages: Messages;
   actions: ExplainActions;
+  /** The company's open-position history, which feeds the growth signal; none while it is not read or the app has no history. */
+  openPositions?: OpenPositionsState | undefined;
 }
 
 /** What the panel says besides the verdicts. `confirm`: the estimate is above the limit of the task (or has no price), and the user is asked first. */
@@ -125,13 +129,14 @@ function MissingList({ title, items, messages }: { title: string; items: readonl
   );
 }
 
-function VerdictPanel({ variant, verdict, messages }: { variant: ProfileVariant; verdict: Verdict; messages: Messages }) {
+function VerdictPanel({ variant, verdict, openPositions, messages }: { variant: ProfileVariant; verdict: Verdict; openPositions: OpenPositionsState | undefined; messages: Messages }) {
   const text = messages.explanation;
   const { explanation } = verdict;
   return (
     <section class="explanation-result" aria-label={text.result(variant.label)} data-variant={variant.id}>
       <h3>{text.result(variant.label)}</h3>
       <p class="explanation-score">{text.score(explanation.score)}</p>
+      <RiskBreakdown fit={explanation.score} openPositions={openPositions} messages={messages} />
       <StatementList title={text.mustHavesMet} statements={explanation.mustHavesMet} messages={messages} />
       <MissingList title={text.mustHavesMissing} items={explanation.mustHavesMissing} messages={messages} />
       <StatementList title={text.niceToHavesMet} statements={explanation.niceToHavesMet} messages={messages} />
@@ -179,7 +184,7 @@ function CostQuestion({ messages, plan, onConfirm, onDecline }: { messages: Mess
  * explanation. A task that is switched off, or whose provider is not set up, answers the press with the reason and
  * sends nothing, and a press whose estimate is above the task's limit asks first.
  */
-export function ExplainFit({ posting, text, messages, actions }: ExplainFitProps) {
+export function ExplainFit({ posting, text, messages, actions, openPositions }: ExplainFitProps) {
   const t = messages.explanation;
   const { variants, master, setting, plan, providerFor, store, profileVersion } = actions;
   const [shown, setShown] = useState<Shown | undefined>();
@@ -329,7 +334,7 @@ export function ExplainFit({ posting, text, messages, actions }: ExplainFitProps
         </p>
       )}
       {shownVerdicts.map(({ variant, verdict }) => (
-        <VerdictPanel key={variant.id} variant={variant} verdict={verdict} messages={messages} />
+        <VerdictPanel key={variant.id} variant={variant} verdict={verdict} openPositions={openPositions} messages={messages} />
       ))}
     </section>
   );

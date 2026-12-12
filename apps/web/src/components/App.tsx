@@ -717,7 +717,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
             text={text}
             openPositions={openPositions}
             actions={detailActions}
-            explanation={explain && <ExplainFit key={detail.row.id} posting={detail} text={text} messages={messages} actions={explain} />}
+            explanation={explain && <ExplainFit key={detail.row.id} posting={detail} text={text} messages={messages} actions={explain} openPositions={openPositions} />}
             listName={messages.marks.viewNames[settings.markView]}
             stepper={{ position: position < 0 ? undefined : position + 1, total: shown.length, onStep: stepTo }}
             menu={menu}
