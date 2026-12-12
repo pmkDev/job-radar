@@ -1758,3 +1758,7 @@ button.rate[aria-pressed="true"] {
 .risk details p {
   margin: 0;
 }
+
+.suggested-skill .confirm-skill {
+  margin-block-start: 6px;
+}
