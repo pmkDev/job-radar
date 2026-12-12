@@ -205,6 +205,8 @@ export {
   type ApplicationDisplayStatus,
 } from "./application-timeline.js";
 export { redactMail, type MailRedaction } from "./mail-redaction.js";
+export { classifyMail, planMailClassification, type ClassifyMailOptions, type MailClassification } from "./mail-classification.js";
+export { MAIL_CLASSES, MAIL_CLASSIFICATION_PROMPT_VERSION, MAX_MAIL_CHARS, type MailClass } from "./prompts/mail-classification.js";
 export { PROFILE_DOCUMENT_ID, profileStoreOn, type ProfileStore } from "./profile-store.js";
 export { redactingStore, withoutSecrets } from "./secrets.js";
 export { testCredential, type CredentialTestResult } from "./credential-test.js";

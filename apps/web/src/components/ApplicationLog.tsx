@@ -15,7 +15,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Messages } from "../i18n/en.js";
 import { isWebUrl } from "../radar.js";
-import { MailPasteDialog } from "./MailPasteDialog.js";
+import { MailPasteDialog, type MailClassifyActions } from "./MailPasteDialog.js";
 import { PostingText } from "./PostingText.js";
 import { useApplicationLog, type ApplicationLogState } from "./use-application-log.js";
 import type { ApplicationLogRoute } from "./use-application-log-route.js";
@@ -34,6 +34,8 @@ interface ApplicationLogProps {
   clock: StatusClock;
   /** The role variants of the profile, to name the variant of an application; an id that is not among them is shown as it is. */
   variants: readonly ProfileVariant[];
+  /** The mail classification task as the user set it up, for the paste dialog; without it the dialog only redacts. */
+  classify?: MailClassifyActions | undefined;
   /** The button that opens the sidebar on narrow screens. */
   menu?: ComponentChildren;
 }
@@ -280,7 +282,7 @@ function ApplicationDetail({ application, messages, log, variants, route, menu, 
   );
 }
 
-function ApplicationList({ applications, messages, route, menu, clock }: { applications: readonly Application[]; messages: Messages; route: ApplicationLogRoute; menu: ComponentChildren; clock: StatusClock }) {
+function ApplicationList({ applications, messages, route, menu, clock, classify }: { applications: readonly Application[]; messages: Messages; route: ApplicationLogRoute; menu: ComponentChildren; clock: StatusClock; classify: MailClassifyActions | undefined }) {
   const text = messages.applicationLog;
   const [pasting, setPasting] = useState(false);
   const pasteButton = useRef<HTMLButtonElement>(null);
@@ -300,7 +302,7 @@ function ApplicationList({ applications, messages, route, menu, clock }: { appli
           </button>
         )}
       </div>
-      {pasting && <MailPasteDialog messages={messages} onClose={closePaste} />}
+      {pasting && <MailPasteDialog messages={messages} classify={classify} onClose={closePaste} />}
       {applications.length === 0 ? (
         <p class="empty">{text.empty}</p>
       ) : (
@@ -341,7 +343,7 @@ function ApplicationList({ applications, messages, route, menu, clock }: { appli
  * the notes. The status is derived at read time: after the period without news it reads "no answer", or "overdue" after
  * an invitation (see `applicationDisplayStatus`). The page exists only where an application store exists.
  */
-export function ApplicationLog({ store, messages, route, clock, variants, menu }: ApplicationLogProps) {
+export function ApplicationLog({ store, messages, route, clock, variants, classify, menu }: ApplicationLogProps) {
   const log = useApplicationLog(store);
   const text = messages.applicationLog;
   if (log.name === "loading") {
@@ -370,7 +372,7 @@ export function ApplicationLog({ store, messages, route, clock, variants, menu }
       {open ? (
         <ApplicationDetail application={open} messages={messages} log={log} variants={variants} route={route} menu={menu} clock={clock} />
       ) : (
-        <ApplicationList applications={log.applications} messages={messages} route={route} menu={menu} clock={clock} />
+        <ApplicationList applications={log.applications} messages={messages} route={route} menu={menu} clock={clock} classify={classify} />
       )}
     </>
   );
