@@ -1,4 +1,4 @@
-import type { RegionDefinition, RolePreset } from "@job-radar/core";
+import type { KnownCompensation, RegionDefinition, RolePreset } from "@job-radar/core";
 import { formatsFor } from "./formats.js";
 import { enSetup } from "./en-setup.js";
 
@@ -226,6 +226,12 @@ export const en = {
       language: "Language",
       seniority: "Seniority",
       hours: "Hours",
+      /** The salary range read from the posting's own salary text, shown beside that text. */
+      compensation: "Salary range",
+      compensationText: ({ min, max, currency, period }: KnownCompensation) => {
+        const amount = min === undefined ? `up to ${formats.number(max ?? 0)}` : max === undefined ? `from ${formats.number(min)}` : min === max ? formats.number(min) : `${formats.number(min)}–${formats.number(max)}`;
+        return [currency, amount, period && { year: "per year", month: "per month", hour: "per hour" }[period]].filter(Boolean).join(" ");
+      },
       languages: { de: "German", en: "English" },
       seniorities: { intern: "Intern or student", junior: "Junior", mid: "Mid-level", senior: "Senior", lead: "Lead or head" },
       hourKinds: { "full-time": "Full-time", "part-time": "Part-time", flexible: "Full-time or part-time" },

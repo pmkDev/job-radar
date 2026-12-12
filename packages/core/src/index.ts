@@ -143,6 +143,7 @@ export { loadDescriptionWith, type DescriptionOptions } from "./descriptions.js"
 export { JOB_RADAR_ERROR_CODES, JobRadarError, type JobRadarErrorCode } from "./errors.js";
 export { findCompany, type FindOptions, type FindResult, type FoundBoard, type ProbeFailure } from "./find.js";
 export { htmlToText } from "./html-text.js";
+export { parseCompensation, type CompensationCurrency, type CompensationPeriod, type KnownCompensation, type ParsedCompensation } from "./compensation.js";
 export { postingHours, postingLanguage, postingSeniority, type NumberRange, type PostingHours, type PostingLanguage, type Seniority } from "./posting-facts.js";
 export { jobId, jobSummary, type JobFields } from "./job.js";
 export type {
