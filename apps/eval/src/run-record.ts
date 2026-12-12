@@ -95,7 +95,7 @@ export function buildRunRecord({ result, date, versions, profile, dataset, searc
   };
 }
 
-/** The file name of a record: the date and the stage, safe on every file system. */
-export function runRecordFileName(record: Pick<RunRecord, "date" | "stage">): string {
-  return `${record.date.replace(/[:.]/g, "-")}-${record.stage.replace(/[^a-z0-9]+/g, "-")}.json`;
+/** The file name of a record: the date, the stage and "-search" for a parameter search, safe on every file system. */
+export function runRecordFileName(record: Pick<RunRecord, "date" | "stage" | "search">): string {
+  return `${record.date.replace(/[:.]/g, "-")}-${record.stage.replace(/[^a-z0-9]+/g, "-")}${record.search === null ? "" : "-search"}.json`;
 }

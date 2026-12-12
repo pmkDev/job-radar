@@ -125,6 +125,7 @@ describe("eval command: parameter search", () => {
   it("stores the chosen parameters and the split rule in the run record, and nothing from the dataset", async () => {
     const { files, recordDirectory, exitCode } = await run(["--search"]);
     expect(exitCode).toBe(0);
+    expect(files).toEqual(["2026-12-12T08-30-00-000Z-bm25-search.json"]);
     const text = readFileSync(join(recordDirectory, files[0] ?? ""), "utf8");
     const record = JSON.parse(text) as RunRecord;
     expect(record.search).toMatchObject({ split: { rule: { name: "stratified-hash", testShare: 0.25 }, trainLabels: 168, testLabels: 60 }, candidates: 60 });
