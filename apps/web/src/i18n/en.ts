@@ -285,7 +285,7 @@ export const en = {
     loading: "Loading applications …",
     loadFailed: (message: string) => `The applications could not be loaded: ${message}`,
     saveFailed: (message: string) => `The change could not be saved: ${message}`,
-    empty: "No applications yet. Mark a posting as applied to start your log.",
+    empty: "No applications yet. Mark a posting as applied or add one you sent earlier to start your log.",
     listName: "Application list",
     columns: { company: "Company", title: "Title", status: "Status", lastEvent: "Last event", applied: "Applied" },
     /** The label of every event kind, also used as the status of an application. */
@@ -332,6 +332,31 @@ export const en = {
     notesHint: "Stored on this device only.",
     saveNotes: "Save notes",
     notesSaved: "Notes saved.",
+    /** The form for an application sent before using job-radar. */
+    backfill: {
+      open: "Add a past application",
+      title: "Add an application you sent earlier",
+      hint: "For an application you sent before using job-radar. It appears in the log like any other and is stored on this device only.",
+      company: "Company",
+      jobTitle: "Job title",
+      url: "Posting link (optional)",
+      appliedOn: "Applied on",
+      text: "Posting text (optional)",
+      textHint: "Paste the posting if you still have it. Without it the application says that its text is missing.",
+      submit: "Add application",
+      cancel: "Cancel",
+      saving: "Saving …",
+      problems: {
+        company: { required: "Enter the company." },
+        title: { required: "Enter the job title." },
+        url: { "not-web-url": "Enter a link that starts with http:// or https://, or leave it empty." },
+        appliedOn: { required: "Enter the day you applied as a real day.", "invalid-day": "This day does not exist. Enter a real day." },
+      },
+    },
+    /** Shown for an application added with the form. */
+    addedByHand: "You added this application yourself, so the posting comes from no source.",
+    postingPasted: "This is the text you pasted when you added the application.",
+    textNotGiven: "You added this application without the posting text, so only the facts you entered were kept.",
   },
   /** The statistics section of the application log: rates with the counts behind them, per variant, role preset and source. */
   applicationStatistics: {
@@ -386,6 +411,9 @@ export const en = {
     /** The estimate, said before the press, and the question asked when it is above the limit of the task or the model has no known price. */
     cost: {
       title: "Research this employer?",
+      titleAgain: "Research this employer again?",
+      /** Said when a new research would replace the result found earlier: that one stays unless the new one is made. */
+      replaces: (day: string) => `A new research replaces the result of ${day}. If you cancel, the old result stays.`,
       reasons: {
         "above-limit": "The estimated cost is above the limit of this task.",
         "price-unknown": "The price of this model is not known, so the cost cannot be estimated.",
@@ -397,12 +425,19 @@ export const en = {
       estimateUnknown: "Estimated cost: unknown",
       limit: (limit: string) => `Limit of this task: ${limit}`,
       confirm: "Research anyway",
+      confirmAgain: "Research again",
       decline: "Cancel",
     },
     /** Said when a request failed; an earlier result stays as it was. */
     failed: (message: string) => `The research failed: ${message}`,
     /** Said under the signals of a result. */
     researchedOn: (day: string) => `Researched on ${day}.`,
+    /** Said under a result that is still valid. */
+    kept: (days: number) => `The result is kept in this browser for ${days} days and shown for every posting of this company without a new request. "Research again" asks for the estimate first and replaces it.`,
+    /** Said under a result older than the validity: it is not deleted, and not used in the risk. */
+    stale: (days: number) => `This result is older than ${days} days and may be outdated. It is not used in the risk penalty until you research again; it stays here until a new research replaces it.`,
+    /** Said under a new result that could not be stored. */
+    notStored: "The result could not be stored in this browser, so it will be requested again next time.",
     retrieved: (day: string) => `Retrieved ${day}`,
     source: "Source",
     quote: "Quoted text",
@@ -473,6 +508,33 @@ export const en = {
         confirm: "Classify anyway",
         decline: "Do not classify",
       },
+    },
+    match: {
+      title: "Match to an application",
+      hint: "Check the proposal and change what is wrong. Nothing is saved until you press \"Save to the log\"; only the status, the day and the passage you pick below are stored, never the mail.",
+      application: "Application",
+      choose: "Choose an application",
+      proposed: "Proposed",
+      others: "Other applications",
+      option: (company: string, title: string) => `${company}: ${title}`,
+      proposedOption: (company: string, title: string, percent: string) => `${company}: ${title} (${percent} match)`,
+      noProposal: "No application fits the company and role of this mail. Choose one by hand, or cancel.",
+      noApplications: "The log has no applications to match this mail to.",
+      status: "Status",
+      noteOnly: "Note only (no status change)",
+      day: "Day of the mail",
+      excerpt: "Passage to keep (optional)",
+      excerptHint: "Optional. Select a passage in the mail text above and press \"Use selected text\", or type one. Email addresses and phone numbers are removed again when saving. At most 500 characters.",
+      useSelection: "Use selected text",
+      selectFirst: "Select a passage in the mail text above first.",
+      noteLabel: (mailClass: string) => `Mail, ${mailClass}`,
+      noteHint: "A question or another mail is stored as a line in the notes of the application, not as a status.",
+      save: "Save to the log",
+      cancel: "Cancel",
+      saved: (company: string, title: string) => `Saved to ${company}: ${title}. The rest of the mail was not stored.`,
+      savedNote: (company: string, title: string) => `Added a note to ${company}: ${title}. The rest of the mail was not stored.`,
+      notSaved: "The change could not be saved. Nothing was changed.",
+      refused: (reason: string) => `Not saved: ${reason}`,
     },
   },
   /** Where the app runs: the snapshot view and live queries in the claude.ai artifact. */

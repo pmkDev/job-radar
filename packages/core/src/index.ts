@@ -186,6 +186,7 @@ export {
   applicationFor,
   applicationStoreOn,
   hasProgress,
+  MAX_EXCERPT_CHARS,
   parseApplication,
   parseApplicationDataset,
   withAppliedOn,
@@ -196,6 +197,7 @@ export {
   type ApplicationStore,
   type NewApplication,
 } from "./applications.js";
+export { BACKFILL_SOURCE_ID, backfilledApplication, isBackfilled, type BackfillInput, type BackfillProblems, type BackfillResult } from "./application-backfill.js";
 export {
   ADDABLE_EVENT_KINDS,
   applicationDisplayStatus,
@@ -217,6 +219,7 @@ export {
   type StatisticsGroup,
   type StatisticsOptions,
 } from "./application-statistics.js";
+export { rankApplicationsForMail, statusForMailClass, withMailRecorded, type ApplicationProposal, type MailRecord, type MailSubject } from "./mail-match.js";
 export { redactMail, type MailRedaction } from "./mail-redaction.js";
 export { classifyMail, planMailClassification, type ClassifyMailOptions, type MailClassification } from "./mail-classification.js";
 export { MAIL_CLASSES, MAIL_CLASSIFICATION_PROMPT_VERSION, MAX_MAIL_CHARS, type MailClass } from "./prompts/mail-classification.js";
@@ -277,6 +280,23 @@ export {
   type EmployerSignal,
   type UnknownReason,
 } from "./employer-research.js";
+export {
+  assessmentOf,
+  cachedResearch,
+  parseResearchDataset,
+  recordOf,
+  rememberResearch,
+  researchFreshness,
+  researchStoreOn,
+  RESEARCH_SCHEMA_VERSION,
+  RESEARCH_VALIDITY_DAYS,
+  type CachedResearch,
+  type ResearchDataset,
+  type ResearchFreshness,
+  type ResearchRecord,
+  type ResearchStore,
+  type StoredResearch,
+} from "./research-cache.js";
 export { EMPLOYER_RESEARCH_PROMPT_VERSION, RESEARCHED_SIGNAL_IDS, type ResearchedSignalId } from "./prompts/employer-research.js";
 export { dedupeJobs } from "./dedupe.js";
 export { loadDescriptionWith, type DescriptionOptions } from "./descriptions.js";

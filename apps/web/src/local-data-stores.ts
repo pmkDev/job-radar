@@ -1,4 +1,4 @@
-import { JobRadarError, parseApplicationDataset, parseDemotionPatterns, parseExplanationDataset, parseLabelDataset, parseOpenPositionDataset, parseTelemetryDataset, type ApplicationStore, type ExplanationStore, type LabelStore, type OpenPositionStore, type ProfileStore, type TelemetryStore } from "@job-radar/core";
+import { JobRadarError, parseApplicationDataset, parseDemotionPatterns, parseExplanationDataset, parseLabelDataset, parseOpenPositionDataset, parseResearchDataset, parseTelemetryDataset, type ApplicationStore, type ExplanationStore, type LabelStore, type OpenPositionStore, type ProfileStore, type ResearchStore, type TelemetryStore } from "@job-radar/core";
 import { parseCompanyList } from "@job-radar/sources";
 import { AI_ENDPOINTS_STORAGE_KEY, loadAiEndpoints, saveAiEndpoints } from "./ai-endpoints.js";
 import { AI_TASKS_STORAGE_KEY, loadAiTaskSettings, saveAiTaskSettings } from "./ai-task-settings.js";
@@ -90,6 +90,8 @@ export interface LocalDataSources {
   applicationStore?: ApplicationStore | undefined;
   /** Without it the export has no fit explanations. */
   explanationStore?: ExplanationStore | undefined;
+  /** Without it the export has no employer research. */
+  researchStore?: ResearchStore | undefined;
   /** Without it the export has no telemetry. */
   telemetryStore?: TelemetryStore | undefined;
   /** Whether a custom AI endpoint is allowed here (the local web app); on the published page none is kept. */
@@ -97,11 +99,11 @@ export interface LocalDataSources {
 }
 
 /**
- * Every local store of the web app that an export carries: the profile with its variants, the ratings with their criteria, the open-position history, the applications, the demotion patterns, the fit explanations, the telemetry, marks, view settings, source
+ * Every local store of the web app that an export carries: the profile with its variants, the ratings with their criteria, the open-position history, the applications, the demotion patterns, the fit explanations, the employer research, the telemetry, marks, view settings, source
  * settings, AI task settings, custom AI endpoints and the company list. The API keys (source keys and AI keys) are no
  * store and never part of it. A store a later spec adds is registered by adding it here; the file's structure stays.
  */
-export function webLocalDataStores({ storage, markStore, profileStore, labelStore, openPositionStore, applicationStore, explanationStore, telemetryStore, customEndpoints = false }: LocalDataSources): LocalDataStore[] {
+export function webLocalDataStores({ storage, markStore, profileStore, labelStore, openPositionStore, applicationStore, explanationStore, researchStore, telemetryStore, customEndpoints = false }: LocalDataSources): LocalDataStore[] {
   const stores: LocalDataStore[] = [];
   if (profileStore) {
     stores.push(
@@ -181,6 +183,20 @@ export function webLocalDataStores({ storage, markStore, profileStore, labelStor
         },
         parse: parseExplanationDataset,
         write: (dataset) => explanationStore.replaceDataset(dataset),
+      }),
+    );
+  }
+  if (researchStore) {
+    // Finished employer research: company names, findings and the cited sources (link, quoted text, day), never a key. An import checks every entry before it replaces the stored results.
+    stores.push(
+      localDataStore({
+        id: "employer-research",
+        async read() {
+          const dataset = await researchStore.dataset();
+          return dataset.research.length === 0 ? undefined : dataset;
+        },
+        parse: parseResearchDataset,
+        write: (dataset) => researchStore.replaceDataset(dataset),
       }),
     );
   }
