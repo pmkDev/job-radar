@@ -73,8 +73,11 @@ export { anthropicProvider, ANTHROPIC_VERSION, type AnthropicProviderOptions } f
 export { geminiProvider, type GeminiProviderOptions } from "./gemini-provider.js";
 export { openAiCompatibleProvider, type OpenAiCompatibleFlavor, type OpenAiCompatibleProviderOptions } from "./openai-compatible-provider.js";
 export {
+  ANTHROPIC_MESSAGES_URL,
   checkAiEndpoint,
   FIXED_AI_ENDPOINTS,
+  FIXED_AI_ORIGINS,
+  GEMINI_API_BASE,
   OLLAMA_ENDPOINT,
   OPENAI_ENDPOINT,
   type AiEndpointCheck,

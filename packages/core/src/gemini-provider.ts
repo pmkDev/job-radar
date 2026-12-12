@@ -10,10 +10,10 @@ import type {
   WebSearchRequest,
   WebSearchResult,
 } from "./ai-provider.js";
+import { GEMINI_API_BASE } from "./ai-endpoint.js";
 import { JobRadarError } from "./errors.js";
 import type { Transport, TransportResponse } from "./transport.js";
 
-const API_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 const DEFAULT_MAX_TOKENS = 8192;
 /** The most texts one `batchEmbedContents` call takes. */
 const EMBED_BATCH_SIZE = 100;
@@ -139,7 +139,7 @@ export function geminiProvider(options: GeminiProviderOptions): AiProvider {
     let response: TransportResponse;
     try {
       response = await transport({
-        url: `${API_BASE}/${encodeURIComponent(model)}:${method}`,
+        url: `${GEMINI_API_BASE}/${encodeURIComponent(model)}:${method}`,
         method: "POST",
         headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
         body: JSON.stringify(body),

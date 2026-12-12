@@ -214,9 +214,9 @@ export const enSetup = {
         useStandard: "Use the standard endpoint",
         inUse: (endpoint: string) => `In use: ${endpoint}`,
         saved: "The endpoint is saved.",
-        localHint: "In the local web app you can use another OpenAI-compatible endpoint, for example a server on this machine or in your network. Your key is sent to this endpoint, so use only an address you trust. Use https:// unless it runs on this machine.",
+        localHint: "In the local development server you can use another OpenAI-compatible endpoint, for example a server on this machine or in your network. Your key is sent to this endpoint, so use only an address you trust. Use https:// unless it runs on this machine.",
         hostedNotice:
-          "On the published page the endpoint is fixed. Its security policy lets the page connect only to the fixed providers and to localhost:11434 (Ollama), and a policy that is set when the page is built cannot admit an address chosen later. A freely chosen endpoint works only in the local web app.",
+          "On a page with a Content Security Policy, such as the published page and every build, the endpoint is fixed. The policy is set when the page is built and lets the page connect only to the job sources, the fixed AI providers (Anthropic, Gemini, OpenAI), the proxy of the build and localhost:11434 (Ollama), so it cannot admit an address chosen later. A freely chosen endpoint works only in the local development server (npm run dev), which sets no policy.",
         problems: {
           empty: "Enter an address.",
           "not-a-url": "This is not a valid address. Example: http://localhost:11434",

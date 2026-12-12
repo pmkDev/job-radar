@@ -31,12 +31,14 @@ function browserStorage() {
 }
 
 /**
- * Whether the page is the local web app: served from this machine, where a freely chosen AI endpoint can be
- * reached. The published page has a static Content Security Policy that admits only the fixed endpoints.
+ * Whether the page is the local web app: served from this machine and without a Content Security Policy (the
+ * development server sets none), where a freely chosen AI endpoint can be reached. A built page carries a static
+ * policy that admits only the fixed endpoints, wherever it is served from.
  */
 function isLocalPage(): boolean {
   const { hostname } = window.location;
-  return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]";
+  const local = hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]";
+  return local && document.querySelector('meta[http-equiv="Content-Security-Policy" i]') === null;
 }
 
 /** The languages the browser prefers, most preferred first. */

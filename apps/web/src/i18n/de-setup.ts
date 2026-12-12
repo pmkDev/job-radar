@@ -212,9 +212,9 @@ export const deSetup: typeof enSetup = {
         useStandard: "Standard-Endpunkt verwenden",
         inUse: (endpoint: string) => `In Benutzung: ${endpoint}`,
         saved: "Der Endpunkt ist gespeichert.",
-        localHint: "In der lokalen Web-App kannst du einen anderen OpenAI-kompatiblen Endpunkt verwenden, zum Beispiel einen Server auf diesem Rechner oder in deinem Netzwerk. Dein Schlüssel wird an diesen Endpunkt gesendet, nimm also nur eine Adresse, der du vertraust. Nimm https://, außer er läuft auf diesem Rechner.",
+        localHint: "Im lokalen Entwicklungsserver kannst du einen anderen OpenAI-kompatiblen Endpunkt verwenden, zum Beispiel einen Server auf diesem Rechner oder in deinem Netzwerk. Dein Schlüssel wird an diesen Endpunkt gesendet, nimm also nur eine Adresse, der du vertraust. Nimm https://, außer er läuft auf diesem Rechner.",
         hostedNotice:
-          "Auf der veröffentlichten Seite ist der Endpunkt festgelegt. Ihre Sicherheitsrichtlinie erlaubt der Seite nur die Verbindung zu den festen Anbietern und zu localhost:11434 (Ollama), und eine Richtlinie, die beim Bauen der Seite feststeht, kann keine später gewählte Adresse zulassen. Ein frei gewählter Endpunkt funktioniert nur in der lokalen Web-App.",
+          "Auf einer Seite mit Content Security Policy, etwa der veröffentlichten Seite und jedem Build, ist der Endpunkt festgelegt. Die Richtlinie steht beim Bauen der Seite fest und erlaubt der Seite nur die Verbindung zu den Jobquellen, den festen KI-Anbietern (Anthropic, Gemini, OpenAI), dem Proxy des Builds und localhost:11434 (Ollama); eine später gewählte Adresse kann sie nicht zulassen. Ein frei gewählter Endpunkt funktioniert nur im lokalen Entwicklungsserver (npm run dev), der keine Richtlinie setzt.",
         problems: {
           empty: "Gib eine Adresse ein.",
           "not-a-url": "Das ist keine gültige Adresse. Beispiel: http://localhost:11434",
