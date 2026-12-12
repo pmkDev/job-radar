@@ -647,7 +647,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
       />
       {logOpen ? (
         <main class="radar">
-          <ApplicationLog store={applicationStore} messages={messages} route={applicationLog} variants={variants} menu={menu} />
+          <ApplicationLog store={applicationStore} messages={messages} route={applicationLog} clock={{ today: today(now()), periodDays: setup.settings.noAnswerDays }} variants={variants} menu={menu} />
         </main>
       ) : (
       <main class="radar">
@@ -761,6 +761,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
           }}
           profile={profileStore ? { store: profileStore, ...(newProfileId ? { newId: newProfileId } : {}) } : undefined}
           backup={plugins ? backup : undefined}
+          applications={applicationStore !== undefined}
           onReopenSetup={reopenSetup}
           onClose={() => setSettingsSection(undefined)}
         />

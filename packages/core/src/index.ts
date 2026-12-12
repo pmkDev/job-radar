@@ -184,13 +184,17 @@ export {
 } from "./applications.js";
 export {
   ADDABLE_EVENT_KINDS,
+  applicationDisplayStatus,
   applicationsNewestFirst,
   applicationStatus,
+  DEFAULT_NO_ANSWER_DAYS,
+  isNoAnswerPeriod,
   lastEventOn,
   withEventAdded,
   withEventChanged,
   withEventRemoved,
   withNotes,
+  type ApplicationDisplayStatus,
 } from "./application-timeline.js";
 export { PROFILE_DOCUMENT_ID, profileStoreOn, type ProfileStore } from "./profile-store.js";
 export { redactingStore, withoutSecrets } from "./secrets.js";
@@ -333,7 +337,7 @@ export {
   type SetupState,
   type TestOutcome,
 } from "./setup-flow.js";
-export { isDay, today } from "./day.js";
+export { daysBetween, isDay, today } from "./day.js";
 export { SECTION_KINDS, splitSections, type PostingSection, type SectionKind } from "./sections.js";
 export { firstPathSegment } from "./url.js";
 export { parseXml, xmlChild, xmlChildren, xmlText, type XmlElement } from "./xml.js";

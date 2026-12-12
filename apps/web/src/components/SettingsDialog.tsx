@@ -11,6 +11,7 @@ import "./setup.css";
 import { SettingsAi } from "./SettingsAi.js";
 import { SettingsAiTasks } from "./SettingsAiTasks.js";
 import { SettingsAppearance } from "./SettingsAppearance.js";
+import { SettingsApplications } from "./SettingsApplications.js";
 import { SettingsBackup } from "./SettingsBackup.js";
 import { SettingsData } from "./SettingsData.js";
 import { SettingsPrivacy } from "./SettingsPrivacy.js";
@@ -21,7 +22,7 @@ import { SettingsSources } from "./SettingsSources.js";
 import type { Backup } from "./use-backup.js";
 import type { useSetup } from "./use-setup.js";
 
-export const SETTINGS_SECTIONS = ["appearance", "sources", "keys", "ai", "aiTasks", "profile", "variants", "companies", "data", "privacy"] as const;
+export const SETTINGS_SECTIONS = ["appearance", "sources", "keys", "ai", "aiTasks", "profile", "variants", "applications", "companies", "data", "privacy"] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 interface SettingsDialogProps {
@@ -40,6 +41,8 @@ interface SettingsDialogProps {
   profile?: { store: ProfileStore; newId?: () => string } | undefined;
   /** Export and import of all data and of the profile; without it the data section offers the settings file only. */
   backup?: Backup | undefined;
+  /** Whether the app has an application log; without it the section for the no-answer period is left out. */
+  applications?: boolean | undefined;
   /** Starts the setup assistant, which replaces the dialog. */
   onReopenSetup: () => void;
   onClose: () => void;
@@ -57,7 +60,7 @@ function plain(text: string): string {
  * chosen section on the right. Focus moves into it when it opens, stays inside while it is open and goes back to where
  * it came from when it closes; Esc, the close button and a click beside the dialog close it.
  */
-export function SettingsDialog({ messages, initial, plugins, setup, language, colorScheme, reach, companies, profile, backup, onReopenSetup, onClose }: SettingsDialogProps) {
+export function SettingsDialog({ messages, initial, plugins, setup, language, colorScheme, reach, companies, profile, backup, applications, onReopenSetup, onClose }: SettingsDialogProps) {
   const text = messages.setup.dialog;
   const titleId = useId();
   const headingId = useId();
@@ -107,7 +110,11 @@ export function SettingsDialog({ messages, initial, plugins, setup, language, co
     }
   };
 
-  const available = SETTINGS_SECTIONS.filter((id) => (id === "profile" || id === "variants" ? plugins !== undefined && profile !== undefined : plugins !== undefined || id === "appearance" || id === "companies"));
+  const available = SETTINGS_SECTIONS.filter((id) => {
+    if (id === "profile" || id === "variants") return plugins !== undefined && profile !== undefined;
+    if (id === "applications") return plugins !== undefined && applications === true;
+    return plugins !== undefined || id === "appearance" || id === "companies";
+  });
   // What a section is found by: its name, its keywords and the names inside it.
   const searchable = (id: SettingsSection): string =>
     plain(
@@ -192,6 +199,7 @@ export function SettingsDialog({ messages, initial, plugins, setup, language, co
               {shown === "keys" && plugins && (
                 <SettingsKeys plugins={plugins} messages={messages} keysSet={setup.keysSet} onSave={setup.saveKey} onRemove={setup.removeKey} reach={reach} />
               )}
+              {shown === "applications" && <SettingsApplications messages={messages} days={setup.settings.noAnswerDays} onChange={setup.changeSettings} />}
               {shown === "ai" && <SettingsAi messages={messages} ai={setup.ai} />}
               {shown === "aiTasks" && <SettingsAiTasks messages={messages} tasks={setup.aiTasks} />}
               {shown === "companies" && <CompanyPanel messages={messages} {...companies} />}

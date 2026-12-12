@@ -223,6 +223,10 @@ export const en = {
       rejection: "Rejection",
       "no-answer": "No answer",
     } satisfies Record<ApplicationEventKind, string>,
+    /** The status shown after an invitation when nothing happened for longer than the period (see the settings). */
+    overdue: "Overdue",
+    /** Why "no answer" or "overdue" is shown, under the status on the application page; `days` is the period in force. */
+    silentHint: (days: number) => `Shown automatically because the last event is more than ${formats.number(days)} days old. Adding an event, or a longer period in the settings, shows the real status again.`,
     openApplication: (title: string, company: string) => `Open application: ${title} at ${company}`,
     back: "Back to the applications",
     detailPage: (title: string, company: string) => `Application: ${title} at ${company}`,
