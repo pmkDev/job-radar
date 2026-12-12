@@ -276,6 +276,9 @@ describe("a research that cannot run", () => {
 
     failing = true;
     act(() => button(root)!.click());
+    // A new research replaces the result, so the estimate is confirmed first.
+    await vi.waitFor(() => expect(root.querySelector(".research-cost")).not.toBeNull());
+    act(() => root.querySelector<HTMLButtonElement>(".research-cost [data-choice='confirm']")!.click());
     await vi.waitFor(() => expect(root.querySelector(".employer-research .problem")).not.toBeNull());
 
     expect(root.querySelector(".employer-research .problem")?.textContent).toBe("The research failed: Rate limit reached, try again later");

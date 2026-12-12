@@ -1,5 +1,5 @@
 import type { PersistentStorage } from "../persistent-storage.js";
-import { companyIdentity, confirmSuggestedSkill, findRegion, namesCompany, openPositionsKey, today, type Label, type ApplicationStore, type ExplanationStore, type LabelStore, type OpenPositionStore, type Rating, type ProfileMaster, type ProfileStore, type ProfileVariant, type FindResult, type FoundBoard, type RegionDefinition, type SourcePlugin, type TelemetryStore } from "@job-radar/core";
+import { cachedResearch, companyIdentity, confirmSuggestedSkill, findRegion, namesCompany, openPositionsKey, rememberResearch, researchFreshness, today, type Label, type ApplicationStore, type ExplanationStore, type LabelStore, type OpenPositionStore, type Rating, type ProfileMaster, type ProfileStore, type ProfileVariant, type ResearchStore, type FindResult, type FoundBoard, type RegionDefinition, type SourcePlugin, type TelemetryStore } from "@job-radar/core";
 import type { CompanyEntry } from "@job-radar/sources";
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
@@ -102,6 +102,8 @@ interface AppProps {
   applicationStore?: ApplicationStore;
   /** Where finished fit explanations are kept; without it "Explain fit" asks the provider on every press and nothing is stored or exported. */
   explanationStore?: ExplanationStore;
+  /** Where finished employer research is kept for 30 days, so that every posting of a company shows it without a call and the backup carries it; without it a research is kept for this visit only. */
+  researchStore?: ResearchStore;
   /** Where the telemetry records are kept; the backup carries them. Without it the backup has none. */
   telemetryStore?: TelemetryStore;
   /** The id of a profile that is saved for the first time; defaults to a random one. */
@@ -134,7 +136,7 @@ class TextUnavailable extends Error {
 }
 
 /** The radar: the sidebar (lists, sources, companies, settings), the top bar with the search and the filter card, the active filters and the job table. */
-export function App({ load, messages, language, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, plugins, loadText, testKey = untested, testAiKey, customEndpoints = false, createAiProvider, profileStore, labelStore, openPositionStore, applicationStore, explanationStore, telemetryStore, newProfileId, credits = [], now = Date.now, reach = "browser", banner, requestPersistence, reload }: AppProps) {
+export function App({ load, messages, language, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, plugins, loadText, testKey = untested, testAiKey, customEndpoints = false, createAiProvider, profileStore, labelStore, openPositionStore, applicationStore, explanationStore, researchStore, telemetryStore, newProfileId, credits = [], now = Date.now, reach = "browser", banner, requestPersistence, reload }: AppProps) {
   const colorScheme = useColorScheme(storage);
   const [phase, setPhase] = useState<Phase>({ name: "loading" });
   // When the data on screen is from: for a live load, now less the age of its oldest cached page; for a snapshot, when it was taken.
@@ -254,7 +256,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
 
   // The settings, the keys and the setup assistant. `setup.run` is undefined without `plugins`.
   const setup = useSetup({ plugins, storage, messages, roles: settings.filters.roles, saveFile, reach, testAiKey, customEndpoints, createAiProvider });
-  const backup = useBackup({ storage, markStore, profileStore, labelStore, openPositionStore, applicationStore, explanationStore, telemetryStore, customEndpoints, saveFile, now, hasProfile, requestPersistence, reload });
+  const backup = useBackup({ storage, markStore, profileStore, labelStore, openPositionStore, applicationStore, explanationStore, researchStore, telemetryStore, customEndpoints, saveFile, now, hasProfile, requestPersistence, reload });
   const importCompaniesForSetup = (text: string) => {
     const result = importCompanies(latestCompanies.current, text);
     changeCompanies(() => result.list);
@@ -487,6 +489,18 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   const researched = useEmployerResearchResults();
   const researchKey = detail && namesCompany(detail.row.company) ? companyIdentity({ id: detail.row.id, source: detail.row.sourceId, company: detail.row.company }) : undefined;
   const research = researchKey === undefined ? undefined : researched.byCompany[researchKey];
+  // A result found earlier (this browser keeps it for 30 days) is shown for every posting of the company without a request.
+  const seedResearch = researched.seed;
+  useEffect(() => {
+    if (!researchStore || researchKey === undefined) return;
+    let current = true;
+    void cachedResearch(researchStore, researchKey, now()).then((found) => {
+      if (current && found) seedResearch(researchKey, found.assessment);
+    });
+    return () => void (current = false);
+  }, [researchStore, researchKey, seedResearch, now]);
+  // A result older than 30 days is shown as stale and is not taken into the risk until the employer is researched again.
+  const freshResearch = research && researchFreshness(research.researchedOn, now()).freshness === "fresh" ? research : undefined;
   // The place in the list and where the list was when the page opened, so that closing returns to it.
   const listPlace = useRef<{ scrollY: number; id: string } | undefined>(undefined);
   const wasOpen = useRef(false);
@@ -635,8 +649,13 @@ export function App({ load, messages, language, storage, markStore, starterCompa
           providerFor: setup.aiTasks.providerFor,
           openPositions: openPositionStore,
           now,
+          persisted: researchStore !== undefined,
           result: research,
-          onResult: (assessment) => researchKey !== undefined && researched.put(researchKey, assessment),
+          onResult: async (assessment) => {
+            if (researchKey === undefined) return true;
+            researched.put(researchKey, assessment);
+            return researchStore ? rememberResearch(researchStore, researchKey, assessment) : true;
+          },
         }
       : undefined;
   const menu = <MenuButton messages={messages} open={drawer.open} controls={sidebarId} onToggle={drawer.toggle} />;
@@ -750,7 +769,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
             actions={detailActions}
             explanation={
               <>
-                {explain && <ExplainFit key={detail.row.id} posting={detail} text={text} messages={messages} actions={explain} openPositions={openPositions} research={research} />}
+                {explain && <ExplainFit key={detail.row.id} posting={detail} text={text} messages={messages} actions={explain} openPositions={openPositions} research={freshResearch} />}
                 {researchActions && <EmployerResearch key={`research-${detail.row.id}`} company={detail.row.company} companyKey={researchKey} messages={messages} actions={researchActions} />}
               </>
             }

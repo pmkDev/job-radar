@@ -386,6 +386,9 @@ export const en = {
     /** The estimate, said before the press, and the question asked when it is above the limit of the task or the model has no known price. */
     cost: {
       title: "Research this employer?",
+      titleAgain: "Research this employer again?",
+      /** Said when a new research would replace the result found earlier: that one stays unless the new one is made. */
+      replaces: (day: string) => `A new research replaces the result of ${day}. If you cancel, the old result stays.`,
       reasons: {
         "above-limit": "The estimated cost is above the limit of this task.",
         "price-unknown": "The price of this model is not known, so the cost cannot be estimated.",
@@ -397,12 +400,19 @@ export const en = {
       estimateUnknown: "Estimated cost: unknown",
       limit: (limit: string) => `Limit of this task: ${limit}`,
       confirm: "Research anyway",
+      confirmAgain: "Research again",
       decline: "Cancel",
     },
     /** Said when a request failed; an earlier result stays as it was. */
     failed: (message: string) => `The research failed: ${message}`,
     /** Said under the signals of a result. */
     researchedOn: (day: string) => `Researched on ${day}.`,
+    /** Said under a result that is still valid. */
+    kept: (days: number) => `The result is kept in this browser for ${days} days and shown for every posting of this company without a new request. "Research again" asks for the estimate first and replaces it.`,
+    /** Said under a result older than the validity: it is not deleted, and not used in the risk. */
+    stale: (days: number) => `This result is older than ${days} days and may be outdated. It is not used in the risk penalty until you research again; it stays here until a new research replaces it.`,
+    /** Said under a new result that could not be stored. */
+    notStored: "The result could not be stored in this browser, so it will be requested again next time.",
     retrieved: (day: string) => `Retrieved ${day}`,
     source: "Source",
     quote: "Quoted text",

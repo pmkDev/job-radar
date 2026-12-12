@@ -17,7 +17,8 @@ import {
 } from "./prompts/employer-research.js";
 
 /** Why a researched signal is unknown: the search found nothing (`not-found`), the answer named no usable source (`no-citation`), or the answer was not in the asked format (`unclear-answer`). */
-export type UnknownReason = "not-found" | "no-citation" | "unclear-answer";
+export const UNKNOWN_REASONS = ["not-found", "no-citation", "unclear-answer"] as const;
+export type UnknownReason = (typeof UNKNOWN_REASONS)[number];
 
 /** One researched signal: known with its finding and the source the provider cited for it, or unknown. A finding is never kept without its source. */
 export type EmployerSignal =
@@ -29,9 +30,9 @@ export interface EmployerAssessment {
   company: string;
   /** The researched signals in the order of `RESEARCHED_SIGNAL_IDS`. */
   signals: EmployerSignal[];
-  /** Every known signal as the risk penalty takes it: the growth signal of the posting-count history, when it is long enough, and the researched ones. */
+  /** Every known signal as the risk penalty takes it: the growth signal of the posting-count history, when it is long enough, and the researched ones. A result read back from the research cache has the researched ones only: the growth signal is always the history's of today. */
   riskSignals: RiskSignal[];
-  /** Percent of the fit the known signals take off (`assessRisk` with the default weights), a whole number from 0 to the cap. */
+  /** Percent of the fit the known signals take off (`assessRisk` with the default weights), a whole number from 0 to the cap; for a result read back from the research cache, what the researched signals take off. */
   penalty: number;
   /** `YYYY-MM-DD`: the day job-radar made the research. */
   researchedOn: string;

@@ -2,6 +2,8 @@ import {
   assessEmployer,
   planEmployerResearch,
   RESEARCHED_SIGNAL_IDS,
+  RESEARCH_VALIDITY_DAYS,
+  researchFreshness,
   type AiProvider,
   type AiTaskSetting,
   type BulkOperationPlan,
@@ -24,10 +26,12 @@ export interface ResearchActions {
   /** The open-position history; undefined when the page has none. */
   openPositions: OpenPositionStore | undefined;
   now: () => number;
-  /** The result of this company found earlier in this visit, if any. */
+  /** Whether results are kept between visits (a research store exists); the panel says how long only then. */
+  persisted: boolean;
+  /** The result of this company found earlier (in this visit or in the research store), if any. */
   result: EmployerAssessment | undefined;
-  /** Keeps a finished research for the company; called even when the page moved on while it ran, as the research was paid for. */
-  onResult: (assessment: EmployerAssessment) => void;
+  /** Keeps a finished research for the company, in this visit and in the research store; called even when the page moved on while it ran, as the research was paid for. Resolves with whether it was stored for later visits. */
+  onResult: (assessment: EmployerAssessment) => Promise<boolean>;
 }
 
 interface EmployerResearchProps {
@@ -39,10 +43,13 @@ interface EmployerResearchProps {
   actions: ResearchActions;
 }
 
-/** What the panel says besides the result. `confirm`: the estimate is above the limit of the task (or has no price), and the user is asked first. */
+/**
+ * What the panel says besides the result. `confirm`: the user is asked first, because the estimate is above the limit of the
+ * task (or has no price) or because a result exists and a new research would replace it.
+ */
 type Shown =
   | { name: "running" }
-  | { name: "confirm"; plan: Extract<BulkOperationPlan, { status: "needs-confirmation" }> }
+  | { name: "confirm"; plan: Exclude<BulkOperationPlan, { status: "disabled" }> }
   | { name: "blocked"; message: string }
   | { name: "failed"; message: string };
 
@@ -106,20 +113,21 @@ function CostEstimate({ messages, plan }: { messages: Messages; plan: BulkOperat
   );
 }
 
-function CostQuestion({ messages, plan, onConfirm, onDecline }: { messages: Messages; plan: Extract<BulkOperationPlan, { status: "needs-confirmation" }>; onConfirm: () => void; onDecline: () => void }) {
+function CostQuestion({ messages, plan, replaces, onConfirm, onDecline }: { messages: Messages; plan: Exclude<BulkOperationPlan, { status: "disabled" }>; replaces: string | undefined; onConfirm: () => void; onDecline: () => void }) {
   const text = messages.research.cost;
   const { estimate } = plan;
   return (
     <section class="notice research-cost" role="alertdialog" aria-labelledby="research-cost-title">
-      <h3 id="research-cost-title">{text.title}</h3>
-      <p>{estimate.costUsd === undefined ? text.reasons["price-unknown"] : text.reasons["above-limit"]}</p>
+      <h3 id="research-cost-title">{replaces === undefined ? text.title : text.titleAgain}</h3>
+      {plan.status === "needs-confirmation" && <p>{estimate.costUsd === undefined ? text.reasons["price-unknown"] : text.reasons["above-limit"]}</p>}
+      {replaces !== undefined && <p data-part="research-replaces">{text.replaces(replaces)}</p>}
       <ul>
         <li data-part="research-estimate">{estimate.costUsd === undefined ? text.estimateUnknown : text.estimate(messages.usd(estimate.costUsd))}</li>
         <li data-part="research-limit">{text.limit(messages.usd(plan.limitUsd))}</li>
       </ul>
       <div class="research-cost-actions">
         <button type="button" data-choice="confirm" onClick={onConfirm}>
-          {text.confirm}
+          {replaces === undefined ? text.confirm : text.confirmAgain}
         </button>
         <button type="button" data-choice="decline" onClick={onDecline}>
           {text.decline}
@@ -138,8 +146,10 @@ function CostQuestion({ messages, plan, onConfirm, onDecline }: { messages: Mess
  */
 export function EmployerResearch({ company, companyKey, messages, actions }: EmployerResearchProps) {
   const t = messages.research;
-  const { setting, plan, providerFor, openPositions, now, result, onResult } = actions;
+  const { setting, plan, providerFor, openPositions, now, persisted, result, onResult } = actions;
   const [shown, setShown] = useState<Shown | undefined>();
+  // Set when the last finished research could not be stored for later visits.
+  const [notStored, setNotStored] = useState(false);
   // Only the latest request counts for what the panel says; a result is kept either way.
   const latest = useRef(0);
   useEffect(() => () => void (latest.current += 1), []);
@@ -155,14 +165,18 @@ export function EmployerResearch({ company, companyKey, messages, actions }: Emp
     if (companyKey === undefined) return;
     const mine = (latest.current += 1);
     setShown({ name: "running" });
+    setNotStored(false);
     // The history feeds the growth signal; a history that cannot be read only means that signal is left out.
     const history = openPositions ? openPositions.entries(companyKey).catch(() => []) : Promise.resolve([]);
     history
       .then((entries) => assessEmployer(provider, { model: setting.model, company, history: entries, now }))
       .then(
         (assessment) => {
-          onResult(assessment);
-          if (mine === latest.current) setShown(undefined);
+          const stored = onResult(assessment);
+          if (mine === latest.current) {
+            setShown(undefined);
+            void stored.then((ok) => mine === latest.current && setNotStored(!ok));
+          }
         },
         (error: unknown) => mine === latest.current && setShown({ name: "failed", message: messageOf(error) }),
       );
@@ -185,7 +199,8 @@ export function EmployerResearch({ company, companyKey, messages, actions }: Emp
       setShown({ name: "failed", message: messageOf(error) });
       return;
     }
-    if (costPlan.status === "needs-confirmation") {
+    // A new research replaces the result, so it is asked for even when the estimate is within the limit; declining keeps the result.
+    if (costPlan.status === "needs-confirmation" || (result && costPlan.status !== "disabled")) {
       latest.current += 1;
       setShown({ name: "confirm", plan: costPlan });
       return;
@@ -202,6 +217,7 @@ export function EmployerResearch({ company, companyKey, messages, actions }: Emp
     run(provider);
   };
 
+  const age = result ? researchFreshness(result.researchedOn, now()) : undefined;
   const unknown = result ? result.signals.filter((signal) => signal.state === "unknown").length : 0;
   const risk = messages.explanation.risk;
   return (
@@ -224,7 +240,7 @@ export function EmployerResearch({ company, companyKey, messages, actions }: Emp
               {t.running}
             </p>
           )}
-          {shown?.name === "confirm" && <CostQuestion messages={messages} plan={shown.plan} onConfirm={confirm} onDecline={() => setShown(undefined)} />}
+          {shown?.name === "confirm" && <CostQuestion messages={messages} plan={shown.plan} replaces={result?.researchedOn} onConfirm={confirm} onDecline={() => setShown(undefined)} />}
           {shown?.name === "blocked" && (
             <p class="notice" role="status">
               {shown.message}
@@ -250,6 +266,18 @@ export function EmployerResearch({ company, companyKey, messages, actions }: Emp
               </ul>
               <p class="research-unknown">{t.signalsUnknown(unknown, result.signals.length)}</p>
               <p class="detail-note">{t.researchedOn(result.researchedOn)}</p>
+              {age?.freshness === "stale" ? (
+                <p class="notice research-stale" data-part="research-stale">
+                  {t.stale(RESEARCH_VALIDITY_DAYS)}
+                </p>
+              ) : (
+                persisted && !notStored && <p class="detail-note research-kept">{t.kept(RESEARCH_VALIDITY_DAYS)}</p>
+              )}
+              {notStored && (
+                <p class="notice" role="status" data-part="research-not-stored">
+                  {t.notStored}
+                </p>
+              )}
             </div>
           )}
         </>
