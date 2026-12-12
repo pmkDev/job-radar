@@ -138,6 +138,64 @@ describe("eval command: the dense stage", () => {
   });
 });
 
+describe("eval command: the fused stage", () => {
+  it("prints BM25, dense and fused metrics side by side per variant and checks the fused thresholds", async () => {
+    const { exitCode, stdout } = await run(["--stage", "fused", "--no-record"]);
+    expect(exitCode).toBe(0);
+    expect(stdout).toContain("stage: fused (");
+    expect(stdout).toContain("Reciprocal Rank Fusion constant 60");
+    expect(stdout).toMatch(/variant\s+ranking\s+Recall@100\s+Precision@20\s+nDCG@20\s+MRR/);
+    for (const variantId of ["backend-platform", "data-platform", "mean"]) {
+      for (const ranking of ["BM25", "dense", "fused"]) expect(stdout).toMatch(new RegExp(`${variantId}\\s+${ranking}\\s+\\d\\.\\d{3}`));
+    }
+    expect(stdout).toContain("Thresholds: all met.");
+  });
+
+  it("takes the fusion constant from --fusion-constant and says so in the report and the record", async () => {
+    const { exitCode, stdout, files, recordDirectory } = await run(["--stage", "fused", "--fusion-constant", "10"]);
+    expect(exitCode).toBe(0);
+    expect(stdout).toContain("Reciprocal Rank Fusion constant 10");
+    // The committed thresholds were picked with the constant 60 and are not checked for another one.
+    expect(stdout).not.toContain("Thresholds");
+    const record = JSON.parse(readFileSync(join(recordDirectory, files[0] ?? ""), "utf8")) as RunRecord;
+    expect(files).toEqual(["2026-12-12T08-30-00-000Z-fused.json"]);
+    expect(record).toMatchObject({ stage: "fused", fusion: { constant: 10 }, embeddingModel: "fake-hashing-v1", dense: { chunkSize: 120 } });
+    expect(record.rankings?.map(({ ranking }) => ranking)).toEqual(["bm25", "dense", "fused"]);
+    expect(record.rankings?.at(-1)?.mean).toEqual(record.mean);
+  });
+
+  it("leaves `fusion` and `rankings` null in the record of a BM25 run", async () => {
+    const { files, recordDirectory } = await run([]);
+    const record = JSON.parse(readFileSync(join(recordDirectory, files[0] ?? ""), "utf8")) as RunRecord;
+    expect(record).toMatchObject({ fusion: null, rankings: null });
+  });
+
+  it("does not check the fused thresholds for the fused stage with the hard filters", async () => {
+    const { exitCode, stdout } = await run(["--stage", "hard-filters+fused", "--no-record"]);
+    expect(exitCode).toBe(0);
+    expect(stdout).toContain("Thresholds: not checked");
+  });
+
+  it("searches the fusion constant and reports it with the test metrics side by side", async () => {
+    const { exitCode, stdout } = await run(["--stage", "fused", "--search", "--no-record"]);
+    expect(exitCode).toBe(0);
+    expect(stdout).toMatch(/fusionConstant: 1, 10, 30, 60, 100/);
+    expect(stdout).toMatch(/Chosen parameters: fusionConstant \d+, queryBuilder/);
+    expect(stdout).toMatch(/Test metrics[^\n]*\n\s*variant\s+ranking/);
+  });
+
+  it("refuses a fusion constant that is not a number of 0 or more, and --fusion-constant with --search", async () => {
+    for (const value of ["-1", "abc", ""]) {
+      const { exitCode, stderr } = await run(["--stage", "fused", "--fusion-constant", value, "--no-record"]);
+      expect(exitCode).toBe(2);
+      expect(stderr).toContain("--fusion-constant");
+    }
+    const search = await run(["--stage", "fused", "--search", "--fusion-constant", "10", "--no-record"]);
+    expect(search.exitCode).toBe(2);
+    expect(search.stderr).toContain("--fusion-constant");
+  });
+});
+
 describe("eval command: parameter search", () => {
   it("prints the split, the chosen parameters and the training and test metrics apart", async () => {
     const { exitCode, stdout } = await run(["--search", "--no-record"]);

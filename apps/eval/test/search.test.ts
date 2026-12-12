@@ -103,3 +103,21 @@ describe("the search on the dense stage", () => {
     expect(run.test.dense?.embeddingModel).toBe("other-model");
   });
 });
+
+describe("the fused search space", () => {
+  const fusedSpace = SEARCH_SPACES.fused;
+
+  it("covers the fusion constant and the query builder, for both fused stages", () => {
+    expect(fusedSpace.dimensions.map((dimension) => dimension.name)).toEqual(["fusionConstant", "queryBuilder"]);
+    expect(SEARCH_SPACES["hard-filters+fused"]).toBe(fusedSpace);
+    expect(fusedSpace.optionsOf({ fusionConstant: 30, queryBuilder: "target-role" })).toEqual({ fusion: { constant: 30 }, queryBuilder: "target-role" });
+  });
+
+  it("picks a candidate of the grid on the training set and records the chosen constant in both measurements", async () => {
+    const run = await searchAndMeasure(golden.dataset, golden.profile, { stage: "fused" });
+    expect(run.candidates).toBe(enumerateCandidates(fusedSpace).length);
+    expect(enumerateCandidates(fusedSpace)).toContainEqual(run.chosen);
+    expect(run.test.fusion).toEqual({ constant: run.chosen["fusionConstant"] });
+    expect(run.train.fusion).toEqual(run.test.fusion);
+  });
+});

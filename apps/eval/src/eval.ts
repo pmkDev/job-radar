@@ -22,6 +22,9 @@ export const GOLDEN_THRESHOLDS = fileURLToPath(new URL("../thresholds/bm25-golde
 /** The thresholds picked from the first measurement of the dense stage with the fake hashing model on the golden dataset. */
 export const GOLDEN_DENSE_THRESHOLDS = fileURLToPath(new URL("../thresholds/dense-golden.json", import.meta.url));
 
+/** The thresholds picked from the first measurement of the fused stage (BM25 and fake-model dense, Reciprocal Rank Fusion) on the golden dataset. */
+export const GOLDEN_FUSED_THRESHOLDS = fileURLToPath(new URL("../thresholds/fused-golden.json", import.meta.url));
+
 /** Where run records go: inside `.job-radar/`, which git ignores. */
 export const DEFAULT_RECORD_DIRECTORY = join(".job-radar", "eval-runs");
 
@@ -37,11 +40,13 @@ export interface EvalIo {
 
 const USAGE = `usage: eval [--dataset <folder or file> | --local <name>] [--profile <file>] [--stage ${EVAL_STAGES.join("|")}]
             [--recall-k <n>] [--precision-k <n>] [--ndcg-k <n>] [--query-builder ${QUERY_BUILDERS.join("|")}]
-            [--thresholds <file>] [--search] [--no-record]
+            [--fusion-constant <n>] [--thresholds <file>] [--search] [--no-record]
   Ranks the rated postings of every variant with the stage and prints Recall@K, Precision@K, nDCG@K and MRR.
-  The dense stages embed with a fake hashing model (no network, no cost) until real embedding providers are wired in.
+  The fused stages rank with the Reciprocal Rank Fusion of BM25 and dense and print BM25, dense and fused metrics side by side.
+  The dense and fused stages embed with a fake hashing model (no network, no cost) until real embedding providers are wired in.
   --search splits the ratings by a fixed rule, picks the stage's parameters (BM25 k1 and b, or the dense chunk size, overlap and best chunks, and the query builder) on the training part only, and prints the chosen
-  parameters with the training and the test metrics apart; it takes no --query-builder and no --thresholds.
+  parameters with the training and the test metrics apart; it takes no --query-builder, no --fusion-constant and no --thresholds.
+  For the fused stages --search picks the fusion constant (1, 10, 30, 60, 100) and the query builder.
   Without --dataset and --local it measures the invented golden dataset against the committed thresholds.
   --local reads datasets/local/<name> (the ignored folder for real datasets; an empty name, --local "", reads datasets/local itself).
   A dataset folder holds labels.json and profile.json; for a single file the profile is --profile or profile.json beside it.
@@ -53,6 +58,13 @@ function positiveInteger(name: string, value: string | undefined, fallback: numb
   if (value === undefined) return fallback;
   if (!/^[1-9]\d*$/.test(value)) throw new JobRadarError("INVALID_OPTION", `--${name} must be a whole number of 1 or more, not "${value}"`);
   return Number(value);
+}
+
+function nonNegativeNumber(name: string, value: string | undefined): number | undefined {
+  if (value === undefined) return undefined;
+  const number = value.trim() === "" ? Number.NaN : Number(value);
+  if (!Number.isFinite(number) || number < 0) throw new JobRadarError("INVALID_OPTION", `--${name} must be a number of 0 or more, not "${value}"`);
+  return number;
 }
 
 function oneOf<T extends string>(name: string, value: string | undefined, allowed: readonly T[], fallback: T): T {
@@ -74,6 +86,7 @@ async function run(args: readonly string[], io: EvalIo): Promise<number> {
       "precision-k": { type: "string" },
       "ndcg-k": { type: "string" },
       "query-builder": { type: "string" },
+      "fusion-constant": { type: "string" },
       thresholds: { type: "string" },
       search: { type: "boolean" },
       "no-record": { type: "boolean" },
@@ -88,18 +101,20 @@ async function run(args: readonly string[], io: EvalIo): Promise<number> {
     precision: positiveInteger("precision-k", values["precision-k"], DEFAULT_KS.precision),
     ndcg: positiveInteger("ndcg-k", values["ndcg-k"], DEFAULT_KS.ndcg),
   };
+  const fusionConstant = nonNegativeNumber("fusion-constant", values["fusion-constant"]);
   const search = values.search === true;
+  if (search && fusionConstant !== undefined) throw new JobRadarError("INVALID_OPTION", "--search picks the fusion constant itself; drop --fusion-constant");
   if (search && values["query-builder"] !== undefined) throw new JobRadarError("INVALID_OPTION", "--search picks the query builder itself; drop --query-builder");
   if (search && values.thresholds !== undefined) throw new JobRadarError("INVALID_OPTION", "--search measures no thresholds; drop --thresholds");
   const useGolden = values.dataset === undefined && values.local === undefined;
   const path = values.dataset ?? (values.local === undefined ? GOLDEN_DATASET : localDatasetPath(io.root ?? REPOSITORY_ROOT, values.local === "" ? undefined : values.local));
   const loaded = loadDataset(path, values.profile);
   const searchRun = search ? await searchAndMeasure(loaded.dataset, loaded.profile, { stage, ks }) : undefined;
-  const result = searchRun?.test ?? (await evaluateDataset(loaded.dataset, loaded.profile, { stage, ks, queryBuilder }));
+  const result = searchRun?.test ?? (await evaluateDataset(loaded.dataset, loaded.profile, { stage, ks, queryBuilder, ...(fusionConstant === undefined ? {} : { fusion: { constant: fusionConstant } }) }));
 
-  // Thresholds the user names must apply; the committed ones are checked only when the run is the one they were picked for.
-  const goldenThresholds = stage === "dense" ? GOLDEN_DENSE_THRESHOLDS : GOLDEN_THRESHOLDS;
-  const thresholdFile = values.thresholds ?? (useGolden && !search ? goldenThresholds : undefined);
+  // Thresholds the user names must apply; the committed ones are checked only when the run is the one they were picked for (a fusion constant of the user's is not).
+  const goldenThresholds = stage === "dense" ? GOLDEN_DENSE_THRESHOLDS : stage === "fused" ? GOLDEN_FUSED_THRESHOLDS : GOLDEN_THRESHOLDS;
+  const thresholdFile = values.thresholds ?? (useGolden && !search && fusionConstant === undefined ? goldenThresholds : undefined);
   let thresholds: Thresholds | undefined;
   if (thresholdFile !== undefined) {
     try {
