@@ -16,3 +16,10 @@ that it stays that way).
   no lost line except a short heading without text, and headings in the order of the text. Without
   files the test is skipped.
 - `npm run split:local` prints heading, kind hint and length of every section per file.
+
+## Invented rating datasets
+
+`label-dataset.json` is a tiny invented rating dataset for the format tests. `golden-dataset/` is the
+larger invented golden dataset (profile with two role variants, more than 100 rated postings, hard
+negatives); its own `README.md` says what it covers. Both are made up; real datasets stay in
+`datasets/local/`.

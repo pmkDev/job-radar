@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "profileId": "golden-profile",
+  "profileVersion": 1,
+  "master": {
+    "positions": [
+      {
+        "id": "pos-platform-senior",
+        "title": "Senior Platform Engineer",
+        "company": "Lumenfield Example GmbH",
+        "start": "2020-02",
+        "summary": "Invented: built service templates and the deployment pipeline for forty teams.",
+        "achievements": ["Invented: moved the release process from weekly to daily"]
+      },
+      {
+        "id": "pos-data-engineer",
+        "title": "Data Engineer",
+        "company": "Tidewater Example AG",
+        "start": "2016-05",
+        "end": "2020-01",
+        "summary": "Invented: ran the batch pipelines and the warehouse of a retail analytics team.",
+        "achievements": ["Invented: cut the nightly load from six hours to ninety minutes"]
+      }
+    ],
+    "skills": [
+      { "id": "skill-typescript", "name": "TypeScript", "years": 8, "lastUsedYear": 2026 },
+      { "id": "skill-nodejs", "name": "Node.js", "years": 8, "lastUsedYear": 2026 },
+      { "id": "skill-go", "name": "Go", "years": 3, "lastUsedYear": 2025 },
+      { "id": "skill-kubernetes", "name": "Kubernetes", "years": 5, "lastUsedYear": 2026 },
+      { "id": "skill-python", "name": "Python", "years": 9, "lastUsedYear": 2026 },
+      { "id": "skill-sql", "name": "SQL", "years": 10, "lastUsedYear": 2026 },
+      { "id": "skill-airflow", "name": "Airflow", "years": 5, "lastUsedYear": 2026 },
+      { "id": "skill-spark", "name": "Spark", "years": 4, "lastUsedYear": 2024 }
+    ],
+    "languages": [
+      { "id": "lang-en", "name": "English", "level": "C1" },
+      { "id": "lang-de", "name": "German", "level": "native" }
+    ],
+    "education": [{ "id": "edu-bsc", "degree": "BSc Informatics", "institution": "Example Institute of Technology", "year": 2016 }],
+    "certifications": [],
+    "contact": []
+  },
+  "variants": [
+    {
+      "id": "backend-platform",
+      "label": "Backend and platform engineering",
+      "targetRole": "Senior Backend Engineer, Platform",
+      "rolePresets": ["backend"],
+      "skillWeights": [
+        { "skill": "TypeScript", "weight": 5 },
+        { "skill": "Node.js", "weight": 4 },
+        { "skill": "Kubernetes", "weight": 3 }
+      ],
+      "conditions": {
+        "regions": ["dach-or-remote"],
+        "workModels": ["remote", "hybrid"],
+        "minimumSalary": { "amount": 80000, "currency": "EUR", "period": "year" },
+        "employmentTypes": ["full-time"],
+        "languagesOfWork": ["en", "de"]
+      },
+      "seniority": ["senior", "lead"],
+      "factIds": ["pos-platform-senior", "skill-typescript", "skill-nodejs", "skill-kubernetes", "lang-en", "lang-de"]
+    },
+    {
+      "id": "data-platform",
+      "label": "Data and ML platform engineering",
+      "targetRole": "Senior Data Engineer",
+      "rolePresets": ["data", "ml-ai"],
+      "skillWeights": [
+        { "skill": "Python", "weight": 5 },
+        { "skill": "SQL", "weight": 5 },
+        { "skill": "Airflow", "weight": 4 }
+      ],
+      "conditions": {
+        "regions": ["europe"],
+        "workModels": ["remote", "hybrid"],
+        "minimumSalary": { "amount": 70000, "currency": "EUR", "period": "year" },
+        "hours": { "partTime": true, "hoursPerWeek": 32 },
+        "employmentTypes": ["full-time", "part-time"],
+        "languagesOfWork": ["en", "de"]
+      },
+      "seniority": ["mid", "senior"],
+      "factIds": ["pos-data-engineer", "skill-python", "skill-sql", "skill-airflow", "skill-spark", "lang-en", "lang-de"]
+    }
+  ]
+}

@@ -1,0 +1,4970 @@
+{
+  "schemaVersion": 1,
+  "criteria": "Invented criteria. 3 = would apply today: title, level, domain, work model and region all fit. 2 = worth a closer look: one point is unclear or slightly off. 1 = only if nothing else: a real mismatch in level, domain or conditions, but not absurd. 0 = does not fit: wrong level, wrong domain or a hard condition broken. A missing salary or hours text is no reason to rate lower.",
+  "labels": [
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 3,
+      "ratedOn": "2026-12-01",
+      "snapshot": {
+        "id": "fakeboard:g001",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Backend Engineer, Platform",
+        "locations": [
+          "Remote, Germany"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-01",
+        "compensation": "EUR 90,000 - 110,000 per year",
+        "url": "https://fakeboard.invalid/g001",
+        "text": "You will design and run the APIs behind our payments platform in TypeScript and Node.js. We are a remote-first team and you work with us on reliability and clear service boundaries. This is a full-time position."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-01",
+      "snapshot": {
+        "id": "fakeboard:g001",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Backend Engineer, Platform",
+        "locations": [
+          "Remote, Germany"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-01",
+        "compensation": "EUR 90,000 - 110,000 per year",
+        "url": "https://fakeboard.invalid/g001",
+        "text": "You will design and run the APIs behind our payments platform in TypeScript and Node.js. We are a remote-first team and you work with us on reliability and clear service boundaries. This is a full-time position."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 3,
+      "ratedOn": "2026-12-02",
+      "snapshot": {
+        "id": "fakeboard:g002",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Senior Software Engineer (TypeScript)",
+        "locations": [
+          "Berlin"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-02",
+        "compensation": "85.000 - 100.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g002",
+        "text": "Du entwickelst bei uns Dienste in TypeScript und Node.js und sorgst dafür, dass die Plattform stabil läuft. Wir bieten dir ein Team mit flachen Hierarchien und eine Vollzeitstelle mit zwei Bürotagen pro Woche."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-02",
+      "snapshot": {
+        "id": "fakeboard:g002",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Senior Software Engineer (TypeScript)",
+        "locations": [
+          "Berlin"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-02",
+        "compensation": "85.000 - 100.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g002",
+        "text": "Du entwickelst bei uns Dienste in TypeScript und Node.js und sorgst dafür, dass die Plattform stabil läuft. Wir bieten dir ein Team mit flachen Hierarchien und eine Vollzeitstelle mit zwei Bürotagen pro Woche."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 3,
+      "ratedOn": "2026-12-03",
+      "snapshot": {
+        "id": "fakeboard:g003",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Senior Platform Engineer",
+        "locations": [
+          "Remote, EU"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-03",
+        "compensation": "EUR 95,000 - 115,000 per year",
+        "url": "https://fakeboard.invalid/g003",
+        "text": "Our platform team builds the internal tools that other engineers use to ship services. You will own the deployment pipeline, the service templates and the API gateway, and you are happy to review designs with the whole team."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-03",
+      "snapshot": {
+        "id": "fakeboard:g003",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Senior Platform Engineer",
+        "locations": [
+          "Remote, EU"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-03",
+        "compensation": "EUR 95,000 - 115,000 per year",
+        "url": "https://fakeboard.invalid/g003",
+        "text": "Our platform team builds the internal tools that other engineers use to ship services. You will own the deployment pipeline, the service templates and the API gateway, and you are happy to review designs with the whole team."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 3,
+      "ratedOn": "2026-12-04",
+      "snapshot": {
+        "id": "fakeboard:g004",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Backend Developer (m/w/d)",
+        "locations": [
+          "Hamburg"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-04",
+        "compensation": "80.000 - 95.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g004",
+        "text": "Wir suchen eine erfahrene Entwicklerin oder einen erfahrenen Entwickler für unsere Schnittstellen und Dienste in Node.js. Du arbeitest mit uns an der Architektur und gestaltest die Zukunft unseres Produkts mit. Vollzeit, 40 Stunden pro Woche."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-04",
+      "snapshot": {
+        "id": "fakeboard:g004",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Backend Developer (m/w/d)",
+        "locations": [
+          "Hamburg"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-04",
+        "compensation": "80.000 - 95.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g004",
+        "text": "Wir suchen eine erfahrene Entwicklerin oder einen erfahrenen Entwickler für unsere Schnittstellen und Dienste in Node.js. Du arbeitest mit uns an der Architektur und gestaltest die Zukunft unseres Produkts mit. Vollzeit, 40 Stunden pro Woche."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 3,
+      "ratedOn": "2026-12-05",
+      "snapshot": {
+        "id": "fakeboard:g005",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Lead Backend Engineer",
+        "locations": [
+          "Zurich"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-05",
+        "compensation": "CHF 130,000 - 150,000 per year",
+        "url": "https://fakeboard.invalid/g005",
+        "text": "As lead of a small team of five you shape our service architecture and keep the quality of our APIs high. You write code every week, mentor the team and work with product to decide what we build next."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-05",
+      "snapshot": {
+        "id": "fakeboard:g005",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Lead Backend Engineer",
+        "locations": [
+          "Zurich"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-05",
+        "compensation": "CHF 130,000 - 150,000 per year",
+        "url": "https://fakeboard.invalid/g005",
+        "text": "As lead of a small team of five you shape our service architecture and keep the quality of our APIs high. You write code every week, mentor the team and work with product to decide what we build next."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 3,
+      "ratedOn": "2026-12-06",
+      "snapshot": {
+        "id": "fakeboard:g006",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Senior Software Engineer, Integrations",
+        "locations": [
+          "Remote, Austria"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "compensation": "EUR 75,000 - 90,000 per year",
+        "url": "https://fakeboard.invalid/g006",
+        "text": "You will build and maintain the integrations that connect our product to customer systems, mostly REST and webhooks in TypeScript. We care about good API design and tests that you can trust."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-06",
+      "snapshot": {
+        "id": "fakeboard:g006",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Senior Software Engineer, Integrations",
+        "locations": [
+          "Remote, Austria"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "compensation": "EUR 75,000 - 90,000 per year",
+        "url": "https://fakeboard.invalid/g006",
+        "text": "You will build and maintain the integrations that connect our product to customer systems, mostly REST and webhooks in TypeScript. We care about good API design and tests that you can trust."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 3,
+      "ratedOn": "2026-12-07",
+      "snapshot": {
+        "id": "fakeboard:g007",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Backend Engineer (Go or TypeScript)",
+        "locations": [
+          "Remote, Europe"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-07",
+        "compensation": "EUR 100,000 - 120,000 per year",
+        "url": "https://fakeboard.invalid/g007",
+        "text": "Join the team that runs our event pipeline. You work in Go and TypeScript, you care about observability, and you want to share what you learn with the rest of the company. We offer full-time and a four-day week."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-07",
+      "snapshot": {
+        "id": "fakeboard:g007",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Backend Engineer (Go or TypeScript)",
+        "locations": [
+          "Remote, Europe"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-07",
+        "compensation": "EUR 100,000 - 120,000 per year",
+        "url": "https://fakeboard.invalid/g007",
+        "text": "Join the team that runs our event pipeline. You work in Go and TypeScript, you care about observability, and you want to share what you learn with the rest of the company. We offer full-time and a four-day week."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 3,
+      "ratedOn": "2026-12-08",
+      "snapshot": {
+        "id": "fakeboard:g008",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Principal Engineer, Developer Platform",
+        "locations": [
+          "Munich"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-08",
+        "compensation": "110.000 - 135.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g008",
+        "text": "Du prägst die technische Richtung unserer Entwicklerplattform und begleitest die Teams bei der Einführung neuer Dienste. Wir erwarten viel Erfahrung mit verteilten Systemen und Freude an klaren Schnittstellen. Das ist eine Vollzeitstelle."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-08",
+      "snapshot": {
+        "id": "fakeboard:g008",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Principal Engineer, Developer Platform",
+        "locations": [
+          "Munich"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-08",
+        "compensation": "110.000 - 135.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g008",
+        "text": "Du prägst die technische Richtung unserer Entwicklerplattform und begleitest die Teams bei der Einführung neuer Dienste. Wir erwarten viel Erfahrung mit verteilten Systemen und Freude an klaren Schnittstellen. Das ist eine Vollzeitstelle."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 3,
+      "ratedOn": "2026-12-09",
+      "snapshot": {
+        "id": "fakeboard:g009",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Senior API Engineer",
+        "locations": [
+          "Remote, Germany"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-09",
+        "compensation": "EUR 85,000 - 100,000 per year",
+        "url": "https://fakeboard.invalid/g009",
+        "text": "Our public API is used by thousands of developers. You will design new endpoints, keep the old ones stable and write the guides that make the API easy to use. Full-time, remote within Germany."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-09",
+      "snapshot": {
+        "id": "fakeboard:g009",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Senior API Engineer",
+        "locations": [
+          "Remote, Germany"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-09",
+        "compensation": "EUR 85,000 - 100,000 per year",
+        "url": "https://fakeboard.invalid/g009",
+        "text": "Our public API is used by thousands of developers. You will design new endpoints, keep the old ones stable and write the guides that make the API easy to use. Full-time, remote within Germany."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 3,
+      "ratedOn": "2026-12-01",
+      "snapshot": {
+        "id": "fakeboard:g010",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Software Engineer, Backend",
+        "locations": [
+          "Vienna"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-10",
+        "compensation": "EUR 70.000 - 85.000 pro Jahr",
+        "url": "https://fakeboard.invalid/g010",
+        "text": "In unserem Team in Wien baust du die Dienste, die unsere Kunden täglich nutzen. Du arbeitest mit TypeScript, PostgreSQL und Kubernetes und bringst gerne deine Ideen zur Qualität ein. Wir bieten Vollzeit oder 80 Prozent."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-01",
+      "snapshot": {
+        "id": "fakeboard:g010",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Software Engineer, Backend",
+        "locations": [
+          "Vienna"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-10",
+        "compensation": "EUR 70.000 - 85.000 pro Jahr",
+        "url": "https://fakeboard.invalid/g010",
+        "text": "In unserem Team in Wien baust du die Dienste, die unsere Kunden täglich nutzen. Du arbeitest mit TypeScript, PostgreSQL und Kubernetes und bringst gerne deine Ideen zur Qualität ein. Wir bieten Vollzeit oder 80 Prozent."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-02",
+      "snapshot": {
+        "id": "fakeboard:g011",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Backend Engineer, Billing",
+        "locations": [
+          "Frankfurt"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-11",
+        "compensation": "EUR 70,000 - 85,000 per year",
+        "url": "https://fakeboard.invalid/g011",
+        "text": "You will work on the billing service that our customers rely on every month. The stack is Java and PostgreSQL, and the team is looking for someone who enjoys correct and boring systems."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-02",
+      "snapshot": {
+        "id": "fakeboard:g011",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Backend Engineer, Billing",
+        "locations": [
+          "Frankfurt"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-11",
+        "compensation": "EUR 70,000 - 85,000 per year",
+        "url": "https://fakeboard.invalid/g011",
+        "text": "You will work on the billing service that our customers rely on every month. The stack is Java and PostgreSQL, and the team is looking for someone who enjoys correct and boring systems."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-03",
+      "snapshot": {
+        "id": "fakeboard:g012",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Software Engineer, Backend",
+        "locations": [
+          "Remote, Germany"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-12",
+        "compensation": "EUR 75,000 - 90,000 per year",
+        "url": "https://fakeboard.invalid/g012",
+        "text": "We build a scheduling product for clinics. You will write services in Kotlin and help us move our monolith into smaller parts, without losing the tests that keep us safe. Full-time."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-03",
+      "snapshot": {
+        "id": "fakeboard:g012",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Software Engineer, Backend",
+        "locations": [
+          "Remote, Germany"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-12",
+        "compensation": "EUR 75,000 - 90,000 per year",
+        "url": "https://fakeboard.invalid/g012",
+        "text": "We build a scheduling product for clinics. You will write services in Kotlin and help us move our monolith into smaller parts, without losing the tests that keep us safe. Full-time."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-04",
+      "snapshot": {
+        "id": "fakeboard:g013",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior DevOps Engineer",
+        "locations": [
+          "Remote, Europe"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-13",
+        "compensation": "80.000 - 95.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g013",
+        "text": "Du betreust unsere Cloud-Umgebung und baust mit uns die Pipelines, die jeden Tag viele Deployments ermöglichen. Terraform und Kubernetes sind für dich keine Fremdwörter. Wir bieten dir Vollzeit und ein Team, das sich auf dich freut."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-04",
+      "snapshot": {
+        "id": "fakeboard:g013",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior DevOps Engineer",
+        "locations": [
+          "Remote, Europe"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-13",
+        "compensation": "80.000 - 95.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g013",
+        "text": "Du betreust unsere Cloud-Umgebung und baust mit uns die Pipelines, die jeden Tag viele Deployments ermöglichen. Terraform und Kubernetes sind für dich keine Fremdwörter. Wir bieten dir Vollzeit und ein Team, das sich auf dich freut."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-05",
+      "snapshot": {
+        "id": "fakeboard:g014",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Senior Site Reliability Engineer",
+        "locations": [
+          "Amsterdam"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "compensation": "EUR 85,000 - 105,000 per year",
+        "url": "https://fakeboard.invalid/g014",
+        "text": "You keep our services running and improve how we detect problems before customers do. We use Go, Prometheus and Kubernetes, and we expect you to take part in an on-call rotation that is fair to everyone."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-05",
+      "snapshot": {
+        "id": "fakeboard:g014",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Senior Site Reliability Engineer",
+        "locations": [
+          "Amsterdam"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "compensation": "EUR 85,000 - 105,000 per year",
+        "url": "https://fakeboard.invalid/g014",
+        "text": "You keep our services running and improve how we detect problems before customers do. We use Go, Prometheus and Kubernetes, and we expect you to take part in an on-call rotation that is fair to everyone."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-06",
+      "snapshot": {
+        "id": "fakeboard:g015",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Senior Software Engineer, Python",
+        "locations": [
+          "Remote, Europe"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-15",
+        "compensation": "EUR 70,000 - 85,000 per year",
+        "url": "https://fakeboard.invalid/g015",
+        "text": "You will build services in Python for our logistics platform and help the team decide which parts to rewrite. Experience with message queues is a plus. We are a small company with a relaxed pace."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-06",
+      "snapshot": {
+        "id": "fakeboard:g015",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Senior Software Engineer, Python",
+        "locations": [
+          "Remote, Europe"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-15",
+        "compensation": "EUR 70,000 - 85,000 per year",
+        "url": "https://fakeboard.invalid/g015",
+        "text": "You will build services in Python for our logistics platform and help the team decide which parts to rewrite. Experience with message queues is a plus. We are a small company with a relaxed pace."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-07",
+      "snapshot": {
+        "id": "fakeboard:g016",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Full-Stack Engineer",
+        "locations": [
+          "Cologne"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-16",
+        "compensation": "65.000 - 80.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g016",
+        "text": "Du arbeitest sowohl am Frontend in React als auch an den Diensten im Hintergrund in Node.js. Wir sind ein kleines Produktteam und entscheiden vieles gemeinsam. Vollzeit mit flexiblen Zeiten."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-07",
+      "snapshot": {
+        "id": "fakeboard:g016",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Full-Stack Engineer",
+        "locations": [
+          "Cologne"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-16",
+        "compensation": "65.000 - 80.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g016",
+        "text": "Du arbeitest sowohl am Frontend in React als auch an den Diensten im Hintergrund in Node.js. Wir sind ein kleines Produktteam und entscheiden vieles gemeinsam. Vollzeit mit flexiblen Zeiten."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-08",
+      "snapshot": {
+        "id": "fakeboard:g017",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Software Architect, Integration Platform",
+        "locations": [
+          "Stuttgart"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-17",
+        "compensation": "EUR 95,000 - 115,000 per year",
+        "url": "https://fakeboard.invalid/g017",
+        "text": "You define how our systems talk to each other and you guide the teams that build them. We expect many years of experience with APIs and message brokers, and the ability to explain a design to people who do not code."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-08",
+      "snapshot": {
+        "id": "fakeboard:g017",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Software Architect, Integration Platform",
+        "locations": [
+          "Stuttgart"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-17",
+        "compensation": "EUR 95,000 - 115,000 per year",
+        "url": "https://fakeboard.invalid/g017",
+        "text": "You define how our systems talk to each other and you guide the teams that build them. We expect many years of experience with APIs and message brokers, and the ability to explain a design to people who do not code."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-09",
+      "snapshot": {
+        "id": "fakeboard:g018",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Senior Backend Engineer, Search",
+        "locations": [
+          "Remote, United Kingdom"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-18",
+        "compensation": "GBP 80,000 - 100,000 per year",
+        "url": "https://fakeboard.invalid/g018",
+        "text": "The search team builds the services that index and rank our listings. You will work in Java and TypeScript and help us make results faster. We pay in pounds and hire across Europe."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-09",
+      "snapshot": {
+        "id": "fakeboard:g018",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Senior Backend Engineer, Search",
+        "locations": [
+          "Remote, United Kingdom"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-18",
+        "compensation": "GBP 80,000 - 100,000 per year",
+        "url": "https://fakeboard.invalid/g018",
+        "text": "The search team builds the services that index and rank our listings. You will work in Java and TypeScript and help us make results faster. We pay in pounds and hire across Europe."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-01",
+      "snapshot": {
+        "id": "fakeboard:g019",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Software Engineer, Payments",
+        "locations": [
+          "Berlin"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-19",
+        "compensation": "75.000 - 92.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g019",
+        "text": "Du baust die Zahlungsdienste unseres Marktplatzes und achtest dabei auf Sicherheit und saubere Abläufe. Wir arbeiten mit Node.js und Go. Zwei Tage pro Woche im Büro sind erwünscht."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-01",
+      "snapshot": {
+        "id": "fakeboard:g019",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Software Engineer, Payments",
+        "locations": [
+          "Berlin"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-19",
+        "compensation": "75.000 - 92.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g019",
+        "text": "Du baust die Zahlungsdienste unseres Marktplatzes und achtest dabei auf Sicherheit und saubere Abläufe. Wir arbeiten mit Node.js und Go. Zwei Tage pro Woche im Büro sind erwünscht."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-02",
+      "snapshot": {
+        "id": "fakeboard:g020",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Senior Engineer, Core Services",
+        "locations": [
+          "Remote, Worldwide"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-20",
+        "compensation": "USD 110,000 - 130,000 per year",
+        "url": "https://fakeboard.invalid/g020",
+        "text": "You will help us build the core services of a developer tool that is used all over the world. We work asynchronously, write a lot, and meet rarely. Pay is the same wherever you live."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-02",
+      "snapshot": {
+        "id": "fakeboard:g020",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Senior Engineer, Core Services",
+        "locations": [
+          "Remote, Worldwide"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-20",
+        "compensation": "USD 110,000 - 130,000 per year",
+        "url": "https://fakeboard.invalid/g020",
+        "text": "You will help us build the core services of a developer tool that is used all over the world. We work asynchronously, write a lot, and meet rarely. Pay is the same wherever you live."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-03",
+      "snapshot": {
+        "id": "fakeboard:g021",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Backend Engineer",
+        "locations": [
+          "Düsseldorf"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "postedOn": "2026-11-21",
+        "compensation": "60.000 - 70.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g021",
+        "text": "Wir erweitern unser Team in Düsseldorf und suchen jemanden, der Dienste in Java schreibt und pflegt. Die Arbeit findet im Büro statt und wir erwarten Präsenz an fünf Tagen. Vollzeit, Einstieg nach Absprache."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-03",
+      "snapshot": {
+        "id": "fakeboard:g021",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Backend Engineer",
+        "locations": [
+          "Düsseldorf"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "postedOn": "2026-11-21",
+        "compensation": "60.000 - 70.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g021",
+        "text": "Wir erweitern unser Team in Düsseldorf und suchen jemanden, der Dienste in Java schreibt und pflegt. Die Arbeit findet im Büro statt und wir erwarten Präsenz an fünf Tagen. Vollzeit, Einstieg nach Absprache."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-04",
+      "snapshot": {
+        "id": "fakeboard:g022",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior PHP Developer",
+        "locations": [
+          "Leipzig"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "compensation": "EUR 60,000 - 72,000 per year",
+        "url": "https://fakeboard.invalid/g022",
+        "text": "We maintain a large PHP system for an online shop and need someone who is calm with legacy code. You will add features, write tests and help us step by step towards a newer stack. Full-time."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-04",
+      "snapshot": {
+        "id": "fakeboard:g022",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior PHP Developer",
+        "locations": [
+          "Leipzig"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "compensation": "EUR 60,000 - 72,000 per year",
+        "url": "https://fakeboard.invalid/g022",
+        "text": "We maintain a large PHP system for an online shop and need someone who is calm with legacy code. You will add features, write tests and help us step by step towards a newer stack. Full-time."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-05",
+      "snapshot": {
+        "id": "fakeboard:g023",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Senior Backend Engineer",
+        "locations": [
+          "Nuremberg"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "postedOn": "2026-11-23",
+        "compensation": "68.000 - 78.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g023",
+        "text": "Du erweiterst die Dienste unserer Lagersoftware in Java und arbeitest eng mit der Produktion zusammen. Die Stelle ist vor Ort in Nürnberg und in Vollzeit zu besetzen."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-05",
+      "snapshot": {
+        "id": "fakeboard:g023",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Senior Backend Engineer",
+        "locations": [
+          "Nuremberg"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "postedOn": "2026-11-23",
+        "compensation": "68.000 - 78.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g023",
+        "text": "Du erweiterst die Dienste unserer Lagersoftware in Java und arbeitest eng mit der Produktion zusammen. Die Stelle ist vor Ort in Nürnberg und in Vollzeit zu besetzen."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-06",
+      "snapshot": {
+        "id": "fakeboard:g024",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Software Engineer, Backend (Contract)",
+        "employmentType": "contract",
+        "locations": [
+          "Remote, Europe"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-24",
+        "compensation": "EUR 600 per day",
+        "url": "https://fakeboard.invalid/g024",
+        "text": "We need a backend engineer for six months to help us finish the migration of our billing API. The work is part-time, about 24 hours per week, and the daily rate is fixed."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-06",
+      "snapshot": {
+        "id": "fakeboard:g024",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Software Engineer, Backend (Contract)",
+        "employmentType": "contract",
+        "locations": [
+          "Remote, Europe"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-24",
+        "compensation": "EUR 600 per day",
+        "url": "https://fakeboard.invalid/g024",
+        "text": "We need a backend engineer for six months to help us finish the migration of our billing API. The work is part-time, about 24 hours per week, and the daily rate is fixed."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-07",
+      "snapshot": {
+        "id": "fakeboard:g025",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior .NET Developer",
+        "locations": [
+          "Dortmund"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-25",
+        "compensation": "62.000 - 74.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g025",
+        "text": "Du entwickelst Fachanwendungen für unsere Kunden aus der Versicherungsbranche in C# und .NET. Wir bieten dir eine Vollzeitstelle, Weiterbildung und ein ruhiges Arbeitsumfeld."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-07",
+      "snapshot": {
+        "id": "fakeboard:g025",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior .NET Developer",
+        "locations": [
+          "Dortmund"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-25",
+        "compensation": "62.000 - 74.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g025",
+        "text": "Du entwickelst Fachanwendungen für unsere Kunden aus der Versicherungsbranche in C# und .NET. Wir bieten dir eine Vollzeitstelle, Weiterbildung und ein ruhiges Arbeitsumfeld."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-08",
+      "snapshot": {
+        "id": "fakeboard:g026",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Senior Backend Engineer, Telecom",
+        "locations": [
+          "Warsaw"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "postedOn": "2026-11-26",
+        "compensation": "PLN 25,000 - 32,000 per month",
+        "url": "https://fakeboard.invalid/g026",
+        "text": "You will work on the signalling services of a telecom operator, in Java and C++. The team sits in Warsaw and the position requires being in the office four days per week."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-08",
+      "snapshot": {
+        "id": "fakeboard:g026",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Senior Backend Engineer, Telecom",
+        "locations": [
+          "Warsaw"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "postedOn": "2026-11-26",
+        "compensation": "PLN 25,000 - 32,000 per month",
+        "url": "https://fakeboard.invalid/g026",
+        "text": "You will work on the signalling services of a telecom operator, in Java and C++. The team sits in Warsaw and the position requires being in the office four days per week."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-09",
+      "snapshot": {
+        "id": "fakeboard:g027",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Senior Software Developer, Data Services",
+        "locations": [
+          "Munich"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-27",
+        "compensation": "78.000 - 92.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g027",
+        "text": "Du entwickelst die Dienste, die unsere Daten bereitstellen, in Scala und Java. Wir arbeiten mit Kafka und Spark und suchen jemanden, der gern auch mal die Pipeline selbst baut."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-09",
+      "snapshot": {
+        "id": "fakeboard:g027",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Senior Software Developer, Data Services",
+        "locations": [
+          "Munich"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-27",
+        "compensation": "78.000 - 92.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g027",
+        "text": "Du entwickelst die Dienste, die unsere Daten bereitstellen, in Scala und Java. Wir arbeiten mit Kafka und Spark und suchen jemanden, der gern auch mal die Pipeline selbst baut."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-01",
+      "snapshot": {
+        "id": "fakeboard:g028",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Engineer, Internal Tools",
+        "locations": [
+          "Remote, Germany"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-28",
+        "compensation": "EUR 60,000 - 70,000 per year",
+        "url": "https://fakeboard.invalid/g028",
+        "text": "You will build small internal tools for support and finance, mostly in Ruby. The work is varied and sometimes dull, but the team is friendly and the hours are fixed at 40 per week."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-01",
+      "snapshot": {
+        "id": "fakeboard:g028",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Engineer, Internal Tools",
+        "locations": [
+          "Remote, Germany"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-28",
+        "compensation": "EUR 60,000 - 70,000 per year",
+        "url": "https://fakeboard.invalid/g028",
+        "text": "You will build small internal tools for support and finance, mostly in Ruby. The work is varied and sometimes dull, but the team is friendly and the hours are fixed at 40 per week."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-02",
+      "snapshot": {
+        "id": "fakeboard:g029",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Junior Backend Engineer",
+        "locations": [
+          "Remote, Germany"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-29",
+        "compensation": "48.000 - 55.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g029",
+        "text": "Du startest bei uns als Junior in unserem Backend-Team, lernst von erfahrenen Kolleginnen und Kollegen und schreibst von Anfang an Code für unsere Dienste in Node.js. Wir bieten dir Vollzeit und viel Unterstützung."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-02",
+      "snapshot": {
+        "id": "fakeboard:g029",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Junior Backend Engineer",
+        "locations": [
+          "Remote, Germany"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-29",
+        "compensation": "48.000 - 55.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g029",
+        "text": "Du startest bei uns als Junior in unserem Backend-Team, lernst von erfahrenen Kolleginnen und Kollegen und schreibst von Anfang an Code für unsere Dienste in Node.js. Wir bieten dir Vollzeit und viel Unterstützung."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-03",
+      "snapshot": {
+        "id": "fakeboard:g030",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Backend Engineering Intern",
+        "locations": [
+          "Berlin"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "compensation": "EUR 1,200 per month",
+        "url": "https://fakeboard.invalid/g030",
+        "text": "Join our platform team for a six-month internship. You will help with small tasks in TypeScript, learn how we run our services and present your results to the team at the end. The internship is paid."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-03",
+      "snapshot": {
+        "id": "fakeboard:g030",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Backend Engineering Intern",
+        "locations": [
+          "Berlin"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "compensation": "EUR 1,200 per month",
+        "url": "https://fakeboard.invalid/g030",
+        "text": "Join our platform team for a six-month internship. You will help with small tasks in TypeScript, learn how we run our services and present your results to the team at the end. The internship is paid."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-04",
+      "snapshot": {
+        "id": "fakeboard:g031",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Werkstudent Backend (m/w/d)",
+        "locations": [
+          "Hamburg"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-12-01",
+        "compensation": "18 € pro Stunde",
+        "url": "https://fakeboard.invalid/g031",
+        "text": "Neben deinem Studium unterstützt du unser Team bei der Entwicklung von Schnittstellen in Node.js. Du arbeitest etwa 15 Stunden pro Woche und kannst deine Zeit flexibel einteilen. Teilzeit, befristet auf ein Jahr."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-04",
+      "snapshot": {
+        "id": "fakeboard:g031",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Werkstudent Backend (m/w/d)",
+        "locations": [
+          "Hamburg"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-12-01",
+        "compensation": "18 € pro Stunde",
+        "url": "https://fakeboard.invalid/g031",
+        "text": "Neben deinem Studium unterstützt du unser Team bei der Entwicklung von Schnittstellen in Node.js. Du arbeitest etwa 15 Stunden pro Woche und kannst deine Zeit flexibel einteilen. Teilzeit, befristet auf ein Jahr."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-05",
+      "snapshot": {
+        "id": "fakeboard:g032",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Junior Software Engineer, Platform",
+        "locations": [
+          "Remote, Europe"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-12-02",
+        "compensation": "EUR 50,000 - 58,000 per year",
+        "url": "https://fakeboard.invalid/g032",
+        "text": "This is an entry-level role on our platform team. You will fix bugs, write tests and slowly take over small services, with a mentor at your side during the first year."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-05",
+      "snapshot": {
+        "id": "fakeboard:g032",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Junior Software Engineer, Platform",
+        "locations": [
+          "Remote, Europe"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-12-02",
+        "compensation": "EUR 50,000 - 58,000 per year",
+        "url": "https://fakeboard.invalid/g032",
+        "text": "This is an entry-level role on our platform team. You will fix bugs, write tests and slowly take over small services, with a mentor at your side during the first year."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-06",
+      "snapshot": {
+        "id": "fakeboard:g033",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Head of Engineering",
+        "locations": [
+          "Berlin"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-12-03",
+        "compensation": "EUR 140,000 - 170,000 per year",
+        "url": "https://fakeboard.invalid/g033",
+        "text": "You lead the whole engineering organisation of about forty people, set the budget and report to the founders. You will rarely write code and spend your days on hiring, planning and people."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-06",
+      "snapshot": {
+        "id": "fakeboard:g033",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Head of Engineering",
+        "locations": [
+          "Berlin"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-12-03",
+        "compensation": "EUR 140,000 - 170,000 per year",
+        "url": "https://fakeboard.invalid/g033",
+        "text": "You lead the whole engineering organisation of about forty people, set the budget and report to the founders. You will rarely write code and spend your days on hiring, planning and people."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-07",
+      "snapshot": {
+        "id": "fakeboard:g034",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Embedded Software Engineer",
+        "locations": [
+          "Stuttgart"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "postedOn": "2026-12-04",
+        "compensation": "72.000 - 88.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g034",
+        "text": "Du entwickelst Firmware für Steuergeräte in C und arbeitest dabei direkt an der Hardware. Du kennst Echtzeitsysteme und liest Datenblätter gern. Die Arbeit findet im Labor in Stuttgart statt, in Vollzeit."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-07",
+      "snapshot": {
+        "id": "fakeboard:g034",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Embedded Software Engineer",
+        "locations": [
+          "Stuttgart"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "postedOn": "2026-12-04",
+        "compensation": "72.000 - 88.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g034",
+        "text": "Du entwickelst Firmware für Steuergeräte in C und arbeitest dabei direkt an der Hardware. Du kennst Echtzeitsysteme und liest Datenblätter gern. Die Arbeit findet im Labor in Stuttgart statt, in Vollzeit."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-08",
+      "snapshot": {
+        "id": "fakeboard:g035",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Senior Mainframe Developer (COBOL)",
+        "locations": [
+          "Frankfurt"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "postedOn": "2026-11-01",
+        "compensation": "EUR 70,000 - 85,000 per year",
+        "url": "https://fakeboard.invalid/g035",
+        "text": "We maintain batch systems for a large bank and need someone who knows COBOL and JCL. You will work on site with the operations team and take part in the weekend releases."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-08",
+      "snapshot": {
+        "id": "fakeboard:g035",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Senior Mainframe Developer (COBOL)",
+        "locations": [
+          "Frankfurt"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "postedOn": "2026-11-01",
+        "compensation": "EUR 70,000 - 85,000 per year",
+        "url": "https://fakeboard.invalid/g035",
+        "text": "We maintain batch systems for a large bank and need someone who knows COBOL and JCL. You will work on site with the operations team and take part in the weekend releases."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-09",
+      "snapshot": {
+        "id": "fakeboard:g036",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Senior Salesforce Developer",
+        "locations": [
+          "Remote, Germany"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-02",
+        "compensation": "65.000 - 80.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g036",
+        "text": "Du passt Salesforce für unsere Kunden an und schreibst dafür Apex-Code und Flows. Die Arbeit ist beratungsnah, du sprichst viel mit den Fachabteilungen und bist ein bis zwei Tage pro Woche beim Kunden."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-09",
+      "snapshot": {
+        "id": "fakeboard:g036",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Senior Salesforce Developer",
+        "locations": [
+          "Remote, Germany"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-02",
+        "compensation": "65.000 - 80.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g036",
+        "text": "Du passt Salesforce für unsere Kunden an und schreibst dafür Apex-Code und Flows. Die Arbeit ist beratungsnah, du sprichst viel mit den Fachabteilungen und bist ein bis zwei Tage pro Woche beim Kunden."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-01",
+      "snapshot": {
+        "id": "fakeboard:g037",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Frontend Engineer",
+        "locations": [
+          "Remote, Europe"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-03",
+        "compensation": "EUR 80,000 - 95,000 per year",
+        "url": "https://fakeboard.invalid/g037",
+        "text": "You will own the web application of our design tool, written in React and TypeScript. The work is about animation, performance in the browser and a lot of care for details. There is no backend work in this role."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-01",
+      "snapshot": {
+        "id": "fakeboard:g037",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Frontend Engineer",
+        "locations": [
+          "Remote, Europe"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-03",
+        "compensation": "EUR 80,000 - 95,000 per year",
+        "url": "https://fakeboard.invalid/g037",
+        "text": "You will own the web application of our design tool, written in React and TypeScript. The work is about animation, performance in the browser and a lot of care for details. There is no backend work in this role."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-02",
+      "snapshot": {
+        "id": "fakeboard:g038",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Senior Backend Engineer, Defense Systems",
+        "locations": [
+          "Washington, DC"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "compensation": "USD 150,000 - 180,000 per year",
+        "url": "https://fakeboard.invalid/g038",
+        "text": "You will build backend services for a defense contractor. The role requires a security clearance, on-site work in the office five days a week and US citizenship."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-02",
+      "snapshot": {
+        "id": "fakeboard:g038",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Senior Backend Engineer, Defense Systems",
+        "locations": [
+          "Washington, DC"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "compensation": "USD 150,000 - 180,000 per year",
+        "url": "https://fakeboard.invalid/g038",
+        "text": "You will build backend services for a defense contractor. The role requires a security clearance, on-site work in the office five days a week and US citizenship."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-03",
+      "snapshot": {
+        "id": "fakeboard:g039",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Technical Lead, SAP Integration",
+        "locations": [
+          "Walldorf"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "postedOn": "2026-11-05",
+        "compensation": "85.000 - 100.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g039",
+        "text": "Du leitest ein Team, das SAP-Systeme unserer Kunden an andere Anwendungen anbindet. Du kennst ABAP und willst nicht mehr selbst programmieren, sondern Teams steuern. Die Stelle ist vor Ort in Walldorf."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-03",
+      "snapshot": {
+        "id": "fakeboard:g039",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Technical Lead, SAP Integration",
+        "locations": [
+          "Walldorf"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "postedOn": "2026-11-05",
+        "compensation": "85.000 - 100.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g039",
+        "text": "Du leitest ein Team, das SAP-Systeme unserer Kunden an andere Anwendungen anbindet. Du kennst ABAP und willst nicht mehr selbst programmieren, sondern Teams steuern. Die Stelle ist vor Ort in Walldorf."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-04",
+      "snapshot": {
+        "id": "fakeboard:g040",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Data Engineer",
+        "locations": [
+          "Remote, Germany"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-06",
+        "compensation": "EUR 85,000 - 100,000 per year",
+        "url": "https://fakeboard.invalid/g040",
+        "text": "You will build and run the pipelines that feed our analytics platform, in Python, Spark and Airflow. We care about data quality and clear ownership, and we are fully remote within Germany. Full-time."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 3,
+      "ratedOn": "2026-12-04",
+      "snapshot": {
+        "id": "fakeboard:g040",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Data Engineer",
+        "locations": [
+          "Remote, Germany"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-06",
+        "compensation": "EUR 85,000 - 100,000 per year",
+        "url": "https://fakeboard.invalid/g040",
+        "text": "You will build and run the pipelines that feed our analytics platform, in Python, Spark and Airflow. We care about data quality and clear ownership, and we are fully remote within Germany. Full-time."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-05",
+      "snapshot": {
+        "id": "fakeboard:g041",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Senior Data Platform Engineer",
+        "locations": [
+          "Remote, Europe"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-07",
+        "compensation": "EUR 90,000 - 110,000 per year",
+        "url": "https://fakeboard.invalid/g041",
+        "text": "Our data platform team provides the warehouse, the orchestration and the tools that analysts use every day. You will work with dbt, Snowflake and Terraform, and help us bring costs down."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 3,
+      "ratedOn": "2026-12-05",
+      "snapshot": {
+        "id": "fakeboard:g041",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Senior Data Platform Engineer",
+        "locations": [
+          "Remote, Europe"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-07",
+        "compensation": "EUR 90,000 - 110,000 per year",
+        "url": "https://fakeboard.invalid/g041",
+        "text": "Our data platform team provides the warehouse, the orchestration and the tools that analysts use every day. You will work with dbt, Snowflake and Terraform, and help us bring costs down."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-06",
+      "snapshot": {
+        "id": "fakeboard:g042",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Data Engineer (m/w/d)",
+        "locations": [
+          "Berlin"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-08",
+        "compensation": "65.000 - 80.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g042",
+        "text": "Du baust und betreibst Datenpipelines mit Python und Airflow und sorgst dafür, dass unsere Analystinnen und Analysten verlässliche Daten haben. Wir bieten dir Vollzeit oder Teilzeit mit 30 Stunden pro Woche."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 3,
+      "ratedOn": "2026-12-06",
+      "snapshot": {
+        "id": "fakeboard:g042",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Data Engineer (m/w/d)",
+        "locations": [
+          "Berlin"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-08",
+        "compensation": "65.000 - 80.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g042",
+        "text": "Du baust und betreibst Datenpipelines mit Python und Airflow und sorgst dafür, dass unsere Analystinnen und Analysten verlässliche Daten haben. Wir bieten dir Vollzeit oder Teilzeit mit 30 Stunden pro Woche."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-07",
+      "snapshot": {
+        "id": "fakeboard:g043",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Machine Learning Engineer",
+        "locations": [
+          "Remote, Europe"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-09",
+        "compensation": "EUR 95,000 - 115,000 per year",
+        "url": "https://fakeboard.invalid/g043",
+        "text": "You will bring our ranking models into production and own the services around them. We use Python, PyTorch and Kubernetes, and we expect you to work closely with the data scientists."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 3,
+      "ratedOn": "2026-12-07",
+      "snapshot": {
+        "id": "fakeboard:g043",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Machine Learning Engineer",
+        "locations": [
+          "Remote, Europe"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-09",
+        "compensation": "EUR 95,000 - 115,000 per year",
+        "url": "https://fakeboard.invalid/g043",
+        "text": "You will bring our ranking models into production and own the services around them. We use Python, PyTorch and Kubernetes, and we expect you to work closely with the data scientists."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-08",
+      "snapshot": {
+        "id": "fakeboard:g044",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Senior Analytics Engineer",
+        "locations": [
+          "Remote, Germany"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-10",
+        "compensation": "70.000 - 85.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g044",
+        "text": "Du modellierst die Daten unseres Unternehmens in dbt und sorgst für saubere Definitionen der Kennzahlen. Wir arbeiten vollständig remote und treffen uns zweimal im Jahr in Berlin. Teilzeit ab 32 Stunden möglich."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 3,
+      "ratedOn": "2026-12-08",
+      "snapshot": {
+        "id": "fakeboard:g044",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Senior Analytics Engineer",
+        "locations": [
+          "Remote, Germany"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-10",
+        "compensation": "70.000 - 85.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g044",
+        "text": "Du modellierst die Daten unseres Unternehmens in dbt und sorgst für saubere Definitionen der Kennzahlen. Wir arbeiten vollständig remote und treffen uns zweimal im Jahr in Berlin. Teilzeit ab 32 Stunden möglich."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-09",
+      "snapshot": {
+        "id": "fakeboard:g045",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Staff Data Engineer",
+        "locations": [
+          "Remote, EU"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-11",
+        "compensation": "EUR 110,000 - 130,000 per year",
+        "url": "https://fakeboard.invalid/g045",
+        "text": "As a staff engineer on the data team you set the direction for our streaming platform built on Kafka and Flink. You will mentor the team and talk to the teams that depend on your work."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 3,
+      "ratedOn": "2026-12-09",
+      "snapshot": {
+        "id": "fakeboard:g045",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Staff Data Engineer",
+        "locations": [
+          "Remote, EU"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-11",
+        "compensation": "EUR 110,000 - 130,000 per year",
+        "url": "https://fakeboard.invalid/g045",
+        "text": "As a staff engineer on the data team you set the direction for our streaming platform built on Kafka and Flink. You will mentor the team and talk to the teams that depend on your work."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-01",
+      "snapshot": {
+        "id": "fakeboard:g046",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior MLOps Engineer",
+        "locations": [
+          "Munich"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "compensation": "85.000 - 105.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g046",
+        "text": "Du baust die Infrastruktur, mit der unsere Modelle trainiert, getestet und ausgeliefert werden. Wir arbeiten mit Python, MLflow und Kubernetes. Zwei Tage pro Woche im Büro, die Stelle ist in Vollzeit."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 3,
+      "ratedOn": "2026-12-01",
+      "snapshot": {
+        "id": "fakeboard:g046",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior MLOps Engineer",
+        "locations": [
+          "Munich"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "compensation": "85.000 - 105.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g046",
+        "text": "Du baust die Infrastruktur, mit der unsere Modelle trainiert, getestet und ausgeliefert werden. Wir arbeiten mit Python, MLflow und Kubernetes. Zwei Tage pro Woche im Büro, die Stelle ist in Vollzeit."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-02",
+      "snapshot": {
+        "id": "fakeboard:g047",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Data Engineer, Lakehouse",
+        "locations": [
+          "Remote, Netherlands"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-13",
+        "compensation": "EUR 75,000 - 90,000 per year",
+        "url": "https://fakeboard.invalid/g047",
+        "text": "Join the team that moves our company from a classic warehouse to a lakehouse. You will write Spark jobs in Python, set up table formats and teach colleagues how to query the new data."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 3,
+      "ratedOn": "2026-12-02",
+      "snapshot": {
+        "id": "fakeboard:g047",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Data Engineer, Lakehouse",
+        "locations": [
+          "Remote, Netherlands"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-13",
+        "compensation": "EUR 75,000 - 90,000 per year",
+        "url": "https://fakeboard.invalid/g047",
+        "text": "Join the team that moves our company from a classic warehouse to a lakehouse. You will write Spark jobs in Python, set up table formats and teach colleagues how to query the new data."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-03",
+      "snapshot": {
+        "id": "fakeboard:g048",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Senior Data Engineer (Part-time possible)",
+        "locations": [
+          "Remote, Germany"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-14",
+        "compensation": "75.000 - 90.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g048",
+        "text": "Wir suchen eine Dateningenieurin oder einen Dateningenieur für unsere Pipelines in Python und SQL. Du kannst in Vollzeit oder in Teilzeit mit 25 bis 32 Stunden pro Woche bei uns arbeiten."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 3,
+      "ratedOn": "2026-12-03",
+      "snapshot": {
+        "id": "fakeboard:g048",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Senior Data Engineer (Part-time possible)",
+        "locations": [
+          "Remote, Germany"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-14",
+        "compensation": "75.000 - 90.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g048",
+        "text": "Wir suchen eine Dateningenieurin oder einen Dateningenieur für unsere Pipelines in Python und SQL. Du kannst in Vollzeit oder in Teilzeit mit 25 bis 32 Stunden pro Woche bei uns arbeiten."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-04",
+      "snapshot": {
+        "id": "fakeboard:g049",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Data Engineer, Healthcare",
+        "locations": [
+          "Dublin"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-15",
+        "compensation": "EUR 80,000 - 95,000 per year",
+        "url": "https://fakeboard.invalid/g049",
+        "text": "You will build secure pipelines for anonymised health data and help our researchers get the numbers they need. We work with Python, dbt and BigQuery, and three days per week are in the Dublin office."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 3,
+      "ratedOn": "2026-12-04",
+      "snapshot": {
+        "id": "fakeboard:g049",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Data Engineer, Healthcare",
+        "locations": [
+          "Dublin"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-15",
+        "compensation": "EUR 80,000 - 95,000 per year",
+        "url": "https://fakeboard.invalid/g049",
+        "text": "You will build secure pipelines for anonymised health data and help our researchers get the numbers they need. We work with Python, dbt and BigQuery, and three days per week are in the Dublin office."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-05",
+      "snapshot": {
+        "id": "fakeboard:g050",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Data Engineer",
+        "locations": [
+          "Vienna"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-16",
+        "compensation": "EUR 60.000 - 72.000 pro Jahr",
+        "url": "https://fakeboard.invalid/g050",
+        "text": "Du entwickelst Datenpipelines für unsere Handelsplattform und arbeitest dabei mit SQL und Python. Wir bieten dir ein kleines Team und die Möglichkeit, eigene Ideen umzusetzen."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-05",
+      "snapshot": {
+        "id": "fakeboard:g050",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Data Engineer",
+        "locations": [
+          "Vienna"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-16",
+        "compensation": "EUR 60.000 - 72.000 pro Jahr",
+        "url": "https://fakeboard.invalid/g050",
+        "text": "Du entwickelst Datenpipelines für unsere Handelsplattform und arbeitest dabei mit SQL und Python. Wir bieten dir ein kleines Team und die Möglichkeit, eigene Ideen umzusetzen."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-06",
+      "snapshot": {
+        "id": "fakeboard:g051",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Senior Data Scientist",
+        "locations": [
+          "Remote, Europe"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-17",
+        "compensation": "EUR 80,000 - 95,000 per year",
+        "url": "https://fakeboard.invalid/g051",
+        "text": "You will use statistics and machine learning to answer questions about our customers. About half of your time goes into building models and the other half into explaining them to colleagues who do not work with data."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-06",
+      "snapshot": {
+        "id": "fakeboard:g051",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Senior Data Scientist",
+        "locations": [
+          "Remote, Europe"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-17",
+        "compensation": "EUR 80,000 - 95,000 per year",
+        "url": "https://fakeboard.invalid/g051",
+        "text": "You will use statistics and machine learning to answer questions about our customers. About half of your time goes into building models and the other half into explaining them to colleagues who do not work with data."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-07",
+      "snapshot": {
+        "id": "fakeboard:g052",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior BI Engineer",
+        "locations": [
+          "Hamburg"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-18",
+        "compensation": "65.000 - 78.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g052",
+        "text": "Du baust Berichte und Datenmodelle für unser Management und arbeitest dafür mit SQL, Power BI und einem modernen Warehouse. Wir suchen jemanden, der mit Fachabteilungen sprechen kann."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-07",
+      "snapshot": {
+        "id": "fakeboard:g052",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior BI Engineer",
+        "locations": [
+          "Hamburg"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-18",
+        "compensation": "65.000 - 78.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g052",
+        "text": "Du baust Berichte und Datenmodelle für unser Management und arbeitest dafür mit SQL, Power BI und einem modernen Warehouse. Wir suchen jemanden, der mit Fachabteilungen sprechen kann."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-08",
+      "snapshot": {
+        "id": "fakeboard:g053",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Machine Learning Engineer",
+        "locations": [
+          "Remote, United Kingdom"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-19",
+        "compensation": "GBP 75,000 - 95,000 per year",
+        "url": "https://fakeboard.invalid/g053",
+        "text": "We train and serve recommendation models for a streaming service. You will write Python, own an evaluation suite and help decide which experiments are worth the compute. Full-time."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-08",
+      "snapshot": {
+        "id": "fakeboard:g053",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Machine Learning Engineer",
+        "locations": [
+          "Remote, United Kingdom"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-19",
+        "compensation": "GBP 75,000 - 95,000 per year",
+        "url": "https://fakeboard.invalid/g053",
+        "text": "We train and serve recommendation models for a streaming service. You will write Python, own an evaluation suite and help decide which experiments are worth the compute. Full-time."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-09",
+      "snapshot": {
+        "id": "fakeboard:g054",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Senior Data Engineer, Marketing Data",
+        "locations": [
+          "Cologne"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "compensation": "68.000 - 80.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g054",
+        "text": "Du bringst Daten aus vielen Werbekanälen in unser Warehouse und baust Modelle für das Marketing-Team. Das Team ist klein, die Arbeit abwechslungsreich und die Stelle in Vollzeit."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-09",
+      "snapshot": {
+        "id": "fakeboard:g054",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Senior Data Engineer, Marketing Data",
+        "locations": [
+          "Cologne"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "compensation": "68.000 - 80.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g054",
+        "text": "Du bringst Daten aus vielen Werbekanälen in unser Warehouse und baust Modelle für das Marketing-Team. Das Team ist klein, die Arbeit abwechslungsreich und die Stelle in Vollzeit."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-01",
+      "snapshot": {
+        "id": "fakeboard:g055",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Data Platform Engineer",
+        "locations": [
+          "Zurich"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "postedOn": "2026-11-21",
+        "compensation": "CHF 115,000 - 135,000 per year",
+        "url": "https://fakeboard.invalid/g055",
+        "text": "You will operate our data platform on premises and in the cloud and help teams to get their data into it. The role is based in the Zurich office and requires fluent English."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-01",
+      "snapshot": {
+        "id": "fakeboard:g055",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Data Platform Engineer",
+        "locations": [
+          "Zurich"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "postedOn": "2026-11-21",
+        "compensation": "CHF 115,000 - 135,000 per year",
+        "url": "https://fakeboard.invalid/g055",
+        "text": "You will operate our data platform on premises and in the cloud and help teams to get their data into it. The role is based in the Zurich office and requires fluent English."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-02",
+      "snapshot": {
+        "id": "fakeboard:g056",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Senior Software Engineer, Data Products",
+        "locations": [
+          "Remote, Europe"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-22",
+        "compensation": "EUR 80,000 - 95,000 per year",
+        "url": "https://fakeboard.invalid/g056",
+        "text": "You will build the APIs and jobs behind our data products. The work is a mix of backend and data engineering, in Python and TypeScript, and the team is spread over four time zones."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-02",
+      "snapshot": {
+        "id": "fakeboard:g056",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Senior Software Engineer, Data Products",
+        "locations": [
+          "Remote, Europe"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-22",
+        "compensation": "EUR 80,000 - 95,000 per year",
+        "url": "https://fakeboard.invalid/g056",
+        "text": "You will build the APIs and jobs behind our data products. The work is a mix of backend and data engineering, in Python and TypeScript, and the team is spread over four time zones."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-03",
+      "snapshot": {
+        "id": "fakeboard:g057",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Research Engineer, Language Models",
+        "locations": [
+          "London"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-23",
+        "compensation": "GBP 90,000 - 120,000 per year",
+        "url": "https://fakeboard.invalid/g057",
+        "text": "You will help our research team run experiments with language models, build the tooling around them and write down what works. Strong Python and an interest in evaluation are required."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-03",
+      "snapshot": {
+        "id": "fakeboard:g057",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Research Engineer, Language Models",
+        "locations": [
+          "London"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-23",
+        "compensation": "GBP 90,000 - 120,000 per year",
+        "url": "https://fakeboard.invalid/g057",
+        "text": "You will help our research team run experiments with language models, build the tooling around them and write down what works. Strong Python and an interest in evaluation are required."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-04",
+      "snapshot": {
+        "id": "fakeboard:g058",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Data Engineer, Energy Markets",
+        "locations": [
+          "Hamburg"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-24",
+        "compensation": "70.000 - 85.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g058",
+        "text": "Du baust Datenpipelines für den Handel mit Strom und Gas und arbeitest dabei eng mit den Händlern zusammen. Wir nutzen Python, Kafka und PostgreSQL. Teilzeit mit 80 Prozent ist möglich."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-04",
+      "snapshot": {
+        "id": "fakeboard:g058",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Data Engineer, Energy Markets",
+        "locations": [
+          "Hamburg"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-24",
+        "compensation": "70.000 - 85.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g058",
+        "text": "Du baust Datenpipelines für den Handel mit Strom und Gas und arbeitest dabei eng mit den Händlern zusammen. Wir nutzen Python, Kafka und PostgreSQL. Teilzeit mit 80 Prozent ist möglich."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-05",
+      "snapshot": {
+        "id": "fakeboard:g059",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Senior Data Engineer",
+        "locations": [
+          "Paris"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "postedOn": "2026-11-25",
+        "compensation": "EUR 65,000 - 80,000 per year",
+        "url": "https://fakeboard.invalid/g059",
+        "text": "Our data team in Paris builds the pipelines that power our mobility app. You will work with Python and Spark, and the team meets in the office on most days of the week."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-05",
+      "snapshot": {
+        "id": "fakeboard:g059",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Senior Data Engineer",
+        "locations": [
+          "Paris"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "postedOn": "2026-11-25",
+        "compensation": "EUR 65,000 - 80,000 per year",
+        "url": "https://fakeboard.invalid/g059",
+        "text": "Our data team in Paris builds the pipelines that power our mobility app. You will work with Python and Spark, and the team meets in the office on most days of the week."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-06",
+      "snapshot": {
+        "id": "fakeboard:g060",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Data Analyst",
+        "locations": [
+          "Remote, Germany"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-26",
+        "compensation": "50.000 - 60.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g060",
+        "text": "Du wertest Daten aus unserem Online-Shop aus, baust Dashboards und beantwortest Fragen aus den Fachabteilungen. SQL-Kenntnisse sind wichtig, Programmierung ist ein Plus. Vollzeit."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-06",
+      "snapshot": {
+        "id": "fakeboard:g060",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Data Analyst",
+        "locations": [
+          "Remote, Germany"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-26",
+        "compensation": "50.000 - 60.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g060",
+        "text": "Du wertest Daten aus unserem Online-Shop aus, baust Dashboards und beantwortest Fragen aus den Fachabteilungen. SQL-Kenntnisse sind wichtig, Programmierung ist ein Plus. Vollzeit."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-07",
+      "snapshot": {
+        "id": "fakeboard:g061",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Database Administrator",
+        "locations": [
+          "Bremen"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "postedOn": "2026-11-27",
+        "compensation": "EUR 58,000 - 70,000 per year",
+        "url": "https://fakeboard.invalid/g061",
+        "text": "You will keep our PostgreSQL and Oracle databases healthy, plan backups and help developers write better queries. The role is on site in Bremen and includes some on-call weeks."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-07",
+      "snapshot": {
+        "id": "fakeboard:g061",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Database Administrator",
+        "locations": [
+          "Bremen"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "postedOn": "2026-11-27",
+        "compensation": "EUR 58,000 - 70,000 per year",
+        "url": "https://fakeboard.invalid/g061",
+        "text": "You will keep our PostgreSQL and Oracle databases healthy, plan backups and help developers write better queries. The role is on site in Bremen and includes some on-call weeks."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-08",
+      "snapshot": {
+        "id": "fakeboard:g062",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "ETL Developer",
+        "locations": [
+          "Essen"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "compensation": "55.000 - 68.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g062",
+        "text": "Du entwickelst klassische ETL-Strecken mit einem Werkzeug unseres Hauses und pflegst die Datenmodelle für unsere Berichte. Wir bieten dir Vollzeit und einen sicheren Arbeitsplatz."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-08",
+      "snapshot": {
+        "id": "fakeboard:g062",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "ETL Developer",
+        "locations": [
+          "Essen"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "compensation": "55.000 - 68.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g062",
+        "text": "Du entwickelst klassische ETL-Strecken mit einem Werkzeug unseres Hauses und pflegst die Datenmodelle für unsere Berichte. Wir bieten dir Vollzeit und einen sicheren Arbeitsplatz."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-09",
+      "snapshot": {
+        "id": "fakeboard:g063",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Data Engineer (Contract)",
+        "employmentType": "contract",
+        "locations": [
+          "Remote, Europe"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-29",
+        "compensation": "EUR 550 per day",
+        "url": "https://fakeboard.invalid/g063",
+        "text": "We need a data engineer for a four-month project to move reports from spreadsheets into a warehouse. The work is part-time, about 20 hours per week, and the rate is fixed."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-09",
+      "snapshot": {
+        "id": "fakeboard:g063",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Data Engineer (Contract)",
+        "employmentType": "contract",
+        "locations": [
+          "Remote, Europe"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-29",
+        "compensation": "EUR 550 per day",
+        "url": "https://fakeboard.invalid/g063",
+        "text": "We need a data engineer for a four-month project to move reports from spreadsheets into a warehouse. The work is part-time, about 20 hours per week, and the rate is fixed."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-01",
+      "snapshot": {
+        "id": "fakeboard:g064",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Data Engineer, Insurance",
+        "locations": [
+          "Munich"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "postedOn": "2026-11-30",
+        "compensation": "72.000 - 85.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g064",
+        "text": "Du baust Datenstrecken für die Schadensabteilung eines Versicherers in Python und SQL. Die Stelle ist vor Ort in München, mit Präsenz an vier Tagen pro Woche."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-01",
+      "snapshot": {
+        "id": "fakeboard:g064",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Data Engineer, Insurance",
+        "locations": [
+          "Munich"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "postedOn": "2026-11-30",
+        "compensation": "72.000 - 85.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g064",
+        "text": "Du baust Datenstrecken für die Schadensabteilung eines Versicherers in Python und SQL. Die Stelle ist vor Ort in München, mit Präsenz an vier Tagen pro Woche."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-02",
+      "snapshot": {
+        "id": "fakeboard:g065",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Data Governance Specialist",
+        "locations": [
+          "Frankfurt"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-12-01",
+        "compensation": "EUR 68,000 - 80,000 per year",
+        "url": "https://fakeboard.invalid/g065",
+        "text": "You will define data owners, policies and quality rules for a large bank and track whether the teams follow them. Little coding is required; workshops and documents are the main work."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-02",
+      "snapshot": {
+        "id": "fakeboard:g065",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Data Governance Specialist",
+        "locations": [
+          "Frankfurt"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-12-01",
+        "compensation": "EUR 68,000 - 80,000 per year",
+        "url": "https://fakeboard.invalid/g065",
+        "text": "You will define data owners, policies and quality rules for a large bank and track whether the teams follow them. Little coding is required; workshops and documents are the main work."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-03",
+      "snapshot": {
+        "id": "fakeboard:g066",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Data Engineer",
+        "locations": [
+          "Rotterdam"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "postedOn": "2026-12-02",
+        "compensation": "EUR 55,000 - 65,000 per year",
+        "url": "https://fakeboard.invalid/g066",
+        "text": "Join our small data team in Rotterdam. You will write SQL and Python for the reports of a port logistics company, and the work is done in the office with the rest of the team."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-03",
+      "snapshot": {
+        "id": "fakeboard:g066",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Data Engineer",
+        "locations": [
+          "Rotterdam"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "postedOn": "2026-12-02",
+        "compensation": "EUR 55,000 - 65,000 per year",
+        "url": "https://fakeboard.invalid/g066",
+        "text": "Join our small data team in Rotterdam. You will write SQL and Python for the reports of a port logistics company, and the work is done in the office with the rest of the team."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-04",
+      "snapshot": {
+        "id": "fakeboard:g067",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Data Scientist, Computer Vision",
+        "locations": [
+          "Remote, Europe"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-12-03",
+        "compensation": "EUR 85,000 - 105,000 per year",
+        "url": "https://fakeboard.invalid/g067",
+        "text": "We are looking for a researcher with a doctorate who has published work on computer vision. You will develop new models for inspecting products on a production line and write papers with us."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-04",
+      "snapshot": {
+        "id": "fakeboard:g067",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Data Scientist, Computer Vision",
+        "locations": [
+          "Remote, Europe"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-12-03",
+        "compensation": "EUR 85,000 - 105,000 per year",
+        "url": "https://fakeboard.invalid/g067",
+        "text": "We are looking for a researcher with a doctorate who has published work on computer vision. You will develop new models for inspecting products on a production line and write papers with us."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-05",
+      "snapshot": {
+        "id": "fakeboard:g068",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Junior Data Engineer",
+        "locations": [
+          "Remote, Germany"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-12-04",
+        "compensation": "48.000 - 56.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g068",
+        "text": "Du startest als Junior in unserem Data-Team, lernst SQL, Python und Airflow in der Praxis und bekommst von Beginn an eine Mentorin oder einen Mentor. Wir bieten dir eine Vollzeitstelle."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-05",
+      "snapshot": {
+        "id": "fakeboard:g068",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Junior Data Engineer",
+        "locations": [
+          "Remote, Germany"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-12-04",
+        "compensation": "48.000 - 56.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g068",
+        "text": "Du startest als Junior in unserem Data-Team, lernst SQL, Python und Airflow in der Praxis und bekommst von Beginn an eine Mentorin oder einen Mentor. Wir bieten dir eine Vollzeitstelle."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-06",
+      "snapshot": {
+        "id": "fakeboard:g069",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Data Engineering Intern",
+        "locations": [
+          "Munich"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-01",
+        "compensation": "EUR 1,100 per month",
+        "url": "https://fakeboard.invalid/g069",
+        "text": "During this internship of six months you will help our data team with small pipeline tasks, learn how a warehouse is run and present a project at the end. The position is part-time during the semester."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-06",
+      "snapshot": {
+        "id": "fakeboard:g069",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Data Engineering Intern",
+        "locations": [
+          "Munich"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-01",
+        "compensation": "EUR 1,100 per month",
+        "url": "https://fakeboard.invalid/g069",
+        "text": "During this internship of six months you will help our data team with small pipeline tasks, learn how a warehouse is run and present a project at the end. The position is part-time during the semester."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-07",
+      "snapshot": {
+        "id": "fakeboard:g070",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Data Entry Specialist",
+        "locations": [
+          "Hannover"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "compensation": "36.000 - 42.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g070",
+        "text": "Du pflegst Stammdaten in unserem System, prüfst Eingaben auf Fehler und arbeitest dabei sehr genau. Wir erwarten Erfahrung in der Datenerfassung. Die Stelle ist vor Ort in Hannover."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-07",
+      "snapshot": {
+        "id": "fakeboard:g070",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Data Entry Specialist",
+        "locations": [
+          "Hannover"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "compensation": "36.000 - 42.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g070",
+        "text": "Du pflegst Stammdaten in unserem System, prüfst Eingaben auf Fehler und arbeitest dabei sehr genau. Wir erwarten Erfahrung in der Datenerfassung. Die Stelle ist vor Ort in Hannover."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-08",
+      "snapshot": {
+        "id": "fakeboard:g071",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Director of Data and Analytics",
+        "locations": [
+          "Amsterdam"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-03",
+        "compensation": "EUR 150,000 - 180,000 per year",
+        "url": "https://fakeboard.invalid/g071",
+        "text": "You lead a data organisation of thirty people, own the strategy and the budget and present results to the board. Hands-on work is not part of the role."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-08",
+      "snapshot": {
+        "id": "fakeboard:g071",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Director of Data and Analytics",
+        "locations": [
+          "Amsterdam"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-03",
+        "compensation": "EUR 150,000 - 180,000 per year",
+        "url": "https://fakeboard.invalid/g071",
+        "text": "You lead a data organisation of thirty people, own the strategy and the budget and present results to the board. Hands-on work is not part of the role."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-09",
+      "snapshot": {
+        "id": "fakeboard:g072",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Senior Data Protection Officer",
+        "locations": [
+          "Berlin"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-04",
+        "compensation": "75.000 - 90.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g072",
+        "text": "Du berätst unser Unternehmen zu Datenschutz und Datensicherheit, begleitest Prüfungen der Behörden und schulst unsere Teams. Du brauchst juristische Kenntnisse, Programmierung ist nicht gefragt."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-09",
+      "snapshot": {
+        "id": "fakeboard:g072",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Senior Data Protection Officer",
+        "locations": [
+          "Berlin"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-04",
+        "compensation": "75.000 - 90.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g072",
+        "text": "Du berätst unser Unternehmen zu Datenschutz und Datensicherheit, begleitest Prüfungen der Behörden und schulst unsere Teams. Du brauchst juristische Kenntnisse, Programmierung ist nicht gefragt."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-01",
+      "snapshot": {
+        "id": "fakeboard:g073",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Data Analyst, Finance",
+        "locations": [
+          "Dublin"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-05",
+        "compensation": "EUR 60,000 - 72,000 per year",
+        "url": "https://fakeboard.invalid/g073",
+        "text": "You will build spreadsheets and reports for the finance team, prepare the monthly close and explain the numbers to managers. SQL is useful, but most of the work happens in Excel."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-01",
+      "snapshot": {
+        "id": "fakeboard:g073",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Data Analyst, Finance",
+        "locations": [
+          "Dublin"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-05",
+        "compensation": "EUR 60,000 - 72,000 per year",
+        "url": "https://fakeboard.invalid/g073",
+        "text": "You will build spreadsheets and reports for the finance team, prepare the monthly close and explain the numbers to managers. SQL is useful, but most of the work happens in Excel."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-02",
+      "snapshot": {
+        "id": "fakeboard:g074",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Senior Data Engineer",
+        "locations": [
+          "Austin"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "postedOn": "2026-11-06",
+        "compensation": "USD 140,000 - 170,000 per year",
+        "url": "https://fakeboard.invalid/g074",
+        "text": "Build pipelines for a US healthcare company in Python and Spark. The role is on site in Austin five days a week, and we cannot sponsor visas or hire outside the United States."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-02",
+      "snapshot": {
+        "id": "fakeboard:g074",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Senior Data Engineer",
+        "locations": [
+          "Austin"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "postedOn": "2026-11-06",
+        "compensation": "USD 140,000 - 170,000 per year",
+        "url": "https://fakeboard.invalid/g074",
+        "text": "Build pipelines for a US healthcare company in Python and Spark. The role is on site in Austin five days a week, and we cannot sponsor visas or hire outside the United States."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-03",
+      "snapshot": {
+        "id": "fakeboard:g075",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Data Center Technician",
+        "locations": [
+          "Frankfurt"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "postedOn": "2026-11-07",
+        "compensation": "EUR 42,000 - 50,000 per year",
+        "url": "https://fakeboard.invalid/g075",
+        "text": "You will install and replace servers, cables and disks in our data center and respond to alarms in shifts. The role is physical and happens entirely on site, including some nights and weekends."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-03",
+      "snapshot": {
+        "id": "fakeboard:g075",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Data Center Technician",
+        "locations": [
+          "Frankfurt"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "postedOn": "2026-11-07",
+        "compensation": "EUR 42,000 - 50,000 per year",
+        "url": "https://fakeboard.invalid/g075",
+        "text": "You will install and replace servers, cables and disks in our data center and respond to alarms in shifts. The role is physical and happens entirely on site, including some nights and weekends."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-04",
+      "snapshot": {
+        "id": "fakeboard:g076",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Junior Data Scientist",
+        "locations": [
+          "Remote, Europe"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-08",
+        "compensation": "EUR 52,000 - 60,000 per year",
+        "url": "https://fakeboard.invalid/g076",
+        "text": "This is an entry-level role for a graduate in statistics or physics. You will help our senior data scientists with experiments and reports and learn how a model is brought to production."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-04",
+      "snapshot": {
+        "id": "fakeboard:g076",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Junior Data Scientist",
+        "locations": [
+          "Remote, Europe"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-08",
+        "compensation": "EUR 52,000 - 60,000 per year",
+        "url": "https://fakeboard.invalid/g076",
+        "text": "This is an entry-level role for a graduate in statistics or physics. You will help our senior data scientists with experiments and reports and learn how a model is brought to production."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-05",
+      "snapshot": {
+        "id": "fakeboard:g077",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Registered Nurse",
+        "locations": [
+          "Cologne"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "postedOn": "2026-11-09",
+        "compensation": "EUR 3,400 per month",
+        "url": "https://fakeboard.invalid/g077",
+        "text": "We are looking for nurses for our hospital ward. You will care for patients, work in shifts and take part in the daily handover. We offer a permanent contract and extra pay for night shifts."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-05",
+      "snapshot": {
+        "id": "fakeboard:g077",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Registered Nurse",
+        "locations": [
+          "Cologne"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "postedOn": "2026-11-09",
+        "compensation": "EUR 3,400 per month",
+        "url": "https://fakeboard.invalid/g077",
+        "text": "We are looking for nurses for our hospital ward. You will care for patients, work in shifts and take part in the daily handover. We offer a permanent contract and extra pay for night shifts."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-06",
+      "snapshot": {
+        "id": "fakeboard:g078",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Koch (m/w/d)",
+        "locations": [
+          "Leipzig"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "compensation": "2.800 € pro Monat",
+        "url": "https://fakeboard.invalid/g078",
+        "text": "Für unser Restaurant suchen wir eine Köchin oder einen Koch, die oder der gerne mit frischen Zutaten arbeitet. Du arbeitest in einem Team von sechs Personen, auch am Wochenende. Teilzeit oder Vollzeit."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-06",
+      "snapshot": {
+        "id": "fakeboard:g078",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Koch (m/w/d)",
+        "locations": [
+          "Leipzig"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "compensation": "2.800 € pro Monat",
+        "url": "https://fakeboard.invalid/g078",
+        "text": "Für unser Restaurant suchen wir eine Köchin oder einen Koch, die oder der gerne mit frischen Zutaten arbeitet. Du arbeitest in einem Team von sechs Personen, auch am Wochenende. Teilzeit oder Vollzeit."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-07",
+      "snapshot": {
+        "id": "fakeboard:g079",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Account Executive, Enterprise",
+        "locations": [
+          "Remote, Germany"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-11",
+        "compensation": "EUR 70,000 base plus commission",
+        "url": "https://fakeboard.invalid/g079",
+        "text": "You will sell our software to large companies, from the first call to the signed contract. We expect experience in selling to enterprise customers and a good feeling for long sales cycles."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-07",
+      "snapshot": {
+        "id": "fakeboard:g079",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Account Executive, Enterprise",
+        "locations": [
+          "Remote, Germany"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-11",
+        "compensation": "EUR 70,000 base plus commission",
+        "url": "https://fakeboard.invalid/g079",
+        "text": "You will sell our software to large companies, from the first call to the signed contract. We expect experience in selling to enterprise customers and a good feeling for long sales cycles."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-08",
+      "snapshot": {
+        "id": "fakeboard:g080",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Buchhalter (m/w/d)",
+        "locations": [
+          "Düsseldorf"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-12",
+        "compensation": "52.000 - 62.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g080",
+        "text": "Du übernimmst die laufende Buchhaltung für unsere Gesellschaften, erstellst Abschlüsse und arbeitest eng mit dem Steuerberater zusammen. Wir bieten dir Vollzeit und zwei Homeoffice-Tage."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-08",
+      "snapshot": {
+        "id": "fakeboard:g080",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Buchhalter (m/w/d)",
+        "locations": [
+          "Düsseldorf"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-12",
+        "compensation": "52.000 - 62.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g080",
+        "text": "Du übernimmst die laufende Buchhaltung für unsere Gesellschaften, erstellst Abschlüsse und arbeitest eng mit dem Steuerberater zusammen. Wir bieten dir Vollzeit und zwei Homeoffice-Tage."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-09",
+      "snapshot": {
+        "id": "fakeboard:g081",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Warehouse Operator",
+        "locations": [
+          "Rotterdam"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "postedOn": "2026-11-13",
+        "compensation": "EUR 2,700 per month",
+        "url": "https://fakeboard.invalid/g081",
+        "text": "You pick, pack and ship orders in our distribution center and use a handheld scanner to track goods. We work in early and late shifts, five days a week."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-09",
+      "snapshot": {
+        "id": "fakeboard:g081",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Warehouse Operator",
+        "locations": [
+          "Rotterdam"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "postedOn": "2026-11-13",
+        "compensation": "EUR 2,700 per month",
+        "url": "https://fakeboard.invalid/g081",
+        "text": "You pick, pack and ship orders in our distribution center and use a handheld scanner to track goods. We work in early and late shifts, five days a week."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-01",
+      "snapshot": {
+        "id": "fakeboard:g082",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Elektriker (m/w/d)",
+        "locations": [
+          "Dresden"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "postedOn": "2026-11-14",
+        "compensation": "3.200 € pro Monat",
+        "url": "https://fakeboard.invalid/g082",
+        "text": "Wir suchen Elektrikerinnen und Elektriker für die Installation und Wartung von Anlagen bei unseren Kunden in der Region. Du bist viel unterwegs und bekommst ein Firmenfahrzeug."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-01",
+      "snapshot": {
+        "id": "fakeboard:g082",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Elektriker (m/w/d)",
+        "locations": [
+          "Dresden"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "postedOn": "2026-11-14",
+        "compensation": "3.200 € pro Monat",
+        "url": "https://fakeboard.invalid/g082",
+        "text": "Wir suchen Elektrikerinnen und Elektriker für die Installation und Wartung von Anlagen bei unseren Kunden in der Region. Du bist viel unterwegs und bekommst ein Firmenfahrzeug."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-02",
+      "snapshot": {
+        "id": "fakeboard:g083",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Marketing Manager, Content",
+        "locations": [
+          "Remote, Europe"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-15",
+        "compensation": "EUR 55,000 - 65,000 per year",
+        "url": "https://fakeboard.invalid/g083",
+        "text": "You will plan and write content for our blog, newsletter and social channels and measure what works. We are looking for someone with a feel for words and a clear sense of our readers."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-02",
+      "snapshot": {
+        "id": "fakeboard:g083",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Marketing Manager, Content",
+        "locations": [
+          "Remote, Europe"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-15",
+        "compensation": "EUR 55,000 - 65,000 per year",
+        "url": "https://fakeboard.invalid/g083",
+        "text": "You will plan and write content for our blog, newsletter and social channels and measure what works. We are looking for someone with a feel for words and a clear sense of our readers."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-03",
+      "snapshot": {
+        "id": "fakeboard:g084",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Customer Support Agent",
+        "locations": [
+          "Remote, Germany"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-16",
+        "compensation": "2.400 € pro Monat",
+        "url": "https://fakeboard.invalid/g084",
+        "text": "Du beantwortest Fragen unserer Kundinnen und Kunden per E-Mail und Chat und hilfst ihnen bei Problemen mit unserer App. Wir arbeiten in Schichten, auch am Wochenende. Teilzeit mit 20 Stunden pro Woche ist möglich."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-03",
+      "snapshot": {
+        "id": "fakeboard:g084",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Customer Support Agent",
+        "locations": [
+          "Remote, Germany"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-16",
+        "compensation": "2.400 € pro Monat",
+        "url": "https://fakeboard.invalid/g084",
+        "text": "Du beantwortest Fragen unserer Kundinnen und Kunden per E-Mail und Chat und hilfst ihnen bei Problemen mit unserer App. Wir arbeiten in Schichten, auch am Wochenende. Teilzeit mit 20 Stunden pro Woche ist möglich."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-04",
+      "snapshot": {
+        "id": "fakeboard:g085",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "HR Business Partner",
+        "locations": [
+          "Munich"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-17",
+        "compensation": "EUR 70,000 - 82,000 per year",
+        "url": "https://fakeboard.invalid/g085",
+        "text": "You advise managers on hiring, development and conflicts and help us to shape our culture. You have several years of experience in human resources and enjoy working with people."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-04",
+      "snapshot": {
+        "id": "fakeboard:g085",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "HR Business Partner",
+        "locations": [
+          "Munich"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-17",
+        "compensation": "EUR 70,000 - 82,000 per year",
+        "url": "https://fakeboard.invalid/g085",
+        "text": "You advise managers on hiring, development and conflicts and help us to shape our culture. You have several years of experience in human resources and enjoy working with people."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-05",
+      "snapshot": {
+        "id": "fakeboard:g086",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Truck Driver",
+        "locations": [
+          "Chicago"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "compensation": "USD 75,000 per year",
+        "url": "https://fakeboard.invalid/g086",
+        "text": "Deliver freight across the Midwest in our fleet. You need a commercial license and a clean record, and you will be home on weekends. Medical insurance from day one."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-05",
+      "snapshot": {
+        "id": "fakeboard:g086",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Truck Driver",
+        "locations": [
+          "Chicago"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "compensation": "USD 75,000 per year",
+        "url": "https://fakeboard.invalid/g086",
+        "text": "Deliver freight across the Midwest in our fleet. You need a commercial license and a clean record, and you will be home on weekends. Medical insurance from day one."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-06",
+      "snapshot": {
+        "id": "fakeboard:g087",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Graphic Designer",
+        "locations": [
+          "Barcelona"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-19",
+        "compensation": "EUR 36,000 - 44,000 per year",
+        "url": "https://fakeboard.invalid/g087",
+        "text": "You will create layouts, illustrations and social media graphics for our fashion brand. A good portfolio is more important to us than a degree. Hybrid, with two days at home."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-06",
+      "snapshot": {
+        "id": "fakeboard:g087",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Graphic Designer",
+        "locations": [
+          "Barcelona"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-19",
+        "compensation": "EUR 36,000 - 44,000 per year",
+        "url": "https://fakeboard.invalid/g087",
+        "text": "You will create layouts, illustrations and social media graphics for our fashion brand. A good portfolio is more important to us than a degree. Hybrid, with two days at home."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-07",
+      "snapshot": {
+        "id": "fakeboard:g088",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Pflegefachkraft (m/w/d)",
+        "locations": [
+          "Bremen"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "postedOn": "2026-11-20",
+        "compensation": "3.300 € pro Monat",
+        "url": "https://fakeboard.invalid/g088",
+        "text": "Für unsere Pflegeeinrichtung suchen wir Fachkräfte, die Menschen mit Zeit und Freundlichkeit begleiten. Wir bieten dir einen festen Dienstplan, eine Vollzeitstelle und eine gute Bezahlung."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-07",
+      "snapshot": {
+        "id": "fakeboard:g088",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Pflegefachkraft (m/w/d)",
+        "locations": [
+          "Bremen"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "postedOn": "2026-11-20",
+        "compensation": "3.300 € pro Monat",
+        "url": "https://fakeboard.invalid/g088",
+        "text": "Für unsere Pflegeeinrichtung suchen wir Fachkräfte, die Menschen mit Zeit und Freundlichkeit begleiten. Wir bieten dir einen festen Dienstplan, eine Vollzeitstelle und eine gute Bezahlung."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-08",
+      "snapshot": {
+        "id": "fakeboard:g089",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Software Engineer (m/w/d)",
+        "locations": [
+          "Berlin"
+        ],
+        "workModel": "unknown",
+        "remote": false,
+        "postedOn": "2026-11-21",
+        "url": "https://fakeboard.invalid/g089",
+        "text": "Wir suchen Verstärkung für unser Entwicklungsteam. Mehr erfährst du im Gespräch."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-08",
+      "snapshot": {
+        "id": "fakeboard:g089",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Software Engineer (m/w/d)",
+        "locations": [
+          "Berlin"
+        ],
+        "workModel": "unknown",
+        "remote": false,
+        "postedOn": "2026-11-21",
+        "url": "https://fakeboard.invalid/g089",
+        "text": "Wir suchen Verstärkung für unser Entwicklungsteam. Mehr erfährst du im Gespräch."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-09",
+      "snapshot": {
+        "id": "fakeboard:g090",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Backend Developer",
+        "locations": [
+          "Munich"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-22",
+        "url": "https://fakeboard.invalid/g090",
+        "text": "Backend, Node.js, PostgreSQL, Docker. Salary negotiable. Apply with your CV."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-09",
+      "snapshot": {
+        "id": "fakeboard:g090",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Backend Developer",
+        "locations": [
+          "Munich"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-22",
+        "url": "https://fakeboard.invalid/g090",
+        "text": "Backend, Node.js, PostgreSQL, Docker. Salary negotiable. Apply with your CV."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-01",
+      "snapshot": {
+        "id": "fakeboard:g091",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Data Engineer",
+        "locations": [
+          "Remote, Europe"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-23",
+        "url": "https://fakeboard.invalid/g091",
+        "text": "Python, SQL, Airflow. We pay competitively and offer flexible hours. Details after the first call."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-01",
+      "snapshot": {
+        "id": "fakeboard:g091",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Data Engineer",
+        "locations": [
+          "Remote, Europe"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-23",
+        "url": "https://fakeboard.invalid/g091",
+        "text": "Python, SQL, Airflow. We pay competitively and offer flexible hours. Details after the first call."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-02",
+      "snapshot": {
+        "id": "fakeboard:g092",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Engineer, Platform",
+        "locations": [
+          "Remote, Germany"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-24",
+        "url": "https://fakeboard.invalid/g092",
+        "text": "Platform team. Cloud, Kubernetes, APIs. Hybrid on request, salary according to experience, start as soon as possible."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-02",
+      "snapshot": {
+        "id": "fakeboard:g092",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Engineer, Platform",
+        "locations": [
+          "Remote, Germany"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-24",
+        "url": "https://fakeboard.invalid/g092",
+        "text": "Platform team. Cloud, Kubernetes, APIs. Hybrid on request, salary according to experience, start as soon as possible."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-03",
+      "snapshot": {
+        "id": "fakeboard:g093",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Staff Software Engineer",
+        "locations": [
+          "Remote, Europe"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-25",
+        "url": "https://fakeboard.invalid/g093",
+        "text": "You will work on the largest and most difficult problems of our backend, together with a small group of engineers. The salary is competitive and we offer a lot of freedom in how you work."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-03",
+      "snapshot": {
+        "id": "fakeboard:g093",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Staff Software Engineer",
+        "locations": [
+          "Remote, Europe"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-25",
+        "url": "https://fakeboard.invalid/g093",
+        "text": "You will work on the largest and most difficult problems of our backend, together with a small group of engineers. The salary is competitive and we offer a lot of freedom in how you work."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-04",
+      "snapshot": {
+        "id": "fakeboard:g094",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Software Developer",
+        "locations": [
+          "Hamburg"
+        ],
+        "workModel": "unknown",
+        "remote": false,
+        "url": "https://fakeboard.invalid/g094",
+        "text": "Entwickler gesucht. Teilzeit oder Vollzeit, Gehalt nach Vereinbarung, Beginn sofort. Wir freuen uns auf deine Bewerbung."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-04",
+      "snapshot": {
+        "id": "fakeboard:g094",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Software Developer",
+        "locations": [
+          "Hamburg"
+        ],
+        "workModel": "unknown",
+        "remote": false,
+        "url": "https://fakeboard.invalid/g094",
+        "text": "Entwickler gesucht. Teilzeit oder Vollzeit, Gehalt nach Vereinbarung, Beginn sofort. Wir freuen uns auf deine Bewerbung."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-05",
+      "snapshot": {
+        "id": "fakeboard:g095",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Backend Engineer II",
+        "locations": [
+          "Dublin"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-27",
+        "url": "https://fakeboard.invalid/g095",
+        "text": "You will join the services team and help us ship new features each sprint. The work is a mix of coding, reviews and talking to customers. We offer a competitive package and flexible working."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-05",
+      "snapshot": {
+        "id": "fakeboard:g095",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Backend Engineer II",
+        "locations": [
+          "Dublin"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-27",
+        "url": "https://fakeboard.invalid/g095",
+        "text": "You will join the services team and help us ship new features each sprint. The work is a mix of coding, reviews and talking to customers. We offer a competitive package and flexible working."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-06",
+      "snapshot": {
+        "id": "fakeboard:g096",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Data Platform Engineer",
+        "locations": [
+          "Remote"
+        ],
+        "workModel": "unknown",
+        "remote": false,
+        "postedOn": "2026-11-28",
+        "url": "https://fakeboard.invalid/g096",
+        "text": "Data platform team, remote. Python, Spark, Kafka. Salary depends on experience."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-06",
+      "snapshot": {
+        "id": "fakeboard:g096",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Data Platform Engineer",
+        "locations": [
+          "Remote"
+        ],
+        "workModel": "unknown",
+        "remote": false,
+        "postedOn": "2026-11-28",
+        "url": "https://fakeboard.invalid/g096",
+        "text": "Data platform team, remote. Python, Spark, Kafka. Salary depends on experience."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-07",
+      "snapshot": {
+        "id": "fakeboard:g097",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Software Engineer, Infrastructure",
+        "locations": [
+          "Lisbon"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-29",
+        "url": "https://fakeboard.invalid/g097",
+        "text": "We work on the infrastructure that every team at our company depends on. You will build tools, take care of the cloud accounts and talk to the engineers who use them. Pay and hours are discussed during the interviews."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-07",
+      "snapshot": {
+        "id": "fakeboard:g097",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Software Engineer, Infrastructure",
+        "locations": [
+          "Lisbon"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-29",
+        "url": "https://fakeboard.invalid/g097",
+        "text": "We work on the infrastructure that every team at our company depends on. You will build tools, take care of the cloud accounts and talk to the engineers who use them. Pay and hours are discussed during the interviews."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-08",
+      "snapshot": {
+        "id": "fakeboard:g098",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Developer (all genders)",
+        "locations": [
+          "Graz"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-30",
+        "url": "https://fakeboard.invalid/g098",
+        "text": "Wir sind ein junges Unternehmen aus Graz und suchen Menschen, die mit uns wachsen wollen. Welche Technologie du magst, ist uns nicht so wichtig. Wir zahlen ein Gehalt nach Vereinbarung und bieten flexible Arbeitszeiten."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-08",
+      "snapshot": {
+        "id": "fakeboard:g098",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Developer (all genders)",
+        "locations": [
+          "Graz"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-30",
+        "url": "https://fakeboard.invalid/g098",
+        "text": "Wir sind ein junges Unternehmen aus Graz und suchen Menschen, die mit uns wachsen wollen. Welche Technologie du magst, ist uns nicht so wichtig. Wir zahlen ein Gehalt nach Vereinbarung und bieten flexible Arbeitszeiten."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-09",
+      "snapshot": {
+        "id": "fakeboard:g099",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "ML Engineer",
+        "locations": [
+          "Remote, Europe"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-12-01",
+        "url": "https://fakeboard.invalid/g099",
+        "text": "Models, pipelines, evaluation. Python and PyTorch. Remote in Europe, pay competitive."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-09",
+      "snapshot": {
+        "id": "fakeboard:g099",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "ML Engineer",
+        "locations": [
+          "Remote, Europe"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-12-01",
+        "url": "https://fakeboard.invalid/g099",
+        "text": "Models, pipelines, evaluation. Python and PyTorch. Remote in Europe, pay competitive."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-01",
+      "snapshot": {
+        "id": "fakeboard:g100",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Software Engineer",
+        "locations": [
+          "Remote"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-12-02",
+        "url": "https://fakeboard.invalid/g100",
+        "text": "Wir bauen eine Plattform und you build it with us. Remote, Gehalt competitive, Start flexible. Kontakt via careers page."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-01",
+      "snapshot": {
+        "id": "fakeboard:g100",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Software Engineer",
+        "locations": [
+          "Remote"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-12-02",
+        "url": "https://fakeboard.invalid/g100",
+        "text": "Wir bauen eine Plattform und you build it with us. Remote, Gehalt competitive, Start flexible. Kontakt via careers page."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-02",
+      "snapshot": {
+        "id": "fakeboard:g101",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Cloud Engineer",
+        "locations": [
+          "Remote, Germany"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-12-03",
+        "url": "https://fakeboard.invalid/g101",
+        "text": "Du betreust die Cloud-Umgebung unseres Unternehmens und arbeitest mit Terraform und AWS. Wir bieten dir einen sicheren Arbeitsplatz, flexible Zeiten und ein Gehalt, über das wir im Gespräch sprechen."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-02",
+      "snapshot": {
+        "id": "fakeboard:g101",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Cloud Engineer",
+        "locations": [
+          "Remote, Germany"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-12-03",
+        "url": "https://fakeboard.invalid/g101",
+        "text": "Du betreust die Cloud-Umgebung unseres Unternehmens und arbeitest mit Terraform und AWS. Wir bieten dir einen sicheren Arbeitsplatz, flexible Zeiten und ein Gehalt, über das wir im Gespräch sprechen."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-03",
+      "snapshot": {
+        "id": "fakeboard:g102",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Technical Lead",
+        "locations": [
+          "Munich"
+        ],
+        "workModel": "unknown",
+        "remote": false,
+        "url": "https://fakeboard.invalid/g102",
+        "text": "Lead the team, own the roadmap. Details on request."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-03",
+      "snapshot": {
+        "id": "fakeboard:g102",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Technical Lead",
+        "locations": [
+          "Munich"
+        ],
+        "workModel": "unknown",
+        "remote": false,
+        "url": "https://fakeboard.invalid/g102",
+        "text": "Lead the team, own the roadmap. Details on request."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-04",
+      "snapshot": {
+        "id": "fakeboard:g103",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Backend Engineer",
+        "locations": [
+          "Remote, United States"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-01",
+        "compensation": "USD 160,000 - 190,000 per year",
+        "url": "https://fakeboard.invalid/g103",
+        "text": "We hire a senior backend engineer who lives in the United States and can work during Pacific time. The stack is TypeScript and Go, and the team is fully remote across the country."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-04",
+      "snapshot": {
+        "id": "fakeboard:g103",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Backend Engineer",
+        "locations": [
+          "Remote, United States"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-01",
+        "compensation": "USD 160,000 - 190,000 per year",
+        "url": "https://fakeboard.invalid/g103",
+        "text": "We hire a senior backend engineer who lives in the United States and can work during Pacific time. The stack is TypeScript and Go, and the team is fully remote across the country."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-05",
+      "snapshot": {
+        "id": "fakeboard:g104",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Senior Data Engineer",
+        "locations": [
+          "Remote, Worldwide"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-02",
+        "compensation": "USD 100,000 - 125,000 per year",
+        "url": "https://fakeboard.invalid/g104",
+        "text": "Our company has no office. You will work with Python, dbt and Snowflake and decide with the team how we build our data stack. Pay depends on level, not on where you live."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-05",
+      "snapshot": {
+        "id": "fakeboard:g104",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Senior Data Engineer",
+        "locations": [
+          "Remote, Worldwide"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-02",
+        "compensation": "USD 100,000 - 125,000 per year",
+        "url": "https://fakeboard.invalid/g104",
+        "text": "Our company has no office. You will work with Python, dbt and Snowflake and decide with the team how we build our data stack. Pay depends on level, not on where you live."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-06",
+      "snapshot": {
+        "id": "fakeboard:g105",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Senior Software Engineer, Backend",
+        "locations": [
+          "Zurich"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-03",
+        "compensation": "CHF 125,000 - 145,000 pro Jahr",
+        "url": "https://fakeboard.invalid/g105",
+        "text": "Du arbeitest an den Diensten unserer Bankplattform in Zürich, mit Java und TypeScript. Wir erwarten zwei bis drei Tage Präsenz im Büro und eine Arbeitserlaubnis für die Schweiz."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-06",
+      "snapshot": {
+        "id": "fakeboard:g105",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Senior Software Engineer, Backend",
+        "locations": [
+          "Zurich"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-03",
+        "compensation": "CHF 125,000 - 145,000 pro Jahr",
+        "url": "https://fakeboard.invalid/g105",
+        "text": "Du arbeitest an den Diensten unserer Bankplattform in Zürich, mit Java und TypeScript. Wir erwarten zwei bis drei Tage Präsenz im Büro und eine Arbeitserlaubnis für die Schweiz."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-07",
+      "snapshot": {
+        "id": "fakeboard:g106",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Backend Engineer",
+        "locations": [
+          "Warsaw"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-04",
+        "compensation": "PLN 24,000 - 30,000 per month",
+        "url": "https://fakeboard.invalid/g106",
+        "text": "Join our engineering hub in Warsaw. You will work on a high-traffic API in Kotlin and take part in design discussions with the teams in Berlin. Two days per week are in the office."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-07",
+      "snapshot": {
+        "id": "fakeboard:g106",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Backend Engineer",
+        "locations": [
+          "Warsaw"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-04",
+        "compensation": "PLN 24,000 - 30,000 per month",
+        "url": "https://fakeboard.invalid/g106",
+        "text": "Join our engineering hub in Warsaw. You will work on a high-traffic API in Kotlin and take part in design discussions with the teams in Berlin. Two days per week are in the office."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-08",
+      "snapshot": {
+        "id": "fakeboard:g107",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Senior Data Engineer",
+        "locations": [
+          "Remote, Poland"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-05",
+        "compensation": "PLN 22,000 - 28,000 per month",
+        "url": "https://fakeboard.invalid/g107",
+        "text": "We are looking for a data engineer in Poland to help us run a warehouse with Python, dbt and Airflow. The team is remote and meets once per quarter in Krakow."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 3,
+      "ratedOn": "2026-12-08",
+      "snapshot": {
+        "id": "fakeboard:g107",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Senior Data Engineer",
+        "locations": [
+          "Remote, Poland"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-05",
+        "compensation": "PLN 22,000 - 28,000 per month",
+        "url": "https://fakeboard.invalid/g107",
+        "text": "We are looking for a data engineer in Poland to help us run a warehouse with Python, dbt and Airflow. The team is remote and meets once per quarter in Krakow."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-09",
+      "snapshot": {
+        "id": "fakeboard:g108",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Senior Software Engineer",
+        "locations": [
+          "Seattle"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "postedOn": "2026-11-06",
+        "compensation": "USD 170,000 - 210,000 per year",
+        "url": "https://fakeboard.invalid/g108",
+        "text": "Work on large-scale services for a cloud provider in Seattle. The team is in the office four days per week and relocation support is available."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-09",
+      "snapshot": {
+        "id": "fakeboard:g108",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Senior Software Engineer",
+        "locations": [
+          "Seattle"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "postedOn": "2026-11-06",
+        "compensation": "USD 170,000 - 210,000 per year",
+        "url": "https://fakeboard.invalid/g108",
+        "text": "Work on large-scale services for a cloud provider in Seattle. The team is in the office four days per week and relocation support is available."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-01",
+      "snapshot": {
+        "id": "fakeboard:g109",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Backend Engineer",
+        "locations": [
+          "Remote, Canada"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-07",
+        "compensation": "CAD 140,000 - 160,000 per year",
+        "url": "https://fakeboard.invalid/g109",
+        "text": "Our team builds a collaboration tool and is spread over Canada. You will write services in Rust and TypeScript and own the operation of what you build."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-01",
+      "snapshot": {
+        "id": "fakeboard:g109",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Backend Engineer",
+        "locations": [
+          "Remote, Canada"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-07",
+        "compensation": "CAD 140,000 - 160,000 per year",
+        "url": "https://fakeboard.invalid/g109",
+        "text": "Our team builds a collaboration tool and is spread over Canada. You will write services in Rust and TypeScript and own the operation of what you build."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-02",
+      "snapshot": {
+        "id": "fakeboard:g110",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Senior Data Engineer",
+        "locations": [
+          "Stockholm"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "compensation": "SEK 70,000 per month",
+        "url": "https://fakeboard.invalid/g110",
+        "text": "You will build the pipelines of a music service in Stockholm, working with Scala, Spark and BigQuery. We work in the office three days per week."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-02",
+      "snapshot": {
+        "id": "fakeboard:g110",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Senior Data Engineer",
+        "locations": [
+          "Stockholm"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "compensation": "SEK 70,000 per month",
+        "url": "https://fakeboard.invalid/g110",
+        "text": "You will build the pipelines of a music service in Stockholm, working with Scala, Spark and BigQuery. We work in the office three days per week."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-03",
+      "snapshot": {
+        "id": "fakeboard:g111",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Lead Data Engineer",
+        "locations": [
+          "Madrid"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-09",
+        "compensation": "EUR 70,000 - 85,000 per year",
+        "url": "https://fakeboard.invalid/g111",
+        "text": "Lidera un equipo pequeño que construye los datos de nuestra plataforma. You will use Python and Spark, and the working language of the team is English. Full-time, three days in the office."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-03",
+      "snapshot": {
+        "id": "fakeboard:g111",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Lead Data Engineer",
+        "locations": [
+          "Madrid"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-09",
+        "compensation": "EUR 70,000 - 85,000 per year",
+        "url": "https://fakeboard.invalid/g111",
+        "text": "Lidera un equipo pequeño que construye los datos de nuestra plataforma. You will use Python and Spark, and the working language of the team is English. Full-time, three days in the office."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 3,
+      "ratedOn": "2026-12-04",
+      "snapshot": {
+        "id": "fakeboard:g112",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Backend Engineer",
+        "locations": [
+          "Berlin"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-10",
+        "compensation": "82.000 - 98.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g112",
+        "text": "Wir sind ein Team im Zentrum von Berlin und bauen unsere Plattform mit TypeScript und Node.js. Du kannst überwiegend von zu Hause arbeiten und kommst nur zu Workshops ins Büro. Vollzeit, 38 Stunden pro Woche."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-04",
+      "snapshot": {
+        "id": "fakeboard:g112",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Backend Engineer",
+        "locations": [
+          "Berlin"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-10",
+        "compensation": "82.000 - 98.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g112",
+        "text": "Wir sind ein Team im Zentrum von Berlin und bauen unsere Plattform mit TypeScript und Node.js. Du kannst überwiegend von zu Hause arbeiten und kommst nur zu Workshops ins Büro. Vollzeit, 38 Stunden pro Woche."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-05",
+      "snapshot": {
+        "id": "fakeboard:g113",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Senior Software Engineer, Platform",
+        "locations": [
+          "Remote, Spain"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-11",
+        "compensation": "EUR 65,000 - 80,000 per year",
+        "url": "https://fakeboard.invalid/g113",
+        "text": "You will work remotely from Spain on the tools that our engineers use to ship software. The team is distributed over Europe and we do not have core hours."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 1,
+      "ratedOn": "2026-12-05",
+      "snapshot": {
+        "id": "fakeboard:g113",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Senior Software Engineer, Platform",
+        "locations": [
+          "Remote, Spain"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-11",
+        "compensation": "EUR 65,000 - 80,000 per year",
+        "url": "https://fakeboard.invalid/g113",
+        "text": "You will work remotely from Spain on the tools that our engineers use to ship software. The team is distributed over Europe and we do not have core hours."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "backend-platform",
+      "rating": 0,
+      "ratedOn": "2026-12-06",
+      "snapshot": {
+        "id": "fakeboard:g114",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Senior Data Engineer",
+        "locations": [
+          "Lyon"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-12",
+        "compensation": "EUR 60,000 - 72,000 per year",
+        "url": "https://fakeboard.invalid/g114",
+        "text": "Tu construis les pipelines de données de notre plateforme. We use Python and Airflow and the team speaks English and French. Three days per week in Lyon, full-time."
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "variantId": "data-platform",
+      "rating": 2,
+      "ratedOn": "2026-12-06",
+      "snapshot": {
+        "id": "fakeboard:g114",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Senior Data Engineer",
+        "locations": [
+          "Lyon"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-12",
+        "compensation": "EUR 60,000 - 72,000 per year",
+        "url": "https://fakeboard.invalid/g114",
+        "text": "Tu construis les pipelines de données de notre plateforme. We use Python and Airflow and the team speaks English and French. Three days per week in Lyon, full-time."
+      }
+    }
+  ]
+}
