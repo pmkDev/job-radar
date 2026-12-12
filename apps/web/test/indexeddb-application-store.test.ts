@@ -36,14 +36,13 @@ describe("indexedDbApplicationStore", () => {
     const factory = new IDBFactory();
     const { indexedDbDatabase } = await import("../src/indexeddb-database.js");
     const { documentStoreIn } = await import("../src/indexeddb-document-store.js");
-    const { labelStoreDeclaration, profileStoreDeclaration } = await import("../src/indexeddb-profile-store.js");
+    const { labelStoreDeclaration, profileStoreDeclaration, userDataDatabase } = await import("../src/indexeddb-profile-store.js");
     const { vectorStoreDeclaration } = await import("../src/indexeddb-vector-store.js");
     const { rerankCacheDeclaration } = await import("../src/indexeddb-rerank-cache.js");
     const { openPositionStoreDeclaration } = await import("../src/indexeddb-open-positions.js");
     const old = indexedDbDatabase("job-radar-data", [profileStoreDeclaration, labelStoreDeclaration, vectorStoreDeclaration, rerankCacheDeclaration, openPositionStoreDeclaration], factory);
     await documentStoreIn(old, "labels").put("kept", { note: "from version 5" });
     await indexedDbApplicationStore(factory).create(application());
-    const upgraded = indexedDbDatabase("job-radar-data", [profileStoreDeclaration, labelStoreDeclaration, vectorStoreDeclaration, rerankCacheDeclaration, openPositionStoreDeclaration, { name: "applications", since: 6 }], factory);
-    await expect(documentStoreIn(upgraded, "labels").get("kept")).resolves.toEqual({ note: "from version 5" });
+    await expect(documentStoreIn(userDataDatabase(factory), "labels").get("kept")).resolves.toEqual({ note: "from version 5" });
   });
 });

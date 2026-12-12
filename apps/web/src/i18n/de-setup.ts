@@ -296,6 +296,7 @@ export const deSetup: typeof enSetup = {
         title: "Was in deinem Browser bleibt",
         items: [
           "Dein Profil und deine Rollenvarianten, in der IndexedDB des Browsers (Datenbank job-radar-data).",
+          "Ein Eintrag je KI-Aufruf (Zeit, Anbieter, Modell, Aufgabe, Dauer, Tokens, geschätzte Kosten, Wiederholungen und Fehlercode; nie der Text einer Anfrage oder Antwort), in derselben IndexedDB-Datenbank. Nichts wird irgendwohin gesendet.",
           "Die Antworten der Jobquellen als Zwischenspeicher, in der IndexedDB (Datenbank job-radar-cache).",
           "Markierungen, Filter, Sortierung, Quelleneinstellungen, KI-Aufgabeneinstellungen, die Wahl des KI-Endpunkts, deine Firmenliste und der Zeitpunkt deines letzten Exports, im localStorage des Browsers. Im claude.ai-Artifact liegen die Markierungen stattdessen in der eigenen Datenbank des Artifacts.",
         ],
@@ -325,7 +326,7 @@ export const deSetup: typeof enSetup = {
       },
       backup: {
         title: "Export und Sicherung",
-        body: "„Alle Daten exportieren“ schreibt eine Datei mit deinem Profil und deinen Rollenvarianten, Markierungen, Filtern, Quelleneinstellungen, KI-Aufgabeneinstellungen, KI-Endpunkten und deiner Firmenliste. API-Schlüssel sind nie darin; gib sie nach einer Wiederherstellung neu ein. Die Datei ist nicht verschlüsselt und enthält, was in deinem Lebenslauf stand, also halte sie privat. Die separate Profildatei (profile.local.json) enthält das Profil mit seinen Varianten.",
+        body: "„Alle Daten exportieren“ schreibt eine Datei mit deinem Profil und deinen Rollenvarianten, den Einträgen deiner KI-Aufrufe, Markierungen, Filtern, Quelleneinstellungen, KI-Aufgabeneinstellungen, KI-Endpunkten und deiner Firmenliste. API-Schlüssel sind nie darin; gib sie nach einer Wiederherstellung neu ein. Die Datei ist nicht verschlüsselt und enthält, was in deinem Lebenslauf stand, also halte sie privat. Die separate Profildatei (profile.local.json) enthält das Profil mit seinen Varianten.",
       },
       connections: {
         title: "Wohin die Seite sich verbinden darf",

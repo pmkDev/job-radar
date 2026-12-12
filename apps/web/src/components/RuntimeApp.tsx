@@ -1,4 +1,4 @@
-import { findCompany, type ApplicationStore, type CacheStore, type LabelStore, type OpenPositionStore, type ProfileStore, type RegionDefinition, type SourcePlugin } from "@job-radar/core";
+import { findCompany, telemetrySinkOn, type AiTelemetrySink, type ApplicationStore, type CacheStore, type LabelStore, type OpenPositionStore, type ProfileStore, type RegionDefinition, type SourcePlugin, type TelemetryStore } from "@job-radar/core";
 import type { PersistentStorage } from "../persistent-storage.js";
 import type { CompanyEntry } from "@job-radar/sources";
 import { useEffect, useMemo, useState } from "preact/hooks";
@@ -48,6 +48,8 @@ interface RuntimeAppProps {
   openPositionStore?: OpenPositionStore;
   /** Where applications are kept; used outside the claude.ai artifact only, which has none. */
   applicationStore?: ApplicationStore;
+  /** Where the record of each AI call is kept, on this device only; without it no record is kept. The records go into the backup. */
+  telemetryStore?: TelemetryStore;
   /** Asks the browser to keep the local data; without it nothing is asked. */
   requestPersistence?: () => Promise<PersistentStorage>;
   /** The clock for filters, marks and the snapshot's age; defaults to `Date.now`. */
@@ -55,7 +57,7 @@ interface RuntimeAppProps {
 }
 
 /** The radar's loader, full-text loader, company search and key test for live queries through `live`. */
-function liveServices({ transport, reach }: LiveQueries, plugins: readonly SourcePlugin[], cacheStore: CacheStore, customEndpoints: boolean) {
+function liveServices({ transport, reach }: LiveQueries, plugins: readonly SourcePlugin[], cacheStore: CacheStore, customEndpoints: boolean, telemetry: AiTelemetrySink | undefined) {
   // The full texts load with the transport, cache and credentials of the load that returned the job.
   const texts = jobTexts();
   const load = (region: RegionDefinition | undefined, companies: readonly CompanyEntry[], run?: RunSettings) =>
@@ -73,14 +75,14 @@ function liveServices({ transport, reach }: LiveQueries, plugins: readonly Sourc
     );
   // A company search asks every board system the transport can call.
   const find = (query: string) => findCompany(query, { plugins: plugins.filter((plugin) => reaches(plugin, reach)), transport });
-  return { load, loadText: texts.text, find, testKey: keyTester(transport, reach), testAiKey: aiKeyTester(transport, customEndpoints), createAiProvider: aiProviderFactory(transport, customEndpoints) };
+  return { load, loadText: texts.text, find, testKey: keyTester(transport, reach), testAiKey: aiKeyTester(transport, customEndpoints, telemetry), createAiProvider: aiProviderFactory(transport, customEndpoints, telemetry) };
 }
 
 /**
  * The app where it runs (see `detectRuntime`): live queries where the transport allows them, else the snapshot view.
  * In the language the user chose in the settings, or else the one the browser prefers.
  */
-export function RuntimeApp({ claude, storage, plugins, starterCompanies, cacheStore, languages, saveFile, fetch, proxyUrl, customEndpoints = false, profileStore, labelStore, openPositionStore, applicationStore, requestPersistence, now = Date.now }: RuntimeAppProps) {
+export function RuntimeApp({ claude, storage, plugins, starterCompanies, cacheStore, languages, saveFile, fetch, proxyUrl, customEndpoints = false, profileStore, labelStore, openPositionStore, applicationStore, telemetryStore, requestPersistence, now = Date.now }: RuntimeAppProps) {
   const [choice, setChoice] = useState<LanguageChoice>(() => loadLanguageChoice(storage));
   const messages = messagesFor(languageFor(choice, languages));
   // Set during the render, not in an effect, so that the first paint already has the right `lang`; setting it twice is harmless.
@@ -106,7 +108,9 @@ export function RuntimeApp({ claude, storage, plugins, starterCompanies, cacheSt
       current = false;
     };
   }, [detections]);
-  const live = useMemo(() => (runtime?.live ? liveServices(runtime.live, plugins, cacheStore, customEndpoints) : undefined), [runtime]);
+  // The sink writes into the local store only; a record that cannot be written is dropped, never shown or sent.
+  const telemetry = useMemo(() => (telemetryStore ? telemetrySinkOn(telemetryStore).sink : undefined), [telemetryStore]);
+  const live = useMemo(() => (runtime?.live ? liveServices(runtime.live, plugins, cacheStore, customEndpoints, telemetry) : undefined), [runtime, telemetry]);
   const [snapshot, setSnapshot] = useState<Snapshot | undefined>();
   const showSnapshot = useMemo(
     () => async () => (snapshot ? snapshotView(plugins, snapshot) : radarView(plugins, NO_RESULT, undefined, "any")),
@@ -116,7 +120,7 @@ export function RuntimeApp({ claude, storage, plugins, starterCompanies, cacheSt
   const credits = useMemo(() => sourceCredits(plugins), [plugins]);
 
   if (!runtime) return <p class="summary">{messages.runtime.starting}</p>;
-  const shared = { messages, storage, markStore: runtime.markStore, starterCompanies, systems, credits, now, ...(saveFile ? { saveFile } : {}), ...(profileStore ? { profileStore } : {}), ...(labelStore ? { labelStore } : {}), ...(openPositionStore ? { openPositionStore } : {}), ...(applicationStore && runtime.kind === "local" ? { applicationStore } : {}) };
+  const shared = { messages, storage, markStore: runtime.markStore, starterCompanies, systems, credits, now, ...(saveFile ? { saveFile } : {}), ...(profileStore ? { profileStore } : {}), ...(labelStore ? { labelStore } : {}), ...(openPositionStore ? { openPositionStore } : {}), ...(telemetryStore ? { telemetryStore } : {}), ...(applicationStore && runtime.kind === "local" ? { applicationStore } : {}) };
   if (live && runtime.live) {
     return <App {...shared} load={live.load} loadText={live.loadText} language={languageSwitch} find={live.find} plugins={plugins} testKey={live.testKey} testAiKey={live.testAiKey} createAiProvider={live.createAiProvider} {...(requestPersistence ? { requestPersistence } : {})} customEndpoints={customEndpoints} reach={runtime.live.reach} />;
   }
