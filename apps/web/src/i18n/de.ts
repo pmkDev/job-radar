@@ -313,6 +313,21 @@ export const de: Messages = {
     saveNotes: "Notizen speichern",
     notesSaved: "Notizen gespeichert.",
   },
+  applicationStatistics: {
+    title: "Statistik",
+    intro: (days: number) =>
+      `Auf diesem Gerät aus deinem Protokoll berechnet, ohne KI. Eine Bewerbung ohne Antwort gilt bis zum Alter von ${formats.number(days)} Tagen als offen und bleibt aus den Quoten heraus; "Keine Antwort" zählt als unbeantwortet, "Überfällig" (eine Einladung, danach Schweigen) als beantwortet und eingeladen. Die Antwortquote zählt Bewerbungen mit irgendeinem Ereignis nach "Beworben"; die Einladungsquote zählt Einladungen, Interviews und Angebote.`,
+    thinNote: (size: number) => `"Dünn" kennzeichnet Gruppen mit weniger als ${formats.number(size)} gewerteten Bewerbungen: Eine weitere Bewerbung würde ihre Quoten stark verändern.`,
+    roleNote: "Ein Titel, der mehrere Rollenvorlagen nennt, zählt in jeder von ihnen.",
+    groupings: { variant: "Nach Rollenvariante", role: "Nach Rollenvorlage", source: "Nach Quelle" },
+    columns: { group: "Gruppe", applications: "Bewerbungen", answerRate: "Antwortquote", invitationRate: "Einladungsquote", timeToAnswer: "Mediane Zeit bis zur Antwort", pending: "Offen" },
+    none: "Keine",
+    thin: "dünn",
+    rate: (count: number, of: number) => (of === 0 ? "– (0 von 0)" : `${formats.percent(count / of)} (${formats.number(count)} von ${formats.number(of)})`),
+    days: (days: number) => counted(days, { one: "Tag", other: "Tage" }),
+    noTime: "–",
+    count: formats.number,
+  },
   rerankConfirmation: {
     title: "Mit dem KI-Modell neu bewerten?",
     reasons: {
