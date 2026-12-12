@@ -159,6 +159,12 @@ export const en = {
         "above-limit": "The estimated cost is above the limit of this task.",
         "price-unknown": "The price of this model is not known, so the cost cannot be estimated.",
       },
+      /** Said next to the button, before the press. */
+      beforeWithin: (cost: string, limit: string) => `Estimated cost: up to ${cost}, within the limit of this task (${limit}).`,
+      beforeAbove: (cost: string, limit: string) => `Estimated cost: up to ${cost}, above the limit of this task (${limit}): you are asked to confirm before anything is sent.`,
+      beforeUnknown: (model: string) => `Estimated cost: unknown, as the price of ${model} is not known: you are asked to confirm before anything is sent.`,
+      /** Said instead of an estimate when the model runs on the user's machine. */
+      local: (provider: string, model: string) => `${model} runs locally with ${provider}: it costs nothing here, and the quality of the explanation depends on that model, so check its statements.`,
       estimate: (cost: string) => `Estimated cost: up to ${cost}`,
       estimateUnknown: "Estimated cost: unknown",
       limit: (limit: string) => `Limit of this task: ${limit}`,

@@ -1,4 +1,5 @@
 import {
+  AI_PROVIDERS,
   explainFit,
   explainFitCached,
   explanationCacheKey,
@@ -66,6 +67,15 @@ interface Verdict {
   stored: boolean;
   /** Made now, but could not be stored. */
   notStored: boolean;
+}
+
+/** The plan of one variant's call, or undefined when it cannot be made (the press then says why). */
+function estimateOf(setting: AiTaskSetting, options: Parameters<typeof planExplanation>[1]): BulkOperationPlan | undefined {
+  try {
+    return planExplanation(setting, options);
+  } catch {
+    return undefined;
+  }
 }
 
 function messageOf(error: unknown): string {
@@ -153,6 +163,24 @@ function VerdictPanel({ variant, verdict, openPositions, messages }: { variant: 
   );
 }
 
+/** What a press costs, said before the press: the estimate against the limit, or that a local model costs nothing. */
+function CostEstimate({ messages, variant, plan, many }: { messages: Messages; variant: ProfileVariant; plan: BulkOperationPlan; many: boolean }) {
+  const text = messages.explanation.cost;
+  if (plan.status === "disabled") return null;
+  const { estimate } = plan;
+  const sentence =
+    estimate.costUsd === undefined
+      ? text.beforeUnknown(estimate.model)
+      : plan.status === "needs-confirmation"
+        ? text.beforeAbove(messages.usd(estimate.costUsd), messages.usd(plan.limitUsd))
+        : text.beforeWithin(messages.usd(estimate.costUsd), messages.usd(plan.limitUsd));
+  return (
+    <p class="detail-note explanation-estimate" data-part="estimate" data-variant={variant.id} data-status={plan.status}>
+      {many ? `${variant.label}: ${sentence}` : sentence}
+    </p>
+  );
+}
+
 function CostQuestion({ messages, plan, onConfirm, onDecline }: { messages: Messages; plan: Extract<BulkOperationPlan, { status: "needs-confirmation" }>; onConfirm: () => void; onDecline: () => void }) {
   const text = messages.explanation.cost;
   const { estimate } = plan;
@@ -200,6 +228,12 @@ export function ExplainFit({ posting, text, messages, actions, openPositions }: 
 
   /** What decides whether a stored verdict is valid now, per variant. Undefined while there is nothing to explain yet. */
   const cache = store !== undefined ? { store, postingId: posting.row.id, profileVersion } : undefined;
+  // The estimate of each variant's call, shown before any press; the same planning the press itself uses. Local models cost nothing.
+  const local = AI_PROVIDERS[setting.provider].local;
+  const estimates = useMemo(() => {
+    if (!plan.ready || !master || postingText === undefined) return undefined;
+    return new Map(variants.map((variant) => [variant.id, estimateOf(setting, { variant, master, posting: { title: posting.row.title, company: posting.row.company, text: postingText }, uiLanguage: messages.locale })]));
+  }, [plan.ready, master, posting.row.title, posting.row.company, postingText, setting, variants, messages.locale]);
   const keys = useMemo(() => {
     if (postingText === undefined) return undefined;
     const sent = { title: posting.row.title, company: posting.row.company, text: postingText };
@@ -315,6 +349,15 @@ export function ExplainFit({ posting, text, messages, actions, openPositions }: 
       </div>
       {noText && <p class="detail-note">{t.noText}</p>}
       {plan.ready && <p class="detail-note">{t.sends(providerName, model)}</p>}
+      {plan.ready && local && (
+        <p class="notice" data-part="local-note">
+          {t.cost.local(providerName, model)}
+        </p>
+      )}
+      {!local && estimates && pending.map((variant) => {
+        const estimate = estimates.get(variant.id);
+        return estimate ? <CostEstimate key={variant.id} messages={messages} variant={variant} plan={estimate} many={variants.length > 1} /> : null;
+      })}
       {store && <p class="detail-note">{t.keeps}</p>}
       {postingText !== undefined && explanationTextCut(postingText) && pending.length > 0 && <p class="detail-note">{t.textLong(MAX_EXPLANATION_POSTING_CHARS)}</p>}
       {shown?.name === "running" && (
