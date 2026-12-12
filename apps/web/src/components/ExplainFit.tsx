@@ -1,5 +1,22 @@
-import { explainFit, type AiProvider, type AiTaskSetting, type ExplainedStatement, type FitExplanation, type ProfileMaster, type ProfileVariant } from "@job-radar/core";
-import { useEffect, useRef, useState } from "preact/hooks";
+import {
+  explainFit,
+  explainFitCached,
+  explanationCacheKey,
+  explanationKeyFor,
+  explanationTextCut,
+  MAX_EXPLANATION_POSTING_CHARS,
+  planExplanation,
+  storedExplanation,
+  type AiProvider,
+  type AiTaskSetting,
+  type BulkOperationPlan,
+  type ExplainedStatement,
+  type ExplanationStore,
+  type FitExplanation,
+  type ProfileMaster,
+  type ProfileVariant,
+} from "@job-radar/core";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { AiKeyProvider } from "../ai-keys.js";
 import type { AiTaskPlan } from "../ai-task-settings.js";
 import type { Messages } from "../i18n/en.js";
@@ -16,6 +33,10 @@ export interface ExplainActions {
   plan: AiTaskPlan;
   /** The provider adapter with the key of this visit; undefined when the key is not in memory. */
   providerFor: (provider: AiKeyProvider) => AiProvider | undefined;
+  /** Where finished explanations are kept; undefined when the page has none, so that every press asks the provider. */
+  store?: ExplanationStore | undefined;
+  /** The version of the saved profile, part of what decides whether a stored explanation is still valid. */
+  profileVersion: number;
 }
 
 interface ExplainFitProps {
@@ -26,11 +47,22 @@ interface ExplainFitProps {
   actions: ExplainActions;
 }
 
+/** What the panel says besides the verdicts. `confirm`: the estimate is above the limit of the task (or has no price), and the user is asked first. */
 type Shown =
   | { name: "running" }
+  | { name: "confirm"; variant: ProfileVariant; plan: Extract<BulkOperationPlan, { status: "needs-confirmation" }> }
   | { name: "blocked"; message: string }
-  | { name: "failed"; message: string }
-  | { name: "done"; variant: ProfileVariant; explanation: FitExplanation };
+  | { name: "failed"; message: string };
+
+/** A verdict the panel holds, with the key it was made or found under: it is shown only while that is still the key of its variant. */
+interface Verdict {
+  key: string;
+  explanation: FitExplanation;
+  /** Found in the store: no request was made. */
+  stored: boolean;
+  /** Made now, but could not be stored. */
+  notStored: boolean;
+}
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -93,8 +125,9 @@ function MissingList({ title, items, messages }: { title: string; items: readonl
   );
 }
 
-function Verdict({ variant, explanation, messages }: { variant: ProfileVariant; explanation: FitExplanation; messages: Messages }) {
+function VerdictPanel({ variant, verdict, messages }: { variant: ProfileVariant; verdict: Verdict; messages: Messages }) {
   const text = messages.explanation;
+  const { explanation } = verdict;
   return (
     <section class="explanation-result" aria-label={text.result(variant.label)} data-variant={variant.id}>
       <h3>{text.result(variant.label)}</h3>
@@ -107,27 +140,103 @@ function Verdict({ variant, explanation, messages }: { variant: ProfileVariant; 
         <h4>{text.impression}</h4>
         <p>{explanation.impression}</p>
       </section>
+      {explanation.textCut && <p class="notice">{text.textCut(MAX_EXPLANATION_POSTING_CHARS)}</p>}
       <p class="detail-note">{text.unchecked}</p>
+      {verdict.stored && <p class="detail-note">{text.stored}</p>}
+      {verdict.notStored && <p class="detail-note">{text.notStored}</p>}
+    </section>
+  );
+}
+
+function CostQuestion({ messages, plan, onConfirm, onDecline }: { messages: Messages; plan: Extract<BulkOperationPlan, { status: "needs-confirmation" }>; onConfirm: () => void; onDecline: () => void }) {
+  const text = messages.explanation.cost;
+  const { estimate } = plan;
+  return (
+    <section class="notice explanation-cost" role="alertdialog" aria-labelledby="explanation-cost-title">
+      <h3 id="explanation-cost-title">{text.title}</h3>
+      <p>{estimate.costUsd === undefined ? text.reasons["price-unknown"] : text.reasons["above-limit"]}</p>
+      <ul>
+        <li data-part="estimate">{estimate.costUsd === undefined ? text.estimateUnknown : text.estimate(messages.usd(estimate.costUsd))}</li>
+        <li data-part="limit">{text.limit(messages.usd(plan.limitUsd))}</li>
+      </ul>
+      <div class="explanation-cost-actions">
+        <button type="button" data-choice="confirm" onClick={onConfirm}>
+          {text.confirm}
+        </button>
+        <button type="button" data-choice="decline" onClick={onDecline}>
+          {text.decline}
+        </button>
+      </div>
     </section>
   );
 }
 
 /**
  * The "Explain fit" part of a posting's detail page: one button per role variant that asks the explanation task about
- * this one posting, and the verdict it returns. Nothing runs before a button is pressed, and an explanation is kept
- * only while the page shows the posting. A task that is switched off, or whose provider is not set up, answers the
- * press with the reason and sends nothing.
+ * this one posting, and the verdict it returns. Nothing runs before a button is pressed. A finished verdict is stored
+ * and shown again, without a call, while the posting's text, the profile version, the variant, the prompt version and
+ * the model are the same; a verdict whose key differs from the current one is never shown, and its variant offers a new
+ * explanation. A task that is switched off, or whose provider is not set up, answers the press with the reason and
+ * sends nothing, and a press whose estimate is above the task's limit asks first.
  */
 export function ExplainFit({ posting, text, messages, actions }: ExplainFitProps) {
   const t = messages.explanation;
-  const { variants, master, setting, plan, providerFor } = actions;
+  const { variants, master, setting, plan, providerFor, store, profileVersion } = actions;
   const [shown, setShown] = useState<Shown | undefined>();
+  const [verdicts, setVerdicts] = useState<Readonly<Record<string, Verdict>>>({});
   // Only the latest request counts; a slower earlier one, or one that finishes after the page moved on, is dropped.
   const latest = useRef(0);
   useEffect(() => () => void (latest.current += 1), []);
   const providerName = messages.setup.dialog.aiTasks.providers[setting.provider];
   const noText = text.name === "unavailable";
   const ready = text.name === "ready";
+  const postingText = text.name === "ready" ? text.text : undefined;
+  const model = setting.model;
+
+  /** What decides whether a stored verdict is valid now, per variant. Undefined while there is nothing to explain yet. */
+  const cache = store !== undefined ? { store, postingId: posting.row.id, profileVersion } : undefined;
+  const keys = useMemo(() => {
+    if (postingText === undefined) return undefined;
+    const sent = { title: posting.row.title, company: posting.row.company, text: postingText };
+    return new Map(variants.map((variant) => [variant.id, explanationCacheKey(explanationKeyFor({ postingId: posting.row.id, profileVersion }, { model, variant, posting: sent }))]));
+  }, [posting.row.id, postingText, profileVersion, model, variants]);
+
+  // Opening the posting looks up what is stored for each variant; it makes no request to a provider.
+  useEffect(() => {
+    if (!cache || postingText === undefined || !keys) return;
+    let current = true;
+    for (const variant of variants) {
+      const key = keys.get(variant.id);
+      if (key === undefined) continue;
+      storedExplanation(cache, { model, variant, posting: { title: posting.row.title, company: posting.row.company, text: postingText } }).then((explanation) => {
+        if (current && explanation) setVerdicts((held) => (held[variant.id]?.key === key ? held : { ...held, [variant.id]: { key, explanation, stored: true, notStored: false } }));
+      });
+    }
+    return () => {
+      current = false;
+    };
+  }, [store, posting.row.id, postingText, profileVersion, model, variants]);
+
+  const verdictOf = (variant: ProfileVariant): Verdict | undefined => {
+    const held = verdicts[variant.id];
+    return held !== undefined && held.key === keys?.get(variant.id) ? held : undefined;
+  };
+
+  const run = (variant: ProfileVariant, provider: AiProvider, sentText: string, key: string | undefined) => {
+    if (!master) return;
+    const mine = (latest.current += 1);
+    setShown({ name: "running" });
+    const options = { model, variant, master, posting: { title: posting.row.title, company: posting.row.company, text: sentText }, uiLanguage: messages.locale };
+    const made = cache ? explainFitCached(provider, options, cache) : explainFit(provider, options).then((explanation) => ({ explanation, cached: false, cacheFailed: undefined }));
+    made.then(
+      ({ explanation, cached, cacheFailed }) => {
+        if (mine !== latest.current) return;
+        if (key !== undefined) setVerdicts((held) => ({ ...held, [variant.id]: { key, explanation, stored: cached, notStored: cacheFailed === true } }));
+        setShown(undefined);
+      },
+      (error: unknown) => mine === latest.current && setShown({ name: "failed", message: messageOf(error) }),
+    );
+  };
 
   const explain = (variant: ProfileVariant) => {
     if (!master || text.name !== "ready") return;
@@ -138,12 +247,31 @@ export function ExplainFit({ posting, text, messages, actions }: ExplainFitProps
       setShown({ name: "blocked", message: reason });
       return;
     }
-    const mine = (latest.current += 1);
-    setShown({ name: "running" });
-    explainFit(provider, { model: plan.model, variant, master, posting: { title: posting.row.title, company: posting.row.company, text: text.text }, uiLanguage: messages.locale }).then(
-      (explanation) => mine === latest.current && setShown({ name: "done", variant, explanation }),
-      (error: unknown) => mine === latest.current && setShown({ name: "failed", message: messageOf(error) }),
-    );
+    // The cost guard: the one call is estimated like a bulk one, and above the limit of the task (or without a price) the user is asked first.
+    let costPlan: BulkOperationPlan;
+    try {
+      costPlan = planExplanation(setting, { variant, master, posting: { title: posting.row.title, company: posting.row.company, text: text.text }, uiLanguage: messages.locale });
+    } catch (error) {
+      latest.current += 1;
+      setShown({ name: "failed", message: messageOf(error) });
+      return;
+    }
+    if (costPlan.status === "needs-confirmation") {
+      latest.current += 1;
+      setShown({ name: "confirm", variant, plan: costPlan });
+      return;
+    }
+    run(variant, provider, text.text, keys?.get(variant.id));
+  };
+
+  const confirm = () => {
+    if (shown?.name !== "confirm" || text.name !== "ready") return;
+    const provider = plan.ready ? providerFor(plan.provider) : undefined;
+    if (!provider) {
+      setShown({ name: "blocked", message: t.noKey(providerName) });
+      return;
+    }
+    run(shown.variant, provider, text.text, keys?.get(shown.variant.id));
   };
 
   if (variants.length === 0 || !master) {
@@ -155,17 +283,24 @@ export function ExplainFit({ posting, text, messages, actions }: ExplainFitProps
     );
   }
   const running = shown?.name === "running";
+  const asking = shown?.name === "confirm";
+  const shownVerdicts = variants.flatMap((variant) => {
+    const verdict = verdictOf(variant);
+    return verdict ? [{ variant, verdict }] : [];
+  });
+  // A variant with a valid verdict needs no button: pressing it again would pay for the same answer.
+  const pending = variants.filter((variant) => verdictOf(variant) === undefined);
   return (
     <section class="explanation" aria-label={t.heading}>
       <h3>{t.heading}</h3>
       <div class="explanation-actions">
-        {variants.map((variant) => (
+        {pending.map((variant) => (
           <button
             type="button"
             key={variant.id}
             class="explain-fit"
             data-variant={variant.id}
-            disabled={!ready || running}
+            disabled={!ready || running || asking}
             title={noText ? t.noText : ready ? undefined : t.needsText}
             onClick={() => explain(variant)}
           >
@@ -174,12 +309,15 @@ export function ExplainFit({ posting, text, messages, actions }: ExplainFitProps
         ))}
       </div>
       {noText && <p class="detail-note">{t.noText}</p>}
-      {plan.ready && <p class="detail-note">{t.sends(providerName, plan.model)}</p>}
+      {plan.ready && <p class="detail-note">{t.sends(providerName, model)}</p>}
+      {store && <p class="detail-note">{t.keeps}</p>}
+      {postingText !== undefined && explanationTextCut(postingText) && pending.length > 0 && <p class="detail-note">{t.textLong(MAX_EXPLANATION_POSTING_CHARS)}</p>}
       {shown?.name === "running" && (
         <p class="detail-note" role="status">
           {t.running}
         </p>
       )}
+      {shown?.name === "confirm" && <CostQuestion messages={messages} plan={shown.plan} onConfirm={confirm} onDecline={() => setShown(undefined)} />}
       {shown?.name === "blocked" && (
         <p class="notice" role="status">
           {shown.message}
@@ -190,7 +328,9 @@ export function ExplainFit({ posting, text, messages, actions }: ExplainFitProps
           {t.failed(shown.message)}
         </p>
       )}
-      {shown?.name === "done" && <Verdict variant={shown.variant} explanation={shown.explanation} messages={messages} />}
+      {shownVerdicts.map(({ variant, verdict }) => (
+        <VerdictPanel key={variant.id} variant={variant} verdict={verdict} messages={messages} />
+      ))}
     </section>
   );
 }
