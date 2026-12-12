@@ -150,6 +150,27 @@ export { PROFILE_DOCUMENT_ID, profileStoreOn, type ProfileStore } from "./profil
 export { redactingStore, withoutSecrets } from "./secrets.js";
 export { testCredential, type CredentialTestResult } from "./credential-test.js";
 export { companyIdentity } from "./company-identity.js";
+export {
+  MIN_TREND_OBSERVATIONS,
+  MIN_TREND_SPAN_DAYS,
+  OPEN_POSITIONS_RETENTION_MONTHS,
+  OPEN_POSITIONS_SCHEMA_VERSION,
+  openPositionCounts,
+  openPositionsKey,
+  openPositionStoreOn,
+  openPositionTrend,
+  parseOpenPositionDataset,
+  pruneOpenPositions,
+  recordOpenPositions,
+  STABLE_CHANGE,
+  TREND_LOOKBACK_DAYS,
+  TREND_MAX_AGE_DAYS,
+  type OpenPositionCount,
+  type OpenPositionDataset,
+  type OpenPositionEntry,
+  type OpenPositionStore,
+  type OpenPositionTrend,
+} from "./open-positions.js";
 export { dedupeJobs } from "./dedupe.js";
 export { loadDescriptionWith, type DescriptionOptions } from "./descriptions.js";
 export { JOB_RADAR_ERROR_CODES, JobRadarError, type JobRadarErrorCode } from "./errors.js";

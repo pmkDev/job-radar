@@ -1,4 +1,4 @@
-import { parseLabelDatasetText, serializeLabelDataset, today, type LabelStore, type ProfileStore } from "@job-radar/core";
+import { parseLabelDatasetText, serializeLabelDataset, today, type LabelStore, type OpenPositionStore, type ProfileStore } from "@job-radar/core";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { exportReminderDue, loadLastExport, saveLastExport } from "../export-reminder.js";
 import type { Messages } from "../i18n/en.js";
@@ -19,6 +19,8 @@ interface UseBackupOptions {
   profileStore?: ProfileStore | undefined;
   /** Where the ratings and their criteria are kept; without it the export has none and the dataset rows stay away. */
   labelStore?: LabelStore | undefined;
+  /** Where the open-position history is kept; without it the export has none. */
+  openPositionStore?: OpenPositionStore | undefined;
   customEndpoints: boolean;
   saveFile?: ((name: string, text: string) => void) | undefined;
   now: () => number;
@@ -41,8 +43,8 @@ function messageOf(error: unknown): string {
  * Export and import of all local data and of the profile alone, the browser's promise to keep the data, and the reminder
  * to export. The notice keeps how to word itself, not the words, so that it follows a switch of the language.
  */
-export function useBackup({ storage, markStore, profileStore, labelStore, customEndpoints, saveFile, now, hasProfile, requestPersistence, reload }: UseBackupOptions) {
-  const stores = useMemo(() => webLocalDataStores({ storage, markStore, profileStore, labelStore, customEndpoints }), [storage, markStore, profileStore, labelStore, customEndpoints]);
+export function useBackup({ storage, markStore, profileStore, labelStore, openPositionStore, customEndpoints, saveFile, now, hasProfile, requestPersistence, reload }: UseBackupOptions) {
+  const stores = useMemo(() => webLocalDataStores({ storage, markStore, profileStore, labelStore, openPositionStore, customEndpoints }), [storage, markStore, profileStore, labelStore, openPositionStore, customEndpoints]);
   const [lastExport, setLastExport] = useState(() => loadLastExport(storage));
   const [notice, setNotice] = useState<{ kind: "info" | "problem"; text: (texts: BackupTexts) => string } | undefined>();
   const [persistence, setPersistence] = useState<PersistentStorage | "pending" | undefined>(requestPersistence ? "pending" : undefined);
