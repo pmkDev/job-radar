@@ -1,10 +1,11 @@
 {
   "schemaVersion": 1,
-  "note": "Invented postings and scripted answers of a fake explanation model for the eval of the explanation task. Each case lists three runs of the same posting; a run is the list of answers the fake provider gives to the explanation request and its repair request. Nothing here is real.",
+  "note": "Invented postings and scripted answers of a fake explanation model for the eval of the explanation task. Each case lists three runs of the same posting; a run is the list of answers the fake provider gives to the explanation request and its repair request. Each posting carries an invented 0-to-3 rating of the user for its variant. Nothing here is real.",
   "cases": [
     {
       "id": "case-01",
       "variantId": "platform",
+      "rating": 3,
       "posting": {
         "title": "Senior Platform Engineer",
         "company": "Quillfeather Example GmbH",
@@ -118,6 +119,7 @@
     {
       "id": "case-02",
       "variantId": "platform",
+      "rating": 2,
       "posting": {
         "title": "Plattform-Ingenieur (m/w/d)",
         "company": "Beispiel Logistik AG",
@@ -216,6 +218,7 @@
     {
       "id": "case-03",
       "variantId": "data",
+      "rating": 3,
       "posting": {
         "title": "Senior Data Engineer",
         "company": "Marblefield Example AG",
@@ -312,6 +315,7 @@
     {
       "id": "case-04",
       "variantId": "data",
+      "rating": 0,
       "posting": {
         "title": "CRM Administrator",
         "company": "Brightloom Example GmbH",
@@ -368,6 +372,7 @@
     {
       "id": "case-05",
       "variantId": "platform",
+      "rating": 2,
       "posting": {
         "title": "Cloud Platform Engineer",
         "company": "Tallowmere Example GmbH",

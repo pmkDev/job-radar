@@ -2,7 +2,7 @@ import type { AiCallTotals } from "@job-radar/core";
 import type { ExplanationEvalResult } from "./explanation-eval.js";
 import type { RunVersions } from "./run-record.js";
 
-export const EXPLANATION_RECORD_SCHEMA_VERSION = 1;
+export const EXPLANATION_RECORD_SCHEMA_VERSION = 2;
 
 /** The versions an explanation run depends on: those of a matching run, and the version of the model's answer schema. */
 export interface ExplanationRunVersions extends Pick<RunVersions, "evalApp" | "node" | "profileSchema"> {
@@ -20,7 +20,7 @@ export interface ExplanationRecordInput {
 }
 
 /**
- * What one explanation run leaves behind: when, with what versions, model and prompt, and the three metrics. It holds
+ * What one explanation run leaves behind: when, with what versions, model and prompt, and the four metrics. It holds
  * counts only, no posting, quote or statement of the dataset.
  */
 export interface ExplanationRunRecord {
@@ -38,6 +38,8 @@ export interface ExplanationRunRecord {
   schemaValidity: ExplanationEvalResult["schemaValidity"];
   unsupportedStatements: ExplanationEvalResult["statements"];
   scoreSpread: ExplanationEvalResult["scoreSpread"] | null;
+  /** Rank correlation of the score with the user's ratings; each entry says `too-few-labels` or `no-variation` instead of a coefficient when it cannot be computed. */
+  ratingAgreement: ExplanationEvalResult["ratingAgreement"];
   /** The AI calls of the run, summed from the telemetry lines written beside the record. */
   ai: AiCallTotals;
 }
@@ -57,6 +59,7 @@ export function buildExplanationRecord({ result, date, versions, profile, datase
     schemaValidity: result.schemaValidity,
     unsupportedStatements: result.statements,
     scoreSpread: result.scoreSpread ?? null,
+    ratingAgreement: result.ratingAgreement,
     ai,
   };
 }
