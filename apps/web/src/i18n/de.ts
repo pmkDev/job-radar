@@ -178,12 +178,14 @@ export const de: Messages = {
     quote: "Stelle",
     fact: "Profil",
     factUnknown: "Nicht in deinem Profil",
+    supported: "Belegt",
+    supportedReason: "Das Zitat nennt die Anforderung, mit denselben Worten oder mit einem Synonym aus einer Liste von Fähigkeiten.",
     unsupported: "Nicht belegt",
     unsupportedReasons: {
       "quote-not-in-posting": "Das Zitat steht nicht in der Stelle.",
       "fact-not-in-profile": "Der Fakt steht nicht in deinem Profil.",
     },
-    unchecked: "Aussagen ohne Markierung wurden nicht als falsch erkannt, sind aber nicht bestätigt: Eine Prüfung der Belege ist noch nicht gebaut.",
+    unchecked: "Aussagen ohne Markierung wurden nicht als falsch erkannt, sind aber nicht bestätigt: Die Liste der Fähigkeiten und Synonyme konnte nicht entscheiden, ob das Zitat sie stützt, und eine weitere Prüfung gibt es noch nicht.",
     risk: {
       heading: "Risiko des Arbeitgebers",
       fit: "Passung",

@@ -79,7 +79,7 @@ function textListAt(where: string, fields: Fields, name: string): string[] {
   });
 }
 
-const STATUSES: readonly StatementStatus[] = ["unsupported", "unchecked"];
+const STATUSES: readonly StatementStatus[] = ["supported", "unsupported", "unchecked"];
 const PROBLEMS: readonly EvidenceProblem[] = ["quote-not-in-posting", "fact-not-in-profile"];
 
 function parseStatement(where: string, value: unknown): ExplainedStatement {
@@ -91,7 +91,7 @@ function parseStatement(where: string, value: unknown): ExplainedStatement {
     if (problem === undefined) throw invalid(`${where}.problems[${index}]`, `expected one of ${PROBLEMS.join(", ")}`);
     return problem;
   });
-  if ((status === "unchecked") !== (problems.length === 0)) throw invalid(`${where}.problems`, 'expected no problem exactly when the status is "unchecked"');
+  if ((status === "unsupported") !== (problems.length > 0)) throw invalid(`${where}.problems`, 'expected a problem exactly when the status is "unsupported"');
   const range = fields["quoteRange"];
   let quoteRange: ExplainedStatement["quoteRange"];
   if (range !== undefined) {
