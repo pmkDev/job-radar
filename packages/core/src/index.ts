@@ -380,6 +380,18 @@ export type {
 export { WORK_MODELS, type JobPosting, type JobSummary, type WorkModel } from "./posting.js";
 export { findRegion, genericRegionId, inRegion, parseRegionDefinitions, REGIONS, type RegionDefinition } from "./regions.js";
 export { parseSkillSynonyms, quoteSupportsClaim, SKILL_SYNONYMS, type SkillSynonymGroup } from "./skill-synonyms.js";
+export {
+  DEFAULT_DEMOTION_WEIGHT,
+  DEMOTION_WEIGHT_MAX,
+  findPatternMatches,
+  MAX_PATTERN_LENGTH,
+  MIN_PATTERN_LENGTH,
+  parseDemotionPatterns,
+  patternProblem,
+  type DemotionPattern,
+  type PatternProblem,
+  type TextRange,
+} from "./demotion-patterns.js";
 export { matchesRole, matchingRoles, parseRolePresets, ROLE_PRESETS, searchTermsOf, type RolePreset } from "./roles.js";
 export { resolveWith, type ResolveOptions } from "./resolve.js";
 export { dataQuality, type DataQuality } from "./data-quality.js";

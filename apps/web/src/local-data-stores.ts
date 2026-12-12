@@ -1,8 +1,9 @@
-import { JobRadarError, parseApplicationDataset, parseExplanationDataset, parseLabelDataset, parseOpenPositionDataset, parseTelemetryDataset, type ApplicationStore, type ExplanationStore, type LabelStore, type OpenPositionStore, type ProfileStore, type TelemetryStore } from "@job-radar/core";
+import { JobRadarError, parseApplicationDataset, parseDemotionPatterns, parseExplanationDataset, parseLabelDataset, parseOpenPositionDataset, parseTelemetryDataset, type ApplicationStore, type ExplanationStore, type LabelStore, type OpenPositionStore, type ProfileStore, type TelemetryStore } from "@job-radar/core";
 import { parseCompanyList } from "@job-radar/sources";
 import { AI_ENDPOINTS_STORAGE_KEY, loadAiEndpoints, saveAiEndpoints } from "./ai-endpoints.js";
 import { AI_TASKS_STORAGE_KEY, loadAiTaskSettings, saveAiTaskSettings } from "./ai-task-settings.js";
 import { loadCompanies, saveCompanies } from "./company-store.js";
+import { loadDemotionPatterns, saveDemotionPatterns } from "./demotion-pattern-store.js";
 import { localDataStore, type LocalDataStore } from "./local-data.js";
 import { parseMarks, serializeMarks } from "./marks.js";
 import type { MarkStore } from "./marks-store.js";
@@ -96,7 +97,7 @@ export interface LocalDataSources {
 }
 
 /**
- * Every local store of the web app that an export carries: the profile with its variants, the ratings with their criteria, the open-position history, the applications, the fit explanations, the telemetry, marks, view settings, source
+ * Every local store of the web app that an export carries: the profile with its variants, the ratings with their criteria, the open-position history, the applications, the demotion patterns, the fit explanations, the telemetry, marks, view settings, source
  * settings, AI task settings, custom AI endpoints and the company list. The API keys (source keys and AI keys) are no
  * store and never part of it. A store a later spec adds is registered by adding it here; the file's structure stays.
  */
@@ -151,6 +152,21 @@ export function webLocalDataStores({ storage, markStore, profileStore, labelStor
         },
         parse: parseApplicationDataset,
         write: (dataset) => applicationStore.replaceDataset(dataset),
+      }),
+    );
+  }
+  if (applicationStore) {
+    // The user's requirement patterns that demote a posting: kept with the applications they come from. An import checks every entry before it replaces the list.
+    stores.push(
+      localDataStore({
+        id: "demotion-patterns",
+        async read() {
+          const { list, problem } = loadDemotionPatterns(storage);
+          if (problem !== undefined) throw new JobRadarError("INVALID_CONFIG", `The demotion patterns cannot be read: ${problem}`);
+          return list;
+        },
+        parse: parseDemotionPatterns,
+        write: async (list) => saveDemotionPatterns(storage, list),
       }),
     );
   }

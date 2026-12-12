@@ -804,6 +804,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
           profile={profileStore ? { store: profileStore, ...(newProfileId ? { newId: newProfileId } : {}) } : undefined}
           backup={plugins ? backup : undefined}
           applications={applicationStore !== undefined}
+          patternStorage={storage}
           telemetry={telemetryStore ? { store: telemetryStore, saveFile, now } : undefined}
           onReopenSetup={reopenSetup}
           onClose={() => setSettingsSection(undefined)}
