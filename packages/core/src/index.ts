@@ -115,6 +115,7 @@ export {
   type SeniorityLevel,
   type SkillFact,
   type SkillWeight,
+  suggestionFactIds,
 } from "./profile.js";
 export { extractFacts, extractProfile, type EstimatedValue, type ExtractFactsOptions, type ExtractProfileOptions, type FactsDraft, type ProfileDraft } from "./profile-extraction.js";
 export { CV_EXTRACTION_PROMPT_VERSION } from "./prompts/cv-extraction.js";

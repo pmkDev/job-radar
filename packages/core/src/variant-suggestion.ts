@@ -1,7 +1,7 @@
 import { generateStructured, type AiProvider } from "./ai-provider.js";
 import { JobRadarError } from "./errors.js";
-import { languageName, LANGUAGE_CODE } from "./profile-extraction.js";
-import { MAX_PROFILE_VARIANTS, parseProfile, PROFILE_SCHEMA_VERSION, SENIORITY_LEVELS, type ProfileMaster, type ProfileVariant } from "./profile.js";
+import { languageName, LANGUAGE_CODE } from "./language.js";
+import { MAX_PROFILE_VARIANTS, parseProfile, suggestionFactIds, PROFILE_SCHEMA_VERSION, SENIORITY_LEVELS, type ProfileMaster, type ProfileVariant } from "./profile.js";
 import { buildVariantSuggestionsPrompt, variantSuggestionsSchema, VARIANT_SUGGESTIONS_PROMPT_VERSION } from "./prompts/variant-suggestions.js";
 import { REGIONS } from "./regions.js";
 import { ROLE_PRESETS } from "./roles.js";
@@ -19,7 +19,7 @@ export interface SuggestVariantsOptions {
   model: string;
   /** The facts the suggestions build on. They go to the provider, without contact details, and nowhere else: not into errors, logs or telemetry. */
   master: ProfileMaster;
-  /** The variants the profile has: a suggestion gets an id that none of them uses, and the prompt asks the model not to repeat their direction (not enforced). */
+  /** The variants the profile has: a suggestion gets an id that none of them uses, and one that repeats a label of theirs (ignoring case) is dropped. */
   existing?: readonly ProfileVariant[];
   /** The UI language as a code such as `en` or `de`: the language the model composes its own text in. */
   uiLanguage: string;
@@ -29,7 +29,7 @@ export interface SuggestVariantsOptions {
 export interface VariantSuggestions {
   /** Valid variants with new ids; each refers to facts of the master part only. At most as many as the profile still has room for. */
   variants: ProfileVariant[];
-  /** How many suggestions were left out because they were not valid or built on no known fact. */
+  /** How many suggestions were left out: not valid, built on no known fact, or repeating the label of an existing variant or an earlier suggestion. */
   dropped: number;
   /** How many references to unknown facts were taken out of the suggestions that were kept. */
   removedReferences: number;
@@ -62,8 +62,9 @@ function distinct(values: readonly string[]): string[] {
  * invalid answer gets one repair attempt, then the call fails with `INVALID_MODEL_OUTPUT`. A suggestion is then
  * checked like a stored variant: references to facts the master part does not have are taken out, a suggestion that
  * keeps no fact or does not parse as a variant is dropped, and a suggestion never changes a fact. Region and role
- * preset ids are the core's own ids. Ids are new and free among `existing` (repeating an existing direction is only discouraged in the prompt); at most as many suggestions come back as
- * the profile has room for.
+ * preset ids are the core's own ids. Ids are new and free among `existing`; a suggestion whose label repeats an existing
+ * variant's or an earlier suggestion's (ignoring case) is dropped. At most as many suggestions come back as the profile
+ * has room for.
  *
  * Nothing is saved. The facts appear in no error message of this function.
  * Fails with `INVALID_OPTION` for a master part without facts, no room for another variant, or a malformed language
@@ -74,7 +75,7 @@ export async function suggestVariants(provider: AiProvider, options: SuggestVari
   const existing = options.existing ?? [];
   const count = MAX_PROFILE_VARIANTS - existing.length;
   if (count < 1) throw new JobRadarError("INVALID_OPTION", `A profile holds at most ${MAX_PROFILE_VARIANTS} variants; there is no room for a suggestion`);
-  const factIds = new Set([...master.positions, ...master.skills, ...master.languages, ...master.education, ...master.certifications].map(({ id }) => id));
+  const factIds = suggestionFactIds(master);
   if (factIds.size === 0) throw new JobRadarError("INVALID_OPTION", "The profile has no facts to suggest variants from");
   if (!LANGUAGE_CODE.test(uiLanguage)) throw new JobRadarError("INVALID_OPTION", "The UI language must be a language code such as en or de");
 
@@ -83,6 +84,7 @@ export async function suggestVariants(provider: AiProvider, options: SuggestVari
   const { value, repaired } = await generateStructured(provider, { model, prompt, schema: variantSuggestionsSchema(count) });
 
   const taken = new Set(existing.map(({ id }) => id));
+  const labels = new Set(existing.map(({ label }) => label.trim().toLowerCase()));
   const variants: ProfileVariant[] = [];
   let dropped = 0;
   let removedReferences = 0;
@@ -96,6 +98,10 @@ export async function suggestVariants(provider: AiProvider, options: SuggestVari
       continue;
     }
     const label = String(suggestion["label"]).trim();
+    if (labels.has(label.toLowerCase())) {
+      dropped += 1;
+      continue;
+    }
     const regions = strings(suggestion["regions"]).filter((id) => REGIONS.some((region) => region.id === id));
     const presets = strings(suggestion["rolePresets"]).filter((id) => ROLE_PRESETS.some((preset) => preset.id === id));
     const weights = (Array.isArray(suggestion["skillWeights"]) ? suggestion["skillWeights"] : []).map(fields);
@@ -119,6 +125,7 @@ export async function suggestVariants(provider: AiProvider, options: SuggestVari
     }
     removedReferences += referenced.length - known.length;
     taken.add(candidate.id);
+    labels.add(label.toLowerCase());
     variants.push(candidate);
   }
   return { variants, dropped, removedReferences, promptVersion: VARIANT_SUGGESTIONS_PROMPT_VERSION, repaired };

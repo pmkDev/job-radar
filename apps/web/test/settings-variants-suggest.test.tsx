@@ -62,9 +62,13 @@ function storage(task?: object) {
   });
 }
 
-async function mount(store: ProfileStore, messages: Messages, answers: readonly string[] = [JSON.stringify(SUGGESTIONS)], browserStorage = storage()) {
+async function mount(store: ProfileStore, messages: Messages, answers: readonly string[] = [JSON.stringify(SUGGESTIONS)], browserStorage = storage(), delayMs = 0) {
   const fake = fakeAiProvider({ capabilities: TEXT_ONLY, structured: answers });
-  const factory = vi.fn<AiProviderFactory>(() => fake.provider);
+  const slow = { ...fake.provider, generateStructured: async (request: Parameters<NonNullable<typeof fake.provider.generateStructured>>[0]) => {
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
+    return fake.provider.generateStructured!(request);
+  } };
+  const factory = vi.fn<AiProviderFactory>(() => (delayMs > 0 ? slow : fake.provider));
   if (container) render(null, container);
   container?.remove();
   container = document.createElement("div");
@@ -184,6 +188,23 @@ describe.each([
     expect(dialog.querySelectorAll("[data-suggestion]")).toHaveLength(1);
     expect(dialog.querySelector("[data-suggestion]")?.getAttribute("data-suggestion")).toBe("applied-ai-engineering");
     expect(dialog.querySelector("[data-suggest-note]")).not.toBeNull();
+  });
+
+  it("ignores the answer of a request that was cancelled", async () => {
+    const store = indexedDbProfileStore(new IDBFactory());
+    await store.save(profileWith());
+    const { dialog, fake } = await mount(store, messages, [JSON.stringify(SUGGESTIONS)], storage(), 50);
+    button(dialog, suggest.button).click();
+    await vi.waitFor(() => expect(dialog.querySelector('[data-suggest="confirm"]')).not.toBeNull());
+    button(dialog, suggest.confirmSend(messages.setup.dialog.aiTasks.providers.anthropic)).click();
+    await settle();
+    await vi.waitFor(() => expect(dialog.querySelector('[data-suggest="running"]')).not.toBeNull());
+    button(dialog, suggest.cancel).click();
+    await vi.waitFor(() => expect(fake.requests).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    expect(dialog.querySelector('[data-suggest="shown"]')).toBeNull();
+    expect(dialog.querySelector('[data-suggest="running"]')).toBeNull();
+    expect(dialog.querySelectorAll("[data-suggestion]")).toHaveLength(0);
   });
 
   it("shows the failure and stores nothing when the model's answer is unusable", async () => {

@@ -1,5 +1,6 @@
 import { generateStructured, type AiPdfDocument, type AiProvider } from "./ai-provider.js";
 import { JobRadarError } from "./errors.js";
+import { languageName, LANGUAGE_CODE } from "./language.js";
 import { parseProfile, PROFILE_SCHEMA_VERSION, SENIORITY_LEVELS, type ProfileMaster, type SeniorityLevel } from "./profile.js";
 import { buildCvExtractionPrompt, CV_EXTRACTION_PROMPT_VERSION, CV_EXTRACTION_SCHEMA } from "./prompts/cv-extraction.js";
 import { buildFreeTextFactsPrompt, FREE_TEXT_FACTS_PROMPT_VERSION, FREE_TEXT_FACTS_SCHEMA } from "./prompts/free-text-facts.js";
@@ -34,7 +35,6 @@ export interface ExtractProfileOptions {
   uiLanguage: string;
 }
 
-export const LANGUAGE_CODE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
 const MAX_SLUG_LENGTH = 48;
 
 type Fields = Record<string, unknown>;
@@ -169,16 +169,6 @@ function masterProblems(answer: unknown): string[] {
     });
   }
   return problems;
-}
-
-/** The English name of a language code, when the runtime knows it; helps the model. */
-export function languageName(code: string): string | undefined {
-  try {
-    const name = new Intl.DisplayNames(["en"], { type: "language" }).of(code);
-    return name === code ? undefined : name;
-  } catch {
-    return undefined;
-  }
 }
 
 function estimated<T>(raw: unknown, read: (value: unknown) => T | undefined): EstimatedValue<T> | undefined {

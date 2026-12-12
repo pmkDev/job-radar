@@ -1,4 +1,4 @@
-import { EMPLOYMENT_TYPES, JobRadarError, MAX_PROFILE_VARIANTS, changeVariant, REGIONS, ROLE_PRESETS, SALARY_PERIODS, SENIORITY_LEVELS, suggestVariants, type Profile, type ProfileStore, type ProfileVariant } from "@job-radar/core";
+import { EMPLOYMENT_TYPES, JobRadarError, MAX_PROFILE_VARIANTS, changeVariant, REGIONS, ROLE_PRESETS, SALARY_PERIODS, SENIORITY_LEVELS, suggestionFactIds, suggestVariants, type Profile, type ProfileStore, type ProfileVariant } from "@job-radar/core";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Messages } from "../i18n/en.js";
 import { cvExtractionPlan, FACT_LISTS } from "../profile-import.js";
@@ -50,6 +50,8 @@ export function SettingsVariants({ messages, store, tasks }: SettingsVariantsPro
   const [suggesting, setSuggesting] = useState<Suggesting>({ stage: "idle" });
   // The suggestion the open form was made from; it is removed from the list once the form saves a variant.
   const [editedSuggestion, setEditedSuggestion] = useState<string | undefined>();
+  // Counts the suggestion requests; an answer of any but the latest one is stale (cancelled or replaced) and ignored.
+  const request = useRef(0);
   const alive = useRef(true);
   useEffect(() => () => void (alive.current = false), []);
 
@@ -148,18 +150,26 @@ export function SettingsVariants({ messages, store, tasks }: SettingsVariantsPro
   const plan = cvExtractionPlan(tasks.settings, tasks.configured);
   const suggestText = text.suggest;
   const providerName = messages.setup.dialog.aiTasks.providers[tasks.settings["cv-extraction"].provider];
-  const hasFacts = referencableFacts(profile.master).some(({ list }) => list !== "contact");
+  const hasFacts = suggestionFactIds(profile.master).size > 0;
 
   const suggest = async () => {
     const provider = plan.ready ? tasks.providerFor(plan.provider) : undefined;
     if (!plan.ready || !provider) return setSuggesting({ stage: "idle" }); // The button was off; only a key removed in between gets here.
+    request.current += 1;
+    const mine = request.current;
     setSuggesting({ stage: "running" });
     try {
       const result = await suggestVariants(provider, { model: plan.model, master: profile.master, existing: profile.variants, uiLanguage: messages.locale });
-      if (alive.current) setSuggesting({ stage: "shown", variants: result.variants, dropped: result.dropped, removedReferences: result.removedReferences });
+      if (alive.current && request.current === mine) setSuggesting({ stage: "shown", variants: result.variants, dropped: result.dropped, removedReferences: result.removedReferences });
     } catch (error) {
-      if (alive.current) setSuggesting({ stage: "shown", variants: [], dropped: 0, removedReferences: 0, failure: messageOf(error) });
+      if (alive.current && request.current === mine) setSuggesting({ stage: "shown", variants: [], dropped: 0, removedReferences: 0, failure: messageOf(error) });
     }
+  };
+
+  /** Gives up on the running request: its answer is ignored when it arrives. */
+  const cancel = () => {
+    request.current += 1;
+    setSuggesting({ stage: "idle" });
   };
 
   /** Stores a suggestion as it is, with an id that is free in the profile as it is now. */
@@ -195,7 +205,10 @@ export function SettingsVariants({ messages, store, tasks }: SettingsVariantsPro
     if (suggesting.stage === "running") {
       return (
         <p class="setting-hint" role="status" data-suggest="running">
-          {suggestText.running(providerName)}
+          {suggestText.running(providerName)}{" "}
+          <button type="button" class="plain" data-action="cancel-suggest" onClick={cancel}>
+            {suggestText.cancel}
+          </button>
         </p>
       );
     }
