@@ -593,6 +593,7 @@ export const enSetup = {
         judge: "Judge",
         research: "Employer research",
         "mail-classification": "Mail classification",
+        "rejection-summary": "Rejection summary",
         "cv-generation": "CV generation",
       },
       providers: { anthropic: "Anthropic", gemini: "Gemini", ollama: "Ollama", browser: "In this browser" },

@@ -376,6 +376,46 @@ export const en = {
     noTime: "–",
     count: formats.number,
   },
+  /** The rejection summary on the application log page: an AI summary of recurring reasons, on click, after the estimate is shown. */
+  rejectionSummary: {
+    title: "Rejection patterns",
+    intro: "Summarises with AI which reasons recur across your rejected applications. It reads the frozen posting texts and the excerpts you saved, never your notes. It runs only when you press the button; nothing is sent when this page loads. The result is not saved, and it does not change your patterns: you decide what to do with it.",
+    button: "Summarise rejection patterns",
+    scope: (rejections: number) => `${counted(rejections, { one: "rejected application", other: "rejected applications" })} in the log.`,
+    tooFew: (rejections: number, minimum: number) => `There ${rejections === 1 ? "is" : "are"} ${counted(rejections, { one: "rejected application", other: "rejected applications" })}; a summary needs at least ${formats.number(minimum)}. With fewer, a recurring reason would be a coincidence. Nothing was sent.`,
+    off: 'The rejection summary task is switched off. Switch it on under "AI tasks" in the settings.',
+    notSetUp: (provider: string) => `${provider} is not set up. Add it under "AI providers" in the settings.`,
+    noKey: (provider: string) => `${provider} has no key in this visit. Enter it again under "AI providers" in the settings.`,
+    missingCapability: (provider: string) => `${provider} cannot do structured output, which the rejection summary needs. Choose another provider under "AI tasks".`,
+    confirm: {
+      title: "Send and summarise?",
+      sends: (provider: string, model: string, postings: number, excerpts: number) =>
+        `Pressing "Send and summarise" sends the titles and texts of ${counted(postings, { one: "rejected posting", other: "rejected postings" })} and ${counted(excerpts, { one: "excerpt", other: "excerpts" })} you saved to ${provider} (${model}).`,
+      sendsLocal: (provider: string, model: string, postings: number, excerpts: number) =>
+        `Pressing "Send and summarise" sends the titles and texts of ${counted(postings, { one: "rejected posting", other: "rejected postings" })} and ${counted(excerpts, { one: "excerpt", other: "excerpts" })} you saved to ${provider} (${model}), which runs on this device: nothing leaves it.`,
+      notSent: "Not sent: your notes, company names, links and dates.",
+      cut: (used: number, cut: number) => `Only the newest ${formats.number(used)} rejected applications are covered; ${counted(cut, { one: "older one is", other: "older ones are" })} left out.`,
+      local: "Estimated cost: none, the model runs on this device.",
+      within: (cost: string, limit: string) => `Estimated cost: up to ${cost}, within the limit of this task (${limit}).`,
+      above: (cost: string, limit: string) => `Estimated cost: up to ${cost}, above the limit of this task (${limit}). Pressing the button confirms that.`,
+      unknown: (model: string) => `Estimated cost: unknown, as the price of ${model} is not known. Pressing the button confirms that.`,
+      send: "Send and summarise",
+      cancel: "Cancel",
+    },
+    running: "Summarising …",
+    invalidAnswer: 'The model\'s answer could not be used, even after one more try. Nothing was changed. Try again, or choose another model under "AI tasks".',
+    failed: (message: string) => `The summary failed: ${message}`,
+    result: {
+      title: "Result",
+      basis: (used: number, model: string) => `Based on ${counted(used, { one: "rejected application", other: "rejected applications" })}, summarised by ${model}.`,
+      cut: (cut: number) => `${counted(cut, { one: "older rejected application was", other: "older rejected applications were" })} not covered.`,
+      none: "No reason recurs across these applications, or the model found none that two or more of them support.",
+      relies: "Relies on",
+      dropped: (count: number) => `${counted(count, { one: "reason was", other: "reasons were" })} left out because it did not rest on at least two applications of the log.`,
+      caution: "A posting does not tell you why a company declined. Open the applications and check before you act on a reason. Nothing here is saved, and no pattern was added.",
+      open: (company: string, title: string) => `Open ${company}: ${title}`,
+    },
+  },
   rerankConfirmation: {
     title: "Rerank with the AI model?",
     /** Why the question comes: the reason of the cost guard, in the user's language. */

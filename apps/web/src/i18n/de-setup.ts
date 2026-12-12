@@ -589,6 +589,7 @@ export const deSetup: typeof enSetup = {
         judge: "Prüfer (Judge)",
         research: "Arbeitgeber-Recherche",
         "mail-classification": "Mails einordnen",
+        "rejection-summary": "Absagen zusammenfassen",
         "cv-generation": "Lebenslauf erstellen",
       },
       providers: { anthropic: "Anthropic", gemini: "Gemini", ollama: "Ollama", browser: "In diesem Browser" },
