@@ -1,3 +1,4 @@
+import { reportAiCacheHit, type AiTelemetrySink } from "./ai-telemetry.js";
 import { assessRisk, LEGAL_DISPUTE_KINDS, type LegalDisputeKind, type ResearchCitation } from "./employer-risk.js";
 import { today, daysBetween } from "./day.js";
 import type { DocumentStore } from "./document-store.js";
@@ -257,9 +258,10 @@ export function researchFreshness(researchedOn: string, now: number): { freshnes
  * The research of a company kept earlier, or undefined when there is none, when it was made with another prompt version
  * (`EMPLOYER_RESEARCH_PROMPT_VERSION`) or stored in another format, or when the store cannot be read. A stale result is
  * returned as such, so that the caller offers a new research and neither reuses it silently nor deletes it. Makes no
- * provider call.
+ * provider call. With `telemetry`, a fresh result that is returned is reported as a cache hit with zero cost (task
+ * `research`, one record for the research it saves); a stale one is not, as it is shown but not used.
  */
-export async function cachedResearch(store: ResearchStore, companyKey: string, now: number): Promise<CachedResearch | undefined> {
+export async function cachedResearch(store: ResearchStore, companyKey: string, now: number, telemetry?: { sink: AiTelemetrySink; provider: string }): Promise<CachedResearch | undefined> {
   let record: ResearchRecord | undefined;
   try {
     record = await store.get(companyKey);
@@ -267,7 +269,11 @@ export async function cachedResearch(store: ResearchStore, companyKey: string, n
     return undefined;
   }
   if (record === undefined || record.promptVersion !== EMPLOYER_RESEARCH_PROMPT_VERSION || record.disputes.length === 0 || record.signals.length !== RESEARCHED_SIGNAL_IDS.length) return undefined;
-  return { assessment: assessmentOf(record), ...researchFreshness(record.researchedOn, now) };
+  const age = researchFreshness(record.researchedOn, now);
+  if (telemetry && age.freshness === "fresh") {
+    reportAiCacheHit(telemetry.sink, { provider: telemetry.provider, operation: "webSearch", model: record.model, task: "research", promptVersion: record.promptVersion });
+  }
+  return { assessment: assessmentOf(record), ...age };
 }
 
 /** Keeps a finished research for the company, replacing an earlier one. Resolves with whether it could be stored: a store that fails keeps the result with the caller, and the next visit asks again. */

@@ -96,7 +96,7 @@ describe("the Data and privacy page", () => {
     expect(text).toContain("the facts of your profile without contact details");
     expect(text).toContain("nothing is sent until you confirm it");
     expect(text).toContain("straight to the provider you chose");
-    expect(text).toContain("No mark or filter is sent to an AI provider");
+    expect(text).toContain("No mark, filter, note or pattern is sent to an AI provider");
   });
 
   it("says that the text of one posting and the facts of a variant go to the provider when you press Explain fit", async () => {
@@ -106,7 +106,7 @@ describe("the Data and privacy page", () => {
 
     expect(text).toContain('when you press "Explain fit" on a posting: the text of that one posting (its first 12,000 characters) and the facts of the role variant you chose, without contact details');
     expect(text).toContain("Nothing is sent before you press the button, and the list never sends a posting.");
-    expect(text).toContain("no posting text other than the one you explain");
+    expect(text).toContain("no posting text other than the one you explain, tailor a CV for or draft an answer for");
     expect(text).toContain("the page asks before it sends");
   });
 
@@ -145,6 +145,48 @@ describe("the Data and privacy page", () => {
     expect(text).toContain('not before you press "Send and summarise"');
   });
 
+  it("says that applications stay on the device with only class, day and excerpt of a mail, and that the artifact has no application log", async () => {
+    const root = await mount();
+    const dialog = await openSettings(root, "privacy");
+    const text = dialog.querySelector(".privacy-page")?.textContent ?? "";
+
+    expect(text).toContain("Your applications, in the same IndexedDB database");
+    expect(text).toContain("only the class, the day and the short excerpt you picked, never the whole mail");
+    expect(text).toContain("The claude.ai artifact has no application log");
+    expect(text).toContain("there \"applied\" is only a mark, as before");
+    expect(text).toContain("Your demotion patterns, and the suggested patterns you chose to ignore, in the browser's localStorage");
+    expect(text).toContain("A whole mail is never sent or stored");
+    expect(text).toContain("With Ollama as the provider of the task, the text stays on this device.");
+
+    const german = de.setup.dialog.privacy;
+    expect(german.browser.items.some((item) => item.includes("Deine Bewerbungen") && item.includes("nur die Klasse, der Tag und der kurze Auszug") && item.includes("kein Bewerbungsprotokoll"))).toBe(true);
+    expect(german.browser.items.some((item) => item.includes("Abwertungsmuster"))).toBe(true);
+    expect(german.sent.nothingElse).toContain("Eine ganze Mail wird nie gesendet oder gespeichert");
+  });
+
+  it("names CV versions and application answers: what stays in the browser, what a draft sends, what the export holds, in both languages", async () => {
+    for (const messages of [en, de]) {
+      const root = await mount(messages);
+      const dialog = await openSettings(root, "privacy", messages);
+      const page = dialog.querySelector(".privacy-page")?.textContent ?? "";
+      const t = messages.setup.dialog.privacy;
+      for (const item of [t.browser.items[2], t.browser.items[3], t.sent.items[3], t.sent.items[4]]) expect(page).toContain(item);
+      expect(page).toContain(t.sent.nothingElse);
+      expect(page).toContain(t.backup.body);
+    }
+    expect(en.setup.dialog.privacy.sent.items[4]).toContain('"Draft answer"');
+    expect(de.setup.dialog.privacy.sent.items[4]).toContain("„Antwort entwerfen“");
+    expect(en.setup.dialog.privacy.browser.items[3]).toContain("answers to application questions");
+    expect(de.setup.dialog.privacy.backup.body).toContain("Antworten auf Bewerbungsfragen");
+  });
+
+  it("says that the judge sends nothing today", async () => {
+    const root = await mount();
+    const dialog = await openSettings(root, "privacy");
+    const text = dialog.querySelector(".privacy-page")?.textContent ?? "";
+    expect(text).toContain("no calibration exists yet, so it sends nothing today");
+  });
+
   it("says that fit explanations stay in the browser and go into the export", async () => {
     const root = await mount();
     const dialog = await openSettings(root, "privacy");
@@ -152,7 +194,27 @@ describe("the Data and privacy page", () => {
 
     expect(text).toContain("The fit explanations you asked for, in the same database");
     expect(text).toContain("shown again without a new request until the posting's text, your profile, the role variant, the prompt or the model changes");
-    expect(text).toContain("your profile and role variants, fit explanations, the records of your AI calls, marks");
+    expect(text).toContain("your profile and role variants, fit explanations, applications (with their events, excerpts and notes), saved CV versions, saved answers to application questions, demotion patterns and ignored suggestions, the records of your AI calls, marks");
+  });
+
+  it("states that the AI-call records stay on the device, are shown and exported from the settings, are in the backup and are sent nowhere", async () => {
+    const root = await mount();
+    const dialog = await openSettings(root, "privacy");
+    const text = dialog.querySelector(".privacy-page")?.textContent ?? "";
+
+    expect(text).toContain("A record of each AI call (time, provider, model, task, prompt version, duration, tokens, estimated cost, retries, whether a cache answered and the error code; never the text of a request or an answer)");
+    expect(text).toContain("\"Telemetry\" in these settings shows them as cost per month and task and as error rate and latency per task and provider, and exports them as a JSON file that stays on this device");
+    expect(text).toContain("They are part of the backup. Nothing is sent anywhere, and job-radar has no telemetry export to another system.");
+  });
+
+  it("states the same about the AI-call records in German", async () => {
+    const root = await mount(de);
+    const dialog = await openSettings(root, "privacy", de);
+    const text = dialog.querySelector(".privacy-page")?.textContent ?? "";
+
+    expect(text).toContain("Ein Eintrag je KI-Aufruf (Zeit, Anbieter, Modell, Aufgabe, Prompt-Version");
+    expect(text).toContain("„Telemetrie“ in diesen Einstellungen zeigt sie als Kosten je Monat und Aufgabe sowie als Fehlerrate und Latenz je Aufgabe und Anbieter und exportiert sie als JSON-Datei");
+    expect(text).toContain("Sie sind Teil der Sicherung. Nichts wird irgendwohin gesendet, und job-radar hat keinen Telemetrie-Export in ein anderes System.");
   });
 
   it("says that the embedding step stays on the device and names the model download from Hugging Face", async () => {

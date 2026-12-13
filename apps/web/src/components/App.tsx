@@ -1,6 +1,6 @@
 import type { BrowserModel } from "../browser-embedder.js";
 import type { PersistentStorage } from "../persistent-storage.js";
-import { cachedResearch, companyIdentity, confirmSuggestedSkill, findRegion, memoryDocumentStore, namesCompany, openPositionsKey, parseRiskWeights, rememberResearch, researchFreshness, researchStoreOn, today, type Label, type ApplicationStore, type ExplanationStore, type LabelStore, type OpenPositionStore, type Rating, type ProfileMaster, type ProfileStore, type ProfileVariant, type RerankCache, type ResearchStore, type RiskWeightRow, type ShortlistStore, type VectorStore, type FindResult, type FoundBoard, type RegionDefinition, type SourcePlugin, type TelemetryStore } from "@job-radar/core";
+import { cachedResearch, companyIdentity, confirmSuggestedSkill, findRegion, memoryDocumentStore, namesCompany, openPositionsKey, parseRiskWeights, rememberResearch, researchFreshness, researchStoreOn, today, type Label, type ApplicationAnswerStore, type ApplicationStore, type CvVersionStore, type ExplanationStore, type LabelStore, type OpenPositionStore, type Rating, type ProfileMaster, type ProfileStore, type ProfileVariant, type RerankCache, type ResearchStore, type RiskWeightRow, type ShortlistStore, type VectorStore, type FindResult, type FoundBoard, type RegionDefinition, type SourcePlugin, type AiTelemetrySink, type TelemetryStore } from "@job-radar/core";
 import type { CompanyEntry } from "@job-radar/sources";
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
@@ -37,8 +37,11 @@ import { RatingControl, type RatingActions } from "./RatingControl.js";
 import type { AiKeyTester, AiProviderFactory } from "../ai-keys.js";
 import { aiTaskPlan } from "../ai-task-settings.js";
 import { similarityEmbedder } from "../embedding-task.js";
+import { type EvidenceStages } from "../evidence-stages.js";
 import { judgeStage } from "../judge-task.js";
 import { ExplainFit, type ExplainActions } from "./ExplainFit.js";
+import { ApplicationAnswers, type ApplicationAnswersActions } from "./ApplicationAnswers.js";
+import { TailorCv, type TailorCvActions } from "./TailorCv.js";
 import { ExportReminder } from "./ExportReminder.js";
 import { newProfileSession } from "../profile-session.js";
 import { loadShortlistSize, saveShortlistSize } from "../shortlist-size.js";
@@ -111,12 +114,18 @@ interface AppProps {
   openPositionStore?: OpenPositionStore;
   /** Where applications are kept; without it (the claude.ai artifact) marking a posting applied creates no application. */
   applicationStore?: ApplicationStore;
+  /** Where saved CV versions are kept; without it a CV is not saved. */
+  cvVersionStore?: CvVersionStore;
+  /** Where answers to application questions are kept; without it none are stored or exported. */
+  answerStore?: ApplicationAnswerStore;
   /** Where finished fit explanations are kept; without it "Explain fit" asks the provider on every press and nothing is stored or exported. */
   explanationStore?: ExplanationStore;
   /** Where finished employer research is kept for 30 days, so that every posting of a company shows it without a call and the backup carries it; without it a research is kept for this visit only. */
   researchStore?: ResearchStore;
   /** Where the telemetry records are kept; the backup carries them. Without it the backup has none. */
   telemetryStore?: TelemetryStore;
+  /** Receives the cache-hit records of the explanation, research, embedding and rerank caches (the provider factory reports the calls themselves); without it cache hits are not recorded. */
+  telemetrySink?: AiTelemetrySink;
   /** Where the last shortlist of each role variant is kept; without it a shortlist is gone when the page closes. No backup carries it. */
   shortlistStore?: ShortlistStore;
   /** Where the embedding vectors of earlier shortlist runs are kept, so that a later run embeds only new or changed postings. */
@@ -153,7 +162,7 @@ class TextUnavailable extends Error {
 }
 
 /** The radar: the sidebar (lists, sources, companies, settings), the top bar with the search and the filter card, the active filters and the job table. */
-export function App({ load, messages, language, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, plugins, loadText, testKey = untested, testAiKey, customEndpoints = false, createAiProvider, browserModel, profileStore, labelStore, openPositionStore, applicationStore, explanationStore, researchStore, telemetryStore, shortlistStore, vectorStore, rerankCache, newProfileId, credits = [], now = Date.now, reach = "browser", banner, requestPersistence, reload }: AppProps) {
+export function App({ load, messages, language, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, plugins, loadText, testKey = untested, testAiKey, customEndpoints = false, createAiProvider, browserModel, profileStore, labelStore, openPositionStore, applicationStore, answerStore, cvVersionStore, explanationStore, researchStore, telemetryStore, telemetrySink, shortlistStore, vectorStore, rerankCache, newProfileId, credits = [], now = Date.now, reach = "browser", banner, requestPersistence, reload }: AppProps) {
   const colorScheme = useColorScheme(storage);
   const [phase, setPhase] = useState<Phase>({ name: "loading" });
   // When the data on screen is from: for a live load, now less the age of its oldest cached page; for a snapshot, when it was taken.
@@ -203,6 +212,8 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   const [master, setMaster] = useState<ProfileMaster | undefined>();
   // The version of that profile: a stored explanation is valid only for the version it was made for.
   const [profileVersion, setProfileVersion] = useState(0);
+  // The ATS check in the CV editor asks for the fit explanation of the open posting; a counter, so that each press counts once.
+  const [explainRequest, setExplainRequest] = useState(0);
   const [hasProfile, setHasProfile] = useState(false);
   const settingsClosed = settingsSection === undefined;
   useEffect(() => {
@@ -294,7 +305,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
 
   // The settings, the keys and the setup assistant. `setup.run` is undefined without `plugins`.
   const setup = useSetup({ plugins, storage, messages, roles: settings.filters.roles, saveFile, reach, testAiKey, customEndpoints, createAiProvider });
-  const backup = useBackup({ storage, markStore, profileStore, labelStore, openPositionStore, applicationStore, explanationStore, researchStore, telemetryStore, customEndpoints, saveFile, now, hasProfile, requestPersistence, reload });
+  const backup = useBackup({ storage, markStore, profileStore, labelStore, openPositionStore, applicationStore, answerStore, cvVersionStore, explanationStore, researchStore, telemetryStore, customEndpoints, saveFile, now, hasProfile, requestPersistence, reload });
   const importCompaniesForSetup = (text: string) => {
     const result = importCompanies(latestCompanies.current, text);
     changeCompanies(() => result.list);
@@ -338,7 +349,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
         (error: unknown) => setSaveProblem(messageOf(error)),
       );
   };
-  const applications = useApplications(applicationStore, loadText);
+  const applications = useApplications(applicationStore, loadText, cvVersionStore);
   // Applied marks from before the application log become applications once; a later start finds them and makes nothing.
   useEffect(() => applications.migrate(markStore), [markStore, applicationStore]);
   const toggle = ({ row }: Posting, kind: MarkKind) => {
@@ -546,14 +557,18 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   const research = researchKey === undefined ? undefined : researched.byCompany[researchKey];
   // A result found earlier (this browser keeps it for 30 days) is shown for every posting of the company without a request.
   const seedResearch = researched.seed;
+  const researchProvider = useRef(setup.aiTasks.settings.research.provider);
+  researchProvider.current = setup.aiTasks.settings.research.provider;
   useEffect(() => {
     if (!researchStore || researchKey === undefined) return;
     let current = true;
-    void cachedResearch(researchStore, researchKey, now()).then((found) => {
+    // A fresh stored result stands in for a research: it is reported as a cache hit of the research task, under the provider the task has now.
+    const hit = telemetrySink ? { sink: telemetrySink, provider: researchProvider.current } : undefined;
+    void cachedResearch(researchStore, researchKey, now(), hit).then((found) => {
       if (current && found) seedResearch(researchKey, found.assessment);
     });
     return () => void (current = false);
-  }, [researchStore, researchKey, seedResearch, now]);
+  }, [researchStore, researchKey, seedResearch, now, telemetrySink]);
   // A result older than 30 days is shown as stale and is not taken into the risk until the employer is researched again.
   const freshResearch = research && researchFreshness(research.researchedOn, now()).freshness === "fresh" ? research : undefined;
   // The place in the list and where the list was when the page opened, so that closing returns to it.
@@ -700,9 +715,20 @@ export function App({ load, messages, language, storage, markStore, starterCompa
         return confirmed;
       }
     : undefined;
+  // The embedding and judge stages of the evidence check: the same for the explanation, the CV and the application answers.
+  const evidenceStages: EvidenceStages = {
+    embedder: () => similarityEmbedder(setup.aiTasks.settings.embedding, setup.aiTasks.providerFor, browserModel),
+    judge: () => judgeStage(setup.aiTasks.settings.judge, setup.aiTasks.providerFor),
+  };
   const explain: ExplainActions | undefined = profileStore
-    ? { confirmSkill, variants, master, setting: setup.aiTasks.settings.explanation, plan: aiTaskPlan("explanation", setup.aiTasks.settings, setup.aiTasks.configured), providerFor: setup.aiTasks.providerFor, store: explanationStore, profileVersion, rating, embedder: () => similarityEmbedder(setup.aiTasks.settings.embedding, setup.aiTasks.providerFor, browserModel), judge: () => judgeStage(setup.aiTasks.settings.judge, setup.aiTasks.providerFor) }
+    ? { confirmSkill, variants, master, setting: setup.aiTasks.settings.explanation, plan: aiTaskPlan("explanation", setup.aiTasks.settings, setup.aiTasks.configured), providerFor: setup.aiTasks.providerFor, telemetry: telemetrySink, store: explanationStore, profileVersion, rating, ...evidenceStages }
     : undefined;
+  // "Tailor CV" runs on the CV generation task as the user set it up, for the variant selected in the sidebar (the only one when there is one).
+  const tailorCv: TailorCvActions | undefined = profileStore
+    ? { variant: listVariant, master, setting: setup.aiTasks.settings["cv-generation"], plan: aiTaskPlan("cv-generation", setup.aiTasks.settings, setup.aiTasks.configured), providerFor: setup.aiTasks.providerFor, store: cvVersionStore, applications: applicationStore, stages: evidenceStages, explanations: explanationStore ? { store: explanationStore, model: setup.aiTasks.settings.explanation.model, profileVersion, onExplain: () => setExplainRequest((now) => now + 1) } : undefined }
+    : undefined;
+  const answerActions: ApplicationAnswersActions | undefined =
+    profileStore && answerStore && applicationStore ? { variant: listVariant, master, setting: setup.aiTasks.settings["cv-generation"], plan: aiTaskPlan("cv-generation", setup.aiTasks.settings, setup.aiTasks.configured), providerFor: setup.aiTasks.providerFor, store: answerStore, applications: applicationStore, now, stages: evidenceStages } : undefined;
   // The research runs on the research task as the user set it up, for the one company of the open posting.
   const researchActions: ResearchActions | undefined =
     createAiProvider && detail
@@ -781,7 +807,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
       />
       {logOpen ? (
         <main class="radar">
-          <ApplicationLog store={applicationStore} messages={messages} route={applicationLog} clock={{ today: today(now()), periodDays: setup.settings.noAnswerDays }} variants={variants} classify={{ setting: setup.aiTasks.settings["mail-classification"], plan: aiTaskPlan("mail-classification", setup.aiTasks.settings, setup.aiTasks.configured), providerFor: setup.aiTasks.providerFor }} rejectionSummary={{ setting: setup.aiTasks.settings["rejection-summary"], plan: aiTaskPlan("rejection-summary", setup.aiTasks.settings, setup.aiTasks.configured), providerFor: setup.aiTasks.providerFor }} menu={menu} />
+          <ApplicationLog store={applicationStore} cvVersionStore={cvVersionStore} messages={messages} route={applicationLog} clock={{ today: today(now()), periodDays: setup.settings.noAnswerDays }} variants={variants} classify={{ setting: setup.aiTasks.settings["mail-classification"], plan: aiTaskPlan("mail-classification", setup.aiTasks.settings, setup.aiTasks.configured), providerFor: setup.aiTasks.providerFor }} rejectionSummary={{ setting: setup.aiTasks.settings["rejection-summary"], plan: aiTaskPlan("rejection-summary", setup.aiTasks.settings, setup.aiTasks.configured), providerFor: setup.aiTasks.providerFor, storage, onPatternsChanged: () => setPatternsRead((count) => count + 1) }} menu={menu} />
         </main>
       ) : (
       <main class="radar">
@@ -852,7 +878,9 @@ export function App({ load, messages, language, storage, markStore, starterCompa
             actions={detailActions}
             explanation={
               <>
-                {explain && <ExplainFit key={detail.row.id} posting={detail} text={text} messages={messages} actions={explain} openPositions={openPositions} research={freshResearch} weights={riskWeights.table} patterns={demotionPatterns} />}
+                {explain && <ExplainFit key={detail.row.id} request={explainRequest > 0 ? { count: explainRequest, variantId: tailorCv?.variant?.id } : undefined} posting={detail} text={text} messages={messages} actions={explain} openPositions={openPositions} research={freshResearch} weights={riskWeights.table} patterns={demotionPatterns} />}
+                {tailorCv && <TailorCv key={`cv-${detail.row.id}-${tailorCv.variant?.id ?? ""}`} posting={detail} text={text} messages={messages} actions={tailorCv} />}
+                {answerActions && <ApplicationAnswers key={`answers-${detail.row.id}-${answerActions.variant?.id ?? ""}`} posting={detail} text={text} messages={messages} actions={answerActions} />}
                 {researchActions && <EmployerResearch key={`research-${detail.row.id}`} company={detail.row.company} companyKey={researchKey} messages={messages} actions={researchActions} />}
               </>
             }
@@ -876,7 +904,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
                 size={shortlistSize}
                 onSize={changeShortlistSize}
                 onOrder={setShortlistOrder}
-                actions={{ jobs: rankable, postings: postingsById, onOpen: openDetail, master, profileVersion, settings: setup.aiTasks.settings, configured: setup.aiTasks.configured, providerFor: setup.aiTasks.providerFor, browserModel, loadText, store: shortlistStore, vectors: vectorStore, rerankCache, refine: refineShortlist, marking, rating: rating && listVariant ? rating : undefined, research: shortlistResearch, openPositions: openPositionStore, riskWeights: riskWeights.table, patterns: demotionPatterns, now }}
+                actions={{ jobs: rankable, postings: postingsById, onOpen: openDetail, master, profileVersion, settings: setup.aiTasks.settings, configured: setup.aiTasks.configured, providerFor: setup.aiTasks.providerFor, telemetry: telemetrySink, browserModel, loadText, store: shortlistStore, vectors: vectorStore, rerankCache, refine: refineShortlist, marking, rating: rating && listVariant ? rating : undefined, research: shortlistResearch, openPositions: openPositionStore, riskWeights: riskWeights.table, patterns: demotionPatterns, now }}
               />
             ) : (
               <p class="empty" data-part="choose-variant">{messages.shortlist.chooseVariant}</p>

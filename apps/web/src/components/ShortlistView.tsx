@@ -2,6 +2,7 @@ import {
   DEFAULT_SHORTLIST_SIZE,
   JobRadarError,
   computeShortlist,
+  datasetHints,
   planEmbedding,
   planReranking,
   RANK_STAGES,
@@ -22,6 +23,8 @@ import {
   type Shortlist,
   type ShortlistStore,
   type VectorStore,
+  type AiCallContext,
+  type AiTelemetrySink,
 } from "@job-radar/core";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { AiKeyProvider } from "../ai-keys.js";
@@ -33,12 +36,14 @@ import type { Messages } from "../i18n/en.js";
 import type { Posting } from "../mark-views.js";
 import { labelOf } from "../ratings.js";
 import { MAX_SHORTLIST_SIZE, parseShortlistSize, type ShortlistSizeProblem } from "../shortlist-size.js";
+import { DatasetHints } from "./DatasetHints.js";
 import { BrowserModelPanel } from "./BrowserModelPanel.js";
 import { MarkControls, type MarkActions } from "./MarkControls.js";
 import { RatingControl, type RatingActions } from "./RatingControl.js";
 import { EmbeddingCostConfirmation } from "./EmbeddingCostConfirmation.js";
 import { RerankCostConfirmation } from "./RerankCostConfirmation.js";
 import { useShortlistRisk } from "./use-shortlist-risk.js";
+import { AI_CALLS } from "../ai-calls.js";
 
 /** One listed posting: the entry of the shortlist and, while the posting is loaded or marked, the posting itself. */
 export interface ShortlistRow extends RankedShortlistEntry {
@@ -65,7 +70,9 @@ export interface ShortlistActions {
   /** The AI task settings of the user and the providers that are set up; the run reads the embedding and the reranking task. */
   settings: AiTaskSettings;
   configured: ReadonlySet<AiProviderId>;
-  providerFor: (provider: AiKeyProvider) => AiProvider | undefined;
+  providerFor: (provider: AiKeyProvider, context: AiCallContext) => AiProvider | undefined;
+  /** Receives the cache-hit records (zero cost) of the rerank and embedding caches; without it nothing is recorded. */
+  telemetry?: AiTelemetrySink | undefined;
   /** The model that runs in the page; without it the embedding task cannot use it and the run goes without embeddings. */
   browserModel?: BrowserModel | undefined;
   /** Loads the full text of a posting by id; without it the run ranks postings by their listing alone. */
@@ -209,7 +216,7 @@ export function ShortlistView({ variant, messages, actions, size = DEFAULT_SHORT
       return;
     }
     const rerankTask = aiTaskPlan("reranking", settings, actions.configured);
-    const provider = rerankTask.ready ? providerFor(rerankTask.provider) : undefined;
+    const provider = rerankTask.ready ? providerFor(rerankTask.provider, AI_CALLS.reranking) : undefined;
     const reranker = rerankTask.ready && provider ? { provider, model: rerankTask.model } : undefined;
     const abort = new AbortController();
     controller.current = abort;
@@ -251,12 +258,12 @@ export function ShortlistView({ variant, messages, actions, size = DEFAULT_SHORT
         size: MAX_SHORTLIST_SIZE,
         signal: abort.signal,
         bm25: { master },
-        ...(embedder ? { dense: { embedder, master, ...(plan === "provider" ? { approve: approveEmbedding } : {}), ...(actions.vectors ? { store: actions.vectors } : {}) } } : {}),
+        ...(embedder ? { dense: { embedder, master, ...(plan === "provider" ? { approve: approveEmbedding, ...(actions.telemetry ? { telemetry: { sink: actions.telemetry, provider: settings.embedding.provider, model: settings.embedding.model } } : {}) } : {}), ...(actions.vectors ? { store: actions.vectors } : {}) } } : {}),
         fusion: {},
         ...(loadText ? { fullText: { load: (job: { id: string }) => loadText(job.id) } } : {}),
         rerank: {
           master,
-          ...(reranker ? { reranker, approve, ...(actions.rerankCache ? { cache: { store: actions.rerankCache, profileVersion: actions.profileVersion } } : {}) } : {}),
+          ...(reranker ? { reranker, approve, ...(actions.telemetry ? { telemetry: actions.telemetry } : {}), ...(actions.rerankCache ? { cache: { store: actions.rerankCache, profileVersion: actions.profileVersion } } : {}) } : {}),
         },
         onStage: (event) => {
           if (event.status === "started") {
@@ -324,6 +331,15 @@ export function ShortlistView({ variant, messages, actions, size = DEFAULT_SHORT
     if (parsed.size !== size) onSize?.(parsed.size);
   };
   const sizeProblemText = sizeProblem === undefined ? undefined : sizeProblem === "range" ? t.sizeProblems.range(MAX_SHORTLIST_SIZE) : t.sizeProblems[sizeProblem];
+  // What the dataset lacks for this variant; computed from the ratings as they are, so a rating changes the hints at once.
+  const { rating } = actions;
+  const hints = useMemo(() => {
+    if (!rating) return undefined;
+    const rated = new Set(rating.labels.filter((label) => label.variantId === variant.id).map((label) => label.snapshot.id));
+    const marked = [...actions.postings.values()].flatMap(({ row, mark }) => (mark ? [{ postingId: row.id, kind: mark.kind }] : []));
+    return datasetHints({ ordered: ranked.map(({ entry }) => entry), rated, marked });
+  }, [rating, variant.id, ranked, actions.postings]);
+  const entriesById = useMemo(() => new Map(entries.map((entry) => [entry.postingId, entry])), [entries]);
   const patternsActive = actions.patterns?.some((pattern) => pattern.enabled) === true;
   const withControls = actions.marking !== undefined || actions.rating !== undefined;
 
@@ -428,6 +444,7 @@ export function ShortlistView({ variant, messages, actions, size = DEFAULT_SHORT
           {shortlist.embeddingDeclined && <p class="notice" data-part="embedding-declined">{t.embeddingDeclined}</p>}
           {shortlist.failedBatches > 0 && <p class="notice" data-part="failed-batches">{t.failedBatches(shortlist.failedBatches)}</p>}
           {notStored && <p class="notice" data-part="not-stored">{t.notStored}</p>}
+          {hints && rating && <DatasetHints hints={hints} variant={variant} messages={messages} rating={rating} entries={entriesById} postings={actions.postings} onOpen={actions.onOpen} />}
           {rows.length === 0 && listed > 0 && <p class="empty" data-part="no-rows-match">{t.noRowsMatch}</p>}
           {(rows.length > 0 || listed === 0) && (
           <div class="table-scroll" role="region" aria-label={t.tableLabel} tabIndex={0}>
@@ -511,6 +528,11 @@ export function ShortlistView({ variant, messages, actions, size = DEFAULT_SHORT
                         {entry.textMissing && (
                           <span class="flag" data-part="text-missing" title={t.textMissingReasons[entry.textMissing]}>
                             {t.textMissing}
+                          </span>
+                        )}
+                        {entry.unknownConditions && entry.unknownConditions.length > 0 && (
+                          <span class="flag" data-part="unknown-conditions" title={t.unknownConditionsHint}>
+                            {t.unknownConditions(entry.unknownConditions.map((condition) => t.conditionNames[condition]))}
                           </span>
                         )}
                         {!posting && <span class="detail-note"> ({t.gone})</span>}

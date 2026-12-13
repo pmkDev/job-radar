@@ -10,6 +10,7 @@ import {
   memoryDocumentStore,
   parseExplanationDataset,
   storedExplanation,
+  type AiCallRecord,
   type DocumentStore,
   type ExplanationCacheKeyInput,
   type ExplanationCacheOptions,
@@ -322,5 +323,27 @@ describe("explainFitCached", () => {
     const { fake, cache } = setup(["not json", "not json"]);
     await expect(explainFitCached(fake.provider, options, cache)).rejects.toMatchObject({ code: "INVALID_MODEL_OUTPUT" });
     await expect(cache.store.dataset()).resolves.toMatchObject({ explanations: [] });
+  });
+});
+
+describe("explainFitCached: telemetry", () => {
+  it("reports a stored explanation as one cache hit with zero cost, and a first call as none", async () => {
+    const fake = fakeAiProvider({ structured: [answer()] });
+    const records: AiCallRecord[] = [];
+    const cache: ExplanationCacheOptions = { store: explanationStoreOn(memoryDocumentStore()), postingId: "p1", profileVersion: 1, telemetry: { sink: { record: (call) => void records.push(call) }, provider: "provider-one" } };
+
+    await explainFitCached(fake.provider, options, cache);
+    expect(records).toEqual([]);
+    await explainFitCached(fake.provider, options, cache);
+
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({ provider: "provider-one", operation: "structured", model: "model-one", task: "explanation", promptVersion: EXPLANATION_PROMPT_VERSION, cacheHit: true, cost: { status: "estimated", usd: 0 }, latencyMs: 0 });
+  });
+
+  it("reports nothing without a sink", async () => {
+    const fake = fakeAiProvider({ structured: [answer()] });
+    const cache: ExplanationCacheOptions = { store: explanationStoreOn(memoryDocumentStore()), postingId: "p1", profileVersion: 1 };
+    await explainFitCached(fake.provider, options, cache);
+    await expect(explainFitCached(fake.provider, options, cache)).resolves.toMatchObject({ cached: true });
   });
 });

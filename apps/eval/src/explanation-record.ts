@@ -2,7 +2,7 @@ import type { AiCallTotals } from "@job-radar/core";
 import type { ExplanationEvalResult } from "./explanation-eval.js";
 import type { RunVersions } from "./run-record.js";
 
-export const EXPLANATION_RECORD_SCHEMA_VERSION = 2;
+export const EXPLANATION_RECORD_SCHEMA_VERSION = 3;
 
 /** The versions an explanation run depends on: those of a matching run, and the version of the model's answer schema. */
 export interface ExplanationRunVersions extends Pick<RunVersions, "evalApp" | "node" | "profileSchema"> {
@@ -29,7 +29,13 @@ export interface ExplanationRunRecord {
   /** ISO 8601, UTC. */
   date: string;
   versions: ExplanationRunVersions;
+  /** `fake-explainer` or the real provider's id. */
+  provider: string;
   model: string;
+  /** False when the explainer is the fake one: the numbers then say nothing about a model. */
+  measuresModel: boolean;
+  /** How the model was reached: `api`, `claude-code` (Claude Code headless with a subscription token; not comparable 1:1 with an API run) or `fake`. */
+  transport: string;
   promptVersion: string;
   runsPerPosting: number;
   requests: number;
@@ -40,6 +46,10 @@ export interface ExplanationRunRecord {
   scoreSpread: ExplanationEvalResult["scoreSpread"] | null;
   /** Rank correlation of the score with the user's ratings; each entry says `too-few-labels` or `no-variation` instead of a coefficient when it cannot be computed. */
   ratingAgreement: ExplanationEvalResult["ratingAgreement"];
+  /** The judge's Cohen's kappa against the labelled statements and whether its verdicts counted; `record` is the entry to commit for a real judge model. Counts and numbers only. */
+  judge: ExplanationEvalResult["judge"];
+  /** How often the embedding stage agreed with the labelled statements; null when it was not measured. */
+  embeddingAgreement: ExplanationEvalResult["embeddingAgreement"] | null;
   /** The AI calls of the run, summed from the telemetry lines written beside the record. */
   ai: AiCallTotals;
 }
@@ -50,7 +60,10 @@ export function buildExplanationRecord({ result, date, versions, profile, datase
     task: "explanation",
     date: date.toISOString(),
     versions,
+    provider: result.providerId,
     model: result.model,
+    measuresModel: !result.fake,
+    transport: result.transport,
     promptVersion: result.promptVersion,
     runsPerPosting: result.runsPerPosting,
     requests: result.requests,
@@ -60,6 +73,8 @@ export function buildExplanationRecord({ result, date, versions, profile, datase
     unsupportedStatements: result.statements,
     scoreSpread: result.scoreSpread ?? null,
     ratingAgreement: result.ratingAgreement,
+    judge: result.judge,
+    embeddingAgreement: result.embeddingAgreement ?? null,
     ai,
   };
 }

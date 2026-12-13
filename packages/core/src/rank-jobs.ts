@@ -1,7 +1,7 @@
 import { throwIfCancelled } from "./cancellation.js";
 import { bm25ParametersOf, bm25Scores, type Bm25Parameters } from "./bm25.js";
 import { checkChunking, chunkText, DEFAULT_CHUNKING, type ChunkingOptions } from "./chunking.js";
-import { checkBestChunks, chunkVectorKey, DEFAULT_BEST_CHUNKS, queryVectorKey, scoreFromChunks, textHash, vectorsOf, type Embedder } from "./dense.js";
+import { checkBestChunks, chunkVectorKey, DEFAULT_BEST_CHUNKS, queryVectorKey, scoreFromChunks, textHash, vectorsOf, type EmbeddingCacheTelemetry, type Embedder } from "./dense.js";
 import { JobRadarError } from "./errors.js";
 import { checkFusionConstant, DEFAULT_FUSION_CONSTANT, fuseRanks } from "./fusion.js";
 import { checkRerankOptions, compareReranked, DEFAULT_RERANK_TOP, rerankJobs, type MatchScore, type RerankOptions, type RerankRun } from "./rerank.js";
@@ -79,6 +79,8 @@ export interface DenseOptions {
    * to check the embedding task's cost limit (`planEmbedding`).
    */
   approve?: (texts: readonly string[]) => Promise<boolean>;
+  /** Reports the vectors the store already held as cache hits (see `vectorsOf`); without it nothing is recorded. */
+  telemetry?: EmbeddingCacheTelemetry;
 }
 
 export interface FusionOptions {
@@ -388,7 +390,7 @@ const dense: StageDefinition = {
       const hash = textHash(text);
       return chunkText(text, chunking).map((chunk, index) => ({ key: chunkVectorKey({ postingId: job.id, textHash: hash, model: embedder.model, chunking, index }), text: chunk }));
     });
-    const { vectors, embedded, declined } = await vectorsOf(store, embedder, [{ key: queryKey, text: queryText }, ...chunked.flat()], signal, options.approve);
+    const { vectors, embedded, declined } = await vectorsOf(store, embedder, [{ key: queryKey, text: queryText }, ...chunked.flat()], signal, options.approve, options.telemetry);
     // Declined: no vector was made, so the stage ranks nothing and the order it received stays.
     if (declined) return { kept: [...candidates], dropped: [], embedded: 0, declined: true };
     const query = vectors.get(queryKey) as readonly number[];

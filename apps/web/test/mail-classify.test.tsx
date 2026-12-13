@@ -191,7 +191,7 @@ describe("classifying a pasted mail", () => {
     expect(part(root, "sends")).toBeNull();
     await classify(root);
     await vi.waitFor(() => expect(part(root, "classification")).not.toBeNull());
-    expect(factory).toHaveBeenCalledWith("ollama", PLACEHOLDER, expect.anything());
+    expect(factory).toHaveBeenCalledWith("ollama", PLACEHOLDER, expect.anything(), { task: "mail-classification", promptVersion: expect.stringMatching(/^mail-classification@/) });
     expect((fake.requests as StructuredRequest[])[0]?.model).toBe("qwen3:14b");
   });
 

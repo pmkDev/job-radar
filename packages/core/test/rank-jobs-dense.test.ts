@@ -6,8 +6,10 @@ import {
   providerEmbedder,
   rankJobs,
   RANK_STAGES,
+  type AiCallRecord,
   type ChunkingOptions,
   type Embedder,
+  type EmbeddingCacheTelemetry,
   type ProfileMaster,
   type ProfileVariant,
   type RankableJob,
@@ -59,7 +61,7 @@ function countingEmbedder(model = "fake-counts-v1"): Embedder & { texts: string[
   return embedder;
 }
 
-const dense = (embedder: Embedder, more: { approve?: (texts: readonly string[]) => Promise<boolean>; store?: VectorStore; chunking?: ChunkingOptions; bestChunks?: number } = {}) => ({ embedder, queryBuilder: "target-role" as const, master, ...more });
+const dense = (embedder: Embedder, more: { approve?: (texts: readonly string[]) => Promise<boolean>; telemetry?: EmbeddingCacheTelemetry; store?: VectorStore; chunking?: ChunkingOptions; bestChunks?: number } = {}) => ({ embedder, queryBuilder: "target-role" as const, master, ...more });
 
 const ids = (result: Awaited<ReturnType<typeof rankJobs>>): string[] => result.jobs.map((entry) => entry.job.id);
 
@@ -264,5 +266,33 @@ describe("rankJobs: approving the embedding calls", () => {
     await rankJobs(changed, variant, { dense: dense(countingEmbedder(), { store, approve: async (texts) => (asked.push(texts), true) }) });
     expect(asked).toHaveLength(1);
     expect(asked[0]).toHaveLength(1);
+  });
+});
+
+describe("rankJobs: telemetry of the vector cache", () => {
+  it("reports the vectors a store already holds as cache hits of the embedding task with zero cost, and none for a first run", async () => {
+    const store = memoryVectorStore();
+    const records: AiCallRecord[] = [];
+    const telemetry = { sink: { record: (call: AiCallRecord) => void records.push(call) }, provider: "provider-one", model: "embed-one" };
+    const jobs = [job("t1", "Cook", "soup"), job("t2", "Backend Engineer")];
+
+    await rankJobs(jobs, variant, { dense: dense(countingEmbedder(), { store, telemetry }) });
+    expect(records).toEqual([]);
+    const embedder = countingEmbedder();
+    await rankJobs(jobs, variant, { dense: dense(embedder, { store, telemetry }) });
+
+    expect(embedder.calls).toBe(0);
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({ provider: "provider-one", operation: "embeddings", model: "embed-one", task: "embedding", cacheHit: true, cost: { status: "estimated", usd: 0 }, latencyMs: 0 });
+    expect(records[0]).not.toHaveProperty("promptVersion");
+  });
+
+  it("reports only the vectors it held when part of the texts is new", async () => {
+    const store = memoryVectorStore();
+    const records: AiCallRecord[] = [];
+    const telemetry = { sink: { record: (call: AiCallRecord) => void records.push(call) }, provider: "provider-one", model: "embed-one" };
+    await rankJobs([job("t1", "Cook")], variant, { dense: dense(countingEmbedder(), { store, telemetry }) });
+    await rankJobs([job("t1", "Cook"), job("t2", "Soup")], variant, { dense: dense(countingEmbedder(), { store, telemetry }) });
+    expect(records).toHaveLength(1);
   });
 });

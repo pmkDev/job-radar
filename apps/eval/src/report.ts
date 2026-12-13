@@ -47,6 +47,15 @@ const targetLines = (result: EvalResult): string[] =>
       `  ${variant.variantId}: ${variant.target.met ? "met" : "not met"} (${Math.round(variant.target.interestingShare * SUCCESS_TARGET.topK)} of the top ${SUCCESS_TARGET.topK} interesting, ${variant.target.clearlyFittingMissing} clearly fitting missing from the top ${SUCCESS_TARGET.clearlyFittingWithin})`,
   );
 
+/** How much of the top of each ranking the ratings cover: the trust level of the numbers above. */
+const coverageLines = (result: EvalResult): string[] =>
+  result.variants.length === 0
+    ? []
+    : [
+        "Coverage per variant: how many of the top 20 places hold a rated posting. Only rated postings are ranked, so a variant with fewer than 20 rated postings cannot reach 20 of 20, and its numbers describe a smaller pool than the postings you see in the app.",
+        ...result.variants.map((variant) => `  ${variant.variantId}: ${variant.coverage.rated} of ${variant.coverage.of} rated`),
+      ];
+
 const ratingScaleLine = `Rating scale 0 to 3: a rating of ${RATING_MAPPING.interesting} or ${RATING_MAPPING.clearlyFitting} is "interesting" and counts as a hit in Recall, Precision and MRR; only a rating of ${RATING_MAPPING.clearlyFitting} is "clearly fitting". nDCG uses the rating itself as the gain.`;
 const successTargetLine = `Success target per variant: at least half of the top ${SUCCESS_TARGET.topK} rated interesting, and no clearly fitting posting missing from the top ${SUCCESS_TARGET.clearlyFittingWithin}.`;
 
@@ -66,7 +75,7 @@ function settingsOf(result: EvalResult): string {
 /** Which stages ran a real model and which the fake one, so that a reader never takes fake numbers for a model's. */
 function modelLines(result: EvalResult, notes: readonly string[]): string[] {
   if (result.models.length === 0) return [];
-  const lines = result.models.map((entry) => `${entry.stage === "dense" ? "embeddings" : "reranking"}: ${entry.kind === "real" ? `REAL model ${entry.model} (${entry.provider})` : `fake model ${entry.model}`}`);
+  const lines = result.models.map((entry) => `${entry.stage === "dense" ? "embeddings" : "reranking"}: ${entry.kind === "real" ? `REAL model ${entry.model} (${entry.provider}${entry.transport === "claude-code" ? " through Claude Code" : ""})` : `fake model ${entry.model}`}`);
   const fake = result.models.some((entry) => entry.kind === "fake");
   const real = result.models.some((entry) => entry.kind === "real");
   return [
@@ -96,6 +105,7 @@ export function formatReport(result: EvalResult, thresholdProblems?: readonly st
     ratingScaleLine,
     successTargetLine,
     ...targetLines(result),
+    ...coverageLines(result),
   ];
   if (result.unratedVariants.length > 0) lines.push(`Variants without ratings, not measured: ${result.unratedVariants.join(", ")}`);
   if (thresholdProblems === "not applicable") lines.push("Thresholds: not checked (they are for another stage or other K).");
@@ -128,6 +138,7 @@ export function formatSearchReport(run: SearchRun): string {
     ratingScaleLine,
     successTargetLine,
     ...targetLines(test),
+    ...coverageLines(test),
   ];
   const unrated = test.unratedVariants;
   if (unrated.length > 0) lines.push(`Variants without ratings in the test set, not measured: ${unrated.join(", ")}`);

@@ -114,3 +114,14 @@ export function quoteSupportsClaim(claimText: string, quoteText: string, groups:
   const named = groups.filter(({ terms }) => mentionsAny(claim, terms));
   return named.length > 0 && named.every(({ terms }) => mentionsAny(quote, terms));
 }
+
+/**
+ * The listed skills the claim names that the text does not name (by the term or a synonym): the ids of their groups.
+ * Empty when the claim names no listed skill, or the text names every one of them. A claim that names a skill the text
+ * lacks is contradicted by the text on that point, which `quoteSupportsClaim` alone leaves undecided.
+ */
+export function unnamedSkills(claimText: string, text: string, groups: readonly SkillSynonymGroup[] = SKILL_SYNONYMS): string[] {
+  const claim = squash(claimText);
+  const named = squash(text);
+  return groups.filter(({ terms }) => mentionsAny(claim, terms) && !mentionsAny(named, terms)).map(({ id }) => id);
+}
