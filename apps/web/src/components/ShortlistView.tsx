@@ -10,6 +10,7 @@ import {
   type AiTaskSettings,
   type BulkOperationPlan,
   type JobSummary,
+  type DemotionPattern,
   type OpenPositionStore,
   type ProfileMaster,
   type ProfileVariant,
@@ -85,6 +86,8 @@ export interface ShortlistActions {
   openPositions?: OpenPositionStore | undefined;
   /** The user's weight table of the employer risk; the defaults without one. */
   riskWeights?: readonly RiskWeightRow[] | undefined;
+  /** The user's demotion patterns: those switched on demote the postings whose loaded text they match, by a capped penalty shown beside the risk. */
+  patterns?: readonly DemotionPattern[] | undefined;
   /** The clock in milliseconds, for the age of a research result. */
   now?: (() => number) | undefined;
 }
@@ -321,6 +324,7 @@ export function ShortlistView({ variant, messages, actions, size = DEFAULT_SHORT
     if (parsed.size !== size) onSize?.(parsed.size);
   };
   const sizeProblemText = sizeProblem === undefined ? undefined : sizeProblem === "range" ? t.sizeProblems.range(MAX_SHORTLIST_SIZE) : t.sizeProblems[sizeProblem];
+  const patternsActive = actions.patterns?.some((pattern) => pattern.enabled) === true;
   const withControls = actions.marking !== undefined || actions.rating !== undefined;
 
   return (
@@ -444,7 +448,7 @@ export function ShortlistView({ variant, messages, actions, size = DEFAULT_SHORT
                 </tr>
               </thead>
               <tbody>
-                {rows.map(({ rank, entry, penalty, total, researched, posting }) => {
+                {rows.map(({ rank, entry, penalty, total, researched, patternPenalty, patternMatches, textLoaded, posting }) => {
                   return (
                     <tr
                       key={entry.postingId}
@@ -470,13 +474,24 @@ export function ShortlistView({ variant, messages, actions, size = DEFAULT_SHORT
                         </span>
                       </td>
                       <td class="total" data-part="total" data-researched={researched}>
+                        <strong>{total}</strong>{" "}
                         {researched ? (
-                          <>
-                            <strong>{total}</strong> <span class="detail-note">{t.fitLess(entry.score, penalty)}</span>
-                          </>
+                          <span class="detail-note">{t.fitLess(entry.score, penalty)}</span>
                         ) : (
+                          <span class="flag" data-part="not-researched" title={t.notResearchedHint}>{t.notResearched}</span>
+                        )}
+                        {patternPenalty > 0 && (
                           <>
-                            <strong>{total}</strong> <span class="flag" data-part="not-researched" title={t.notResearchedHint}>{t.notResearched}</span>
+                            {" "}
+                            <span class="detail-note" data-part="pattern-penalty" title={patternMatches.map((match) => match.label).join(", ")}>
+                              {t.patternLess(patternPenalty, patternMatches.map((match) => match.label))}
+                            </span>
+                          </>
+                        )}
+                        {patternsActive && !textLoaded && (
+                          <>
+                            {" "}
+                            <span class="flag" data-part="pattern-text-not-loaded" title={t.patternTextNotLoadedHint}>{t.patternTextNotLoaded}</span>
                           </>
                         )}
                       </td>

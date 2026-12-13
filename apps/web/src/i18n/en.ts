@@ -225,6 +225,18 @@ export const en = {
       penalty: "Risk penalty",
       total: "Total score",
       percent: (value: number) => `${value} %`,
+      /** The demotion patterns next to the risk: their penalty is a figure of its own, apart from the fit and the risk penalty. */
+      patternPenalty: "Pattern penalty",
+      patterns: {
+        heading: "Demotion patterns",
+        notLoaded: "Text not loaded: your demotion patterns were not applied, so the total is unchanged.",
+        noMatch: (active: number) => `None of your ${active} active patterns matches this posting.`,
+        matched: (label: string, points: number) => `${label}: costs ${points} %`,
+        matchedText: "Matched text",
+        capped: (cap: number) => `The patterns add up to more than ${cap} %, so their penalty is capped at ${cap} %.`,
+      },
+      patternCalculation: (cap: number) =>
+        `Demotion patterns you switched on are matched against the posting text without AI. Each pattern that matches costs its weight once; together they cost at most ${cap} %. The total is fit × (1 − risk penalty) × (1 − pattern penalty), rounded; a posting is demoted, never hidden, and without a loaded text or an active pattern nothing changes.`,
       signals: "Signals",
       /** "4 of 6 signals unknown": an unknown signal costs nothing, but it is not a safe one. */
       unknownCount: (unknown: number, all: number) => `${unknown} of ${all} signals unknown`,
@@ -463,7 +475,7 @@ export const en = {
     title: "Shortlist",
     heading: (variant: string) => `Shortlist: ${variant}`,
     intro: (size: number) =>
-      `Runs the whole matching for this role variant on the postings loaded now: hard filters, full texts, keyword search, embeddings, fusion and reranking. It shows the top ${formats.number(size)} with a fit from 0 to 100 and a label, without an explanation. Where an employer research is kept for the company, the list is ordered by the total (the fit less the risk penalty, at most 30 %); a posting without one is marked "not researched" and counts by its fit. The list never researches by itself. Nothing runs until you press the button, and a later run only computes new or changed postings.`,
+      `Runs the whole matching for this role variant on the postings loaded now: hard filters, full texts, keyword search, embeddings, fusion and reranking. It shows the top ${formats.number(size)} with a fit from 0 to 100 and a label, without an explanation. Where an employer research is kept for the company, the list is ordered by the total (the fit less the risk penalty, at most 30 %); a posting without one is marked "not researched" and counts by its fit. Switched-on demotion patterns (Settings > Demotion patterns) are matched against the loaded text of each listed posting and take off their weights (at most 30 % together, combined with the risk penalty by multiplication), shown beside the total; a posting whose text could not be loaded is marked "text not loaded" and is not demoted. The list never researches by itself. Nothing runs until you press the button, and a later run only computes new or changed postings.`,
     sizeLabel: "List length",
     sizeHint: (max: number) => `How many of the ranked postings are shown, from 1 to ${formats.number(max)}. A run keeps the best ${formats.number(max)}, so a change applies at once without a new run.`,
     sizeProblems: {
@@ -526,6 +538,10 @@ export const en = {
     columns: { rank: "Rank", score: "Fit", label: "Label", total: "Total", posting: "Posting", link: "Link", mark: "Mark and rate" },
     /** The total of a posting with employer research: the fit less the risk penalty. */
     fitLess: (fit: number, penalty: number) => `fit ${formats.number(fit)} less ${formats.number(penalty)} % risk`,
+    /** The demotion patterns that matched a posting, taken off the total. */
+    patternLess: (points: number, labels: readonly string[]) => `less ${formats.number(points)} % for ${labels.length === 1 ? "pattern" : "patterns"} ${labels.join(", ")}`,
+    patternTextNotLoaded: "text not loaded",
+    patternTextNotLoadedHint: "The text of this posting could not be loaded, so your demotion patterns were not applied to it and the total is unchanged.",
     notResearched: "not researched",
     notResearchedHint: "No employer research is kept for this company, so the total is the fit. Open the posting and press \"Research employer\" to include the risk; the shortlist never researches by itself.",
     tableLabel: "Shortlist",
