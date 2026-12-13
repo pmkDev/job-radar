@@ -8,8 +8,8 @@ import type { FeatureExtractor } from "../src/node-embedder.js";
 import type { RunRecord } from "../src/run-record.js";
 
 // The keys are invented and look like no provider's: they only have to be recognisable in outputs.
-const ANTHROPIC_KEY = "invented-anthropic-test-key-0001";
-const GEMINI_KEY = "invented-gemini-test-key-0002";
+const ANTHROPIC_KEY = "placeholder-anthropic-key";
+const GEMINI_KEY = "placeholder-gemini-key";
 const NOW = new Date("2026-12-12T08:30:00.000Z");
 
 const RERANK_ENV = { JOB_RADAR_EVAL_RERANK_PROVIDER: "anthropic", JOB_RADAR_ANTHROPIC_API_KEY: ANTHROPIC_KEY };
