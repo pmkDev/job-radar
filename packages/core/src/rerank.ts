@@ -1,3 +1,4 @@
+import { throwIfCancelled } from "./cancellation.js";
 import { planBulkOperation, type BulkOperationPlan } from "./ai-cost-guard.js";
 import type { AiTaskSetting } from "./ai-tasks.js";
 import { generateStructuredObserved, type AiProvider, type AiUsage } from "./ai-provider.js";
@@ -126,6 +127,15 @@ export interface RerankOptions {
    * fallback rule, and the run says so (`reason: "declined"`).
    */
   declined?: boolean;
+  /**
+   * Asked once, after the cache was read and before the first request, with the postings of the top that need a request
+   * (the ones the cache holds no result for), when a reranker would send at least one request. Resolving false is the
+   * same as `declined`: nothing is sent, and every score follows the fallback rule. The caller shows the estimate
+   * (`planRerankRun`) here. A rejection fails the run with that error.
+   */
+  approve?: (jobs: readonly RankableJob[]) => Promise<boolean>;
+  /** Aborting it stops the run before the next request with `CANCELLED`; the results of the batches that finished are in the cache already. */
+  signal?: AbortSignal;
 }
 
 /** Why no reranker ran: none is set up, its provider cannot do the task, or the user declined the cost estimate. */
@@ -192,9 +202,10 @@ function batchSizes(count: number, batchSize: number): number[] {
  */
 export async function rerankJobs(jobs: readonly RankableJob[], ranks: readonly number[], variant: ProfileVariant, options: RerankOptions): Promise<RerankOutcome> {
   checkRerankOptions(options);
-  const matches = jobs.map((_, index) => fallbackMatch(ranks[index] ?? index + 1));
+  const fallbacks = (): MatchScore[] => jobs.map((_, index) => fallbackMatch(ranks[index] ?? index + 1));
+  const matches = fallbacks();
   const { reranker } = options;
-  const none = (reason: NoRerankerReason): RerankOutcome => ({ matches, run: { reranker: false, reason, sent: 0, cached: 0, batches: 0, failedBatches: 0, repairedBatches: 0 } });
+  const none = (reason: NoRerankerReason): RerankOutcome => ({ matches: fallbacks(), run: { reranker: false, reason, sent: 0, cached: 0, batches: 0, failedBatches: 0, repairedBatches: 0 } });
   if (reranker === undefined) return none("no-reranker");
   if (options.declined) return none("declined");
   const { provider, model } = reranker;
@@ -211,6 +222,10 @@ export async function rerankJobs(jobs: readonly RankableJob[], ranks: readonly n
     else matches[index] = { score: result.score, label: result.label, source: "reranker" };
   }
   const cachedCount = window - pending.length;
+  if (options.approve !== undefined && pending.length > 0) {
+    throwIfCancelled(options.signal);
+    if (!(await options.approve(pending.map((index) => jobs[index] as RankableJob)))) return none("declined");
+  }
   const hit = { provider: provider.id, operation: "structured", model, task: "reranking", promptVersion: RERANKING_PROMPT_VERSION } as const;
   batchSizes(cachedCount, options.batchSize ?? DEFAULT_RERANK_BATCH_SIZE).forEach(() => reportAiCacheHit(options.telemetry ?? noopTelemetrySink, hit));
   const cachePrefix = buildRerankingPrefix({ variant, ...(options.master === undefined ? {} : { master: options.master }) });
@@ -221,6 +236,7 @@ export async function rerankJobs(jobs: readonly RankableJob[], ranks: readonly n
   let stopped: JobRadarErrorCode | undefined;
   let start = 0;
   for (const size of batchSizes(pending.length, options.batchSize ?? DEFAULT_RERANK_BATCH_SIZE)) {
+    throwIfCancelled(options.signal);
     const indexes = pending.slice(start, start + size);
     start += size;
     batches += 1;

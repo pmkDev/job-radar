@@ -1892,3 +1892,44 @@ button.rate[aria-pressed="true"] {
   color: var(--muted);
   font-size: 0.9em;
 }
+
+/* The shortlist of one role variant: the button, the progress of the stages and the ranked list. */
+.shortlist {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+}
+.shortlist-bar:empty {
+  display: none;
+}
+.shortlist-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.shortlist-progress {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding-left: 1.25rem;
+}
+.shortlist-progress [data-status="running"] .stage-name {
+  font-weight: 600;
+}
+.shortlist-progress [data-status="waiting"],
+.shortlist-progress [data-status="skipped"] {
+  color: var(--muted, inherit);
+}
+.shortlist-table td.score {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.shortlist-table button.link {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

@@ -21,6 +21,7 @@ export const JOB_RADAR_ERROR_CODES = [
   "INVALID_APPLICATION",
   "INVALID_EXPLANATION",
   "INVALID_RESEARCH",
+  "CANCELLED",
 ] as const;
 
 export type JobRadarErrorCode = (typeof JOB_RADAR_ERROR_CODES)[number];

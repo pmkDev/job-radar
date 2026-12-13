@@ -4,7 +4,7 @@ import { RuntimeApp } from "./components/RuntimeApp.js";
 import { applyColorScheme, loadColorSchemeChoice, resolveColorScheme, systemPrefersDark } from "./color-scheme.js";
 import { indexedDbCacheStore } from "./indexeddb-cache-store.js";
 import { pageBrowserModel } from "./browser-model-runtime.js";
-import { indexedDbApplicationStore, indexedDbExplanationStore, indexedDbLabelStore, indexedDbOpenPositionStore, indexedDbProfileStore, indexedDbResearchStore, indexedDbTelemetryStore } from "./indexeddb-profile-store.js";
+import { indexedDbApplicationStore, indexedDbExplanationStore, indexedDbLabelStore, indexedDbOpenPositionStore, indexedDbProfileStore, indexedDbRerankCache, indexedDbResearchStore, indexedDbShortlistStore, indexedDbTelemetryStore, indexedDbVectorStore } from "./indexeddb-profile-store.js";
 import { requestPersistentStorage } from "./persistent-storage.js";
 import { claudeRuntimeOf } from "./runtime.js";
 import "./styles.css";
@@ -79,6 +79,10 @@ if (root) {
       researchStore={indexedDbResearchStore()}
       // One record per AI call (no prompt, no answer) stays there too and goes into the backup; nothing is sent anywhere.
       telemetryStore={indexedDbTelemetryStore()}
+      // The last shortlist of each role variant, with the vectors and the reranking results that make a later run compute only what is new or changed, stay in this browser too; no backup carries them.
+      shortlistStore={indexedDbShortlistStore()}
+      vectorStore={indexedDbVectorStore()}
+      rerankCache={indexedDbRerankCache()}
       // Asks the browser not to delete the profile and the other local data when space runs low.
       requestPersistence={() => requestPersistentStorage()}
       // The weights of the embedding model are downloaded only when the user starts it; the runtime loads then too.

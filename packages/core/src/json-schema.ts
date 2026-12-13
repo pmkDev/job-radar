@@ -1,3 +1,5 @@
+import { JobRadarError } from "./errors.js";
+
 /** The JSON Schema types the validator knows. */
 export type JsonSchemaType = "object" | "array" | "string" | "number" | "integer" | "boolean" | "null";
 
@@ -17,8 +19,26 @@ export interface JsonSchema {
   minimum?: number;
   maximum?: number;
   minLength?: number;
+  /** A regular expression (JavaScript syntax, without flags) that a string must match anywhere; anchor it with `^` and `$` to match the whole text. Keep to the subset providers accept: no look-around, no back-references. */
+  pattern?: string;
   minItems?: number;
   maxItems?: number;
+}
+
+const compiledPatterns = new Map<string, RegExp>();
+
+/** The expression of a schema's `pattern`. A pattern that is not a valid expression is a mistake of the schema's author, not of the data. */
+function compiledPattern(pattern: string): RegExp {
+  const known = compiledPatterns.get(pattern);
+  if (known) return known;
+  let expression: RegExp;
+  try {
+    expression = new RegExp(pattern, "u");
+  } catch {
+    throw new JobRadarError("INVALID_OPTION", `The schema has a pattern that is not a valid regular expression: ${pattern}`);
+  }
+  compiledPatterns.set(pattern, expression);
+  return expression;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -68,6 +88,9 @@ function collect(schema: JsonSchema, value: unknown, path: string, problems: str
   }
   if (typeof value === "string" && schema.minLength !== undefined && value.length < schema.minLength) {
     problems.push(`${path}: shorter than ${schema.minLength} characters`);
+  }
+  if (typeof value === "string" && schema.pattern !== undefined && !compiledPattern(schema.pattern).test(value)) {
+    problems.push(`${path}: does not match the pattern ${schema.pattern}`);
   }
   if (Array.isArray(value)) {
     if (schema.minItems !== undefined && value.length < schema.minItems) problems.push(`${path}: fewer than ${schema.minItems} items`);

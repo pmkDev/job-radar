@@ -1,3 +1,4 @@
+import { throwIfCancelled } from "./cancellation.js";
 import { bm25ParametersOf, bm25Scores, type Bm25Parameters } from "./bm25.js";
 import { checkChunking, chunkText, DEFAULT_CHUNKING, type ChunkingOptions } from "./chunking.js";
 import { checkBestChunks, chunkVectorKey, DEFAULT_BEST_CHUNKS, queryVectorKey, scoreFromChunks, textHash, vectorsOf, type Embedder } from "./dense.js";
@@ -99,7 +100,20 @@ export interface RankOptions {
   fullText?: FullTextOptions;
   /** The region definitions the variant's region ids refer to; the core's `REGIONS` by default. */
   regions?: readonly RegionDefinition[];
+  /**
+   * Called as each stage starts and ends, in the order the stages run, so that a caller can show where the run is. A
+   * stage that does not run reports `skipped` without having started.
+   */
+  onStage?: (event: RankStageEvent) => void;
+  /**
+   * Aborting it stops the run with a `JobRadarError` of the code `CANCELLED`: before each stage, before each full-text
+   * load, each batch of embeddings and each reranking request. Nothing is returned for a cancelled run.
+   */
+  signal?: AbortSignal;
 }
+
+/** A stage starting, ending or not running; `received` and `kept` are the numbers of candidates it took and passed on (`kept` only when it ended or was skipped). */
+export type RankStageEvent = { stage: RankStage; status: "started"; received: number } | { stage: RankStage; status: "finished" | "skipped"; received: number; kept: number };
 
 /**
  * Why a posting that needed a full text has none: the run's limit was used up, the loader failed, or a newer radar load
@@ -205,6 +219,7 @@ interface StageContext {
   dense: DenseOptions | undefined;
   fusion: FusionOptions | undefined;
   rerank: RerankOptions | undefined;
+  signal: AbortSignal | undefined;
 }
 
 interface StageOutcome {
@@ -250,10 +265,11 @@ async function loadOne(load: TextLoader, job: RankableJob): Promise<LoadResult> 
 }
 
 /** Runs the loads with at most `TEXT_LOAD_CONCURRENCY` in flight; `record` gets each result, and the caller reads them by candidate, not by arrival. */
-async function loadConcurrently(candidates: readonly Candidate[], load: TextLoader, record: (candidate: Candidate, result: LoadResult) => void): Promise<void> {
+async function loadConcurrently(candidates: readonly Candidate[], load: TextLoader, record: (candidate: Candidate, result: LoadResult) => void, signal: AbortSignal | undefined): Promise<void> {
   let next = 0;
   const worker = async (): Promise<void> => {
     while (next < candidates.length) {
+      throwIfCancelled(signal);
       const candidate = candidates[next++] as Candidate;
       record(candidate, await loadOne(load, candidate.job));
     }
@@ -276,7 +292,7 @@ function maxLoadsOf({ maxLoads = DEFAULT_MAX_TEXT_LOADS }: FullTextOptions): num
 const fullText: StageDefinition = {
   id: "full-text",
   available: ({ fullText: options }) => options !== undefined,
-  async run(candidates, { variant, regionDefinitions, hardFilters: judge, fullText: options }) {
+  async run(candidates, { variant, regionDefinitions, hardFilters: judge, fullText: options, signal }) {
     if (options === undefined) return { kept: [...candidates], dropped: [] };
     const limit = maxLoadsOf(options);
     const regions = judge ? regionsOfVariant(variant, regionDefinitions) : [];
@@ -285,7 +301,7 @@ const fullText: StageDefinition = {
     // The postings that get a load are the first `limit` without a text, in the order given.
     const toLoad = candidates.filter(({ job }) => job.descriptionText === undefined).slice(0, limit);
     const results = new Map<Candidate, LoadResult>();
-    await loadConcurrently(toLoad, options.load, (candidate, result) => results.set(candidate, result));
+    await loadConcurrently(toLoad, options.load, (candidate, result) => results.set(candidate, result), signal);
     let textLoaded = 0;
     // The results are read in the order of the candidates, never in the order the loads finish.
     for (const candidate of candidates) {
@@ -348,7 +364,7 @@ const bm25: StageDefinition = {
 const dense: StageDefinition = {
   id: "dense",
   available: ({ dense: options }) => options !== undefined,
-  async run(candidates, { variant, dense: options }) {
+  async run(candidates, { variant, dense: options, signal }) {
     if (options === undefined) return { kept: [...candidates], dropped: [] };
     const { embedder } = options;
     const store = options.store ?? memoryVectorStore();
@@ -362,7 +378,7 @@ const dense: StageDefinition = {
       const hash = textHash(text);
       return chunkText(text, chunking).map((chunk, index) => ({ key: chunkVectorKey({ postingId: job.id, textHash: hash, model: embedder.model, chunking, index }), text: chunk }));
     });
-    const { vectors, embedded } = await vectorsOf(store, embedder, [{ key: queryKey, text: queryText }, ...chunked.flat()]);
+    const { vectors, embedded } = await vectorsOf(store, embedder, [{ key: queryKey, text: queryText }, ...chunked.flat()], signal);
     const query = vectors.get(queryKey) as readonly number[];
     // Searches only the chunks of these candidates: the store may hold the vectors of other postings and runs.
     const hits = await store.search(query, { among: chunked.flat().map(({ key }) => key) });
@@ -418,13 +434,13 @@ const fused: StageDefinition = {
 const reranked: StageDefinition = {
   id: "reranked",
   available: ({ rerank: options }) => options !== undefined,
-  async run(candidates, { variant, rerank: options }) {
+  async run(candidates, { variant, rerank: options, signal }) {
     if (options === undefined) return { kept: [...candidates], dropped: [] };
     const { matches, run } = await rerankJobs(
       candidates.map(({ job }) => job),
       candidates.map(({ fused: score }, index) => score?.rank ?? index + 1),
       variant,
-      options,
+      signal === undefined || options.signal !== undefined ? options : { ...options, signal },
     );
     const scored = candidates.map((candidate, index): Candidate => ({ ...candidate, match: matches[index] as MatchScore }));
     const window = Math.min(scored.length, options.top ?? DEFAULT_RERANK_TOP);
@@ -495,20 +511,25 @@ export async function rankJobs(jobs: readonly RankableJob[], variant: ProfileVar
     dense: options.dense,
     fusion: options.fusion,
     rerank: options.rerank,
+    signal: options.signal,
   };
   let candidates: Candidate[] = jobs.map((job) => ({ job, unknownConditions: [] }));
   const stages: RankStageReport[] = [];
   let reranking: RerankRun | undefined;
   for (const stage of STAGES) {
+    throwIfCancelled(options.signal);
     const received = candidates.length;
     if (options.stages?.[stage.id] === false || stage.available?.(context) === false) {
       stages.push({ stage: stage.id, ran: false, received, kept: received, dropped: [], textMissing: [], textLoaded: 0 });
+      options.onStage?.({ stage: stage.id, status: "skipped", received, kept: received });
       continue;
     }
+    options.onStage?.({ stage: stage.id, status: "started", received });
     const outcome = await stage.run(candidates, context);
     candidates = outcome.kept;
     if (outcome.reranking !== undefined) reranking = outcome.reranking;
     const textMissing = candidates.flatMap(({ job, textMissing: reason }) => (reason === undefined ? [] : [{ job, reason }]));
+    options.onStage?.({ stage: stage.id, status: "finished", received, kept: candidates.length });
     stages.push({ stage: stage.id, ran: true, received, kept: candidates.length, dropped: outcome.dropped, textMissing, textLoaded: outcome.textLoaded ?? 0, ...(outcome.embedded === undefined ? {} : { embedded: outcome.embedded }) });
   }
   return { variantId: variant.id, jobs: candidates, stages, ...(reranking === undefined ? {} : { reranking }) };
