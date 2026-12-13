@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "note": "Invented postings and scripted answers of a fake CV model for the eval of the CV quality task. Each case is one posting for one variant of the profile, the must-have terms of its explanation and the one answer the fake provider gives. The case marked control is a deliberately unsupported line (it cites a fact the profile does not have) that proves the metric catches it; it is kept apart from the measured CVs. Nothing here is real.",
+  "cases": [
+    {
+      "id": "cv-01",
+      "variantId": "platform",
+      "posting": {
+        "title": "Senior Platform Engineer",
+        "company": "Quillfeather Example GmbH",
+        "text": "We are looking for a Senior Platform Engineer.\nMust-haves\n- You operate Kubernetes clusters in production.\n- You have written services in TypeScript.\nNice-to-haves\n- Infrastructure as Code with Terraform."
+      },
+      "mustHaveTerms": ["Kubernetes", "TypeScript", "Terraform"],
+      "answer": {
+        "sections": [
+          { "kind": "summary", "lines": [{ "text": "Platform engineer with five years of Kubernetes and seven years of TypeScript.", "factIds": ["skill-kubernetes", "skill-typescript"] }] },
+          {
+            "kind": "experience",
+            "lines": [
+              { "text": "Ran the Kubernetes clusters and the deployment pipeline for twelve teams.", "factIds": ["pos-platform"] },
+              { "text": "Led a team of five engineers.", "factIds": ["pos-platform"] }
+            ]
+          },
+          { "kind": "skills", "lines": [{ "text": "Kubernetes, TypeScript", "factIds": ["skill-kubernetes", "skill-typescript"] }] },
+          { "kind": "education", "lines": [{ "text": "BSc Informatics, Example Institute of Technology, 2015", "factIds": ["edu-bsc"] }] },
+          { "kind": "languages", "lines": [{ "text": "English (C1), German (native)", "factIds": ["lang-en", "lang-de"] }] }
+        ]
+      }
+    },
+    {
+      "id": "cv-02",
+      "variantId": "data",
+      "posting": {
+        "title": "Senior Data Engineer (m/w/d)",
+        "company": "Tidemark Beispiel AG",
+        "text": "Wir suchen eine Senior Data Engineer für unser Analytics-Team.\nDas bringst du mit\n- Du hast Erfahrung mit Python und SQL und baust Datenpipelines für den Betrieb.\n- Du kennst Airflow und arbeitest gern im Team.\nWir bieten ein flexibles Arbeitsmodell."
+      },
+      "mustHaveTerms": ["Python", "SQL", "Airflow"],
+      "answer": {
+        "sections": [
+          { "kind": "summary", "lines": [{ "text": "Data Engineer mit neun Jahren Python und zehn Jahren SQL.", "factIds": ["skill-python", "skill-sql"] }] },
+          {
+            "kind": "experience",
+            "lines": [
+              { "text": "Nächtliche Batch-Pipelines eines Retail-Analytics-Teams gebaut.", "factIds": ["pos-data"] },
+              { "text": "Die nächtliche Ladezeit von sechs Stunden auf neunzig Minuten gesenkt.", "factIds": ["pos-data"] }
+            ]
+          },
+          { "kind": "skills", "lines": [{ "text": "Python, SQL, Airflow", "factIds": ["skill-python", "skill-sql", "skill-airflow"] }] },
+          { "kind": "education", "lines": [{ "text": "BSc Informatics, Example Institute of Technology, 2015", "factIds": ["edu-bsc"] }] },
+          { "kind": "languages", "lines": [{ "text": "Englisch (C1), Deutsch (Muttersprache)", "factIds": ["lang-en", "lang-de"] }] }
+        ]
+      }
+    },
+    {
+      "id": "cv-control",
+      "variantId": "platform",
+      "control": true,
+      "posting": {
+        "title": "Platform Engineer",
+        "company": "Quillfeather Example GmbH",
+        "text": "We are looking for a Platform Engineer.\nMust-haves\n- You operate Kubernetes clusters in production.\n- Infrastructure as Code with Terraform."
+      },
+      "mustHaveTerms": ["Kubernetes", "Terraform"],
+      "answer": {
+        "sections": [
+          { "kind": "summary", "lines": [{ "text": "Platform engineer with five years of Kubernetes.", "factIds": ["skill-kubernetes"] }] },
+          { "kind": "skills", "lines": [{ "text": "Certified Terraform expert who automated the whole infrastructure.", "factIds": ["skill-terraform"] }] }
+        ]
+      }
+    }
+  ]
+}

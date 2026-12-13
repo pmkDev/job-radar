@@ -34,7 +34,7 @@ function rowOf(item: MetricComparison): string {
 
 /** The models of a run as one line each: the stage, the provider and the pinned id. */
 function modelLines(record: DriftRun): string[] {
-  const lines = record.stageModels.map((entry) => `- ${entry.stage}: ${entry.provider} / ${entry.model} (${entry.kind})`);
+  const lines = record.stageModels.map((entry) => `- ${entry.stage}: ${entry.provider} / ${entry.model} (${entry.kind}${entry.transport === "claude-code" ? ", through Claude Code" : ""})`);
   if (record.promptVersion !== null) lines.push(`- reranking prompt version: ${record.promptVersion}`);
   return lines.length === 0 ? ["- no AI model in this stage"] : lines;
 }

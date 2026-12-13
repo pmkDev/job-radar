@@ -14,6 +14,7 @@ import {
   researchStoreOn,
   RESEARCH_SCHEMA_VERSION,
   RESEARCH_VALIDITY_DAYS,
+  type AiCallRecord,
   type Citation,
   type DocumentStore,
   type EmployerAssessment,
@@ -317,5 +318,22 @@ describe("parseResearchDataset", () => {
   it("rejects the same company twice", async () => {
     const [first, second] = [await clone(), await clone()];
     expect(() => parseResearchDataset(dataset(first, second))).toThrow(/second result for the same company/);
+  });
+});
+
+describe("cachedResearch: telemetry", () => {
+  it("reports a fresh stored result as one cache hit with zero cost, and a stale one or none as no hit", async () => {
+    const store = researchStoreOn(memoryDocumentStore());
+    await rememberResearch(store, KEY, await researched());
+    const records: AiCallRecord[] = [];
+    const telemetry = { sink: { record: (call: AiCallRecord) => void records.push(call) }, provider: "provider-one" };
+
+    await cachedResearch(store, "name:other", NOW, telemetry);
+    await cachedResearch(store, KEY, NOW + (RESEARCH_VALIDITY_DAYS + 1) * DAY, telemetry);
+    expect(records).toEqual([]);
+
+    await cachedResearch(store, KEY, NOW + DAY, telemetry);
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({ provider: "provider-one", operation: "webSearch", task: "research", promptVersion: EMPLOYER_RESEARCH_PROMPT_VERSION, cacheHit: true, cost: { status: "estimated", usd: 0 } });
   });
 });

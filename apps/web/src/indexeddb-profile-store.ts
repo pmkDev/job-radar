@@ -1,7 +1,9 @@
-import { applicationStoreOn, explanationStoreOn, labelStoreOn, openPositionStoreOn, profileStoreOn, researchStoreOn, shortlistStoreOn, type ApplicationStore, type ExplanationStore, type LabelStore, type OpenPositionStore, type ProfileStore, type RerankCache, type ResearchStore, type ShortlistStore, type TelemetryStore, type VectorStore } from "@job-radar/core";
+import { applicationAnswerStoreOn, applicationStoreOn, cvVersionStoreOn, explanationStoreOn, labelStoreOn, openPositionStoreOn, profileStoreOn, researchStoreOn, shortlistStoreOn, type ApplicationAnswerStore, type ApplicationStore, type CvVersionStore, type ExplanationStore, type LabelStore, type OpenPositionStore, type ProfileStore, type RerankCache, type ResearchStore, type ShortlistStore, type TelemetryStore, type VectorStore } from "@job-radar/core";
 import { indexedDbDatabase, type IndexedDbDatabase, type IndexedDbFactory, type StoreDeclaration } from "./indexeddb-database.js";
+import { applicationAnswerStoreDeclaration } from "./indexeddb-application-answers.js";
 import { applicationStoreDeclaration } from "./indexeddb-applications.js";
 import { documentStoreIn } from "./indexeddb-document-store.js";
+import { cvVersionStoreDeclaration } from "./indexeddb-cv-versions.js";
 import { explanationStoreDeclaration } from "./indexeddb-explanations.js";
 import { openPositionStoreDeclaration } from "./indexeddb-open-positions.js";
 import { rerankCacheDeclaration, rerankCacheIn } from "./indexeddb-rerank-cache.js";
@@ -22,7 +24,7 @@ export const labelStoreDeclaration: StoreDeclaration = { name: "labels", since: 
  * with a `since` above every earlier one; see `indexedDbDatabase`.
  */
 export function userDataDatabase(factory?: IndexedDbFactory): IndexedDbDatabase {
-  return indexedDbDatabase("job-radar-data", [profileStoreDeclaration, labelStoreDeclaration, vectorStoreDeclaration, rerankCacheDeclaration, openPositionStoreDeclaration, applicationStoreDeclaration, telemetryStoreDeclaration, explanationStoreDeclaration, researchStoreDeclaration, shortlistStoreDeclaration], factory);
+  return indexedDbDatabase("job-radar-data", [profileStoreDeclaration, labelStoreDeclaration, vectorStoreDeclaration, rerankCacheDeclaration, openPositionStoreDeclaration, applicationStoreDeclaration, telemetryStoreDeclaration, explanationStoreDeclaration, researchStoreDeclaration, shortlistStoreDeclaration, applicationAnswerStoreDeclaration, cvVersionStoreDeclaration], factory);
 }
 
 /** The profile store in the object store `profile` of `database`. */
@@ -78,9 +80,29 @@ export function indexedDbApplicationStore(factory?: IndexedDbFactory): Applicati
   return applicationStoreIn(userDataDatabase(factory));
 }
 
+/** The saved CV versions in the object store `cv-versions` of `database`. */
+export function cvVersionStoreIn(database: IndexedDbDatabase): CvVersionStore {
+  return cvVersionStoreOn(documentStoreIn(database, cvVersionStoreDeclaration.name));
+}
+
+/** The CV versions in the browser's IndexedDB; like the profile they stay in the browser and are part of a data export. They hold no key. */
+export function indexedDbCvVersionStore(factory?: IndexedDbFactory): CvVersionStore {
+  return cvVersionStoreIn(userDataDatabase(factory));
+}
+
 /** The fit explanations in the object store `explanations` of `database`. */
 export function explanationStoreIn(database: IndexedDbDatabase): ExplanationStore {
   return explanationStoreOn(documentStoreIn(database, explanationStoreDeclaration.name));
+}
+
+/** The answer store on a database that has the object store `application-answers`. */
+export function applicationAnswerStoreIn(database: IndexedDbDatabase): ApplicationAnswerStore {
+  return applicationAnswerStoreOn(documentStoreIn(database, applicationAnswerStoreDeclaration.name));
+}
+
+/** The answers to application questions in the browser's IndexedDB; like the profile they stay in the browser and are part of a data export. */
+export function indexedDbApplicationAnswerStore(factory?: IndexedDbFactory): ApplicationAnswerStore {
+  return applicationAnswerStoreIn(userDataDatabase(factory));
 }
 
 /** The fit explanations in the browser's IndexedDB; like the profile they stay in the browser and are part of a data export. */

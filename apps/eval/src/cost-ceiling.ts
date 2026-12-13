@@ -1,4 +1,5 @@
 import { costOfTokens, estimateAiCost, JobRadarError, type AiProvider, type AiUsage, type EmbeddingRequest, type StructuredRequest } from "@job-radar/core";
+import { measuredCostOf } from "./claude-code-provider.js";
 
 /** The USD per million tokens of a model, or undefined when it has none; the price table of the core by default, a scripted one in tests. */
 export type PriceOf = (model: string, tokens: AiUsage) => number | undefined;
@@ -17,11 +18,12 @@ export interface CostCeilingOptions {
  * The hard cost ceiling of one run, shared by every model of it. Before each request the guard adds the estimate of
  * that request to what the run has cost so far (the tokens the providers reported) and refuses the request when the sum
  * would pass the limit, so a run stops before it is exceeded, not after. A model without a price cannot be bounded and
- * is refused too, unless it runs locally.
+ * is refused too, unless it runs locally. An answer that carries the cost its tool measured (Claude Code's `total_cost_usd`)
+ * is counted at that cost instead of the price table; the estimate before the request is checked all the same.
  */
 export interface CostCeiling {
   readonly limitUsd: number;
-  /** What the run has cost so far, in USD (reported tokens where the provider gives them, the estimate where it does not). */
+  /** What the run has cost so far, in USD (the measured cost where the answer carries one, else reported tokens at the price table, else the estimate). */
   readonly spentUsd: number;
   /** True once a request was refused. */
   readonly exceeded: boolean;
@@ -79,7 +81,7 @@ export function costCeiling({ limitUsd, priceOf = costOfTokens }: CostCeilingOpt
           const estimate = estimateOf(request.model, inputChars, ESTIMATED_ANSWER_CHARS, local);
           admit(estimate);
           const answer = await generateStructured.call(provider, request);
-          spentUsd += local ? 0 : (answer.usage === undefined ? undefined : priceOf(request.model, answer.usage)) ?? estimate;
+          spentUsd += local ? 0 : (measuredCostOf(answer) ?? (answer.usage === undefined ? undefined : priceOf(request.model, answer.usage)) ?? estimate);
           return answer;
         };
       }

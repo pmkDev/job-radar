@@ -12,19 +12,21 @@ import {
   type EmployerSignal,
   type OpenPositionStore,
   AI_PROVIDERS,
+  type AiCallContext,
 } from "@job-radar/core";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { AiKeyProvider } from "../ai-keys.js";
 import type { AiTaskPlan } from "../ai-task-settings.js";
 import type { Messages } from "../i18n/en.js";
 import { PrivacyLink } from "./PrivacyLink.js";
+import { AI_CALLS } from "../ai-calls.js";
 
 /** What the research needs from the app: the research task as the user set it up, the history that feeds the growth signal, and where results are kept. */
 export interface ResearchActions {
   setting: AiTaskSetting;
   plan: AiTaskPlan;
   /** The provider adapter with the key of this visit; undefined when the key is not in memory. */
-  providerFor: (provider: AiKeyProvider) => AiProvider | undefined;
+  providerFor: (provider: AiKeyProvider, context: AiCallContext) => AiProvider | undefined;
   /** Whether `providerFor` can build the provider (a key is in memory); said before any press, without building an adapter. */
   canCall: (provider: AiKeyProvider) => boolean;
   /** The open-position history; undefined when the page has none. */
@@ -227,7 +229,7 @@ export function EmployerResearch({ company, companyKey, messages, actions }: Emp
 
   const research = () => {
     // Without a provider nothing is sent; the panel already says why.
-    const provider = plan.ready ? providerFor(plan.provider) : undefined;
+    const provider = plan.ready ? providerFor(plan.provider, AI_CALLS.research) : undefined;
     if (!named || !provider) return;
     let costPlan: BulkOperationPlan;
     try {
@@ -247,7 +249,7 @@ export function EmployerResearch({ company, companyKey, messages, actions }: Emp
   };
 
   const confirm = () => {
-    const provider = plan.ready ? providerFor(plan.provider) : undefined;
+    const provider = plan.ready ? providerFor(plan.provider, AI_CALLS.research) : undefined;
     if (!provider) {
       setShown(undefined);
       return;

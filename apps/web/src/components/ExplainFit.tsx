@@ -23,6 +23,8 @@ import {
   type ProfileMaster,
   type ProfileVariant,
   type RiskWeightRow,
+  type AiCallContext,
+  type AiTelemetrySink,
 } from "@job-radar/core";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { AiKeyProvider } from "../ai-keys.js";
@@ -36,6 +38,7 @@ import { SuggestedSkills } from "./SuggestedSkills.js";
 import type { TextState } from "./use-full-text.js";
 import type { OpenPositionsState } from "./use-open-positions.js";
 import { PrivacyLink } from "./PrivacyLink.js";
+import { AI_CALLS } from "../ai-calls.js";
 
 /** What `explainFit` needs for the judge stage. */
 export interface JudgeStage {
@@ -53,7 +56,9 @@ export interface ExplainActions {
   setting: AiTaskSetting;
   plan: AiTaskPlan;
   /** The provider adapter with the key of this visit; undefined when the key is not in memory. */
-  providerFor: (provider: AiKeyProvider) => AiProvider | undefined;
+  providerFor: (provider: AiKeyProvider, context: AiCallContext) => AiProvider | undefined;
+  /** Receives a cache-hit record (zero cost) when a press is answered by a stored explanation; without it nothing is recorded. */
+  telemetry?: AiTelemetrySink | undefined;
   /** Where finished explanations are kept; undefined when the page has none, so that every press asks the provider. */
   store?: ExplanationStore | undefined;
   /** The version of the saved profile, part of what decides whether a stored explanation is still valid. */
@@ -94,6 +99,11 @@ interface ExplainFitProps {
   weights?: readonly RiskWeightRow[] | undefined;
   /** The user's demotion patterns: those switched on are matched against the posting's text and shown apart from the risk. */
   patterns?: readonly DemotionPattern[] | undefined;
+  /**
+   * A request from elsewhere on the page (the ATS check of the CV editor) to explain the posting for one variant: it counts once
+   * per `count` that is higher than the one this view started with, and does nothing for a variant that already has a valid verdict.
+   */
+  request?: { count: number; variantId: string | undefined } | undefined;
 }
 
 /** What the panel says besides the verdicts. `confirm`: the estimate is above the limit of the task (or has no price), and the user is asked first. */
@@ -299,9 +309,9 @@ function CostQuestion({ messages, plan, onConfirm, onDecline }: { messages: Mess
  * explanation. A task that is switched off, or whose provider is not set up, answers the press with the reason and
  * sends nothing, and a press whose estimate is above the task's limit asks first.
  */
-export function ExplainFit({ posting, text, messages, actions, openPositions, research, weights, patterns }: ExplainFitProps) {
+export function ExplainFit({ posting, text, messages, actions, openPositions, research, weights, patterns, request }: ExplainFitProps) {
   const t = messages.explanation;
-  const { variants, master, setting, plan, providerFor, store, profileVersion, rating, confirmSkill, embedder, judge } = actions;
+  const { variants, master, setting, plan, providerFor, store, telemetry, profileVersion, rating, confirmSkill, embedder, judge } = actions;
   const [shown, setShown] = useState<Shown | undefined>();
   // The skill the user confirmed last: the verdict it was suggested in is out of date from then on, and this says why.
   const [added, setAdded] = useState<{ skill: string; version: number; listed: boolean } | undefined>();
@@ -316,7 +326,7 @@ export function ExplainFit({ posting, text, messages, actions, openPositions, re
   const model = setting.model;
 
   /** What decides whether a stored verdict is valid now, per variant. Undefined while there is nothing to explain yet. */
-  const cache = store !== undefined ? { store, postingId: posting.row.id, profileVersion } : undefined;
+  const cache = store !== undefined ? { store, postingId: posting.row.id, profileVersion, ...(telemetry ? { telemetry: { sink: telemetry, provider: setting.provider } } : {}) } : undefined;
   // The estimate of each variant's call, shown before any press; the same planning the press itself uses. Local models cost nothing.
   const local = AI_PROVIDERS[setting.provider].local;
   const estimates = useMemo(() => {
@@ -378,7 +388,7 @@ export function ExplainFit({ posting, text, messages, actions, openPositions, re
 
   const explain = (variant: ProfileVariant) => {
     if (!master || text.name !== "ready") return;
-    const provider = plan.ready ? providerFor(plan.provider) : undefined;
+    const provider = plan.ready ? providerFor(plan.provider, AI_CALLS.explanation) : undefined;
     if (!plan.ready || !provider) {
       latest.current += 1;
       const reason = !plan.ready ? (plan.reason === "off" ? t.off : plan.reason === "not-set-up" ? t.notSetUp(providerName) : t.missingCapability(providerName)) : t.noKey(providerName);
@@ -404,13 +414,22 @@ export function ExplainFit({ posting, text, messages, actions, openPositions, re
 
   const confirm = () => {
     if (shown?.name !== "confirm" || text.name !== "ready") return;
-    const provider = plan.ready ? providerFor(plan.provider) : undefined;
+    const provider = plan.ready ? providerFor(plan.provider, AI_CALLS.explanation) : undefined;
     if (!provider) {
       setShown({ name: "blocked", message: t.noKey(providerName) });
       return;
     }
     run(shown.variant, provider, text.text, keys?.get(shown.variant.id));
   };
+
+  // A request that was already made before this view opened is not made again.
+  const handled = useRef(request?.count ?? 0);
+  useEffect(() => {
+    if (!request || request.count <= handled.current) return;
+    handled.current = request.count;
+    const variant = variants.find(({ id }) => id === request.variantId) ?? (variants.length === 1 ? variants[0] : undefined);
+    if (variant && verdictOf(variant) === undefined && shown?.name !== "running" && shown?.name !== "confirm") explain(variant);
+  }, [request?.count]);
 
   if (variants.length === 0 || !master) {
     return (

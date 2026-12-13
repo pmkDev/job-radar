@@ -91,6 +91,13 @@ describe("curl transport through the desktop app", () => {
     expect(response.text).toBe("");
   });
 
+  it("returns the body of a status outside 2xx when the request asks for it", async () => {
+    const curl = fakeCurl(() => ({ status: 404, body: "not here" }));
+    const response = await curlTransport(curl)({ url: "https://board.example.invalid/nobody", method: "GET", headers: {}, errorBody: true });
+
+    expect(response).toMatchObject({ status: 404, text: "not here" });
+  });
+
   it("keeps a body that contains curl's separator", async () => {
     const tricky = "before\n--job-radar-curl-write-out--\nafter";
     const curl = fakeCurl(() => ({ status: 200, body: tricky }));

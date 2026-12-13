@@ -1,0 +1,7 @@
+{
+  "task": "cv",
+  "note": "Limits of the CV task with the fake CV model on the invented CV dataset: no unsupported line among the measured CVs, every ATS rule passed by every CV, a mean keyword coverage of at least 80 percent. The control case with a deliberately unsupported line must be caught.",
+  "unsupportedShareMax": 0,
+  "atsRulePassRateMin": 1,
+  "keywordCoverageMin": 80
+}

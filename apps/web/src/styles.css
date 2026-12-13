@@ -1553,6 +1553,19 @@ button.rate[aria-pressed="true"] {
   margin: 0;
 }
 
+.cv-facts {
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 0.9em;
+}
+
+.cv-contact {
+  margin: 0;
+  color: var(--muted);
+}
+
 .statements {
   display: grid;
   gap: 8px;
@@ -1586,6 +1599,7 @@ button.rate[aria-pressed="true"] {
 
 .flag.supported,
 .flag.similar,
+.flag.unchecked,
 .flag.unsupported {
   margin-inline-start: 8px;
   padding: 1px 6px;
@@ -1925,6 +1939,21 @@ button.rate[aria-pressed="true"] {
 .shortlist-progress [data-status="skipped"] {
   color: var(--muted, inherit);
 }
+.dataset-hints {
+  display: grid;
+  gap: 0.5rem;
+}
+.hint-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding-left: 1.25rem;
+}
+.hint-reasons {
+  margin: 0;
+  padding-left: 1.25rem;
+  color: var(--muted, inherit);
+}
 .shortlist-table td.score {
   font-variant-numeric: tabular-nums;
   font-weight: 600;
@@ -1937,4 +1966,17 @@ button.rate[aria-pressed="true"] {
   font: inherit;
   text-decoration: underline;
   cursor: pointer;
+}
+
+/* ───────── Application answers ───────── */
+.answer-question {
+  display: grid;
+  gap: 4px;
+}
+
+.answer-question textarea,
+.answer-sentence textarea {
+  inline-size: 100%;
+  box-sizing: border-box;
+  font: inherit;
 }

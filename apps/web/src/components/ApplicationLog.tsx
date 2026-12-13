@@ -1,6 +1,7 @@
 import {
   ADDABLE_EVENT_KINDS,
   applicationDisplayStatus,
+  cvVersionOf,
   isBackfilled,
   lastEventOn,
   withEventAdded,
@@ -11,6 +12,7 @@ import {
   type Application,
   type ApplicationEventKind,
   type ApplicationStore,
+  type CvVersionStore,
   type MailRecord,
   type ProfileVariant,
 } from "@job-radar/core";
@@ -35,6 +37,8 @@ interface StatusClock {
 
 interface ApplicationLogProps {
   store: ApplicationStore;
+  /** Where the CV versions are kept, to show the date of the linked one; without it (or when the version is gone) the log shows the version's id. */
+  cvVersionStore?: CvVersionStore | undefined;
   messages: Messages;
   route: ApplicationLogRoute;
   clock: StatusClock;
@@ -229,12 +233,25 @@ function statusLabel(application: Application, messages: Messages, clock: Status
   return shown === "overdue" ? messages.applicationLog.overdue : messages.applicationLog.kinds[shown];
 }
 
-function ApplicationDetail({ application, messages, log, variants, route, menu, clock }: { application: Application; messages: Messages; log: Ready; variants: readonly ProfileVariant[]; route: ApplicationLogRoute; menu: ComponentChildren; clock: StatusClock }) {
+function ApplicationDetail({ application, messages, log, variants, route, menu, clock, cvVersionStore }: { cvVersionStore: CvVersionStore | undefined; application: Application; messages: Messages; log: Ready; variants: readonly ProfileVariant[]; route: ApplicationLogRoute; menu: ComponentChildren; clock: StatusClock }) {
   const text = messages.applicationLog;
   const { snapshot } = application;
   const byHand = isBackfilled(application);
   const back = useRef<HTMLButtonElement>(null);
   useEffect(() => back.current?.focus(), [application.id]);
+  const [cvSavedAt, setCvSavedAt] = useState<string | undefined>();
+  useEffect(() => {
+    setCvSavedAt(undefined);
+    if (!cvVersionStore || application.cvVersionId === undefined) return;
+    let current = true;
+    cvVersionOf(cvVersionStore, application).then(
+      (version) => current && setCvSavedAt(version?.savedAt),
+      () => undefined,
+    );
+    return () => {
+      current = false;
+    };
+  }, [cvVersionStore, application.cvVersionId]);
   const shownStatus = applicationDisplayStatus(application, clock.today, clock.periodDays);
   const derived = shownStatus === "overdue" || shownStatus === "no-answer";
   const variant = application.variantId === undefined ? undefined : (variants.find(({ id }) => id === application.variantId)?.label ?? application.variantId);
@@ -242,7 +259,7 @@ function ApplicationDetail({ application, messages, log, variants, route, menu, 
   const facts: [string, string][] = [
     [text.appliedOn, messages.day(application.appliedOn)],
     [text.variant, variant ?? text.noVariant],
-    ...(application.cvVersionId === undefined ? [] : ([[text.cvVersion, application.cvVersionId]] as [string, string][])),
+    ...(application.cvVersionId === undefined ? [] : ([[text.cvVersion, cvSavedAt === undefined ? application.cvVersionId : text.cvVersionSaved(messages.day(cvSavedAt.slice(0, 10)))]] as [string, string][])),
     [messages.columns.locations, stated(snapshot.locations.join(", "))],
     [messages.columns.workModel, messages.workModels[snapshot.workModel]],
     [messages.columns.compensation, stated(snapshot.compensation)],
@@ -391,7 +408,7 @@ function ApplicationList({ applications, messages, route, menu, clock, classify,
  * the notes; a form adds an application sent before using job-radar. The status is derived at read time: after the period without news it reads "no answer", or "overdue" after
  * an invitation (see `applicationDisplayStatus`). The page exists only where an application store exists.
  */
-export function ApplicationLog({ store, messages, route, clock, variants, classify, rejectionSummary, menu, newId = () => `backfill:${crypto.randomUUID()}` }: ApplicationLogProps) {
+export function ApplicationLog({ store, cvVersionStore, messages, route, clock, variants, classify, rejectionSummary, menu, newId = () => `backfill:${crypto.randomUUID()}` }: ApplicationLogProps) {
   const log = useApplicationLog(store);
   const text = messages.applicationLog;
   if (log.name === "loading") {
@@ -418,7 +435,7 @@ export function ApplicationLog({ store, messages, route, clock, variants, classi
         </p>
       )}
       {open ? (
-        <ApplicationDetail application={open} messages={messages} log={log} variants={variants} route={route} menu={menu} clock={clock} />
+        <ApplicationDetail cvVersionStore={cvVersionStore} application={open} messages={messages} log={log} variants={variants} route={route} menu={menu} clock={clock} />
       ) : (
         <ApplicationList applications={log.applications} messages={messages} route={route} menu={menu} clock={clock} classify={classify} rejectionSummary={rejectionSummary} variants={variants} log={log} newId={newId} />
       )}
