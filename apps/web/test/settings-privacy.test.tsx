@@ -197,6 +197,26 @@ describe("the Data and privacy page", () => {
     expect(text).toContain("your profile and role variants, fit explanations, applications (with their events, excerpts and notes), saved CV versions, saved answers to application questions, demotion patterns and ignored suggestions, the records of your AI calls, marks");
   });
 
+  it("states that the AI-call records stay on the device, are shown and exported from the settings, are in the backup and are sent nowhere", async () => {
+    const root = await mount();
+    const dialog = await openSettings(root, "privacy");
+    const text = dialog.querySelector(".privacy-page")?.textContent ?? "";
+
+    expect(text).toContain("A record of each AI call (time, provider, model, task, prompt version, duration, tokens, estimated cost, retries, whether a cache answered and the error code; never the text of a request or an answer)");
+    expect(text).toContain("\"Telemetry\" in these settings shows them as cost per month and task and as error rate and latency per task and provider, and exports them as a JSON file that stays on this device");
+    expect(text).toContain("They are part of the backup. Nothing is sent anywhere, and job-radar has no telemetry export to another system.");
+  });
+
+  it("states the same about the AI-call records in German", async () => {
+    const root = await mount(de);
+    const dialog = await openSettings(root, "privacy", de);
+    const text = dialog.querySelector(".privacy-page")?.textContent ?? "";
+
+    expect(text).toContain("Ein Eintrag je KI-Aufruf (Zeit, Anbieter, Modell, Aufgabe, Prompt-Version");
+    expect(text).toContain("„Telemetrie“ in diesen Einstellungen zeigt sie als Kosten je Monat und Aufgabe sowie als Fehlerrate und Latenz je Aufgabe und Anbieter und exportiert sie als JSON-Datei");
+    expect(text).toContain("Sie sind Teil der Sicherung. Nichts wird irgendwohin gesendet, und job-radar hat keinen Telemetrie-Export in ein anderes System.");
+  });
+
   it("says that the embedding step stays on the device and names the model download from Hugging Face", async () => {
     const root = await mount();
     const dialog = await openSettings(root, "privacy");
