@@ -1967,3 +1967,16 @@ button.rate[aria-pressed="true"] {
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* ───────── Application answers ───────── */
+.answer-question {
+  display: grid;
+  gap: 4px;
+}
+
+.answer-question textarea,
+.answer-sentence textarea {
+  inline-size: 100%;
+  box-sizing: border-box;
+  font: inherit;
+}

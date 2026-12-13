@@ -39,6 +39,7 @@ import { aiTaskPlan } from "../ai-task-settings.js";
 import { similarityEmbedder } from "../embedding-task.js";
 import { judgeStage } from "../judge-task.js";
 import { ExplainFit, type ExplainActions } from "./ExplainFit.js";
+import { ApplicationAnswers, type ApplicationAnswersActions } from "./ApplicationAnswers.js";
 import { TailorCv, type TailorCvActions } from "./TailorCv.js";
 import { ExportReminder } from "./ExportReminder.js";
 import { newProfileSession } from "../profile-session.js";
@@ -712,6 +713,8 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   const tailorCv: TailorCvActions | undefined = profileStore
     ? { variant: listVariant, master, setting: setup.aiTasks.settings["cv-generation"], plan: aiTaskPlan("cv-generation", setup.aiTasks.settings, setup.aiTasks.configured), providerFor: setup.aiTasks.providerFor, store: cvVersionStore, applications: applicationStore }
     : undefined;
+  const answerActions: ApplicationAnswersActions | undefined =
+    profileStore && answerStore && applicationStore ? { variant: listVariant, master, setting: setup.aiTasks.settings["cv-generation"], plan: aiTaskPlan("cv-generation", setup.aiTasks.settings, setup.aiTasks.configured), providerFor: setup.aiTasks.providerFor, store: answerStore, applications: applicationStore, now } : undefined;
   // The research runs on the research task as the user set it up, for the one company of the open posting.
   const researchActions: ResearchActions | undefined =
     createAiProvider && detail
@@ -863,6 +866,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
               <>
                 {explain && <ExplainFit key={detail.row.id} posting={detail} text={text} messages={messages} actions={explain} openPositions={openPositions} research={freshResearch} weights={riskWeights.table} patterns={demotionPatterns} />}
                 {tailorCv && <TailorCv key={`cv-${detail.row.id}-${tailorCv.variant?.id ?? ""}`} posting={detail} text={text} messages={messages} actions={tailorCv} />}
+                {answerActions && <ApplicationAnswers key={`answers-${detail.row.id}-${answerActions.variant?.id ?? ""}`} posting={detail} text={text} messages={messages} actions={answerActions} />}
                 {researchActions && <EmployerResearch key={`research-${detail.row.id}`} company={detail.row.company} companyKey={researchKey} messages={messages} actions={researchActions} />}
               </>
             }
