@@ -121,6 +121,30 @@ describe("the Data and privacy page", () => {
     expect(text).toContain("the provider has no web search as with Ollama");
   });
 
+  it("names mail classification as an AI call with the redacted text as shown, nothing else of the mail, and no send before the press", async () => {
+    expect(de.setup.dialog.privacy.sent.items.some((item) => item.includes("„Mail einordnen“") && item.includes("genau so, wie ihn die Vorschau zeigt") && item.includes("sonst nichts von der Mail") && item.includes("nur beim Druck auf den Knopf"))).toBe(true);
+    const root = await mount();
+    const dialog = await openSettings(root, "privacy");
+    const text = dialog.querySelector(".privacy-page")?.textContent ?? "";
+    expect(text).toContain('when you press "Classify mail" in the dialog "Paste a mail"');
+    expect(text).toContain("the text of the mail exactly as the preview shows it, after the local redaction");
+    expect(text).toContain("and nothing else of the mail");
+    expect(text).toContain('the task "Mail classification"');
+    expect(text).toContain("Nothing is sent when you paste, redact or edit the mail, only when you press the button");
+  });
+
+  it("names the rejection summary as an AI call with titles, frozen texts and excerpts under aliases, no notes or company names, and no send before the press", async () => {
+    expect(de.setup.dialog.privacy.sent.items.some((item) => item.includes("„Senden und zusammenfassen“") && item.includes("Alias statt der Firma") && item.includes("Notizen, Firmennamen, Links und Daten werden nicht gesendet"))).toBe(true);
+    const root = await mount();
+    const dialog = await openSettings(root, "privacy");
+    const text = dialog.querySelector(".privacy-page")?.textContent ?? "";
+    expect(text).toContain('when you press "Send and summarise" under "Rejection patterns"');
+    expect(text).toContain("each under an alias instead of the company");
+    expect(text).toContain("Your notes, company names, links and dates are not sent.");
+    expect(text).toContain('the task "Rejection summary"');
+    expect(text).toContain('not before you press "Send and summarise"');
+  });
+
   it("says that fit explanations stay in the browser and go into the export", async () => {
     const root = await mount();
     const dialog = await openSettings(root, "privacy");
