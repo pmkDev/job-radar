@@ -11,6 +11,7 @@ import {
   type ApplicationStore,
   type BulkOperationPlan,
   type CheckedCv,
+  type CvLineRef,
   type CvVersion,
   type CvVersionStore,
   type ProfileMaster,
@@ -22,6 +23,7 @@ import type { AiKeyProvider } from "../ai-keys.js";
 import type { AiTaskPlan } from "../ai-task-settings.js";
 import type { Messages } from "../i18n/en.js";
 import type { Posting } from "../mark-views.js";
+import { CvEditor } from "./CvEditor.js";
 import { PrivacyLink } from "./PrivacyLink.js";
 import type { TextState } from "./use-full-text.js";
 
@@ -62,6 +64,10 @@ interface Held {
   savedAt?: string | undefined;
   /** Found in storage: no request was made. */
   fromStorage: boolean;
+  /** The id of the version when it is in storage. */
+  versionId?: string | undefined;
+  /** The lines (by section and line) the user confirmed although they are unsupported. */
+  confirmedLines: CvLineRef[];
   notSaved?: string | undefined;
 }
 
@@ -123,14 +129,20 @@ interface CvViewProps {
   variant: ProfileVariant;
   master: ProfileMaster;
   messages: Messages;
+  /** Set when the CV can be edited: the press of "Edit CV". */
+  onEdit?: (() => void) | undefined;
+  /** The saved versions of this CV, newest first, and the one shown. */
+  versions?: CvVersion[] | undefined;
+  onShowVersion?: ((version: CvVersion) => void) | undefined;
 }
 
 /** The structured CV, read-only: the sections under the CV's own headings, each line with the profile facts it rests on and its evidence status. */
-function CvView({ held, checked, variant, master, messages }: CvViewProps) {
+function CvView({ held, checked, variant, master, messages, onEdit, versions, onShowVersion }: CvViewProps) {
   const text = messages.tailorCv;
   const facts = useMemo(() => explanationFacts(master), [master]);
   const { cv } = held;
-  const attention = checked?.needsAttention.length ?? 0;
+  const confirmed = new Set(held.confirmedLines.map(({ section, line }) => `${section}:${line}`));
+  const attention = checked?.sections.reduce((sum, section, sectionIndex) => sum + section.lines.filter((line, lineIndex) => line.status === "unsupported" && !confirmed.has(`${sectionIndex}:${lineIndex}`)).length, 0) ?? 0;
   const lineCount = cv.sections.reduce((sum, section) => sum + section.lines.length, 0);
   return (
     <section class="explanation-result cv-result" aria-label={text.result(variant.label)} data-variant={variant.id}>
@@ -140,6 +152,34 @@ function CvView({ held, checked, variant, master, messages }: CvViewProps) {
       {held.notSaved !== undefined && (
         <p class="notice" role="status" data-part="not-saved">
           {text.notSaved(held.notSaved)}
+        </p>
+      )}
+      {onEdit && (
+        <div class="explanation-actions">
+          <button type="button" class="cv-edit-button" onClick={onEdit}>
+            {text.edit.button}
+          </button>
+        </div>
+      )}
+      {versions && versions.length > 1 && (
+        <ul class="cv-versions" aria-label={text.edit.versions} data-part="versions">
+          {versions.map((version) => (
+            <li key={version.id} data-version-id={version.id} data-shown={version.id === held.versionId ? "true" : undefined}>
+              {text.edit.version(version.savedAt.slice(0, 10))}{" "}
+              {version.id === held.versionId ? (
+                <span>({text.edit.shown})</span>
+              ) : (
+                <button type="button" data-action="show-version" onClick={() => onShowVersion?.(version)}>
+                  {text.edit.showVersion}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {confirmed.size > 0 && (
+        <p class="detail-note" data-part="confirmed-note">
+          {text.edit.confirmedNote(confirmed.size)}
         </p>
       )}
       {cv.contact.length > 0 && <p class="cv-contact">{cv.contact.map(({ value }) => value).join(" · ")}</p>}
@@ -164,14 +204,20 @@ function CvView({ held, checked, variant, master, messages }: CvViewProps) {
               {section.lines.map((line, lineIndex) => {
                 const result = checked?.sections[sectionIndex]?.lines[lineIndex];
                 const status = result?.status;
+                const isConfirmed = status === "unsupported" && confirmed.has(`${sectionIndex}:${lineIndex}`);
                 const reasons = result && result.status === "unsupported" ? result.problems.map((problem) => text.unsupportedReasons[problem]).join(" ") : undefined;
                 return (
-                  <li key={lineIndex} class="statement cv-line" data-status={status ?? "pending"}>
+                  <li key={lineIndex} class="statement cv-line" data-status={status ?? "pending"} data-confirmed={isConfirmed ? "true" : undefined}>
                     <p class="cv-line-text">
                       {line.text}
                       {status !== undefined && (
                         <span class={`flag ${status}`} title={reasons ?? text.statusReasons[status]}>
                           {text.status[status]}
+                        </span>
+                      )}
+                      {isConfirmed && (
+                        <span class="flag confirmed" data-part="confirmed">
+                          {text.edit.confirmedFlag}
                         </span>
                       )}
                     </p>
@@ -218,6 +264,8 @@ export function TailorCv({ posting, text, messages, actions }: TailorCvProps) {
   const [held, setHeld] = useState<Held | undefined>();
   const [checked, setChecked] = useState<CheckedCv | undefined>();
   const [readProblem, setReadProblem] = useState<string | undefined>();
+  const [versions, setVersions] = useState<CvVersion[]>([]);
+  const [editing, setEditing] = useState(false);
   // Only the latest request counts; a slower earlier one, or one that finishes after the page moved on, is dropped.
   const latest = useRef(0);
   useEffect(() => () => void (latest.current += 1), []);
@@ -232,8 +280,10 @@ export function TailorCv({ posting, text, messages, actions }: TailorCvProps) {
     let current = true;
     store.forPosting(postingId).then(
       (versions: CvVersion[]) => {
-        const newest = versions.find((version) => version.variantId === variant.id);
-        if (current && newest) setHeld((now) => now ?? { cv: newest.cv, savedAt: newest.savedAt, fromStorage: true });
+        const mine = versions.filter((version) => version.variantId === variant.id);
+        const newest = mine[0];
+        if (current) setVersions(mine);
+        if (current && newest) setHeld((now) => now ?? { cv: newest.cv, savedAt: newest.savedAt, fromStorage: true, versionId: newest.id, confirmedLines: newest.confirmedLines });
         setReadProblem(undefined);
       },
       (error: unknown) => current && setReadProblem(messageOf(error)),
@@ -278,19 +328,38 @@ export function TailorCv({ posting, text, messages, actions }: TailorCvProps) {
             const input = { postingId, variantId: variant.id, cv };
             const id = applications ? await saveCvVersion(applications, store, input) : await store.save(input);
             const version = await store.get(id);
-            saved = { cv, savedAt: version?.savedAt ?? new Date().toISOString(), fromStorage: false };
+            saved = { cv, savedAt: version?.savedAt ?? new Date().toISOString(), fromStorage: false, versionId: id, confirmedLines: [] };
+            if (version) setVersions((now) => [version, ...now.filter((other) => other.id !== id)]);
           } catch (error) {
-            saved = { cv, fromStorage: false, notSaved: messageOf(error) };
+            saved = { cv, fromStorage: false, notSaved: messageOf(error), confirmedLines: [] };
           }
         } else {
-          saved = { cv, fromStorage: false };
+          saved = { cv, fromStorage: false, confirmedLines: [] };
         }
         if (mine !== latest.current) return;
         setHeld(saved);
+        setEditing(false);
         setShown(undefined);
       },
       (error: unknown) => mine === latest.current && setShown({ name: "failed", message: messageOf(error) }),
     );
+  };
+
+  // An edited CV is saved as a new version, linked like a generated one; the earlier versions stay. Without a store it is only shown.
+  const saveEdit = async (cv: StructuredCv, confirmedLines: CvLineRef[]) => {
+    if (!variant) return;
+    const next: Held = { cv, fromStorage: false, confirmedLines };
+    if (store) {
+      const input = { postingId, variantId: variant.id, cv, confirmedLines };
+      const id = applications ? await saveCvVersion(applications, store, input) : await store.save(input);
+      const version = await store.get(id);
+      next.savedAt = version?.savedAt ?? new Date().toISOString();
+      next.versionId = id;
+      if (version) setVersions((now) => [version, ...now.filter((other) => other.id !== id)]);
+    }
+    latest.current += 1;
+    setHeld(next);
+    setEditing(false);
   };
 
   const press = () => {
@@ -392,7 +461,19 @@ export function TailorCv({ posting, text, messages, actions }: TailorCvProps) {
           {t.failed(shown.message)}
         </p>
       )}
-      {held && variant && <CvView held={held} checked={checked} variant={variant} master={master} messages={messages} />}
+      {held && variant && editing && <CvEditor cv={held.cv} confirmedLines={held.confirmedLines} master={master} messages={messages} onSave={saveEdit} onCancel={() => setEditing(false)} />}
+      {held && variant && !editing && (
+        <CvView
+          held={held}
+          checked={checked}
+          variant={variant}
+          master={master}
+          messages={messages}
+          onEdit={() => setEditing(true)}
+          versions={versions}
+          onShowVersion={(version) => setHeld({ cv: version.cv, savedAt: version.savedAt, fromStorage: true, versionId: version.id, confirmedLines: version.confirmedLines })}
+        />
+      )}
     </section>
   );
 }

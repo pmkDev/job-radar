@@ -1,0 +1,229 @@
+import { checkCvEvidence, explanationFacts, type CheckedCv, type CvLineRef, type CvSectionKind, type ProfileMaster, type StructuredCv } from "@job-radar/core";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import type { Messages } from "../i18n/en.js";
+
+/** A line while it is edited: it keeps its key when it moves, so that a confirmation follows the line, not its place. */
+interface DraftLine {
+  key: number;
+  text: string;
+  factIds: string[];
+  confirmed: boolean;
+}
+
+interface DraftSection {
+  key: number;
+  kind: CvSectionKind;
+  lines: DraftLine[];
+}
+
+export interface CvEditorProps {
+  cv: StructuredCv;
+  /** The lines of `cv` the user confirmed earlier. */
+  confirmedLines: CvLineRef[];
+  master: ProfileMaster;
+  messages: Messages;
+  /** Saves the edited CV as a new version; rejects with the reason when it cannot be saved. */
+  onSave: (cv: StructuredCv, confirmedLines: CvLineRef[]) => Promise<void>;
+  onCancel: () => void;
+}
+
+function draftOf(cv: StructuredCv, confirmedLines: CvLineRef[]): DraftSection[] {
+  let key = 0;
+  const confirmed = new Set(confirmedLines.map(({ section, line }) => `${section}:${line}`));
+  return cv.sections.map((section, sectionIndex) => ({
+    key: key++,
+    kind: section.kind,
+    lines: section.lines.map((line, lineIndex) => ({ key: key++, text: line.text, factIds: [...line.factIds], confirmed: confirmed.has(`${sectionIndex}:${lineIndex}`) })),
+  }));
+}
+
+function moved<T>(items: T[], from: number, by: -1 | 1): T[] {
+  const to = from + by;
+  if (to < 0 || to >= items.length) return items;
+  const next = [...items];
+  [next[from], next[to]] = [next[to] as T, next[from] as T];
+  return next;
+}
+
+/**
+ * The editor of a generated CV: change the text of a line, remove it, move lines and sections, and add a line with a
+ * fact chosen from the profile. The draft is checked again on this device after every change (the evidence check, no
+ * provider call); an unsupported line can be confirmed, which is saved with the version. Rewording a line takes its
+ * confirmation back, and a confirmation is only kept for a line that is still unsupported when it is saved. Saving makes
+ * a new version; the earlier ones stay.
+ */
+export function CvEditor({ cv, confirmedLines, master, messages, onSave, onCancel }: CvEditorProps) {
+  const t = messages.tailorCv.edit;
+  const status = messages.tailorCv;
+  const facts = useMemo(() => explanationFacts(master), [master]);
+  const nextKey = useRef(1000);
+  const [draft, setDraft] = useState<DraftSection[]>(() => draftOf(cv, confirmedLines));
+  const [checked, setChecked] = useState<{ for: DraftSection[]; result: CheckedCv } | undefined>();
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState<string | undefined>();
+  const [addTo, setAddTo] = useState(0);
+  const [addFact, setAddFact] = useState("");
+  const [addText, setAddText] = useState("");
+
+  const asCv = (sections: DraftSection[]): StructuredCv => ({ ...cv, sections: sections.map(({ kind, lines }) => ({ kind, lines: lines.map(({ text, factIds }) => ({ text, factIds: [...factIds] })) })) });
+
+  useEffect(() => {
+    let current = true;
+    checkCvEvidence(asCv(draft), master).then(
+      (result) => current && setChecked({ for: draft, result }),
+      () => current && setChecked(undefined),
+    );
+    return () => {
+      current = false;
+    };
+  }, [draft, master]);
+
+  const result = checked?.for === draft ? checked.result : undefined;
+  const change = (update: (sections: DraftSection[]) => DraftSection[]) => setDraft((now) => update(now));
+  const mapLine = (sectionKey: number, lineKey: number, update: (line: DraftLine) => DraftLine) =>
+    change((sections) => sections.map((section) => (section.key === sectionKey ? { ...section, lines: section.lines.map((line) => (line.key === lineKey ? update(line) : line)) } : section)));
+
+  const unsupportedAt = (sectionIndex: number, lineIndex: number) => result?.sections[sectionIndex]?.lines[lineIndex]?.status === "unsupported";
+  let open = 0;
+  draft.forEach((section, sectionIndex) => section.lines.forEach((line, lineIndex) => unsupportedAt(sectionIndex, lineIndex) && !line.confirmed && (open += 1)));
+  const blank = draft.some((section) => section.lines.some((line) => line.text.trim() === ""));
+  const lineCount = draft.reduce((sum, section) => sum + section.lines.length, 0);
+
+  const save = () => {
+    if (!result || blank || lineCount === 0) return;
+    const confirmed: CvLineRef[] = [];
+    draft.forEach((section, sectionIndex) => section.lines.forEach((line, lineIndex) => line.confirmed && unsupportedAt(sectionIndex, lineIndex) && confirmed.push({ section: sectionIndex, line: lineIndex })));
+    setSaving(true);
+    setProblem(undefined);
+    onSave(asCv(draft), confirmed).catch((error: unknown) => {
+      setSaving(false);
+      setProblem(error instanceof Error ? error.message : String(error));
+    });
+  };
+
+  const add = () => {
+    const section = draft[addTo];
+    if (!section || addText.trim() === "" || !facts.has(addFact)) return;
+    const line: DraftLine = { key: nextKey.current++, text: addText.trim(), factIds: [addFact], confirmed: false };
+    change((sections) => sections.map((one, index) => (index === addTo ? { ...one, lines: [...one.lines, line] } : one)));
+    setAddText("");
+  };
+
+  return (
+    <section class="cv-editor" aria-label={t.heading} data-part="cv-editor">
+      <h4>{t.heading}</h4>
+      <p class="detail-note">{t.intro}</p>
+      {result && (
+        <p class={open > 0 ? "notice" : "detail-note"} role="status" data-part="editor-attention">
+          {open > 0 ? status.attention(open) : status.allChecked}
+        </p>
+      )}
+      {draft.map((section, sectionIndex) => (
+        <section key={section.key} class="explanation-part cv-section" data-kind={section.kind}>
+          <h5>
+            {cv.headings[section.kind]}
+            <button type="button" data-action="section-up" aria-label={t.sectionUp(cv.headings[section.kind])} disabled={sectionIndex === 0} onClick={() => change((sections) => moved(sections, sectionIndex, -1))}>
+              {t.up}
+            </button>
+            <button type="button" data-action="section-down" aria-label={t.sectionDown(cv.headings[section.kind])} disabled={sectionIndex === draft.length - 1} onClick={() => change((sections) => moved(sections, sectionIndex, 1))}>
+              {t.down}
+            </button>
+          </h5>
+          <ul class="statements">
+            {section.lines.map((line, lineIndex) => {
+              const line_ = result?.sections[sectionIndex]?.lines[lineIndex];
+              const lineStatus = line_?.status;
+              const unsupported = lineStatus === "unsupported";
+              return (
+                <li key={line.key} class="statement cv-line" data-status={lineStatus ?? "pending"} data-confirmed={unsupported && line.confirmed ? "true" : undefined}>
+                  <textarea
+                    class="cv-line-input"
+                    aria-label={t.lineText}
+                    value={line.text}
+                    rows={2}
+                    onInput={(event) => {
+                      const text = (event.currentTarget as HTMLTextAreaElement).value;
+                      mapLine(section.key, line.key, (one) => ({ ...one, text, confirmed: false }));
+                    }}
+                  />
+                  {lineStatus !== undefined && <span class={`flag ${lineStatus}`}>{status.status[lineStatus]}</span>}
+                  {unsupported && line.confirmed && <span class="flag confirmed" data-part="confirmed">{t.confirmedFlag}</span>}
+                  <ul class="cv-facts" aria-label={status.facts}>
+                    {line.factIds.map((id) => (
+                      <li key={id} data-fact-id={id}>
+                        <span class="statement-label">{status.facts}</span> {facts.get(id) ?? status.factMissing(id)}
+                      </li>
+                    ))}
+                  </ul>
+                  {line_ && line_.status === "unsupported" && <p class="statement-problems">{line_.problems.map((problem) => status.unsupportedReasons[problem]).join(" ")}</p>}
+                  {line_ && line_.unsupportedTerms.length > 0 && <p class="statement-problems">{status.unsupportedTerms(line_.unsupportedTerms.join(", "))}</p>}
+                  <div class="cv-line-actions">
+                    <button type="button" data-action="up" disabled={lineIndex === 0} onClick={() => change((sections) => sections.map((one) => (one.key === section.key ? { ...one, lines: moved(one.lines, lineIndex, -1) } : one)))}>
+                      {t.up}
+                    </button>
+                    <button type="button" data-action="down" disabled={lineIndex === section.lines.length - 1} onClick={() => change((sections) => sections.map((one) => (one.key === section.key ? { ...one, lines: moved(one.lines, lineIndex, 1) } : one)))}>
+                      {t.down}
+                    </button>
+                    <button type="button" data-action="remove" onClick={() => change((sections) => sections.map((one) => (one.key === section.key ? { ...one, lines: one.lines.filter((other) => other.key !== line.key) } : one)))}>
+                      {t.remove}
+                    </button>
+                    {unsupported && (
+                      <button type="button" data-action="confirm" aria-pressed={line.confirmed} onClick={() => mapLine(section.key, line.key, (one) => ({ ...one, confirmed: !one.confirmed }))}>
+                        {line.confirmed ? t.unconfirm : t.confirm}
+                      </button>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+      <fieldset class="cv-add" data-part="add-line">
+        <legend>{t.addHeading}</legend>
+        <label>
+          {t.addSection}
+          <select value={String(addTo)} onChange={(event) => setAddTo(Number((event.currentTarget as HTMLSelectElement).value))}>
+            {draft.map((section, index) => (
+              <option key={section.key} value={String(index)}>
+                {cv.headings[section.kind]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          {t.addFact}
+          <select value={addFact} data-field="fact" onChange={(event) => setAddFact((event.currentTarget as HTMLSelectElement).value)}>
+            <option value="">{t.addFactNone}</option>
+            {[...facts].map(([id, text]) => (
+              <option key={id} value={id}>
+                {text}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          {t.addText}
+          <input type="text" data-field="text" value={addText} onInput={(event) => setAddText((event.currentTarget as HTMLInputElement).value)} />
+        </label>
+        <button type="button" data-action="add" disabled={!draft[addTo] || addText.trim() === "" || !facts.has(addFact)} onClick={add}>
+          {t.add}
+        </button>
+      </fieldset>
+      {blank && <p class="detail-note" data-part="blank">{t.blank}</p>}
+      {problem !== undefined && (
+        <p class="problem" role="alert">
+          {t.saveFailed(problem)}
+        </p>
+      )}
+      <div class="explanation-cost-actions">
+        <button type="button" data-action="save" disabled={saving || !result || blank || lineCount === 0} onClick={save}>
+          {t.save}
+        </button>
+        <button type="button" data-action="cancel" disabled={saving} onClick={onCancel}>
+          {t.cancel}
+        </button>
+      </div>
+    </section>
+  );
+}
