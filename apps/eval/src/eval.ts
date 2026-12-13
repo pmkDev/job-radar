@@ -5,6 +5,9 @@ import { parseArgs } from "node:util";
 import { DEFAULT_NO_ANSWER_DAYS, exportOutcomes, isDay, JobRadarError, LABEL_SCHEMA_VERSION, PROFILE_SCHEMA_VERSION, QUERY_BUILDERS, serializeOutcomeDataset, summarizeAiCalls, today, type AiCallRecord, type AiTelemetrySink, type QueryBuilderName, type Transport } from "@job-radar/core";
 import { jsonlTelemetrySink } from "@job-radar/core/node";
 import { buildBaseline } from "./baseline.js";
+import { COMPARISON_STAGES, runCompareModels } from "./compare-models-task.js";
+import type { FetchJson } from "./model-revision.js";
+import type { CreateExtractor } from "./node-embedder.js";
 import { loadApplications, loadDataset, loadOutcomes, localDatasetPath, OUTCOMES_FILE_NAME } from "./dataset-files.js";
 import { DEFAULT_KS, EVAL_STAGES, evaluateDataset, type EvalKs, type EvalStage } from "./evaluate.js";
 import { evaluateOutcomes } from "./outcomes.js";
@@ -52,6 +55,8 @@ export interface EvalIo {
   /** Replaces the repository root that `--local` resolves in. */
   root?: string;
   now?: () => Date;
+  /** Replaces the real embedding models of `--compare-models` (tests): the loading of the model and the lookup of its commit. */
+  models?: { createExtractor?: CreateExtractor; fetchJson?: FetchJson };
   /** Where a real mail run reads its key from; defaults to `process.env`. */
   env?: Readonly<Record<string, string | undefined>>;
   /** Replaces the network of a real mail run. */
@@ -62,8 +67,14 @@ const USAGE = `usage: eval [--task ${EVAL_TASKS.join("|")}] [--dataset <folder o
             [--recall-k <n>] [--precision-k <n>] [--ndcg-k <n>] [--query-builder ${QUERY_BUILDERS.join("|")}]
             [--fusion-constant <n>] [--thresholds <file>] [--search] [--no-record] [--update-baseline <file>]
             [--provider ${MAIL_EVAL_PROVIDERS.join("|")} --model <pinned model id>]
+       eval --compare-models [--dataset <folder or file> | --local <name>] [--profile <file>] [--stage ${COMPARISON_STAGES.join("|")}] [--recall-k <n>] [--precision-k <n>] [--ndcg-k <n>]
+            [--fake-models] [--revision <model id>=<commit>]... [--no-record]
        eval --export-outcomes <applications file or backup> --local-outcomes <name> [--today <YYYY-MM-DD>] [--no-answer-days <n>]
        eval (--outcomes <folder or file> | --local-outcomes <name>) [--profile <file>]
+  --compare-models compares the candidate browser embedding models (a multilingual E5 and EmbeddingGemma, listed in the core) on a dataset: each model runs the parameter search of the stage on the training part of the fixed split
+  and is measured once on the test part; the models are printed side by side with model, commit and date, and a run record per model and one for the comparison are written. The real models download their weights from the model host
+  the first time (kept in .job-radar/models) and need a machine that reaches it: run it by hand, never in CI. The E5 model runs at the app's pinned commit, the other at the host's latest commit unless --revision <model id>=<commit> names one.
+  --fake-models runs two fake hashing models instead (no weights, no network), which is what CI does. Without --dataset and --local it uses the invented golden dataset. It takes no thresholds, query builder, fusion constant, --search or --update-baseline.
   --task explanation asks the explanation task for every posting of an explanation dataset (a folder with cases.json and profile.json) three times with a fake explainer that gives scripted answers (no network, no cost),
   and prints the schema validity, the share of unsupported statements and the score spread over the three runs, with the model, prompt version and answer schema version. Without --dataset and --local it measures the
   invented explanation dataset against the committed thresholds (thresholds/explanation-golden.json); --thresholds names another file. It takes no stage, K, query builder, fusion constant, --search or --update-baseline.
@@ -134,12 +145,18 @@ async function run(args: readonly string[], io: EvalIo): Promise<number> {
       "export-outcomes": { type: "string" },
       today: { type: "string" },
       "no-answer-days": { type: "string" },
+      "compare-models": { type: "boolean" },
+      "fake-models": { type: "boolean" },
+      revision: { type: "string", multiple: true },
     },
     allowPositionals: false,
   });
+  if (values["compare-models"] !== true && (values["fake-models"] !== undefined || values.revision !== undefined)) throw new JobRadarError("INVALID_OPTION", "--fake-models and --revision belong to --compare-models");
   if (values.outcomes !== undefined || values["local-outcomes"] !== undefined || values["export-outcomes"] !== undefined) return runOutcomes(values, io);
   if (values.today !== undefined || values["no-answer-days"] !== undefined) throw new JobRadarError("INVALID_OPTION", "--today and --no-answer-days belong to --export-outcomes");
   if (values.dataset !== undefined && values.local !== undefined) throw new JobRadarError("INVALID_OPTION", "Give --dataset or --local, not both");
+  if (values["compare-models"] === true) return runComparison(values, io);
+  if (values["fake-models"] !== undefined || values.revision !== undefined) throw new JobRadarError("INVALID_OPTION", "--fake-models and --revision belong to --compare-models");
   const task = oneOf("task", values.task, EVAL_TASKS, "matching");
   if (task === "explanation") return runExplanation(values, io);
   if (task === "mail-classification") return runMail(values, io);
@@ -238,7 +255,7 @@ interface OutcomeOptions {
   profile?: string | undefined;
   today?: string | undefined;
   "no-answer-days"?: string | undefined;
-  [other: string]: string | boolean | undefined;
+  [other: string]: string | boolean | string[] | undefined;
 }
 
 /** The options a run of outcomes understands; any other option the user gave is refused. */
@@ -275,13 +292,58 @@ async function runOutcomes(values: OutcomeOptions, io: EvalIo): Promise<number> 
   return 0;
 }
 
+/** The options a comparison of the embedding models refuses: they are about one stage's ranking, which the comparison searches for itself. */
+const COMPARISON_REFUSED_OPTIONS = ["task", "query-builder", "fusion-constant", "thresholds", "search", "update-baseline"] as const;
+
+/** Compares the candidate browser embedding models on a dataset (see `runCompareModels`). */
+async function runComparison(values: Record<string, string | boolean | string[] | undefined>, io: EvalIo): Promise<number> {
+  const foreign = COMPARISON_REFUSED_OPTIONS.find((name) => values[name] !== undefined);
+  if (foreign !== undefined) throw new JobRadarError("INVALID_OPTION", `--${foreign} is not an option of --compare-models${foreign === "search" ? ", which always searches the parameters on the training part" : ""}`);
+  const single = (name: string): string | undefined => {
+    const value = values[name];
+    return typeof value === "string" ? value : undefined;
+  };
+  const stage = oneOf("stage", single("stage"), COMPARISON_STAGES, "dense");
+  const ks: EvalKs = {
+    recall: positiveInteger("recall-k", single("recall-k"), DEFAULT_KS.recall),
+    precision: positiveInteger("precision-k", single("precision-k"), DEFAULT_KS.precision),
+    ndcg: positiveInteger("ndcg-k", single("ndcg-k"), DEFAULT_KS.ndcg),
+  };
+  const revisions: Record<string, string> = {};
+  for (const entry of Array.isArray(values["revision"]) ? values["revision"] : []) {
+    const at = entry.lastIndexOf("=");
+    const id = entry.slice(0, at);
+    if (at < 1 || at === entry.length - 1) throw new JobRadarError("INVALID_OPTION", `--revision must be <model id>=<commit>, not "${entry}"`);
+    revisions[id] = entry.slice(at + 1);
+  }
+  const local = single("local");
+  const path = single("dataset") ?? (local === undefined ? GOLDEN_DATASET : localDatasetPath(io.root ?? REPOSITORY_ROOT, local === "" ? undefined : local));
+  return runCompareModels(
+    {
+      dataset: path,
+      profile: single("profile"),
+      stage,
+      ks,
+      fakeModels: values["fake-models"] === true,
+      revisions,
+      writeRecord: values["no-record"] !== true,
+      recordDirectory: io.recordDirectory ?? DEFAULT_RECORD_DIRECTORY,
+      date: (io.now ?? (() => new Date()))(),
+      evalApp: appVersion(),
+      createExtractor: io.models?.createExtractor,
+      fetchJson: io.models?.fetchJson,
+    },
+    io.stdout,
+  );
+}
+
 /** The options that only the matching task knows. */
 const MATCHING_ONLY_OPTIONS = ["stage", "recall-k", "precision-k", "ndcg-k", "query-builder", "fusion-constant", "search", "update-baseline"] as const;
 
 /** The options that only the mail classification task knows: a real provider and its model. */
 const MAIL_ONLY_OPTIONS = ["provider", "model"] as const;
 
-async function runExplanation(values: Record<string, string | boolean | undefined>, io: EvalIo): Promise<number> {
+async function runExplanation(values: Record<string, string | boolean | string[] | undefined>, io: EvalIo): Promise<number> {
   const foreign = MATCHING_ONLY_OPTIONS.find((name) => values[name] !== undefined);
   if (foreign !== undefined) throw new JobRadarError("INVALID_OPTION", `--${foreign} is an option of the matching task; drop it for --task explanation`);
   const mailOnly = MAIL_ONLY_OPTIONS.find((name) => values[name] !== undefined);
@@ -301,7 +363,7 @@ async function runExplanation(values: Record<string, string | boolean | undefine
   );
 }
 
-async function runMail(values: Record<string, string | boolean | undefined>, io: EvalIo): Promise<number> {
+async function runMail(values: Record<string, string | boolean | string[] | undefined>, io: EvalIo): Promise<number> {
   const foreign = [...MATCHING_ONLY_OPTIONS, "profile" as const].find((name) => values[name] !== undefined);
   if (foreign !== undefined) throw new JobRadarError("INVALID_OPTION", `--${foreign} is an option of another task; drop it for --task mail-classification`);
   const provider = typeof values["provider"] === "string" ? values["provider"] : undefined;

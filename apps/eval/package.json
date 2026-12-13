@@ -18,6 +18,7 @@
     "eval": "node --conditions=job-radar-source --import tsx src/eval.ts"
   },
   "dependencies": {
+    "@huggingface/transformers": "4.3.2",
     "@job-radar/core": "0.0.0"
   }
 }

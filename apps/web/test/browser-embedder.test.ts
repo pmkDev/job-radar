@@ -1,4 +1,4 @@
-import { JobRadarError, browserModelFileUrl, rankJobs, memoryVectorStore, type BrowserModelPin, type ProfileMaster, type ProfileVariant, type RankableJob } from "@job-radar/core";
+import { BROWSER_MODEL, JobRadarError, browserModelFileUrl, rankJobs, memoryVectorStore, type BrowserModelPin, type ProfileMaster, type ProfileVariant, type RankableJob } from "@job-radar/core";
 import { describe, expect, it } from "vitest";
 import { browserModel, workerRuntime, type BrowserModelState, type EmbeddingRuntime, type EmbeddingWorkerHandle } from "../src/browser-embedder.js";
 import { pinnedFileFor, serveEmbedding, type CreateEmbedTexts, type EmbeddingWorkerRequest, type EmbeddingWorkerResponse } from "../src/browser-embedding-protocol.js";
@@ -167,13 +167,30 @@ describe("browserModel", () => {
     expect(model.state().status).toBe("failed");
   });
 
-  it("has an embedder that prefixes the texts the way E5 expects and names the model and revision in its cache model", async () => {
+  it("has an embedder that prefixes the texts with the prefix of the model constant and names the model and revision in its cache model", async () => {
     const { model, texts } = controlled();
     const embedder = model.embedder();
     expect(embedder.model).toMatch(/^browser\/Xenova\/multilingual-e5-small@[0-9a-f]{12}$/);
     await model.load();
     expect(await embedder.embed(["Backend Engineer", "Soup cook"])).toEqual([[1, 1, 0, 0], [0, 0, 1, 1]]);
     expect(texts).toEqual([["query: Backend Engineer", "query: Soup cook"]]);
+    // The prefix is the one of the core's constant, not one of the app's own: a changed default changes it with the model.
+    expect(texts[0]?.[0]).toBe(`${BROWSER_MODEL.textPrefix}Backend Engineer`);
+  });
+
+  it("takes the prefix from the pin it is given, and uses none for a model that needs none", async () => {
+    const { textPrefix: _own, ...withoutPrefix } = BROWSER_MODEL;
+    for (const [textPrefix, expected] of [["task: x | query: ", "task: x | query: cook"], [undefined, "cook"]] as const) {
+      const texts: string[][] = [];
+      const model = browserModel({
+        download: async () => FILES,
+        createRuntime: async () => ({ embed: async (batch) => (texts.push([...batch]), batch.map(vectorOf)) }),
+        pin: textPrefix === undefined ? withoutPrefix : { ...withoutPrefix, textPrefix },
+      });
+      await model.load();
+      await model.embedder().embed(["cook"]);
+      expect(texts).toEqual([[expected]]);
+    }
   });
 
   it("does not start the download by itself: while idle, embed fails with a typed error that names the settings", async () => {

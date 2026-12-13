@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BROWSER_MODEL, BROWSER_MODEL_ORIGINS, browserModelFileUrl, isBrowserModelPinned, isCommitRevision, type BrowserModelPin } from "../src/browser-model.js";
+import { BROWSER_EMBEDDING_MODEL_ID, BROWSER_MODEL, BROWSER_MODEL_CANDIDATES, BROWSER_MODEL_ORIGINS, browserModelCandidate, browserModelFileUrl, isBrowserModelPinned, isCommitRevision, type BrowserModelPin } from "../src/browser-model.js";
 import { AI_TASKS } from "../src/ai-tasks.js";
 
 const pinned: BrowserModelPin = {
@@ -9,6 +9,21 @@ const pinned: BrowserModelPin = {
   revision: "0123456789abcdef0123456789abcdef01234567",
   files: [{ path: "onnx/model.onnx", bytes: 3, sha256: "a".repeat(64) }],
 };
+
+describe("the default browser model", () => {
+  it("is one of the candidates, and the registry, the pin and the text prefix all follow the one constant", () => {
+    expect(BROWSER_MODEL_CANDIDATES.map((candidate) => candidate.id)).toContain(BROWSER_EMBEDDING_MODEL_ID);
+    expect(BROWSER_MODEL.id).toBe(BROWSER_EMBEDDING_MODEL_ID);
+    expect(AI_TASKS.embedding.defaults.model).toBe(BROWSER_EMBEDDING_MODEL_ID);
+    expect(BROWSER_MODEL.textPrefix).toBe(browserModelCandidate(BROWSER_EMBEDDING_MODEL_ID).textPrefix);
+  });
+
+  it("lists two candidates with distinct ids and refuses an id that is not one", () => {
+    expect(new Set(BROWSER_MODEL_CANDIDATES.map((candidate) => candidate.id)).size).toBe(BROWSER_MODEL_CANDIDATES.length);
+    expect(BROWSER_MODEL_CANDIDATES.length).toBe(2);
+    expect(() => browserModelCandidate("Invented/other-model")).toThrowError(expect.objectContaining({ code: "INVALID_CONFIG" }));
+  });
+});
 
 describe("the pinned browser model", () => {
   it("names a commit, never a moving reference such as main", () => {

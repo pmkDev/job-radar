@@ -16,4 +16,13 @@ describe("fakeHashingEmbedder", () => {
     expect(cosineSimilarity(query ?? [], near ?? [])).toBeGreaterThan(cosineSimilarity(query ?? [], far ?? []));
     expect(cosineSimilarity(query ?? [], near ?? [])).toBeGreaterThan(0.9);
   });
+
+  it("makes another fake model with its own name, vector length and seed", async () => {
+    const other = fakeHashingEmbedder({ model: "fake-hashing-other", dimensions: 64, seed: 7 });
+    expect(other.model).toBe("fake-hashing-other");
+    const [other1] = await other.embed(["Rust backend services"]);
+    const [base] = await fakeHashingEmbedder().embed(["Rust backend services"]);
+    expect(other1?.length).toBe(64);
+    expect(base?.length).toBe(256);
+  });
 });
