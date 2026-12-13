@@ -456,12 +456,24 @@ export {
 export { checkSimilarityThresholds, compareByEmbedding, DEFAULT_SIMILARITY_THRESHOLDS, similarityVerdict, type SimilarityThresholds, type SimilarityVerdict } from "./explanation-similarity.js";
 export { judgeSupport, JUDGE_PROMPT_VERSION, planJudge, type JudgeCalibration, type JudgedPair, type JudgeReport, type JudgeSkipReason } from "./explanation-judge.js";
 export { checkClaimSupport, checkFactIds, checkTermSupport, type ClaimSupport, type ClaimSupportOptions, type JudgeStage, type SimilarityStage, type SupportVerdict } from "./evidence-support.js";
+export {
+  applicationAnswerStoreOn,
+  APPLICATION_ANSWER_STORE_SCHEMA_VERSION,
+  parseApplicationAnswerDataset,
+  parseStoredApplicationAnswer,
+  type AnswerVersion,
+  type ApplicationAnswerDataset,
+  type ApplicationAnswerStore,
+  type NewApplicationAnswer,
+  type StoredApplicationAnswer,
+} from "./application-answer-store.js";
 export { answerApplicationQuestion, planApplicationAnswer, type AnswerApplicationQuestionOptions, type AnswerSentence, type ApplicationAnswer } from "./application-answer.js";
 export { applicationAnswerSchema, APPLICATION_ANSWER_PROMPT_VERSION, APPLICATION_ANSWER_SCHEMA_VERSION, MAX_ANSWER_SENTENCES, MAX_QUESTION_CHARS } from "./prompts/application-answer.js";
 export { explainFit, planExplanation, type EvidenceProblem, type ExplainedStatement, type ExplainFitOptions, type FitExplanation, type StatementStatus, type SuggestedSkill } from "./explain.js";
 export { confirmSuggestedSkill, type ConfirmedSkill } from "./confirm-skill.js";
 export { EXPLANATION_PROMPT_VERSION, EXPLANATION_ANSWER_SCHEMA_VERSION, explanationSchema, explanationTextCut, MAX_EXPLANATION_POSTING_CHARS, MAX_SUGGESTED_SKILLS } from "./prompts/explanation.js";
 export { generateCv, planCvGeneration, CV_HEADINGS, type CvLanguage, type CvLine, type CvSection, type GenerateCvOptions, type StructuredCv } from "./generate-cv.js";
+export { checkCvEvidence, type CheckCvOptions, type CheckedCv, type CheckedCvLine, type CheckedCvSection, type CvLineAttention, type CvToCheck } from "./cv-evidence.js";
 export { CV_ANSWER_SCHEMA_VERSION, CV_PROMPT_VERSION, CV_SECTION_KINDS, cvSchema, MAX_CV_POSTING_CHARS, type CvSectionKind } from "./prompts/cv-generation.js";
 export { buildRerankingBatchPrompt, labelOfScore, MATCH_BANDS, MATCH_LABELS, RERANKING_PROMPT_VERSION, type MatchLabel } from "./prompts/reranking.js";
 export { checkChunking, chunkText, DEFAULT_CHUNKING, type ChunkingOptions } from "./chunking.js";
