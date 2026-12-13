@@ -1,4 +1,4 @@
-import { JobRadarError, parseApplicationAnswerDataset, parseApplicationDataset, parseDemotionPatterns, parseExplanationDataset, parseLabelDataset, parseOpenPositionDataset, parseResearchDataset, parseRiskWeights, parseTelemetryDataset, type ApplicationAnswerStore, type ApplicationStore, type ExplanationStore, type LabelStore, type OpenPositionStore, type ProfileStore, type ResearchStore, type TelemetryStore } from "@job-radar/core";
+import { JobRadarError, parseApplicationAnswerDataset, parseApplicationDataset, parseCvVersionDataset, parseDemotionPatterns, parseExplanationDataset, parseLabelDataset, parseOpenPositionDataset, parseResearchDataset, parseRiskWeights, parseTelemetryDataset, type ApplicationAnswerStore, type ApplicationStore, type CvVersionStore, type ExplanationStore, type LabelStore, type OpenPositionStore, type ProfileStore, type ResearchStore, type TelemetryStore } from "@job-radar/core";
 import { parseCompanyList } from "@job-radar/sources";
 import { AI_ENDPOINTS_STORAGE_KEY, loadAiEndpoints, saveAiEndpoints } from "./ai-endpoints.js";
 import { AI_TASKS_STORAGE_KEY, loadAiTaskSettings, saveAiTaskSettings } from "./ai-task-settings.js";
@@ -90,6 +90,8 @@ export interface LocalDataSources {
   openPositionStore?: OpenPositionStore | undefined;
   /** Without it the export has no applications. */
   applicationStore?: ApplicationStore | undefined;
+  /** Without it the export has no CV versions. */
+  cvVersionStore?: CvVersionStore | undefined;
   /** Without it the export has no application answers. */
   answerStore?: ApplicationAnswerStore | undefined;
   /** Without it the export has no fit explanations. */
@@ -103,11 +105,11 @@ export interface LocalDataSources {
 }
 
 /**
- * Every local store of the web app that an export carries: the profile with its variants, the ratings with their criteria, the open-position history, the applications, the demotion patterns, the fit explanations, the employer research, the risk weights, the telemetry, marks, view settings, source
+ * Every local store of the web app that an export carries: the profile with its variants, the ratings with their criteria, the open-position history, the applications, the saved CV versions, the demotion patterns, the fit explanations, the employer research, the risk weights, the telemetry, marks, view settings, source
  * settings, AI task settings, custom AI endpoints and the company list. The API keys (source keys and AI keys) are no
  * store and never part of it. A store a later spec adds is registered by adding it here; the file's structure stays.
  */
-export function webLocalDataStores({ storage, markStore, profileStore, labelStore, openPositionStore, applicationStore, answerStore, explanationStore, researchStore, telemetryStore, customEndpoints = false }: LocalDataSources): LocalDataStore[] {
+export function webLocalDataStores({ storage, markStore, profileStore, labelStore, openPositionStore, applicationStore, answerStore, cvVersionStore, explanationStore, researchStore, telemetryStore, customEndpoints = false }: LocalDataSources): LocalDataStore[] {
   const stores: LocalDataStore[] = [];
   if (profileStore) {
     stores.push(
@@ -188,6 +190,20 @@ export function webLocalDataStores({ storage, markStore, profileStore, labelStor
         },
         parse: parseIgnoredSuggestions,
         write: async (keys) => saveIgnoredSuggestions(storage, keys),
+      }),
+    );
+  }
+  if (cvVersionStore) {
+    // Saved CVs: the profile's name and contact, the lines written for a posting and the lines the user confirmed. Personal, so only the backup file ever carries them; never a key.
+    stores.push(
+      localDataStore({
+        id: "cv-versions",
+        async read() {
+          const dataset = await cvVersionStore.dataset();
+          return dataset.versions.length === 0 ? undefined : dataset;
+        },
+        parse: parseCvVersionDataset,
+        write: (dataset) => cvVersionStore.replaceDataset(dataset),
       }),
     );
   }

@@ -473,6 +473,7 @@ export { explainFit, planExplanation, type EvidenceProblem, type ExplainedStatem
 export { confirmSuggestedSkill, type ConfirmedSkill } from "./confirm-skill.js";
 export { EXPLANATION_PROMPT_VERSION, EXPLANATION_ANSWER_SCHEMA_VERSION, explanationSchema, explanationTextCut, MAX_EXPLANATION_POSTING_CHARS, MAX_SUGGESTED_SKILLS } from "./prompts/explanation.js";
 export { generateCv, planCvGeneration, CV_HEADINGS, type CvLanguage, type CvLine, type CvSection, type GenerateCvOptions, type StructuredCv } from "./generate-cv.js";
+export { createApplicationWithCv, cvVersionOf, cvVersionStoreOn, CV_VERSION_SCHEMA_VERSION, linkCvVersion, parseCvVersion, parseCvVersionDataset, saveCvVersion, type CvLineRef, type CvVersion, type CvVersionDataset, type CvVersionStore, type CvVersionStoreOptions, type NewCvVersion } from "./cv-versions.js";
 export { checkCvEvidence, type CheckCvOptions, type CheckedCv, type CheckedCvLine, type CheckedCvSection, type CvLineAttention, type CvToCheck } from "./cv-evidence.js";
 export { CV_ANSWER_SCHEMA_VERSION, CV_PROMPT_VERSION, CV_SECTION_KINDS, cvSchema, MAX_CV_POSTING_CHARS, type CvSectionKind } from "./prompts/cv-generation.js";
 export { buildRerankingBatchPrompt, labelOfScore, MATCH_BANDS, MATCH_LABELS, RERANKING_PROMPT_VERSION, type MatchLabel } from "./prompts/reranking.js";

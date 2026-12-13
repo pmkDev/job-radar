@@ -313,6 +313,7 @@ export const enSetup = {
         items: [
           "Your profile and role variants, in the browser's IndexedDB (database job-radar-data).",
           "The fit explanations you asked for, in the same database. They hold the quotes of the postings and the profile facts they rely on, and are shown again without a new request until the posting's text, your profile, the role variant, the prompt or the model changes.",
+          "The CV versions you save, in the same IndexedDB database: the lines written for a posting with the ids of the profile facts they rest on, your name and contact copied from the profile, the role variant, the model and prompt version, and the lines you confirmed although they were unsupported. A version is linked to the application for that posting. No screen saves a CV version yet. Nothing of this is sent anywhere by saving.",
           "A record of each AI call (time, provider, model, task, duration, tokens, estimated cost, retries and error code; never the text of a request or an answer), in the same IndexedDB database. Nothing is sent anywhere.",
           "The last shortlist of each role variant (title, company, place, link, score and label of each listed posting), the vectors of the embeddings and the reranking results of earlier shortlist runs, in the same IndexedDB database. They can be computed again, so no export carries them.",
           "Your applications, in the same IndexedDB database: the posting frozen when you marked it applied (its fields and full text), the role variant, the dated status events, your notes and, for a status you saved from a mail, only the class, the day and the short excerpt you picked, never the whole mail. Applications you add by hand and the pasted posting text of such an application are kept the same way. Nothing of this is sent anywhere except as described below. The claude.ai artifact has no application log and keeps none of it; there \"applied\" is only a mark, as before.",
@@ -355,7 +356,7 @@ export const enSetup = {
       },
       backup: {
         title: "Export and backup",
-        body: "\"Export all data\" writes one file with your profile and role variants, fit explanations, applications (with their events, excerpts and notes), demotion patterns and ignored suggestions, the records of your AI calls, marks, filters, source settings, AI task settings, AI endpoints and company list. API keys are never part of it; enter them again after a restore. The file is not encrypted and holds what your CV contained, so keep it private. The separate profile file (profile.local.json) holds the profile and its variants.",
+        body: "\"Export all data\" writes one file with your profile and role variants, fit explanations, applications (with their events, excerpts and notes), saved CV versions, demotion patterns and ignored suggestions, the records of your AI calls, marks, filters, source settings, AI task settings, AI endpoints and company list. API keys are never part of it; enter them again after a restore. The file is not encrypted and holds what your CV contained, so keep it private. The separate profile file (profile.local.json) holds the profile and its variants.",
       },
       connections: {
         title: "Where the page may connect",
