@@ -32,6 +32,7 @@ const PATHS = {
       <circle cx="12" cy="12" r="4" />
     </>
   ),
+  shortlist: <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />,
   log: <path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7" />,
   radar: (
     <>
