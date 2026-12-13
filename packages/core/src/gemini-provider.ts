@@ -42,14 +42,48 @@ function unexpected(what: string): JobRadarError {
   return new JobRadarError("UNEXPECTED_RESPONSE", `Gemini's answer was not in the expected shape: ${what}`);
 }
 
+/** What the body of a Gemini error answer says, as far as it is needed to tell the causes of a 400 apart. */
+interface ErrorBody {
+  /** The canonical status, such as `INVALID_ARGUMENT`, `NOT_FOUND` or `FAILED_PRECONDITION`. */
+  status?: string;
+  /** The `reason` of an `ErrorInfo` detail, such as `API_KEY_INVALID`. */
+  reason?: string;
+}
+
+/** Reads `{ error: { status, details: [{ reason }] } }`; anything else (an empty body, HTML, a cut-off body) reads as no information. */
+function errorBodyOf(text: string): ErrorBody {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return {};
+  }
+  const error = isRecord(parsed) ? parsed.error : undefined;
+  if (!isRecord(error)) return {};
+  const detail = Array.isArray(error.details) ? error.details.find((item) => isRecord(item) && typeof item.reason === "string") : undefined;
+  return {
+    ...(typeof error.status === "string" ? { status: error.status } : {}),
+    ...(isRecord(detail) && typeof detail.reason === "string" ? { reason: detail.reason } : {}),
+  };
+}
+
 /**
- * Gemini answers an invalid key with HTTP 400 (`API_KEY_INVALID`), the same status as a malformed request, and the
- * transport does not hand over the body of a failed request. So 400 is reported as a rejected key or request.
+ * Gemini answers an invalid key with HTTP 400 and the reason `API_KEY_INVALID`, the same status as a malformed
+ * request or a model that is gone, so the body decides. Only the classification of the body is used, never its
+ * text: the message holds what the adapter knows, not what the service wrote.
  */
-function statusError(status: number): JobRadarError {
-  if (status === 400 || status === 401 || status === 403) {
+function statusError(status: number, text: string, model: string): JobRadarError {
+  const { status: errorStatus, reason } = errorBodyOf(text);
+  if (reason === "API_KEY_INVALID" || status === 401 || status === 403) {
     return new JobRadarError("UNAUTHORIZED", `Gemini answered with HTTP ${status}: the API key is missing or not accepted, or the request was refused`);
   }
+  if (errorStatus === "FAILED_PRECONDITION") {
+    return new JobRadarError("UNAUTHORIZED", `Gemini answered with HTTP ${status}: the account cannot use this model yet (billing is not set up, or it is not available in this region)`);
+  }
+  if (status === 404 || errorStatus === "NOT_FOUND" || reason === "MODEL_NOT_FOUND") {
+    return new JobRadarError("UNEXPECTED_RESPONSE", `Gemini answered with HTTP ${status}: the model "${model}" does not exist, is retired or is not available to this key`);
+  }
+  if (status === 400) return new JobRadarError("UNEXPECTED_RESPONSE", "Gemini answered with HTTP 400: the request was not accepted (the key itself was not named as the cause)");
   if (status === 429) return new JobRadarError("RATE_LIMITED", "Gemini answered with HTTP 429: quota or rate limit reached, try again later");
   if (status >= 500) return new JobRadarError("NETWORK", `Gemini answered with HTTP ${status}: the service is unavailable or overloaded`);
   return new JobRadarError("UNEXPECTED_RESPONSE", `Gemini answered with HTTP ${status}`);
@@ -84,15 +118,27 @@ function textOf(candidate: Json): string {
     .join("");
 }
 
-/** The text of a candidate, which must not be empty. */
-function answerText(candidate: Json): string {
-  const text = textOf(candidate);
-  if (text) return text;
-  const reason = candidate.finishReason;
-  if (typeof reason === "string" && BLOCKED_FINISH_REASONS.has(reason)) {
+/**
+ * The text of a candidate, which must not be empty and must be the whole answer: an answer that was cut off at the
+ * token limit or stopped for content is not used, whatever partial text it holds.
+ */
+function answerText(candidate: Json, maxTokens: number): string {
+  const reason = typeof candidate.finishReason === "string" ? candidate.finishReason : undefined;
+  if (reason !== undefined && BLOCKED_FINISH_REASONS.has(reason)) {
     throw new JobRadarError("INVALID_MODEL_OUTPUT", `Gemini gave no answer: ${reason}`);
   }
-  throw unexpected(typeof reason === "string" ? `no text part (finish reason ${reason})` : "no text part");
+  if (reason === "MAX_TOKENS") {
+    throw new JobRadarError("INVALID_MODEL_OUTPUT", `The model's answer was cut off at the limit of ${maxTokens} tokens (thinking included); raise the limit or shorten the request`);
+  }
+  const text = textOf(candidate);
+  if (text) return text;
+  throw unexpected(reason !== undefined ? `no text part (finish reason ${reason})` : "no text part");
+}
+
+/** The number of queries the model ran for grounding; 0 when the answer is not grounded. */
+function searchesOf(candidate: Json): number {
+  const { groundingMetadata: metadata } = candidate;
+  return isRecord(metadata) && Array.isArray(metadata.webSearchQueries) ? metadata.webSearchQueries.length : 0;
 }
 
 function citationsOf(candidate: Json): Citation[] {
@@ -135,6 +181,16 @@ export function geminiProvider(options: GeminiProviderOptions): AiProvider {
     return message.split(apiKey).join("[key]").split(encodeURIComponent(apiKey)).join("[key]");
   }
 
+  /** Every error the adapter raises leaves through here, so that the key is scrubbed in one place whatever built the message. */
+  async function guarded<T>(run: () => Promise<T>): Promise<T> {
+    try {
+      return await run();
+    } catch (error) {
+      if (error instanceof JobRadarError) throw new JobRadarError(error.code, scrub(error.message));
+      throw error;
+    }
+  }
+
   async function send(model: string, method: "generateContent" | "batchEmbedContents", body: Json): Promise<Json> {
     let response: TransportResponse;
     try {
@@ -143,12 +199,13 @@ export function geminiProvider(options: GeminiProviderOptions): AiProvider {
         method: "POST",
         headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
         body: JSON.stringify(body),
+        errorBody: true,
       });
     } catch (error) {
-      if (error instanceof JobRadarError) throw new JobRadarError(error.code, scrub(error.message));
-      throw new JobRadarError("NETWORK", scrub(`Could not reach Gemini: ${String(error)}`));
+      if (error instanceof JobRadarError) throw error;
+      throw new JobRadarError("NETWORK", `Could not reach Gemini: ${String(error)}`);
     }
-    if (response.status < 200 || response.status >= 300) throw statusError(response.status);
+    if (response.status < 200 || response.status >= 300) throw statusError(response.status, response.text, model);
     let parsed: unknown;
     try {
       parsed = JSON.parse(response.text);
@@ -163,7 +220,7 @@ export function geminiProvider(options: GeminiProviderOptions): AiProvider {
     id: "gemini",
     capabilities: CAPABILITIES,
 
-    async generateStructured(request: StructuredRequest): Promise<StructuredAnswer> {
+    generateStructured: (request: StructuredRequest): Promise<StructuredAnswer> => guarded(async () => {
       const parts: Json[] = [];
       if (request.document) parts.push({ inline_data: { mime_type: request.document.mediaType, data: request.document.base64 } });
       parts.push({ text: request.cachePrefix ? `${request.cachePrefix}\n\n${request.prompt}` : request.prompt });
@@ -171,14 +228,16 @@ export function geminiProvider(options: GeminiProviderOptions): AiProvider {
         contents: [{ role: "user", parts }],
         generationConfig: { responseMimeType: "application/json", responseJsonSchema: request.schema, maxOutputTokens: maxTokens },
       });
-      const text = answerText(candidateOf(body));
+      const text = answerText(candidateOf(body), maxTokens);
       const usage = usageOf(body);
       return { text, ...(usage ? { usage } : {}) };
-    },
+    }),
 
-    async embed(request: EmbeddingRequest): Promise<EmbeddingResult> {
+    embed: (request: EmbeddingRequest): Promise<EmbeddingResult> => guarded(async () => {
       const vectors: number[][] = [];
       let usage: AiUsage | undefined;
+      // A sum over some of the batches would be an undercount, so one batch without usage means none is reported.
+      let usageComplete = true;
       for (let start = 0; start < request.texts.length; start += EMBED_BATCH_SIZE) {
         const batch = request.texts.slice(start, start + EMBED_BATCH_SIZE);
         const body = await send(request.model, "batchEmbedContents", {
@@ -188,20 +247,21 @@ export function geminiProvider(options: GeminiProviderOptions): AiProvider {
         vectors.push(...body.embeddings.map(vectorOf));
         const batchUsage = usageOf(body);
         if (batchUsage) usage = { inputTokens: (usage?.inputTokens ?? 0) + batchUsage.inputTokens, outputTokens: 0 };
+        else usageComplete = false;
       }
-      return { vectors, ...(usage ? { usage } : {}) };
-    },
+      return { vectors, ...(usage && usageComplete ? { usage } : {}) };
+    }),
 
-    async searchWeb(request: WebSearchRequest): Promise<WebSearchResult> {
+    searchWeb: (request: WebSearchRequest): Promise<WebSearchResult> => guarded(async () => {
       const body = await send(request.model, "generateContent", {
         contents: [{ role: "user", parts: [{ text: request.query }] }],
         tools: [{ google_search: {} }],
         generationConfig: { maxOutputTokens: maxTokens },
       });
       const candidate = candidateOf(body);
-      const text = answerText(candidate);
+      const text = answerText(candidate, maxTokens);
       const usage = usageOf(body);
-      return { text, citations: citationsOf(candidate), ...(usage ? { usage } : {}) };
-    },
+      return { text, citations: citationsOf(candidate), searches: searchesOf(candidate), ...(usage ? { usage } : {}) };
+    }),
   };
 }

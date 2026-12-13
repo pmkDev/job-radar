@@ -1,4 +1,4 @@
-import { ANTHROPIC_MESSAGES_URL, GEMINI_API_BASE, OLLAMA_ENDPOINT, OPENAI_ENDPOINT, type AiCapabilities } from "@job-radar/core";
+import { ANTHROPIC_MESSAGES_URL, BROWSER_MODEL, GEMINI_API_BASE, OLLAMA_ENDPOINT, OPENAI_ENDPOINT, type AiCapabilities } from "@job-radar/core";
 import { aiCapabilitiesOf, AI_KEY_PROVIDERS, isKeyOptional, type AiKeyProvider } from "../ai-keys.js";
 import type { Messages } from "../i18n/en.js";
 
@@ -51,6 +51,9 @@ export function SettingsPrivacy({ messages }: SettingsPrivacyProps) {
       </ul>
       <p>{text.sent.direct}</p>
       <p>{text.sent.nothingElse}</p>
+
+      <h4>{text.model.title}</h4>
+      <p>{text.model.body(new URL(BROWSER_MODEL.host).host)}</p>
 
       <h4>{text.keys.title}</h4>
       <ul>

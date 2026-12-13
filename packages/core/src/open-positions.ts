@@ -57,24 +57,25 @@ export function openPositionsKey(posting: Pick<JobSummary, "id" | "source" | "co
 
 /**
  * The positions the run saw open per company board, to record. Only a board source whose answer is the whole listing counts: it
- * answered fully (state `ok`), hit no page limit, had no item the plugin could not read and the runner left nothing out of it (age, region, role). A failed,
- * partial, skipped or limited source gives no count, and a company a complete source lists no job for gives none either, so a
- * count of zero is never recorded from a source that did not answer. Aggregators list a search, not a company's board, and
- * count for nothing. The jobs of one company across several complete sources add up.
+ * answered fully (state `ok`), hit no page limit and had no item the plugin could not read. The count is the source's own
+ * (`SourceStatus.openPositions`, before the age, region and role filters), so a view filter such as the default region never keeps a
+ * complete board from recording. A company a complete source lists no job for counts zero, so that the trend shows the drop, unless
+ * a source that did not answer fully listed it. A failed, partial, skipped or limited source gives no count, so a zero is never recorded from a
+ * source that did not answer. Aggregators list a search, not a company's board, and count for nothing. The counts of one company
+ * across several complete sources add up.
  */
-export function openPositionCounts(result: Pick<RunResult, "sources" | "jobs">): OpenPositionCount[] {
-  const complete = new Set(
-    result.sources
-      .filter(({ kind, state, note, dropped, filtered }) => kind === "board" && state === "ok" && note === undefined && dropped === 0 && !filtered?.age && !filtered?.region && !filtered?.role)
-      .map(({ source }) => source),
-  );
+export function openPositionCounts(result: Pick<RunResult, "sources">): OpenPositionCount[] {
   const counts = new Map<string, number>();
-  for (const job of result.jobs) {
-    if (!complete.has(job.source)) continue;
-    const company = openPositionsKey(job);
-    if (company !== undefined) counts.set(company, (counts.get(company) ?? 0) + 1);
+  const unsure = new Set<string>();
+  for (const { kind, state, note, dropped, openPositions } of result.sources) {
+    if (kind !== "board" || !openPositions) continue;
+    if (state === "ok" && note === undefined && dropped === 0) {
+      for (const { company, open } of openPositions) counts.set(company, (counts.get(company) ?? 0) + open);
+    } else {
+      for (const { company, open } of openPositions) if (open > 0) unsure.add(company);
+    }
   }
-  return [...counts].map(([company, open]) => ({ company, open }));
+  return [...counts].filter(([company, open]) => open > 0 || !unsure.has(company)).map(([company, open]) => ({ company, open }));
 }
 
 const DAY_MS = 86_400_000;
@@ -225,7 +226,7 @@ export function openPositionStoreOn(documents: DocumentStore): OpenPositionStore
       readSchemaVersion("history", fields);
       return parseEntries("history.entries", fields["entries"]);
     } catch (error) {
-      if (error instanceof JobRadarError) throw new JobRadarError("INVALID_HISTORY", `The stored history ${id} cannot be read and was left untouched. ${error.message}`, { cause: error });
+      if (error instanceof JobRadarError) throw new JobRadarError("INVALID_HISTORY", `The stored history of ${decodeURIComponent(id)} cannot be read and was left untouched. ${error.message}`, { cause: error });
       throw error;
     }
   };
@@ -248,8 +249,8 @@ export function openPositionStoreOn(documents: DocumentStore): OpenPositionStore
           if (!Number.isInteger(count) || count < 0) throw invalid(company, "expected a whole number of positions of zero or more");
           open.set(idOf(company), count);
         }
-        // A history that cannot be read is left as it is and must not keep the others from being recorded; the first such failure is reported at the end.
-        let unreadable: unknown;
+        // A history that cannot be read is left as it is and must not keep the others from being recorded; the failures are reported together at the end.
+        const unreadable: JobRadarError[] = [];
         for (const id of await documents.ids()) {
           const count = open.get(id);
           try {
@@ -265,12 +266,16 @@ export function openPositionStoreOn(documents: DocumentStore): OpenPositionStore
             }
           } catch (error) {
             if (!(error instanceof JobRadarError) || error.code !== "INVALID_HISTORY") throw error;
-            unreadable ??= error;
+            unreadable.push(error);
           }
           open.delete(id);
         }
         for (const [id, count] of open) await documents.put(id, document([{ day, open: count }]));
-        if (unreadable !== undefined) throw unreadable;
+        const [first] = unreadable;
+        if (first === undefined) return;
+        // One failure for the run, naming only the companies whose history is at fault.
+        if (unreadable.length === 1) throw first;
+        throw new JobRadarError("INVALID_HISTORY", unreadable.map(({ message }) => message).join(" "), { cause: first });
       }),
     async entries(company) {
       const id = idOf(company);

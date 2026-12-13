@@ -1,4 +1,4 @@
-import { FIXED_AI_ORIGINS, type JobSummary, type SourcePlugin } from "@job-radar/core";
+import { BROWSER_MODEL_ORIGINS, FIXED_AI_ORIGINS, type JobSummary, type SourcePlugin } from "@job-radar/core";
 import { proxyUrlOf } from "./proxy.js";
 import { runsInBrowser } from "./radar.js";
 
@@ -40,15 +40,16 @@ export interface PolicyOptions {
 
 /**
  * The page's Content Security Policy. Scripts come from the page itself only. The page may connect to the hosts of the
- * sources that run in the browser, to the proxy of the build, to the fixed AI providers and to Ollama on this machine.
- * The source hosts come from the plugins' own requests and the AI hosts from the adapters' constants, so adding a
- * source or a provider cannot leave a host out of the policy. A freely chosen AI endpoint is not part of it: a policy
+ * sources that run in the browser, to the proxy of the build, to the fixed AI providers, to Ollama on this machine and to
+ * the host of the browser model's weights. The source hosts come from the plugins' own requests, the AI hosts from the
+ * adapters' constants and the model host from the pin of the model, so adding a source or a provider cannot leave a host
+ * out of the policy. A freely chosen AI endpoint is not part of it: a policy
  * that is fixed when the page is built cannot admit an address chosen later.
  */
 export function contentSecurityPolicy({ plugins, proxyUrl }: PolicyOptions): string {
   const sources = plugins.filter(runsInBrowser).flatMap(addressesOf).map(connectSourceOf);
   const proxy = proxyUrlOf(proxyUrl)?.origin;
-  const connect = [...new Set([...sources, ...(proxy ? [proxy] : []), ...FIXED_AI_ORIGINS])];
+  const connect = [...new Set([...sources, ...(proxy ? [proxy] : []), ...FIXED_AI_ORIGINS, ...BROWSER_MODEL_ORIGINS])];
   return [
     "default-src 'none'",
     "script-src 'self'",

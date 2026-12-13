@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AI_PRICE_TABLE_VERSION, defaultAiTaskSettings, planBulkOperation, WEB_SEARCH_USD_PER_SEARCH, type AiTaskSetting } from "@job-radar/core";
+import { AI_PRICE_TABLE_VERSION, defaultAiTaskSettings, planBulkOperation, webSearchUsdPerSearch, type AiTaskSetting } from "@job-radar/core";
 
 const settings = defaultAiTaskSettings();
 // 100 reranking calls of 35,000 input and 3,500 output chars: 10,000 and 1,000 tokens each on Haiku.
@@ -22,9 +22,19 @@ describe("planBulkOperation", () => {
     if (plan.status === "disabled") throw new Error("research is on by default");
     // Sonnet: 1,000 tokens in and out per call, 5 searches per call by default.
     expect(plan.estimate).toMatchObject({ searches: 50, tokens: { inputTokens: 10_000, outputTokens: 10_000 } });
-    expect(plan.estimate.costUsd).toBeCloseTo((10_000 * 2 + 10_000 * 10) / 1_000_000 + 50 * WEB_SEARCH_USD_PER_SEARCH, 10);
+    expect(plan.estimate.costUsd).toBeCloseTo((10_000 * 2 + 10_000 * 10) / 1_000_000 + 50 * 0.01, 10);
     const fewer = planBulkOperation({ ...settings.research, costLimitUsd: 10 }, { ...research, searchesPerCall: 2 });
     if (fewer.status !== "disabled") expect(fewer.estimate.searches).toBe(20);
+  });
+
+  it("prices a search by the provider that runs it, so Gemini's grounding is not charged at Anthropic's price", () => {
+    const research = { task: "research", calls: 10, inputCharsPerCall: 3_500, outputCharsPerCall: 3_500 } as const;
+    const gemini: AiTaskSetting = { provider: "gemini", model: "gemini-3.5-flash", enabled: true, costLimitUsd: 10 };
+    const plan = planBulkOperation(gemini, research);
+    if (plan.status === "disabled") throw new Error("research is on");
+    expect(webSearchUsdPerSearch("gemini")).not.toBe(webSearchUsdPerSearch("anthropic"));
+    // 1,000 tokens in and out per call at 1.5 / 9 USD per million, 5 searches per call.
+    expect(plan.estimate.costUsd).toBeCloseTo((10_000 * 1.5 + 10_000 * 9) / 1_000_000 + 50 * (webSearchUsdPerSearch("gemini") ?? Number.NaN), 10);
   });
 
   it("asks for confirmation when the searches alone exceed the limit", () => {
@@ -85,5 +95,33 @@ describe("planBulkOperation with an invalid number of calls", () => {
   it("asks for confirmation instead of passing a NaN estimate", () => {
     const plan = planBulkOperation(settings.reranking, { task: "reranking", calls: Number.NaN, inputCharsPerCall: 100, outputCharsPerCall: 10 });
     expect(plan.status).toBe("needs-confirmation");
+  });
+});
+
+describe("planBulkOperation with an invalid limit", () => {
+  const operation = { task: "reranking", calls: 1_000_000, inputCharsPerCall: 100_000, outputCharsPerCall: 10_000 } as const;
+
+  it("does not count a NaN limit as a limit that is kept", () => {
+    const plan = planBulkOperation({ ...settings.reranking, costLimitUsd: Number.NaN }, operation);
+    expect(plan.status).toBe("needs-confirmation");
+    if (plan.status === "needs-confirmation") expect(plan.reason).toContain("limit");
+  });
+
+  it("does not count an infinite limit as one either", () => {
+    expect(planBulkOperation({ ...settings.reranking, costLimitUsd: Number.POSITIVE_INFINITY }, operation).status).toBe("needs-confirmation");
+  });
+
+  it("counts the default number of searches for a number of searches that is not a number", () => {
+    const research = { task: "research", calls: 2, inputCharsPerCall: 100, outputCharsPerCall: 100, searchesPerCall: Number.NaN } as const;
+    const plan = planBulkOperation({ ...settings.research, costLimitUsd: 100 }, research);
+    if (plan.status === "disabled") throw new Error("research is on");
+    expect(Number.isFinite(plan.estimate.costUsd)).toBe(true);
+    const infinite = planBulkOperation({ ...settings.research, costLimitUsd: 100 }, { ...research, searchesPerCall: Number.POSITIVE_INFINITY });
+    expect(infinite).toMatchObject({ status: "within-limit", estimate: { searches: 10 } });
+    expect(plan.estimate.searches).toBe(10);
+  });
+
+  it("still plans a switched-off task as disabled, whatever its limit", () => {
+    expect(planBulkOperation({ ...settings.reranking, enabled: false, costLimitUsd: Number.NaN }, operation).status).toBe("disabled");
   });
 });

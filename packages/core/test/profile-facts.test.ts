@@ -56,7 +56,10 @@ describe("extractFacts", () => {
     const answer = { ...ANSWER, skills: [{ name: "C++", years: null, lastUsedYear: null, uncertain: false }, { name: "C#", years: null, lastUsedYear: null, uncertain: false }] };
     const taken = { ...existing, skills: [...existing.skills, { id: "skill-c", name: "C" }] };
     const draft = await extractFacts(fakeAiProvider({ structured: [JSON.stringify(answer)] }).provider, { ...options, existing: taken });
-    expect(draft.master.skills.map(({ id, name }) => [id, name])).toEqual([["skill-c-2", "C++"], ["skill-c-3", "C#"]]);
+    const ids = draft.master.skills.map(({ id }) => id);
+    expect(draft.master.skills.map(({ name }) => name)).toEqual(["C++", "C#"]);
+    expect(new Set(ids).size).toBe(2);
+    for (const id of ids) expect(id).toMatch(/^skill-c-[0-9a-f]{6}$/);
   });
 
   it("compares names of any script and of any length: nothing new is dropped as a repeat", async () => {

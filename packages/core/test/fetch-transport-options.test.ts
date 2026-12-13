@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fetchTransport } from "@job-radar/core";
+import { ERROR_BODY_MAX_BYTES, fetchTransport } from "@job-radar/core";
 
 const URL_ = "https://example.test/x";
 
@@ -23,5 +23,14 @@ describe("fetchTransport per-request options", () => {
     expect((await transport({ url: URL_, method: "GET", headers: {} })).text).toBe("");
     const asked = await transport({ url: URL_, method: "GET", headers: {}, errorBody: true });
     expect(asked).toMatchObject({ status: 400, text: '{"error":"x"}' });
+  });
+
+  it("cuts an error body at its own limit instead of failing, however large it is", async () => {
+    const doFetch: typeof fetch = async () => new Response("x".repeat(ERROR_BODY_MAX_BYTES * 4), { status: 500 });
+    const transport = fetchTransport({ fetch: doFetch, maxBytes: 10 * ERROR_BODY_MAX_BYTES });
+    const answer = await transport({ url: URL_, method: "GET", headers: {}, errorBody: true });
+    expect(answer.status).toBe(500);
+    expect(answer.bytes).toBe(ERROR_BODY_MAX_BYTES);
+    expect(answer.text).toHaveLength(ERROR_BODY_MAX_BYTES);
   });
 });

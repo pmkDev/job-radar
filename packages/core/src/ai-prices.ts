@@ -5,7 +5,7 @@
  */
 
 /** The date the prices were last checked against the providers' pricing pages. */
-export const AI_PRICE_TABLE_VERSION = "2026-12-12";
+export const AI_PRICE_TABLE_VERSION = "2026-12-13";
 
 export interface ModelPrice {
   /** USD per million input tokens. */
@@ -47,8 +47,18 @@ export const AI_PRICES: Readonly<Record<string, ModelPrice>> = {
   "nomic-embed-text:v1.5": { inputPerMillion: 0, outputPerMillion: 0 },
 };
 
-/** USD per web search Anthropic charges on top of the tokens (list price: 10 USD per 1,000 searches). */
-export const WEB_SEARCH_USD_PER_SEARCH = 0.01;
+/**
+ * USD per web search a provider charges on top of the tokens, by provider id. Anthropic: 10 USD per 1,000 searches.
+ * Gemini: 14 USD per 1,000 search queries of Google Search grounding, the price of the Gemini 3 models the presets
+ * pin (Gemini 2.5 models bill 35 USD per 1,000 grounded prompts instead, which this per-search figure bounds from
+ * above for the five searches of a call). A provider that is not here has no known search price.
+ */
+export const WEB_SEARCH_PRICES: Readonly<Record<string, number>> = { anthropic: 0.01, gemini: 0.014 };
+
+/** The USD one web search costs with this provider on top of the tokens, or undefined when the table has no price for it. */
+export function webSearchUsdPerSearch(provider: string): number | undefined {
+  return Object.hasOwn(WEB_SEARCH_PRICES, provider) ? WEB_SEARCH_PRICES[provider] : undefined;
+}
 
 /** Searches one web search call may run at most; the Anthropic adapter's default limit and the guide's upper bound. */
 export const DEFAULT_SEARCHES_PER_CALL = 5;

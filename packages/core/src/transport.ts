@@ -2,6 +2,8 @@ import { JobRadarError } from "./errors.js";
 
 export const DEFAULT_MAX_BYTES = 10 * 1024 * 1024;
 export const DEFAULT_TIMEOUT_MS = 15_000;
+/** The most bytes of an error answer's body the transport hands on; the rest is dropped, never an error. */
+export const ERROR_BODY_MAX_BYTES = 16 * 1024;
 
 /** What the runner knows about a cached response, so that the source can answer "unchanged". */
 export interface Validators {
@@ -21,13 +23,16 @@ export interface TransportRequest {
   validators?: Validators;
   /** Overrides the transport's timeout for this request, in milliseconds (a PDF or a web search takes longer than a posting). */
   timeoutMs?: number;
-  /** Return the body of a non-2xx answer in `text` too, so that the caller can read the error. Off by default. */
+  /**
+   * Return the body of a non-2xx answer in `text` too, so that the caller can read the error. Off by default.
+   * The body is cut at `ERROR_BODY_MAX_BYTES`; it is for the caller to classify, never to log or show.
+   */
   errorBody?: boolean;
 }
 
 export interface TransportResponse {
   status: number;
-  /** Empty for a status outside 2xx, unless the request asked for `errorBody`. */
+  /** Empty for a status outside 2xx, unless the request asked for `errorBody` (then at most `ERROR_BODY_MAX_BYTES` of it). */
   text: string;
   /** Header names in lower case. */
   headers: Readonly<Record<string, string>>;
@@ -84,6 +89,29 @@ async function readLimited(response: Response, maxBytes: number): Promise<{ text
   }
 }
 
+/** Reads at most `maxBytes` of an error answer's body and drops the rest: an error is still reported whatever its size. */
+async function readTruncated(response: Response, maxBytes: number): Promise<{ text: string; bytes: number }> {
+  if (!response.body) return { text: "", bytes: 0 };
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let bytes = 0;
+  while (bytes < maxBytes) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    const kept = value.subarray(0, maxBytes - bytes);
+    chunks.push(kept);
+    bytes += kept.byteLength;
+  }
+  await reader.cancel();
+  const joined = new Uint8Array(bytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    joined.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { text: new TextDecoder().decode(joined), bytes };
+}
+
 function networkError(error: unknown, host: string, timeoutMs: number): JobRadarError {
   if (error instanceof JobRadarError) return error;
   if (error instanceof DOMException && error.name === "TimeoutError") {
@@ -132,7 +160,7 @@ export function fetchTransport(options: FetchTransportOptions = {}): Transport {
       });
       const headers = Object.fromEntries(response.headers);
       if (!response.ok) {
-        if (request.errorBody) return { status: response.status, headers, ...(await readLimited(response, maxBytes)) };
+        if (request.errorBody) return { status: response.status, headers, ...(await readTruncated(response, Math.min(maxBytes, ERROR_BODY_MAX_BYTES))) };
         await response.body?.cancel();
         return { status: response.status, text: "", headers, bytes: 0 };
       }

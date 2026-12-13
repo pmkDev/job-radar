@@ -8,7 +8,7 @@ export type CapabilityReasons = Record<"anthropic" | "gemini" | "openai" | "olla
 
 /** The name of a local data store in the text of an import. */
 function enStoreName(id: string): string {
-  const names: Record<string, string> = { labels: "ratings and criteria", profile: "profile and variants", marks: "marks", view: "filters and sort order", settings: "source settings", "ai-tasks": "AI task settings", "ai-endpoints": "AI endpoints", companies: "company list" };
+  const names: Record<string, string> = { labels: "ratings and criteria", profile: "profile and variants", marks: "marks", view: "filters and sort order", settings: "source settings", "ai-tasks": "AI task settings", "ai-endpoints": "AI endpoints", companies: "company list", "risk-weights": "risk weights" };
   return names[id] ?? id;
 }
 
@@ -187,22 +187,23 @@ export const enSetup = {
     /** The accessible name of the list of sections. */
     sectionsLabel: "Settings sections",
     noMatch: "No settings match.",
-    sections: { appearance: "Appearance", sources: "Sources", keys: "API keys", ai: "AI providers", aiTasks: "AI tasks", telemetry: "Telemetry", profile: "Profile", variants: "Role variants", applications: "Applications", patterns: "Demotion patterns", companies: "Companies", data: "Data & setup", privacy: "Data and privacy" },
+    sections: { appearance: "Appearance", sources: "Sources", keys: "API keys", ai: "AI providers", aiTasks: "AI tasks", telemetry: "Telemetry", profile: "Profile", variants: "Role variants", applications: "Applications", patterns: "Demotion patterns", riskWeights: "Risk weights", companies: "Companies", data: "Data & setup", privacy: "Data and privacy" },
     /** Words the search also finds a section by, besides its name and the names inside it. */
     keywords: {
       appearance: "colour color theme scheme light dark paper system language",
       sources: "job boards job sites switch on off freshness reload maximum age page limit",
       keys: "keys token password credentials",
       ai: "ai providers anthropic claude gemini google openai ollama gpt local endpoint origin key api model llm capabilities structured output pdf embeddings web search risk remember",
-      aiTasks: "ai tasks switch on off provider model cost limit budget judge explanation reranking research embeddings extraction classification family bias pinned",
+      aiTasks: "ai tasks switch on off provider model cost limit budget judge explanation reranking research embeddings extraction classification family bias pinned download weights browser",
       telemetry: "ai call calls telemetry cost costs spend month task error errors failure rate latency median percentile p95 speed cache hit tokens price estimate export json records usage",
       profile: "profile cv resume import paste text extract review facts positions skills languages education certifications contact seniority uncertain",
       variants: "role variants variant target role presets skill weights conditions region work model salary hours part-time employment languages seniority wish limit",
       applications: "applications application log no answer overdue silence period days reply response",
       patterns: "demotion patterns penalty requirements demote regular expression regex pattern list weight test highlight people management founder head of years",
+      riskWeights: "risk weights employer risk penalty cap size class company size weight points dispute customers employees competitors authorities layoffs funding rating growth shrinking default reset edit",
       companies: "company companies list find add remove import export",
       data: "data setup assistant settings file export import backup profile restore persistent storage reminder",
-      privacy: "data privacy server browser storage localstorage indexeddb key keys sent provider cv export content security policy csp tracking analytics",
+      privacy: "data privacy server browser storage localstorage indexeddb key keys sent provider cv export content security policy csp tracking analytics model embeddings huggingface download weights",
     },
     ai: {
       intro: "AI providers do the work that needs a language model. You pay your provider directly; job-radar has no server and sees nothing.",
@@ -307,6 +308,7 @@ export const enSetup = {
           "Your profile and role variants, in the browser's IndexedDB (database job-radar-data).",
           "The fit explanations you asked for, in the same database. They hold the quotes of the postings and the profile facts they rely on, and are shown again without a new request until the posting's text, your profile, the role variant, the prompt or the model changes.",
           "A record of each AI call (time, provider, model, task, duration, tokens, estimated cost, retries and error code; never the text of a request or an answer), in the same IndexedDB database. Nothing is sent anywhere.",
+          "The last shortlist of each role variant (title, company, place, link, score and label of each listed posting), the vectors of the embeddings and the reranking results of earlier shortlist runs, in the same IndexedDB database. They can be computed again, so no export carries them.",
           "The answers of the job sources, as a cache, in IndexedDB (database job-radar-cache).",
           "Marks, filters, sort order, source settings, AI task settings, the AI endpoint choice, your company list and the time of your last export, in the browser's localStorage. In the claude.ai artifact, marks go to the artifact's own database instead.",
         ],
@@ -322,10 +324,16 @@ export const enSetup = {
           "Your AI provider, when you press \"Research employer\" on a posting: the name of that one company and the research request (eight web searches, one each for size, funding, layoffs and the employer rating, and one for each of four kinds of legal dispute), and nothing else: no posting text, no profile, no personal data. The provider searches the web itself and returns public sources about the company with quoted text; they are shown with a link and kept in this browser for 30 days. The page names the provider and the model of the research task first and shows the estimated cost; above the limit of the task, or for a model without a known price, it asks before it sends. Where research cannot run (the task is off, the provider has no web search as with Ollama, or no key is in memory) the page says so and sends nothing.",
           "Your AI provider, when you press \"Classify mail\" in the dialog \"Paste a mail\" on the Applications page: the text of the mail exactly as the preview shows it, after the local redaction of email addresses, phone numbers, the signature and, best effort, postal addresses, and nothing else of the mail (at most its first 8,000 characters), together with the instructions job-radar adds. Names in the text are not recognised and stay, so check the preview. The dialog names the provider and the model of the task \"Mail classification\" first; with Ollama the text stays on this device. Nothing is sent when you paste, redact or edit the mail, only when you press the button; where the task is off or its provider is not set up, the dialog says so and sends nothing, and above the cost limit of the task it asks first.",
           "Your AI provider, when you press \"Send and summarise\" under \"Rejection patterns\" on the Applications page: the titles and the frozen posting texts (each cut at 3,000 characters) of your rejected applications, at most the newest 30, and the excerpts you saved from mails (redacted once more), each under an alias instead of the company, together with the instructions job-radar adds. Your notes, company names, links and dates are not sent. The page first shows what would be sent (how many postings and excerpts), the provider and the model of the task \"Rejection summary\" and the estimated cost. Nothing is sent when the page loads, and not before you press \"Send and summarise\", which is also the confirmation when the estimate is above the cost limit or the model has no known price; with fewer than 3 rejected applications nothing is sent.",
+          "Your AI provider, when you press \"Compute shortlist\" for a role variant and its tasks are on: for reranking, the listing fields and the first 2,500 characters of the text of each posting that still needs a score (at most the best 100 of a run, none that a stored result covers), together with the facts of the role variant without contact details. When the embedding task runs on Gemini or Ollama instead of the model in your browser, also the texts of the postings cut into chunks and a search text built from the role variant. The full texts of postings are loaded from their job sources like on a posting's page, at most 50 per run. Nothing runs when the page loads, only the button starts a run, and when the estimated cost of reranking is above the limit of the task, or the model has no known price, the page asks before it sends. Where the reranking task is off or its provider is not set up, the run sends nothing to a chat model and the scores follow each posting's rank.",
           "Your AI provider also receives the test request of a key test: a few tokens, with no personal data.",
         ],
         direct: "What goes to an AI provider goes from this browser straight to the provider you chose (to Ollama at its standard address, that is to your own computer). The provider's terms apply to it, and you pay the provider yourself. job-radar sees none of it.",
-        nothingElse: "No mark or filter is sent to an AI provider, and no posting text other than the one you explain. The research request names only the company, never a person. The AI tasks page also lists tasks for later features (such as reranking and the judge); they are not built yet.",
+        nothingElse: "No mark or filter is sent to an AI provider, and no posting text other than the one you explain and the postings of a shortlist run you start. The research request names only the company, never a person. The AI tasks page also lists tasks for later features (such as the judge); they are not built yet.",
+      },
+      model: {
+        title: "The model in your browser",
+        body: (host: string) =>
+          `The embedding task runs by default on a model in your browser. Its program is part of this app. Its weights are downloaded once from ${host} (Hugging Face) when you start the download under "AI tasks", at a pinned version that the app checks against a fingerprint, and are kept in this browser. Hugging Face sees the download request (your address and the files asked for), and nothing else. The texts of postings and your profile are turned into vectors on this device and do not leave it for this step, which also costs nothing. If the download fails, you see the reason; the app does not switch to another provider by itself.`,
       },
       keys: {
         title: "Where your keys live",
@@ -343,7 +351,7 @@ export const enSetup = {
       },
       connections: {
         title: "Where the page may connect",
-        body: "The page carries a Content Security Policy that lets it send requests only to the job sources, the proxy of the build (if there is one) and the AI providers in the table below, and run scripts only from itself. That limits where the page can send data; it does not make a key in the browser safe.",
+        body: "The page carries a Content Security Policy that lets it send requests only to the job sources, the proxy of the build (if there is one), the AI providers in the table below and the host of the browser model's weights, and run scripts only from itself. That limits where the page can send data; it does not make a key in the browser safe.",
         devServer: "The local development server (npm run dev) sets no policy; only there can you choose another AI endpoint.",
         docs: "Details of the policy",
       },
@@ -516,6 +524,37 @@ export const enSetup = {
         truncated: (limit: number) => `The text is longer than ${limit} characters; only the start was searched.`,
       },
     },
+    riskWeights: {
+      intro: "The employer risk takes points off a posting's fit, by the size of the company and by the kind of finding. Each cell is the points one finding costs at that size; the default is shown beside it. A change applies at once to every posting and every stored research result, without a new research and without a request to a provider. While the company size is unknown, the column 50 to 250 employees applies. The penalty never exceeds the cap, however the weights are set.",
+      cap: (cap: number) => `Cap: ${cap} %. A weight is a whole number of points from 0 to ${cap}; the cap cannot be raised.`,
+      tableLabel: "Risk weights by company size",
+      finding: "Finding",
+      findings: {
+        "growth.shrinking": "Open positions shrinking",
+        "funding.strained": "Funding strained",
+        "legal.customers": "Legal dispute with customers",
+        "legal.employees": "Legal dispute with employees",
+        "legal.competitors": "Legal dispute with competitors",
+        "legal.authorities": "Legal dispute with authorities",
+        "layoffs.recent": "Recent layoffs",
+        "rating.low": "Low employer rating",
+      },
+      cellLabel: (finding: string, sizeClass: string) => `${finding}, ${sizeClass}`,
+      defaultValue: (points: number) => `default ${points}`,
+      saved: "Weight saved.",
+      reset: "Reset to defaults",
+      resetDone: "The weights are back at their defaults.",
+      isDefault: "The table shows the defaults.",
+      saveFailed: (message: string) => `The weight was not saved: ${message}`,
+      resetFailed: (message: string) => `The weights were not reset: ${message}`,
+      unreadable: (message: string) => `The saved weights cannot be read: ${message} The defaults apply. Changing a weight or resetting replaces the saved text.`,
+      problems: {
+        "not-a-number": "That is not a number. Enter a whole number of points.",
+        negative: "A weight cannot be negative.",
+        fraction: "A weight is a whole number of points.",
+        "too-large": (cap: number) => `A weight cannot be more than ${cap}, the cap of the penalty.`,
+      },
+    },
     variants: {
       intro: "Role variants are the search directions beside your profile, for example one for a management role and one for an engineering role. A variant holds goals only: it can refer to your facts but never changes them.",
       noProfile: 'There is no saved profile yet. Import a CV under "Profile" first; role variants build on it.',
@@ -653,6 +692,18 @@ export const enSetup = {
       secondFamily: "A judge needs a model from a second family, and only one family is set up.",
       taskLine: (task: string, provider: string, model: string) => `${task}: ${provider}, ${model}`,
       configured: "Every task has a provider and model",
+      browserModel: {
+        title: "Model in this browser",
+        hint: (host: string) =>
+          `The weights of this model are downloaded once from ${host}, at a fixed version that is checked against a fingerprint, and kept in this browser. The texts of postings and your profile stay on this device for this step; only the download request goes to ${host}.`,
+        download: "Download the model",
+        retry: "Try again",
+        downloading: (loaded: string, total: string) => `Downloading the model: ${loaded} of ${total}`,
+        progressLabel: "Download of the model",
+        starting: "Starting the model ...",
+        ready: "The model is ready. It runs in this browser.",
+        failed: (reason: string) => `The model could not be loaded: ${reason}. Nothing was switched to another provider; try again, or choose another provider for this task.`,
+      },
     },
     telemetry: {
       intro: "Every AI call this browser makes leaves one record on this device: provider, model, task, latency, tokens, estimated cost, schema failures, retries and whether a cache answered. A record never holds a prompt, an answer, a document, a key or an error message. Nothing is sent anywhere.",
