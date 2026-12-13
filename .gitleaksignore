@@ -1,3 +1,6 @@
 # Known false positive: an invented n8n credential ID used as test input for the privacy guard
 # (commit 56aa19f, since replaced by a placeholder). Not a real secret.
 56aa19f56195b5efa49716151a5c887f812fd65e:test/privacy-guard.test.ts:generic-api-key:47
+
+# Known false positive: invented low-value test keys in the eval test (commit d3a61f6, since replaced by placeholders). Not a real secret.
+d3a61f64ddbcaca9700487f8ada3baa775c3e145:apps/eval/test/real-models.test.ts:generic-api-key:11

@@ -67,13 +67,19 @@ export function queryVectorKey(queryText: string, model: string): string {
   return ["query", textHash(queryText), `${model.length}:${model}`].join("|");
 }
 
-/** The vectors of the texts under the keys: those the store holds are read, the others are embedded in batches and stored. A cancelled `signal` stops before the next batch (`CANCELLED`); what was stored stays. */
+/**
+ * The vectors of the texts under the keys: those the store holds are read, the others are embedded in batches and stored.
+ * A cancelled `signal` stops before the next batch (`CANCELLED`); what was stored stays. `approve` is asked once, with the
+ * texts the store holds no vector for, before the first of them goes to the embedder, and not at all when there are none;
+ * when it answers false nothing is embedded and the result says `declined`.
+ */
 export async function vectorsOf(
   store: VectorStore,
   embedder: Embedder,
   items: readonly { key: string; text: string }[],
   signal?: AbortSignal,
-): Promise<{ vectors: Map<string, readonly number[]>; embedded: number }> {
+  approve?: (pending: readonly string[]) => Promise<boolean>,
+): Promise<{ vectors: Map<string, readonly number[]>; embedded: number; declined?: true }> {
   const stored = await store.get(items.map(({ key }) => key));
   const vectors = new Map<string, readonly number[]>();
   const missing = new Map<string, string>();
@@ -83,6 +89,7 @@ export async function vectorsOf(
     else vectors.set(key, vector);
   });
   const pending = [...missing];
+  if (approve !== undefined && pending.length > 0 && !(await approve(pending.map(([, text]) => text)))) return { vectors, embedded: 0, declined: true };
   for (let start = 0; start < pending.length; start += EMBED_BATCH_SIZE) {
     throwIfCancelled(signal);
     const batch = pending.slice(start, start + EMBED_BATCH_SIZE);

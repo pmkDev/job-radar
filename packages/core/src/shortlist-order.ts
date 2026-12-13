@@ -1,7 +1,9 @@
 import { companyIdentity, namesCompany } from "./company-identity.js";
 import { today } from "./day.js";
+import type { DemotionPattern } from "./demotion-patterns.js";
 import { assessRisk, growthSignal, RISK_WEIGHTS, type RiskSignal, type RiskWeightRow } from "./employer-risk.js";
 import { researchRiskSignals } from "./employer-research.js";
+import { assessPatterns, combinedTotal, type PatternMatchLine } from "./pattern-penalty.js";
 import { openPositionTrend, type OpenPositionStore } from "./open-positions.js";
 import { cachedResearch, type ResearchStore } from "./research-cache.js";
 import type { ShortlistEntry } from "./shortlist.js";
@@ -22,26 +24,48 @@ export interface RankedShortlistEntry {
   fit: number;
   /** Percent of the fit the employer risk takes off, a whole number from 0 up to the cap (30); 0 without research. */
   penalty: number;
-  /** The fit less the penalty; the fit itself for a posting without research. */
+  /** The fit less the risk penalty and the pattern penalty, combined multiplicatively; the fit itself for a posting with neither. */
   total: number;
+  /** Percent of the fit the demotion patterns take off, a whole number from 0 up to the cap (30); 0 without active patterns or without the posting's text. */
+  patternPenalty: number;
+  /** The active patterns that matched, with the matching text. */
+  patternMatches: PatternMatchLine[];
+  /** Whether the posting's text was available to the patterns. False for a posting without a loaded text: no pattern was applied to it. */
+  textLoaded: boolean;
   /** False when no fresh research of the posting's company is known: the total is then the fit. */
   researched: boolean;
 }
 
+/** The demotion patterns and the loaded texts of the listed postings (by posting id) that they are matched against. */
+export interface ShortlistPatterns {
+  list: readonly DemotionPattern[];
+  texts: ReadonlyMap<string, string>;
+}
+
 /**
- * The shortlist ordered by total score, best first: fit × (1 − risk penalty). `signals` holds the known risk signals of every
+ * The shortlist ordered by total score, best first: fit × (1 − risk penalty) × (1 − pattern penalty). `signals` holds the known risk signals of every
  * researched company by `shortlistCompanyKey`; a posting whose company is not in it is not researched and keeps its fit as
  * total, so those are ordered by fit alone. The penalty is capped (30 % of the fit), so every posting stays on the list, only
  * lower. Equal totals keep the higher fit first, then the order of `entries`. A pure function: it starts no research and
  * does not change `entries`.
+ * With `patterns`, the active patterns are matched against the text of each posting that is in `texts`; a posting without a
+ * loaded text, or no active pattern, leaves the total as it was. The pattern penalty is capped as well (30 %), so a matching
+ * posting is demoted and never removed.
  */
-export function orderShortlistByTotal(entries: readonly ShortlistEntry[], signals: ReadonlyMap<string, readonly RiskSignal[]>, weights: readonly RiskWeightRow[] = RISK_WEIGHTS): RankedShortlistEntry[] {
+export function orderShortlistByTotal(
+  entries: readonly ShortlistEntry[],
+  signals: ReadonlyMap<string, readonly RiskSignal[]>,
+  weights: readonly RiskWeightRow[] = RISK_WEIGHTS,
+  patterns?: ShortlistPatterns,
+): RankedShortlistEntry[] {
   return entries
     .map((entry, position) => {
       const key = shortlistCompanyKey(entry);
       const known = key === undefined ? undefined : signals.get(key);
-      const { fit, penalty, total } = assessRisk(entry.score, known ?? [], weights);
-      return { row: { entry, fit, penalty, total, researched: known !== undefined }, position };
+      const { fit, penalty } = assessRisk(entry.score, known ?? [], weights);
+      const assessed = assessPatterns(patterns?.texts.get(entry.postingId), patterns?.list ?? []);
+      const total = combinedTotal(fit, penalty, assessed.penalty);
+      return { row: { entry, fit, penalty, total, patternPenalty: assessed.penalty, patternMatches: assessed.matches, textLoaded: assessed.textLoaded, researched: known !== undefined }, position };
     })
     .sort((a, z) => z.row.total - a.row.total || z.row.fit - a.row.fit || a.position - z.position)
     .map(({ row }) => row);

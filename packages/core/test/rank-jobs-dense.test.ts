@@ -59,7 +59,7 @@ function countingEmbedder(model = "fake-counts-v1"): Embedder & { texts: string[
   return embedder;
 }
 
-const dense = (embedder: Embedder, more: { store?: VectorStore; chunking?: ChunkingOptions; bestChunks?: number } = {}) => ({ embedder, queryBuilder: "target-role" as const, master, ...more });
+const dense = (embedder: Embedder, more: { approve?: (texts: readonly string[]) => Promise<boolean>; store?: VectorStore; chunking?: ChunkingOptions; bestChunks?: number } = {}) => ({ embedder, queryBuilder: "target-role" as const, master, ...more });
 
 const ids = (result: Awaited<ReturnType<typeof rankJobs>>): string[] => result.jobs.map((entry) => entry.job.id);
 
@@ -219,5 +219,50 @@ describe("rankJobs: the vector cache of the dense stage", () => {
     const result = await rankJobs([job("t1", "Cook")], variant, { dense: dense(embedder, { store }) });
     expect(result.jobs[0]?.dense).toMatchObject({ rank: 1, chunks: 1 });
     expect(result.jobs[0]?.dense?.score).toBeCloseTo(0, 12);
+  });
+});
+
+describe("rankJobs: approving the embedding calls", () => {
+  const jobs = (): RankableJob[] => [job("t1", "Cook", "soup"), job("t2", "Backend Engineer"), job("t3", "Backend", "soup")];
+
+  it("asks once with the query and the chunks the store lacks, and embeds them when approved", async () => {
+    const asked: (readonly string[])[] = [];
+    const embedder = countingEmbedder();
+    const result = await rankJobs(jobs(), variant, { dense: dense(embedder, { approve: async (texts) => (asked.push(texts), true) }) });
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toHaveLength(4);
+    expect(embedder.texts).toHaveLength(4);
+    expect(result.stages.find((stage) => stage.stage === "dense")).toMatchObject({ ran: true, embedded: 4 });
+    expect(result.stages.find((stage) => stage.stage === "dense")?.declined).toBeUndefined();
+  });
+
+  it("embeds nothing and keeps the order when declined, and says so in the report", async () => {
+    const embedder = countingEmbedder();
+    const result = await rankJobs(jobs(), variant, { dense: dense(embedder, { approve: async () => false }), bm25: { master, queryBuilder: "target-role" } });
+    expect(embedder.calls).toBe(0);
+    const report = result.stages.find((stage) => stage.stage === "dense");
+    expect(report).toMatchObject({ declined: true, embedded: 0 });
+    expect(result.jobs.every((entry) => entry.dense === undefined)).toBe(true);
+    expect(ids(result)).toEqual(ids(await rankJobs(jobs(), variant, { bm25: { master, queryBuilder: "target-role" } })));
+  });
+
+  it("does not ask when the store holds every vector", async () => {
+    const store = memoryVectorStore();
+    await rankJobs(jobs(), variant, { dense: dense(countingEmbedder(), { store }) });
+    let asked = 0;
+    const embedder = countingEmbedder();
+    await rankJobs(jobs(), variant, { dense: dense(embedder, { store, approve: async () => (asked++, false) }) });
+    expect(asked).toBe(0);
+    expect(embedder.calls).toBe(0);
+  });
+
+  it("asks only for the texts that changed", async () => {
+    const store = memoryVectorStore();
+    await rankJobs(jobs(), variant, { dense: dense(countingEmbedder(), { store }) });
+    const asked: (readonly string[])[] = [];
+    const changed = [job("t1", "Cook", "soup"), job("t2", "Backend Engineer", "backend"), job("t3", "Backend", "soup")];
+    await rankJobs(changed, variant, { dense: dense(countingEmbedder(), { store, approve: async (texts) => (asked.push(texts), true) }) });
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toHaveLength(1);
   });
 });

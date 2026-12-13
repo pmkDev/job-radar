@@ -223,6 +223,15 @@ describe("parseExplanationDataset", () => {
     expect(parseExplanationDataset(old).explanations[0]?.explanation.suggestedSkills).toEqual([]);
   });
 
+  it("keeps the statuses of the embedding stage: similar, and unsupported because the quote is not similar", () => {
+    const stored = explanation({
+      mustHavesMet: [{ requirement: "Planning", quote: "You plan", factId: "pos-lead", status: "similar", problems: [] }],
+      niceToHavesMet: [{ requirement: "Mentoring", quote: "You run Docker", factId: "pos-lead", status: "unsupported", problems: ["quote-not-similar"] }],
+    });
+    const entry = { ...keyInput, explanation: stored };
+    expect(parseExplanationDataset({ schemaVersion: 1, explanations: [entry] }).explanations).toEqual([entry]);
+  });
+
   it("rejects the same key twice, and names the field at fault", () => {
     const one = dataset().explanations[0];
     expect(() => parseExplanationDataset({ schemaVersion: 1, explanations: [one, one] })).toThrowError(expect.objectContaining({ code: "INVALID_EXPLANATION" }));

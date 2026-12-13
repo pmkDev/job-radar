@@ -235,6 +235,60 @@ describe.each([
     expect(root.querySelector('[data-part="rank-only"]')).toBeNull();
   });
 
+  describe("the embedding task on Gemini", () => {
+    /** A provider that embeds every text as the same vector and records what it was asked; no request leaves the test. */
+    const embeddingProvider = () => {
+      const asked: string[][] = [];
+      const provider: AiProvider = { id: "gemini", capabilities: { structuredOutput: false, pdfInput: false, embeddings: true, webSearch: false }, embed: async ({ texts }) => (asked.push([...texts]), { vectors: texts.map(() => [1, 0]) }) };
+      return { asked, providerFor: (id: string) => (id === "gemini" ? provider : undefined) };
+    };
+    const onGemini = (limit: number, model = "gemini-embedding-2") => settingsWith((settings) => ({ ...settings, embedding: { provider: "gemini", model, enabled: true, costLimitUsd: limit } }));
+    const configured: ReadonlySet<AiProviderId> = new Set(["browser", "gemini"]);
+
+    it("embeds without asking when the estimate is within the limit", async () => {
+      const { asked, providerFor } = embeddingProvider();
+      const root = show({ messages, providerFor, configured, settings: onGemini(10) });
+      press(computeButton(root));
+      await vi.waitFor(() => expect(root.querySelectorAll("tbody tr")).toHaveLength(3));
+      expect(root.querySelector(".embedding-confirmation")).toBeNull();
+      expect(asked.length).toBeGreaterThan(0);
+    });
+
+    it("asks before the first embedding request when the estimate is above the limit, and embeds when confirmed", async () => {
+      const { asked, providerFor } = embeddingProvider();
+      const root = show({ messages, providerFor, configured, settings: onGemini(0) });
+      press(computeButton(root));
+      await vi.waitFor(() => expect(root.querySelector(".embedding-confirmation")).not.toBeNull());
+      expect(asked).toEqual([]);
+      expect(root.querySelector(".embedding-confirmation h3")?.textContent).toBe(messages.embeddingConfirmation.title);
+      expect(root.querySelector('[data-part="limit"]')?.textContent).toBe(messages.embeddingConfirmation.limit(messages.usd(0)));
+      press(root.querySelector<HTMLButtonElement>('[data-choice="confirm"]')!);
+      await vi.waitFor(() => expect(root.querySelectorAll("tbody tr")).toHaveLength(3));
+      expect(asked.length).toBeGreaterThan(0);
+      expect(root.querySelector('[data-part="embedding-declined"]')).toBeNull();
+    });
+
+    it("sends nothing and ranks by keywords alone when the question is declined, and says so", async () => {
+      const { asked, providerFor } = embeddingProvider();
+      const root = show({ messages, providerFor, configured, settings: onGemini(0) });
+      press(computeButton(root));
+      await vi.waitFor(() => expect(root.querySelector(".embedding-confirmation")).not.toBeNull());
+      press(root.querySelector<HTMLButtonElement>('[data-choice="decline"]')!);
+      await vi.waitFor(() => expect(root.querySelectorAll("tbody tr")).toHaveLength(3));
+      expect(asked).toEqual([]);
+      expect(root.querySelector('[data-part="embedding-declined"]')?.textContent).toBe(messages.shortlist.embeddingDeclined);
+    });
+
+    it("asks for a model without a known price", async () => {
+      const { asked, providerFor } = embeddingProvider();
+      const root = show({ messages, providerFor, configured, settings: onGemini(10, "invented-embedding-model") });
+      press(computeButton(root));
+      await vi.waitFor(() => expect(root.querySelector(".embedding-confirmation")).not.toBeNull());
+      expect(root.querySelector('[data-part="estimate"]')?.textContent).toBe(messages.embeddingConfirmation.estimateUnknown);
+      expect(asked).toEqual([]);
+    });
+  });
+
   it("keeps a separate shortlist per variant and never shows a mix", async () => {
     const store: ShortlistStore = shortlistStoreOn(memoryDocumentStore());
     const backend = show({ messages, store, settings: settingsWith(withoutEmbeddings) });

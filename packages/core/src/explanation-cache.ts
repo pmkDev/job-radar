@@ -2,6 +2,7 @@ import { textHash } from "./dense.js";
 import type { DocumentStore } from "./document-store.js";
 import { JobRadarError } from "./errors.js";
 import { explainFit, type EvidenceProblem, type ExplainedStatement, type ExplainFitOptions, type FitExplanation, type StatementStatus, type SuggestedSkill } from "./explain.js";
+import type { JudgeSkipReason } from "./explanation-judge.js";
 import { fieldParser, type Fields } from "./field-parser.js";
 import type { AiProvider } from "./ai-provider.js";
 import { explanationPostingText, EXPLANATION_PROMPT_VERSION } from "./prompts/explanation.js";
@@ -79,11 +80,12 @@ function textListAt(where: string, fields: Fields, name: string): string[] {
   });
 }
 
-const STATUSES: readonly StatementStatus[] = ["supported", "unsupported", "unchecked"];
-const PROBLEMS: readonly EvidenceProblem[] = ["quote-not-in-posting", "fact-not-in-profile"];
+const JUDGE_SKIP_REASONS: readonly JudgeSkipReason[] = ["off", "not-calibrated", "over-limit"];
+const STATUSES: readonly StatementStatus[] = ["supported", "similar", "unsupported", "unchecked"];
+const PROBLEMS: readonly EvidenceProblem[] = ["quote-not-in-posting", "fact-not-in-profile", "quote-not-similar", "quote-not-supporting"];
 
 function parseStatement(where: string, value: unknown): ExplainedStatement {
-  const fields = objectAt(where, value, ["requirement", "quote", "factId", "factText", "quoteRange", "status", "problems"]);
+  const fields = objectAt(where, value, ["requirement", "quote", "factId", "factText", "quoteRange", "status", "problems", "note"]);
   const status = STATUSES.find((allowed) => allowed === fields["status"]);
   if (status === undefined) throw invalid(`${where}.status`, `expected one of ${STATUSES.join(", ")}`);
   const problems = listAt(where, fields, "problems").map((item, index) => {
@@ -92,6 +94,8 @@ function parseStatement(where: string, value: unknown): ExplainedStatement {
     return problem;
   });
   if ((status === "unsupported") !== (problems.length > 0)) throw invalid(`${where}.problems`, 'expected a problem exactly when the status is "unsupported"');
+  const note = fields["note"];
+  if (note !== undefined && note !== "not-fully-checked") throw invalid(`${where}.note`, 'expected "not-fully-checked"');
   const range = fields["quoteRange"];
   let quoteRange: ExplainedStatement["quoteRange"];
   if (range !== undefined) {
@@ -109,6 +113,7 @@ function parseStatement(where: string, value: unknown): ExplainedStatement {
     ...(quoteRange === undefined ? {} : { quoteRange }),
     status,
     problems,
+    ...(note === undefined ? {} : { note }),
   };
 }
 
@@ -134,7 +139,7 @@ function parseSuggestedSkill(where: string, value: unknown): SuggestedSkill {
 
 /** An explanation from untrusted data (a stored entry, a backup file). Throws `INVALID_EXPLANATION` with a message that names the field at fault. */
 export function parseFitExplanation(value: unknown, where = "explanation"): FitExplanation {
-  const fields = objectAt(where, value, ["mustHavesMet", "mustHavesMissing", "niceToHavesMet", "niceToHavesMissing", "suggestedSkills", "impression", "score", "promptVersion", "model", "textCut", "usage"]);
+  const fields = objectAt(where, value, ["mustHavesMet", "mustHavesMissing", "niceToHavesMet", "niceToHavesMissing", "suggestedSkills", "impression", "score", "promptVersion", "model", "textCut", "usage", "judge"]);
   const textCut = fields["textCut"];
   if (typeof textCut !== "boolean") throw invalid(`${where}.textCut`, "expected true or false");
   let usage: FitExplanation["usage"];
@@ -142,6 +147,19 @@ export function parseFitExplanation(value: unknown, where = "explanation"): FitE
     const at = `${where}.usage`;
     const usageFields = objectAt(at, fields["usage"], ["inputTokens", "outputTokens"]);
     usage = { inputTokens: wholeNumberAt(at, usageFields, "inputTokens", 0), outputTokens: wholeNumberAt(at, usageFields, "outputTokens", 0) };
+  }
+  let judge: FitExplanation["judge"];
+  if (fields["judge"] !== undefined) {
+    const at = `${where}.judge`;
+    const judgeFields = objectAt(at, fields["judge"], ["outcome", "reason", "model", "code"]);
+    const outcome = judgeFields["outcome"];
+    if (outcome === "skipped") {
+      const reason = JUDGE_SKIP_REASONS.find((allowed) => allowed === judgeFields["reason"]);
+      if (reason === undefined) throw invalid(`${at}.reason`, `expected one of ${JUDGE_SKIP_REASONS.join(", ")}`);
+      judge = { outcome, reason };
+    } else if (outcome === "judged") judge = { outcome, model: textAt(at, judgeFields, "model") };
+    else if (outcome === "failed") judge = { outcome, model: textAt(at, judgeFields, "model"), code: textAt(at, judgeFields, "code") };
+    else throw invalid(`${at}.outcome`, "expected skipped, judged or failed");
   }
   return {
     mustHavesMet: parseStatements(where, fields, "mustHavesMet"),
@@ -156,6 +174,7 @@ export function parseFitExplanation(value: unknown, where = "explanation"): FitE
     model: textAt(where, fields, "model"),
     textCut,
     ...(usage ? { usage } : {}),
+    ...(judge ? { judge } : {}),
   };
 }
 

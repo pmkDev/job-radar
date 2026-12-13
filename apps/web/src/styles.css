@@ -1585,6 +1585,7 @@ button.rate[aria-pressed="true"] {
 }
 
 .flag.supported,
+.flag.similar,
 .flag.unsupported {
   margin-inline-start: 8px;
   padding: 1px 6px;
@@ -1899,8 +1900,12 @@ button.rate[aria-pressed="true"] {
   gap: 0.75rem;
   padding: 1rem 1.25rem;
 }
-.shortlist-bar:empty {
-  display: none;
+.shortlist-size {
+  display: grid;
+  gap: 0.25rem;
+}
+.shortlist-size input {
+  width: 6rem;
 }
 .shortlist-actions {
   display: flex;

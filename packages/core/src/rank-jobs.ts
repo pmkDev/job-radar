@@ -72,6 +72,13 @@ export interface DenseOptions {
   queryBuilder?: QueryBuilderName;
   /** The master profile the variant's fact ids refer to; the builders that use facts need it. */
   master?: ProfileMaster;
+  /**
+   * Asked once, with the texts (the query and the chunks) the vector store holds no vector for, before the first of them
+   * is embedded; not asked when the store holds all of them. When it answers false, nothing is embedded and the dense
+   * stage ranks nothing (`declined` in its report), so the later stages work with the other rankings. The caller uses it
+   * to check the embedding task's cost limit (`planEmbedding`).
+   */
+  approve?: (texts: readonly string[]) => Promise<boolean>;
 }
 
 export interface FusionOptions {
@@ -193,6 +200,8 @@ export interface RankStageReport {
   textLoaded: number;
   /** Set by the dense stage: how many chunks and queries it sent to the embedder; the ones found in the vector store are not counted. */
   embedded?: number;
+  /** Set when the dense stage was declined by `dense.approve`: nothing was embedded and the stage did not rank. */
+  declined?: true;
 }
 
 export interface RankResult {
@@ -227,6 +236,7 @@ interface StageOutcome {
   dropped: DroppedJob[];
   textLoaded?: number;
   embedded?: number;
+  declined?: true;
   reranking?: RerankRun;
 }
 
@@ -378,7 +388,9 @@ const dense: StageDefinition = {
       const hash = textHash(text);
       return chunkText(text, chunking).map((chunk, index) => ({ key: chunkVectorKey({ postingId: job.id, textHash: hash, model: embedder.model, chunking, index }), text: chunk }));
     });
-    const { vectors, embedded } = await vectorsOf(store, embedder, [{ key: queryKey, text: queryText }, ...chunked.flat()], signal);
+    const { vectors, embedded, declined } = await vectorsOf(store, embedder, [{ key: queryKey, text: queryText }, ...chunked.flat()], signal, options.approve);
+    // Declined: no vector was made, so the stage ranks nothing and the order it received stays.
+    if (declined) return { kept: [...candidates], dropped: [], embedded: 0, declined: true };
     const query = vectors.get(queryKey) as readonly number[];
     // Searches only the chunks of these candidates: the store may hold the vectors of other postings and runs.
     const hits = await store.search(query, { among: chunked.flat().map(({ key }) => key) });
@@ -530,7 +542,7 @@ export async function rankJobs(jobs: readonly RankableJob[], variant: ProfileVar
     if (outcome.reranking !== undefined) reranking = outcome.reranking;
     const textMissing = candidates.flatMap(({ job, textMissing: reason }) => (reason === undefined ? [] : [{ job, reason }]));
     options.onStage?.({ stage: stage.id, status: "finished", received, kept: candidates.length });
-    stages.push({ stage: stage.id, ran: true, received, kept: candidates.length, dropped: outcome.dropped, textMissing, textLoaded: outcome.textLoaded ?? 0, ...(outcome.embedded === undefined ? {} : { embedded: outcome.embedded }) });
+    stages.push({ stage: stage.id, ran: true, received, kept: candidates.length, dropped: outcome.dropped, textMissing, textLoaded: outcome.textLoaded ?? 0, ...(outcome.embedded === undefined ? {} : { embedded: outcome.embedded }), ...(outcome.declined ? { declined: true as const } : {}) });
   }
   return { variantId: variant.id, jobs: candidates, stages, ...(reranking === undefined ? {} : { reranking }) };
 }

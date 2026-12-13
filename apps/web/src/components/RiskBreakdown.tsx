@@ -1,4 +1,4 @@
-import { assessRisk, growthSignal, researchRiskSignals, RISK_PENALTY_CAP, type EmployerAssessment, type RiskAssessment, type RiskDisputeLine, type RiskSignalLine, type RiskWeightRow } from "@job-radar/core";
+import { assessPatterns, assessRisk, combinedTotal, growthSignal, PATTERN_PENALTY_CAP, researchRiskSignals, RISK_PENALTY_CAP, type DemotionPattern, type EmployerAssessment, type RiskAssessment, type RiskDisputeLine, type RiskSignalLine, type RiskWeightRow } from "@job-radar/core";
 import type { Messages } from "../i18n/en.js";
 import type { OpenPositionsState } from "./use-open-positions.js";
 
@@ -79,7 +79,7 @@ function SignalLine({ line, messages }: { line: RiskSignalLine; messages: Messag
   );
 }
 
-function Figure({ name, label, value }: { name: "fit" | "penalty" | "total"; label: string; value: string }) {
+function Figure({ name, label, value }: { name: "fit" | "penalty" | "pattern-penalty" | "total"; label: string; value: string }) {
   return (
     <div class="risk-figure" data-figure={name}>
       <dt>{label}</dt>
@@ -88,16 +88,26 @@ function Figure({ name, label, value }: { name: "fit" | "penalty" | "total"; lab
   );
 }
 
+/** The demotion patterns of the user and the posting's text, when it is loaded (undefined: not loaded). */
+export interface PatternInput {
+  list: readonly DemotionPattern[];
+  text: string | undefined;
+}
+
 /**
  * The employer risk of one posting next to its fit: fit, risk penalty and total as three separate figures, the signals behind
  * the penalty with their source, how many are unknown, and an expandable description of the calculation. The signals are the
  * growth of the open positions and, once the employer was researched, its size, funding, layoffs, employer rating and legal disputes (each with its kind) with a link to each source;
- * the rest are unknown and cost nothing. The points come from the user's weight table (`weights`, the defaults without one). No AI call.
+ * the rest are unknown and cost nothing. The points come from the user's weight table (`weights`, the defaults without one). With `patterns`,
+ * the demotion patterns that match the posting's text are listed apart with the matching text and their penalty, shown as a figure of its own,
+ * and the total combines both penalties; where the text is not loaded, that is said and nothing changes. No AI call.
  */
-export function RiskBreakdown({ fit, openPositions, research, weights, messages }: { fit: number; openPositions: OpenPositionsState | undefined; research?: EmployerAssessment | undefined; weights?: readonly RiskWeightRow[] | undefined; messages: Messages }) {
+export function RiskBreakdown({ fit, openPositions, research, weights, patterns, messages }: { fit: number; openPositions: OpenPositionsState | undefined; research?: EmployerAssessment | undefined; weights?: readonly RiskWeightRow[] | undefined; patterns?: PatternInput | undefined; messages: Messages }) {
   const text = messages.explanation.risk;
   const risk: RiskAssessment = assessRisk(fit, knownSignals(openPositions, research), weights);
   const sizeClass = text.sizeClasses[risk.sizeClass];
+  const matched = patterns ? assessPatterns(patterns.text, patterns.list) : undefined;
+  const total = matched ? combinedTotal(risk.fit, risk.penalty, matched.penalty) : risk.total;
   const legal = risk.signals.find((line) => line.id === "legal");
   const disputes = legal?.state === "known" ? (legal.disputes ?? []) : [];
   return (
@@ -106,7 +116,8 @@ export function RiskBreakdown({ fit, openPositions, research, weights, messages 
       <dl class="risk-figures">
         <Figure name="fit" label={text.fit} value={String(risk.fit)} />
         <Figure name="penalty" label={text.penalty} value={text.percent(risk.penalty)} />
-        <Figure name="total" label={text.total} value={String(risk.total)} />
+        {matched && matched.active > 0 && <Figure name="pattern-penalty" label={text.patternPenalty} value={text.percent(matched.penalty)} />}
+        <Figure name="total" label={text.total} value={String(total)} />
       </dl>
       <p class="detail-note risk-size">{risk.sizeAssumed ? text.sizeAssumed(sizeClass) : text.sizeKnown(sizeClass)}</p>
       <h5>{text.signals}</h5>
@@ -117,9 +128,39 @@ export function RiskBreakdown({ fit, openPositions, research, weights, messages 
       </ul>
       <p class="risk-unknown">{text.unknownCount(risk.unknown, risk.signals.length)}</p>
       {risk.capped && <p class="detail-note">{text.capped(RISK_PENALTY_CAP)}</p>}
+      {matched && matched.active > 0 && (
+        <section class="risk-patterns" aria-label={text.patterns.heading} data-part="patterns">
+          <h5>{text.patterns.heading}</h5>
+          {!matched.textLoaded ? (
+            <p class="detail-note" data-part="patterns-text-not-loaded">
+              {text.patterns.notLoaded}
+            </p>
+          ) : matched.matches.length === 0 ? (
+            <p class="detail-note" data-part="patterns-none">
+              {text.patterns.noMatch(matched.active)}
+            </p>
+          ) : (
+            <ul class="risk-pattern-matches">
+              {matched.matches.map((match) => (
+                <li key={match.id} class="risk-pattern" data-pattern={match.id}>
+                  <span class="statement-label">{text.patterns.matched(match.label, match.weight)}</span>
+                  {match.excerpts.map((excerpt, index) => (
+                    <span key={index}>
+                      {" "}
+                      <q>{excerpt}</q>
+                    </span>
+                  ))}
+                </li>
+              ))}
+            </ul>
+          )}
+          {matched.capped && <p class="detail-note">{text.patterns.capped(PATTERN_PENALTY_CAP)}</p>}
+        </section>
+      )}
       <details class="risk-calculation">
         <summary>{text.calculation}</summary>
         <p>{text.calculationText(RISK_PENALTY_CAP)}</p>
+        {matched && matched.active > 0 && <p>{text.patternCalculation(PATTERN_PENALTY_CAP)}</p>}
         {disputes.length > 0 && (
           <>
             <p>{text.disputeCalculation(sizeClass)}</p>

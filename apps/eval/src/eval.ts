@@ -9,10 +9,11 @@ import { COMPARISON_STAGES, runCompareModels } from "./compare-models-task.js";
 import type { FetchJson } from "./model-revision.js";
 import type { CreateExtractor } from "./node-embedder.js";
 import { loadApplications, loadDataset, loadOutcomes, localDatasetPath, OUTCOMES_FILE_NAME } from "./dataset-files.js";
-import { DEFAULT_KS, EVAL_STAGES, evaluateDataset, type EvalKs, type EvalStage } from "./evaluate.js";
+import { DEFAULT_KS, EVAL_STAGES, evaluateDataset, isDenseStage, isFusedStage, isRerankedStage, type EvalKs, type EvalStage } from "./evaluate.js";
 import { evaluateOutcomes } from "./outcomes.js";
 import { formatOutcomeReport } from "./outcomes-report.js";
 import { GOLDEN_EXPLANATION_DATASET, GOLDEN_EXPLANATION_THRESHOLDS, runExplanationTask } from "./explanation-task.js";
+import { chooseRealModels, DEFAULT_COST_CEILING_USD, MODEL_VARIABLES } from "./real-models.js";
 import { fakeMailClassifier } from "./mail-eval.js";
 import { MAIL_EVAL_PROVIDERS, realMailClassifier } from "./mail-provider.js";
 import { GOLDEN_MAIL_DATASET, GOLDEN_MAIL_THRESHOLDS, runMailTask } from "./mail-task.js";
@@ -66,7 +67,7 @@ export interface EvalIo {
 const USAGE = `usage: eval [--task ${EVAL_TASKS.join("|")}] [--dataset <folder or file> | --local <name>] [--profile <file>] [--stage ${EVAL_STAGES.join("|")}]
             [--recall-k <n>] [--precision-k <n>] [--ndcg-k <n>] [--query-builder ${QUERY_BUILDERS.join("|")}]
             [--fusion-constant <n>] [--thresholds <file>] [--search] [--no-record] [--update-baseline <file>]
-            [--provider ${MAIL_EVAL_PROVIDERS.join("|")} --model <pinned model id>]
+            [--provider ${MAIL_EVAL_PROVIDERS.join("|")} --model <pinned model id>] [--cost-ceiling <usd>]
        eval --compare-models [--dataset <folder or file> | --local <name>] [--profile <file>] [--stage ${COMPARISON_STAGES.join("|")}] [--recall-k <n>] [--precision-k <n>] [--ndcg-k <n>]
             [--fake-models] [--revision <model id>=<commit>]... [--no-record]
        eval --export-outcomes <applications file or backup> --local-outcomes <name> [--today <YYYY-MM-DD>] [--no-answer-days <n>]
@@ -86,7 +87,11 @@ const USAGE = `usage: eval [--task ${EVAL_TASKS.join("|")}] [--dataset <folder o
   Ranks the rated postings of every variant with the stage and prints Recall@K, Precision@K, nDCG@K and MRR.
   The fused stages rank with the Reciprocal Rank Fusion of BM25 and dense and print BM25, dense and fused metrics side by side.
   The reranked stages rerank the fused top 100 with a fake reranker (it scores each posting from its rating; no network, no cost) and add the reranked metrics to that table.
-  The dense and fused stages embed with a fake hashing model (no network, no cost) until real embedding providers are wired in.
+  The dense and fused stages embed with a fake hashing model (no network, no cost) unless the environment chooses a real one.
+  Real models (matching task): ${MODEL_VARIABLES.rerankProvider} (anthropic, gemini or ollama) and ${MODEL_VARIABLES.rerankModel} choose the reranker, ${MODEL_VARIABLES.embeddingProvider} (browser, gemini or ollama)
+  and ${MODEL_VARIABLES.embeddingModel} the embeddings; the key is read from JOB_RADAR_<PROVIDER>_API_KEY (Ollama and the browser model need none) and is never written anywhere. A stage without a choice or without its
+  key runs the fake model, and the report and the record say which stages are real. --cost-ceiling <usd> (default ${DEFAULT_COST_CEILING_USD}) is a hard limit: a request whose estimate would pass it is not sent, and the run stops without a report (exit code 3).
+  A real run takes no --search and no --update-baseline, and the committed thresholds are not checked for it.
   --search splits the ratings by a fixed rule, picks the stage's parameters (BM25 k1 and b, or the dense chunk size, overlap and best chunks, and the query builder) on the training part only, and prints the chosen
   parameters with the training and the test metrics apart; it takes no --query-builder, no --fusion-constant and no --thresholds.
   For the fused stages --search picks the fusion constant (1, 10, 30, 60, 100) and the query builder.
@@ -97,7 +102,7 @@ const USAGE = `usage: eval [--task ${EVAL_TASKS.join("|")}] [--dataset <folder o
   A run record (no dataset content) is written to .job-radar/eval-runs/ unless --no-record is given, with the run's AI calls, tokens and estimated cost; each AI call (the fake reranker's) is also one line of a .telemetry.jsonl file beside it.
   --export-outcomes reads the applications (the application store's file or an export of all data) and writes datasets/local/<name>/outcomes.json: per finished application only the role variant, the outcome (offer, invited, rejected, no answer) and the frozen posting, no notes, dates or mails. Pending applications and applications without a variant are left out. Copy the profile.json of the variants beside it.
   --outcomes or --local-outcomes (datasets/local/<name>, the ignored folder) reads such a file and reports where BM25, dense and fused placed the postings of each outcome class, with the sample size. It takes no dataset, stage or search option and writes no run record.
-  Exit code: 0 success, 1 a threshold is not met, 2 wrong usage or invalid input.
+  Exit code: 0 success, 1 a threshold is not met, 2 wrong usage or invalid input, 3 the cost ceiling stopped a run with real models.
 `;
 
 function positiveInteger(name: string, value: string | undefined, fallback: number): number {
@@ -111,6 +116,11 @@ function nonNegativeNumber(name: string, value: string | undefined): number | un
   const number = value.trim() === "" ? Number.NaN : Number(value);
   if (!Number.isFinite(number) || number < 0) throw new JobRadarError("INVALID_OPTION", `--${name} must be a number of 0 or more, not "${value}"`);
   return number;
+}
+
+/** The cost ceiling of a run in USD from `--cost-ceiling`, or the default. */
+function costCeilingOf(value: string | undefined): number {
+  return nonNegativeNumber("cost-ceiling", value) ?? DEFAULT_COST_CEILING_USD;
 }
 
 function oneOf<T extends string>(name: string, value: string | undefined, allowed: readonly T[], fallback: T): T {
@@ -140,6 +150,7 @@ async function run(args: readonly string[], io: EvalIo): Promise<number> {
       "update-baseline": { type: "string" },
       provider: { type: "string" },
       model: { type: "string" },
+      "cost-ceiling": { type: "string" },
       outcomes: { type: "string" },
       "local-outcomes": { type: "string" },
       "export-outcomes": { type: "string" },
@@ -161,6 +172,7 @@ async function run(args: readonly string[], io: EvalIo): Promise<number> {
   if (task === "explanation") return runExplanation(values, io);
   if (task === "mail-classification") return runMail(values, io);
   for (const name of MAIL_ONLY_OPTIONS) if (values[name] !== undefined) throw new JobRadarError("INVALID_OPTION", `--${name} is an option of the mail-classification task; drop it`);
+  const costLimitUsd = costCeilingOf(values["cost-ceiling"]);
   const stage: EvalStage = oneOf("stage", values.stage, EVAL_STAGES, "bm25");
   const queryBuilder: QueryBuilderName = oneOf("query-builder", values["query-builder"], QUERY_BUILDERS, "goals-and-facts");
   const ks: EvalKs = {
@@ -194,12 +206,29 @@ async function run(args: readonly string[], io: EvalIo): Promise<number> {
       fileSink?.record(call);
     },
   };
+  // Models from the environment: a stage without a choice or its key keeps the fake model, and the report says so.
+  const models = chooseRealModels({ costLimitUsd, telemetry, ...(io.env === undefined ? {} : { env: io.env }), ...(io.transport === undefined ? {} : { transport: io.transport }), ...(io.models?.createExtractor === undefined ? {} : { createExtractor: io.models.createExtractor }) });
+  const real = ((isDenseStage(stage) || isFusedStage(stage)) && models.embedder !== undefined) || (isRerankedStage(stage) && models.reranker !== undefined);
+  if (real && search) throw new JobRadarError("INVALID_OPTION", "--search runs the stage many times and would multiply the cost of real models; run it with fake models, or drop --search");
+  if (real && baselineFile !== undefined) throw new JobRadarError("INVALID_OPTION", "--update-baseline keeps a measurement with fake models only; unset the real model variables for it");
   const searchRun = search ? await searchAndMeasure(loaded.dataset, loaded.profile, { stage, ks, telemetry }) : undefined;
-  const result = searchRun?.test ?? (await evaluateDataset(loaded.dataset, loaded.profile, { stage, ks, queryBuilder, telemetry, ...(fusionConstant === undefined ? {} : { fusion: { constant: fusionConstant } }) }));
+  const result =
+    searchRun?.test ??
+    (await evaluateDataset(loaded.dataset, loaded.profile, {
+      stage,
+      ks,
+      queryBuilder,
+      telemetry,
+      ...(fusionConstant === undefined ? {} : { fusion: { constant: fusionConstant } }),
+      ...(models.embedder === undefined ? {} : { embedder: models.embedder, embedderKind: "real" as const, embedderProvider: models.embedder.providerId }),
+      ...(models.reranker === undefined ? {} : { reranker: models.reranker }),
+      abortCheck: () => models.ceiling.assertWithin(),
+    }));
+  const usesReal = result.models.some((entry) => entry.kind === "real");
 
   // Thresholds the user names must apply; the committed ones are checked only when the run is the one they were picked for (a fusion constant of the user's is not).
   const goldenThresholds = stage === "dense" ? GOLDEN_DENSE_THRESHOLDS : stage === "fused" ? GOLDEN_FUSED_THRESHOLDS : stage === "reranked" ? GOLDEN_RERANKED_THRESHOLDS : GOLDEN_THRESHOLDS;
-  const thresholdFile = values.thresholds ?? (useGolden && !search && fusionConstant === undefined ? goldenThresholds : undefined);
+  const thresholdFile = values.thresholds ?? (useGolden && !search && fusionConstant === undefined && !usesReal ? goldenThresholds : undefined);
   let thresholds: Thresholds | undefined;
   if (thresholdFile !== undefined) {
     try {
@@ -214,7 +243,8 @@ async function run(args: readonly string[], io: EvalIo): Promise<number> {
     throw new JobRadarError("INVALID_CONFIG", `The thresholds are for stage ${thresholds.stage} with K ${thresholds.ks.recall}/${thresholds.ks.precision}/${thresholds.ks.ndcg}, not for this run`);
   }
   const problems = thresholds === undefined ? undefined : applies ? thresholdFailures(result, thresholds) : "not applicable";
-  io.stdout(searchRun === undefined ? formatReport(result, problems) : formatSearchReport(searchRun));
+  io.stdout(searchRun === undefined ? formatReport(result, problems, models.notes) : formatSearchReport(searchRun));
+  if (usesReal) io.stdout(`Cost: about ${models.ceiling.spentUsd.toFixed(4)} USD of the ceiling of ${models.ceiling.limitUsd.toFixed(2)} USD (reported tokens at the price table of the core; a provider that reports none is counted at its estimate).\n`);
 
   if (writeRecord || baselineFile !== undefined) {
     const record = buildRunRecord({
@@ -229,6 +259,7 @@ async function run(args: readonly string[], io: EvalIo): Promise<number> {
       },
       search: searchRun,
       ai: summarizeAiCalls(calls),
+      ...(usesReal ? { costCeilingUsd: models.ceiling.limitUsd } : {}),
     });
     if (writeRecord) {
       mkdirSync(recordDirectory, { recursive: true });
@@ -293,7 +324,7 @@ async function runOutcomes(values: OutcomeOptions, io: EvalIo): Promise<number> 
 }
 
 /** The options a comparison of the embedding models refuses: they are about one stage's ranking, which the comparison searches for itself. */
-const COMPARISON_REFUSED_OPTIONS = ["task", "query-builder", "fusion-constant", "thresholds", "search", "update-baseline"] as const;
+const COMPARISON_REFUSED_OPTIONS = ["task", "cost-ceiling", "query-builder", "fusion-constant", "thresholds", "search", "update-baseline"] as const;
 
 /** Compares the candidate browser embedding models on a dataset (see `runCompareModels`). */
 async function runComparison(values: Record<string, string | boolean | string[] | undefined>, io: EvalIo): Promise<number> {
@@ -338,7 +369,7 @@ async function runComparison(values: Record<string, string | boolean | string[] 
 }
 
 /** The options that only the matching task knows. */
-const MATCHING_ONLY_OPTIONS = ["stage", "recall-k", "precision-k", "ndcg-k", "query-builder", "fusion-constant", "search", "update-baseline"] as const;
+const MATCHING_ONLY_OPTIONS = ["cost-ceiling", "stage", "recall-k", "precision-k", "ndcg-k", "query-builder", "fusion-constant", "search", "update-baseline"] as const;
 
 /** The options that only the mail classification task knows: a real provider and its model. */
 const MAIL_ONLY_OPTIONS = ["provider", "model"] as const;
@@ -402,6 +433,7 @@ export async function runEval(args: readonly string[], io: EvalIo): Promise<numb
   } catch (error) {
     if (error instanceof JobRadarError) {
       io.stderr(`${error.code}: ${error.message}\n`);
+      if (error.code === "COST_LIMIT_EXCEEDED") return 3;
       return error.code === "INVALID_OPTION" || error.code === "INVALID_CONFIG" || error.code === "UNAUTHORIZED" || error.code === "INVALID_LABEL" || error.code === "INVALID_PROFILE" ? 2 : 1;
     }
     if (error instanceof TypeError && "code" in error && typeof error.code === "string" && error.code.startsWith("ERR_PARSE_ARGS")) {
