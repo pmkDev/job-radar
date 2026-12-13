@@ -1,5 +1,6 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { explainFit, EXPLANATION_PROMPT_VERSION, fakeAiProvider, JobRadarError, MAX_EXPLANATION_POSTING_CHARS, planExplanation, type AiTaskSetting, type ProfileMaster, type ProfileVariant, type StructuredRequest } from "@job-radar/core";
+import { explainFit, EXPLANATION_ANSWER_SCHEMA_VERSION, EXPLANATION_PROMPT_VERSION, explanationSchema, fakeAiProvider, JobRadarError, MAX_EXPLANATION_POSTING_CHARS, planExplanation, type AiTaskSetting, type ProfileMaster, type ProfileVariant, type StructuredRequest } from "@job-radar/core";
 
 /** Invented data only. */
 const master: ProfileMaster = {
@@ -34,7 +35,7 @@ const verdict = (changes: object = {}) =>
 const options = { model: "claude-sonnet-5-5", variant, master, posting, uiLanguage: "de" };
 
 describe("explainFit", () => {
-  it("returns the validated verdict with every part, and statements without contradiction stay unchecked", async () => {
+  it("returns the validated verdict with every part; a statement the list cannot decide stays unchecked", async () => {
     const { provider } = fakeAiProvider({ structured: [{ text: verdict(), usage: { inputTokens: 900, outputTokens: 200 } }] });
 
     const explanation = await explainFit(provider, options);
@@ -44,13 +45,53 @@ describe("explainFit", () => {
     expect(explanation.mustHavesMet[0]).toMatchObject({ requirement: "People leadership", quote: "led a team of engineers for at least a year", factId: "pos-lead", status: "unchecked", problems: [] });
     expect(explanation.mustHavesMet[0]?.factText).toContain("Team Lead");
     expect(explanation.mustHavesMet[0]?.quoteRange).toBeDefined();
-    expect(explanation.niceToHavesMet[0]).toMatchObject({ factId: "skill-ts", status: "unchecked" });
+    expect(explanation.niceToHavesMet[0]).toMatchObject({ factId: "skill-ts", status: "supported", problems: [] });
   });
 
   it("finds a quote that differs from the posting in case and spacing only", async () => {
     const { provider } = fakeAiProvider({ structured: [verdict({ mustHavesMet: [statement("Leadership", "LED A TEAM   of engineers\nfor at least a year", "pos-lead")] })] });
     const explanation = await explainFit(provider, options);
     expect(explanation.mustHavesMet[0]?.status).toBe("unchecked");
+  });
+
+  describe("the support check", () => {
+    const statusOf = async (requirement: string, quote: string, text: string, factId = "skill-ts") => {
+      const { provider } = fakeAiProvider({ structured: [verdict({ mustHavesMet: [statement(requirement, quote, factId)] })] });
+      const explanation = await explainFit(provider, { ...options, posting: { ...posting, text } });
+      return explanation.mustHavesMet[0]?.status;
+    };
+
+    it.each([
+      ["Kubernetes", "Erfahrung mit K8s im Produktivbetrieb", "Muss: Erfahrung mit K8s im Produktivbetrieb."],
+      ["Kubernetes experience", "hands-on experience with k8s", "You bring hands-on experience with K8s."],
+      ["People management", "Team Lead experience", "We expect Team Lead experience."],
+      ["Personalführung", "Teamleiter oder Teamleiterin", "Wir suchen Teamleiter oder Teamleiterin für das Backend."],
+      ["Testautomatisierung", "Automated Testing", "You write Automated Testing for every release."],
+      ["TypeScript", "TYPESCRIPT-Kenntnisse", "TYPESCRIPT-Kenntnisse sind von Vorteil."],
+      ["Kunstliche Intelligenz", "Künstliche Intelligenz", "Grundlagen der Künstliche Intelligenz."],
+    ])("marks %s as supported by %s", async (requirement, quote, text) => {
+      expect(await statusOf(requirement, quote, text)).toBe("supported");
+    });
+
+    it("leaves a claim the list cannot decide unchecked, and does not call it unsupported", async () => {
+      expect(await statusOf("Project budgets", "You plan the roadmap", "You plan the roadmap.")).toBe("unchecked");
+      expect(await statusOf("Kubernetes", "You run Docker containers", "You run Docker containers.")).toBe("unchecked");
+    });
+
+    it("needs every skill the claim names in the quote", async () => {
+      expect(await statusOf("Kubernetes and PostgreSQL", "You know K8s", "You know K8s.")).toBe("unchecked");
+    });
+
+    it("does not confuse a skill with a longer word", async () => {
+      expect(await statusOf("Java", "Experience with JavaScript", "Experience with JavaScript.")).toBe("unchecked");
+    });
+
+    it("keeps a statement with a missing quote or fact unsupported, even when the list would confirm the wording", async () => {
+      const { provider } = fakeAiProvider({ structured: [verdict({ mustHavesMet: [statement("TypeScript", "TypeScript wizardry", "skill-ts"), statement("TypeScript", "worked with TypeScript or Node.js", "skill-invented")] })] });
+      const [missingQuote, missingFact] = (await explainFit(provider, options)).mustHavesMet;
+      expect(missingQuote).toMatchObject({ status: "unsupported", problems: ["quote-not-in-posting"] });
+      expect(missingFact).toMatchObject({ status: "unsupported", problems: ["fact-not-in-profile"] });
+    });
   });
 
   it("flags a quote that is not in the posting as unsupported", async () => {
@@ -140,6 +181,67 @@ describe("explainFit", () => {
     it("sends the schema of the verdict", async () => {
       const { schema } = await sent();
       expect(schema.required).toEqual(["mustHavesMet", "mustHavesMissing", "niceToHavesMet", "niceToHavesMissing", "impression", "score"]);
+      expect(Object.keys(schema.properties ?? {})).toContain("suggestedSkills");
+    });
+
+    it("asks for suggested skills and tells the model not to suggest what the profile lists", async () => {
+      const { prompt } = await sent();
+      expect(prompt).toContain("suggestedSkills");
+      expect(prompt).toContain("Never suggest a skill the profile lists");
+    });
+  });
+
+  describe("suggested skills", () => {
+    const suggestion = (skill: string, quote: string, reason = "The profile shows work that needs it.") => ({ skill, reason, quote });
+    const suggestedOf = async (suggestedSkills: unknown, text = posting.text) => {
+      const { provider } = fakeAiProvider({ structured: [verdict({ suggestedSkills })] });
+      return (await explainFit(provider, { ...options, posting: { ...posting, text } })).suggestedSkills;
+    };
+
+    it("returns the skill, the reason and the quote, with the quote's place in the posting", async () => {
+      const [first, ...rest] = await suggestedOf([suggestion("Mentoring", "led a team of engineers")]);
+      expect(rest).toHaveLength(0);
+      expect(first).toMatchObject({ skill: "Mentoring", reason: "The profile shows work that needs it.", quote: "led a team of engineers", quoteInPosting: true });
+      expect(first?.quoteRange).toBeDefined();
+    });
+
+    it("flags a quote that is not in the posting, and keeps the question", async () => {
+      const [first] = await suggestedOf([suggestion("Budgeting", "owns the department budget")]);
+      expect(first).toMatchObject({ skill: "Budgeting", quoteInPosting: false });
+      expect(first?.quoteRange).toBeUndefined();
+    });
+
+    it("finds a quote that differs from the posting in case and spacing only", async () => {
+      const [first] = await suggestedOf([suggestion("Open source", "MAINTAINED  a public\nproject")]);
+      expect(first?.quoteInPosting).toBe(true);
+    });
+
+    it("does not offer a skill the profile lists, however it is spelled, nor the same skill twice", async () => {
+      const offered = await suggestedOf([
+        suggestion("typescript", "worked with TypeScript or Node.js"),
+        suggestion(" TYPESCRIPT ", "worked with TypeScript or Node.js"),
+        suggestion("Mentoring", "led a team of engineers"),
+        suggestion("mentoring", "led a team of engineers"),
+        suggestion("   ", "led a team of engineers"),
+        suggestion("x".repeat(81), "led a team of engineers"),
+      ]);
+      expect(offered.map(({ skill }) => skill)).toEqual(["Mentoring"]);
+    });
+
+    it("offers at most five", async () => {
+      const many = ["A", "B", "C", "D", "E", "F", "G"].map((letter) => suggestion(`Skill ${letter}`, "led a team of engineers"));
+      expect(await suggestedOf(many)).toHaveLength(5);
+    });
+
+    it("has none when the model leaves the list out", async () => {
+      const { provider } = fakeAiProvider({ structured: [verdict()] });
+      expect((await explainFit(provider, options)).suggestedSkills).toEqual([]);
+    });
+
+    it("repairs an answer whose suggestion lacks its quote", async () => {
+      const { provider, requests } = fakeAiProvider({ structured: [verdict({ suggestedSkills: [{ skill: "Mentoring", reason: "x" }] }), verdict()] });
+      await explainFit(provider, options);
+      expect(requests).toHaveLength(2);
     });
   });
 
@@ -206,7 +308,26 @@ describe("planExplanation", () => {
     expect(longer).toMatchObject({ estimate: { tokens: (long as { estimate: { tokens: object } }).estimate.tokens } });
   });
 
+  it("estimates from the posting length, the size of the profile and the model", () => {
+    const tokens = (plan: ReturnType<typeof planExplanation>) => (plan.status === "disabled" ? 0 : plan.estimate.tokens.inputTokens);
+    const base = tokens(planExplanation(setting(), planOptions));
+    expect(tokens(planExplanation(setting(), { ...planOptions, posting: { ...posting, text: `${posting.text}\n${"More about the team. ".repeat(100)}` } }))).toBeGreaterThan(base);
+    const skills = Array.from({ length: 30 }, (_, index) => ({ id: `skill-extra-${index}`, name: `Invented skill ${index}`, years: 1 }));
+    const bigger = { ...master, skills: [...master.skills, ...skills] };
+    expect(tokens(planExplanation(setting(), { ...planOptions, master: bigger, variant: { ...variant, factIds: [...variant.factIds, ...skills.map((skill) => skill.id)] } }))).toBeGreaterThan(base);
+    const cost = (plan: ReturnType<typeof planExplanation>) => (plan.status === "disabled" ? undefined : plan.estimate.costUsd);
+    expect(cost(planExplanation(setting({ model: "claude-haiku-5-5" }), planOptions))).toBeLessThan(cost(planExplanation(setting(), planOptions))!);
+  });
+
   it("rejects an UI language that is no code", () => {
     expect(() => planExplanation(setting(), { ...planOptions, uiLanguage: "Deutsch, please" })).toThrowError(expect.objectContaining({ code: "INVALID_OPTION" }));
+  });
+});
+
+describe("the answer schema version", () => {
+  it("is raised together with the schema: the evals record it next to the prompt version", () => {
+    const fingerprint = createHash("sha256").update(JSON.stringify(explanationSchema())).digest("hex");
+    // When this fails, the schema changed: raise EXPLANATION_ANSWER_SCHEMA_VERSION and update both values here.
+    expect([EXPLANATION_ANSWER_SCHEMA_VERSION, fingerprint]).toEqual([2, "8127dd3269d694a24722947f23e0b386880f18513ece987ea92ddf93cdfad442"]);
   });
 });

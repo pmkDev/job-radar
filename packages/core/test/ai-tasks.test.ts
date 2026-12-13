@@ -36,6 +36,7 @@ describe("applyAiPreset", () => {
       judge: "off",
       research: "anthropic/claude-sonnet-5-5",
       "mail-classification": "anthropic/claude-haiku-5-5",
+      "rejection-summary": "anthropic/claude-sonnet-5-5",
       "cv-generation": "anthropic/claude-sonnet-5-5",
     });
     expect(result.disabled).toEqual([{ task: "judge", reason: expect.stringContaining("second family") }]);
@@ -61,6 +62,7 @@ describe("applyAiPreset", () => {
       judge: "off",
       research: "off",
       "mail-classification": "ollama/qwen3:14b",
+      "rejection-summary": "ollama/qwen3:14b",
       "cv-generation": "ollama/qwen3:14b",
     });
     expect(result.disabled).toEqual([
@@ -79,6 +81,7 @@ describe("applyAiPreset", () => {
       judge: "gemini/gemini-3.5-flash",
       research: "anthropic/claude-sonnet-5-5",
       "mail-classification": "anthropic/claude-haiku-5-5",
+      "rejection-summary": "anthropic/claude-sonnet-5-5",
       "cv-generation": "anthropic/claude-sonnet-5-5",
     });
     expect(result.disabled).toEqual([]);

@@ -3,7 +3,7 @@ import { render } from "preact";
 import { RuntimeApp } from "./components/RuntimeApp.js";
 import { applyColorScheme, loadColorSchemeChoice, resolveColorScheme, systemPrefersDark } from "./color-scheme.js";
 import { indexedDbCacheStore } from "./indexeddb-cache-store.js";
-import { indexedDbApplicationStore, indexedDbExplanationStore, indexedDbLabelStore, indexedDbOpenPositionStore, indexedDbProfileStore, indexedDbTelemetryStore } from "./indexeddb-profile-store.js";
+import { indexedDbApplicationStore, indexedDbExplanationStore, indexedDbLabelStore, indexedDbOpenPositionStore, indexedDbProfileStore, indexedDbResearchStore, indexedDbTelemetryStore } from "./indexeddb-profile-store.js";
 import { requestPersistentStorage } from "./persistent-storage.js";
 import { claudeRuntimeOf } from "./runtime.js";
 import "./styles.css";
@@ -74,6 +74,8 @@ if (root) {
       applicationStore={indexedDbApplicationStore()}
       // Finished fit explanations stay there as well, so that a posting is shown again without a call, and go into the backup.
       explanationStore={indexedDbExplanationStore()}
+      // Finished employer research stays there too, so that every posting of a company shows it for 30 days without a call, and goes into the backup.
+      researchStore={indexedDbResearchStore()}
       // One record per AI call (no prompt, no answer) stays there too and goes into the backup; nothing is sent anywhere.
       telemetryStore={indexedDbTelemetryStore()}
       // Asks the browser not to delete the profile and the other local data when space runs low.

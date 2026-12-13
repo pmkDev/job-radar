@@ -29,6 +29,11 @@ function isPlaceholder(company: string): boolean {
   return PLACEHOLDER_NAMES.has(spelled.join(" "));
 }
 
+/** Whether `company` names a company: it is not empty, not only a legal form and not a placeholder such as "Confidential". */
+export function namesCompany(company: string): boolean {
+  return normalizeCompany(company) !== "" && !isPlaceholder(company);
+}
+
 /**
  * One stable identity for the company behind a posting, the same for every spelling of its name
  * (case, legal-form suffix, punctuation, diacritics) and for every source that lists it, so that

@@ -96,7 +96,7 @@ describe("the AI providers step of the setup assistant", () => {
     await vi.waitFor(() => expect(root.textContent).toContain(en.setup.assistant.companiesTitle));
     button(root, en.setup.assistant.companiesSkip).click();
     await vi.waitFor(() => expect(root.textContent).toContain(en.setup.assistant.ai.summaryKeys([], ["Anthropic"])));
-    expect(root.querySelector(".setup-summary")?.textContent).toContain('Preset "Anthropic only": 7 tasks on, 1 off.');
+    expect(root.querySelector(".setup-summary")?.textContent).toContain('Preset "Anthropic only": 8 tasks on, 1 off.');
     button(root, en.setup.assistant.done).click();
     await vi.waitFor(() => expect(root.querySelector("section.setup")).toBeNull());
 

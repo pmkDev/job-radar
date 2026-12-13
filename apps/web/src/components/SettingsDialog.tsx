@@ -1,10 +1,11 @@
-import type { ProfileStore, SourcePlugin } from "@job-radar/core";
+import type { ProfileStore, SourcePlugin, TelemetryStore } from "@job-radar/core";
 import type { CompanyEntry } from "@job-radar/sources";
 import { useEffect, useId, useRef, useState } from "preact/hooks";
 import type { ColorSchemeSwitch } from "../color-scheme.js";
 import type { Messages } from "../i18n/en.js";
 import type { LanguageSwitch } from "../i18n/language.js";
 import type { Reach } from "../radar.js";
+import type { KeyValueStore } from "../view-settings.js";
 import { CompanyPanel } from "./CompanyPanel.js";
 import { Icon } from "./Icon.js";
 import "./setup.css";
@@ -14,7 +15,9 @@ import { SettingsAppearance } from "./SettingsAppearance.js";
 import { SettingsApplications } from "./SettingsApplications.js";
 import { SettingsBackup } from "./SettingsBackup.js";
 import { SettingsData } from "./SettingsData.js";
+import { SettingsPatterns } from "./SettingsPatterns.js";
 import { SettingsPrivacy } from "./SettingsPrivacy.js";
+import { SettingsTelemetry } from "./SettingsTelemetry.js";
 import { SettingsProfile } from "./SettingsProfile.js";
 import { SettingsVariants } from "./SettingsVariants.js";
 import { SettingsKeys } from "./SettingsKeys.js";
@@ -22,7 +25,7 @@ import { SettingsSources } from "./SettingsSources.js";
 import type { Backup } from "./use-backup.js";
 import type { useSetup } from "./use-setup.js";
 
-export const SETTINGS_SECTIONS = ["appearance", "sources", "keys", "ai", "aiTasks", "profile", "variants", "applications", "companies", "data", "privacy"] as const;
+export const SETTINGS_SECTIONS = ["appearance", "sources", "keys", "ai", "aiTasks", "telemetry", "profile", "variants", "applications", "patterns", "companies", "data", "privacy"] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 interface SettingsDialogProps {
@@ -43,6 +46,10 @@ interface SettingsDialogProps {
   backup?: Backup | undefined;
   /** Whether the app has an application log; without it the section for the no-answer period is left out. */
   applications?: boolean | undefined;
+  /** Where the demotion patterns are kept; they belong to the application log, so the section needs `applications` as well. */
+  patternStorage?: KeyValueStore | undefined;
+  /** Where the telemetry records are kept, and how a file is saved; without the store the telemetry section is left out. */
+  telemetry?: { store: TelemetryStore; saveFile?: ((name: string, text: string) => void) | undefined; now: () => number } | undefined;
   /** Starts the setup assistant, which replaces the dialog. */
   onReopenSetup: () => void;
   onClose: () => void;
@@ -60,7 +67,7 @@ function plain(text: string): string {
  * chosen section on the right. Focus moves into it when it opens, stays inside while it is open and goes back to where
  * it came from when it closes; Esc, the close button and a click beside the dialog close it.
  */
-export function SettingsDialog({ messages, initial, plugins, setup, language, colorScheme, reach, companies, profile, backup, applications, onReopenSetup, onClose }: SettingsDialogProps) {
+export function SettingsDialog({ messages, initial, plugins, setup, language, colorScheme, reach, companies, profile, backup, applications, patternStorage, telemetry, onReopenSetup, onClose }: SettingsDialogProps) {
   const text = messages.setup.dialog;
   const titleId = useId();
   const headingId = useId();
@@ -112,7 +119,9 @@ export function SettingsDialog({ messages, initial, plugins, setup, language, co
 
   const available = SETTINGS_SECTIONS.filter((id) => {
     if (id === "profile" || id === "variants") return plugins !== undefined && profile !== undefined;
+    if (id === "patterns") return plugins !== undefined && applications === true;
     if (id === "applications") return plugins !== undefined && applications === true;
+    if (id === "telemetry") return plugins !== undefined && telemetry !== undefined;
     return plugins !== undefined || id === "appearance" || id === "companies";
   });
   // What a section is found by: its name, its keywords and the names inside it.
@@ -200,8 +209,10 @@ export function SettingsDialog({ messages, initial, plugins, setup, language, co
                 <SettingsKeys plugins={plugins} messages={messages} keysSet={setup.keysSet} onSave={setup.saveKey} onRemove={setup.removeKey} reach={reach} />
               )}
               {shown === "applications" && <SettingsApplications messages={messages} days={setup.settings.noAnswerDays} onChange={setup.changeSettings} />}
+              {shown === "patterns" && <SettingsPatterns messages={messages} storage={patternStorage} />}
               {shown === "ai" && <SettingsAi messages={messages} ai={setup.ai} />}
               {shown === "aiTasks" && <SettingsAiTasks messages={messages} tasks={setup.aiTasks} />}
+              {shown === "telemetry" && telemetry && <SettingsTelemetry messages={messages} store={telemetry.store} saveFile={telemetry.saveFile} now={telemetry.now} />}
               {shown === "companies" && <CompanyPanel messages={messages} {...companies} />}
               {shown === "data" && (
                 <SettingsData messages={messages} onExport={setup.exportFile} onImport={setup.importFile} onImportUnreadable={setup.importUnreadable} onReopenSetup={onReopenSetup} />

@@ -11,11 +11,16 @@ export const APPLICATION_EVENT_KINDS = ["applied", "acknowledged", "invitation",
 
 export type ApplicationEventKind = (typeof APPLICATION_EVENT_KINDS)[number];
 
+/** The longest excerpt of a mail an event may hold, in characters. */
+export const MAX_EXCERPT_CHARS = 500;
+
 /** One dated step of an application. */
 export interface ApplicationEvent {
   kind: ApplicationEventKind;
   /** `YYYY-MM-DD`. */
   on: string;
+  /** The passage of a confirmed mail the user picked (already redacted); the only part of a mail that is stored. Absent when none was picked. */
+  excerpt?: string;
 }
 
 /**
@@ -51,15 +56,22 @@ export interface ApplicationDataset {
 const parser = fieldParser("INVALID_APPLICATION", "application data");
 const { invalid, objectAt, textAt, dayAt, schemaVersionAt } = parser;
 
+function parseExcerpt(where: string, fields: Record<string, unknown>): { excerpt: string } | Record<string, never> {
+  if (fields["excerpt"] === undefined) return {};
+  const excerpt = textAt(where, fields, "excerpt");
+  if (excerpt.length > MAX_EXCERPT_CHARS) throw invalid(`${where}.excerpt`, `expected at most ${MAX_EXCERPT_CHARS} characters`);
+  return { excerpt };
+}
+
 function parseEvents(where: string, value: unknown, appliedOn: string): ApplicationEvent[] {
   if (!Array.isArray(value) || value.length === 0) throw invalid(where, "expected a list with at least the event applied");
   const events = value.map((item, index): ApplicationEvent => {
     const at = `${where}[${index}]`;
-    const fields = objectAt(at, item, ["kind", "on"]);
+    const fields = objectAt(at, item, ["kind", "on", "excerpt"]);
     const { kind } = fields;
     const known = APPLICATION_EVENT_KINDS.find((allowed) => allowed === kind);
     if (known === undefined) throw invalid(`${at}.kind`, `expected one of ${APPLICATION_EVENT_KINDS.join(", ")}`);
-    return { kind: known, on: dayAt(at, fields, "on") };
+    return { kind: known, on: dayAt(at, fields, "on"), ...parseExcerpt(at, fields) };
   });
   const [first] = events;
   if (first?.kind !== "applied") throw invalid(`${where}[0].kind`, 'expected "applied": the first event is the application itself');

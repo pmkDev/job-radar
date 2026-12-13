@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { explanationStoreOn, fakeAiProvider, MAX_EXPLANATION_POSTING_CHARS, memoryDocumentStore, parseProfile, profileStoreOn, PROFILE_SCHEMA_VERSION, type AiProvider, type ExplanationStore, type ProfileStore, type ProfileVariant } from "@job-radar/core";
+import { explanationStoreOn, fakeAiProvider, labelStoreOn, MAX_EXPLANATION_POSTING_CHARS, memoryDocumentStore, parseProfile, profileStoreOn, PROFILE_SCHEMA_VERSION, type AiProvider, type ExplanationStore, type LabelStore, type ProfileStore, type ProfileVariant } from "@job-radar/core";
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -15,6 +15,7 @@ import { VIEW_STORAGE_KEY } from "../src/view-settings.js";
 import "./support/reset-address.js";
 import { jobRow } from "./support/job-rows.js";
 import { memoryMarkStore } from "./support/memory-mark-store.js";
+import { snapshotOf } from "../src/ratings.js";
 import { memoryStorage } from "./support/memory-storage.js";
 import { sourceLine } from "./support/radar-view.js";
 
@@ -72,6 +73,8 @@ interface Options {
   variants?: ProfileVariant[];
   task?: object;
   withKey?: boolean;
+  /** Set up Ollama as well (a local model, no price). */
+  withOllama?: boolean;
   loadText?: ((id: string) => Promise<string>) | undefined;
   messages?: Messages;
   noProfile?: boolean;
@@ -80,10 +83,12 @@ interface Options {
   explanationStore?: ExplanationStore;
   /** Where the page is mounted without a store: every press asks the provider. */
   withoutStore?: boolean;
+  /** Where ratings are kept; without it the page cannot rate. */
+  labelStore?: LabelStore;
 }
 
 async function mount(options: Options = {}) {
-  const { answers = [verdict()], variants = [lead], task, withKey = true, messages = en, noProfile = false, withoutStore = false } = options;
+  const { answers = [verdict()], variants = [lead], task, withKey = true, withOllama = false, messages = en, noProfile = false, withoutStore = false } = options;
   const explanationStore = options.explanationStore ?? explanationStoreOn(memoryDocumentStore());
   const loadText = "loadText" in options ? options.loadText : async (id: string) => texts[id] ?? "";
   const fake = fakeAiProvider({ structured: answers });
@@ -96,13 +101,13 @@ async function mount(options: Options = {}) {
   const storage = memoryStorage({
     [VIEW_STORAGE_KEY]: JSON.stringify({ sort: { key: "title", direction: "asc" }, filters: { region: "" } }),
     [SETTINGS_STORAGE_KEY]: JSON.stringify({ setupDone: true }),
-    ...(withKey ? { [KEYS_STORAGE_KEY]: JSON.stringify({ [AI_KEY_VARS.anthropic]: PLACEHOLDER }) } : {}),
+    ...(withKey || withOllama ? { [KEYS_STORAGE_KEY]: JSON.stringify({ ...(withKey ? { [AI_KEY_VARS.anthropic]: PLACEHOLDER } : {}), ...(withOllama ? { [AI_KEY_VARS.ollama]: PLACEHOLDER } : {}) }) } : {}),
     ...(task ? { [AI_TASKS_STORAGE_KEY]: JSON.stringify({ explanation: task }) } : {}),
   });
   const profileStore: ProfileStore = options.profileStore ?? profileStoreOn(memoryDocumentStore());
   if (!noProfile && !options.profileStore) await profileStore.save(profile(variants));
   render(
-    <App load={async () => view} messages={messages} storage={storage} markStore={memoryMarkStore()} profileStore={profileStore} {...(withoutStore ? {} : { explanationStore })} createAiProvider={factory} {...(loadText ? { loadText } : {})} plugins={[]} />,
+    <App load={async () => view} messages={messages} storage={storage} markStore={memoryMarkStore()} profileStore={profileStore} {...(options.labelStore ? { labelStore: options.labelStore } : {})} {...(withoutStore ? {} : { explanationStore })} createAiProvider={factory} {...(loadText ? { loadText } : {})} plugins={[]} />,
     container,
   );
   await vi.waitFor(() => expect(container?.querySelector("tbody tr")).not.toBeNull());
@@ -118,7 +123,7 @@ const explainButtons = (root: HTMLElement) => [...root.querySelectorAll<HTMLButt
 const waitForText = (root: HTMLElement) => vi.waitFor(() => expect(explainButtons(root)[0]?.disabled).toBe(false));
 
 describe("explaining the fit of a posting", () => {
-  it("shows all parts of the verdict with the quote and fact of every met statement, and no statement as supported", async () => {
+  it("shows all parts of the verdict with the quote and fact of every met statement, marking only what the skill list confirms as supported", async () => {
     const { root, fake } = await mount();
     await openDetail(root, "Fleet Tools Lead");
     await waitForText(root);
@@ -128,7 +133,7 @@ describe("explaining the fit of a posting", () => {
 
     const panel = root.querySelector<HTMLElement>(".explanation-result")!;
     const text = panel.textContent ?? "";
-    expect(text).toContain("Score 82 of 100");
+    expect(text).toContain("Fit score82 of 100");
     expect(text).toContain("Must-haves that fit");
     expect(text).toContain("Must-haves that are missing");
     expect(text).toContain("Customer success operations");
@@ -141,9 +146,26 @@ describe("explaining the fit of a posting", () => {
     expect(first?.querySelector("q")?.textContent).toBe("led a team of engineers for at least a year");
     expect(first?.textContent).toContain("position Team Lead, Marblefield Example AG");
     expect(panel.querySelectorAll(".flag.unsupported")).toHaveLength(0);
-    expect(text.toLowerCase()).not.toContain("supported by");
-    expect(panel.querySelectorAll("[data-status='supported']")).toHaveLength(0);
+    expect(first?.getAttribute("data-status")).toBe("unchecked");
+    expect(first?.querySelector(".flag")).toBeNull();
+    const supported = [...panel.querySelectorAll<HTMLElement>("li.statement[data-status='supported']")];
+    expect(supported).toHaveLength(1);
+    expect(supported[0]?.textContent).toContain("TypeScript");
+    expect(supported[0]?.querySelector(".flag.supported")?.textContent).toBe("Supported");
+    expect(text).toContain("Statements without a flag");
     expect(fake.requests).toHaveLength(1);
+  });
+
+  it("shows a synonym as supported in German, and drops the note when every statement is decided", async () => {
+    const answers = [verdict({ mustHavesMet: [statement("Kubernetes", "You run K8s clusters", "pos-lead")], niceToHavesMet: [statement("Personalführung", "Team Lead experience", "pos-lead")] })];
+    const { root } = await mount({ answers, messages: de, loadText: async () => `${POSTING_TEXT}\nYou run K8s clusters and bring Team Lead experience.` });
+    await openDetail(root, "Fleet Tools Lead");
+    await waitForText(root);
+    act(() => explainButtons(root)[0]!.click());
+    await vi.waitFor(() => expect(root.querySelector(".explanation-result")).not.toBeNull());
+
+    expect([...root.querySelectorAll(".flag.supported")].map((flag) => flag.textContent)).toEqual(["Belegt", "Belegt"]);
+    expect(root.querySelector(".explanation-result")?.textContent).not.toContain("Aussagen ohne Markierung");
   });
 
   it("flags a statement whose quote or fact is not there as unsupported, and says why", async () => {
@@ -316,7 +338,7 @@ describe("stored explanations", () => {
     await vi.waitFor(() => expect(again.root.querySelector(".explanation-result")).not.toBeNull());
 
     const panel = again.root.querySelector<HTMLElement>(".explanation-result")!;
-    expect(panel.textContent).toContain("Score 82 of 100");
+    expect(panel.textContent).toContain("Fit score82 of 100");
     expect(panel.textContent).toContain("A close fit. The lead role matches the profile.");
     expect(panel.querySelector("li.statement q")?.textContent).toBe("led a team of engineers for at least a year");
     expect(panel.textContent).toContain("no request was made");
@@ -349,7 +371,7 @@ describe("stored explanations", () => {
     expect(explainButtons(changed.root)).toHaveLength(1);
     act(() => explainButtons(changed.root)[0]!.click());
     await vi.waitFor(() => expect(changed.root.querySelector(".explanation-result")).not.toBeNull());
-    expect(changed.root.textContent).toContain("Score 31 of 100");
+    expect(changed.root.textContent).toContain("Fit score31 of 100");
     expect(changed.fake.requests).toHaveLength(1);
   });
 
@@ -371,7 +393,7 @@ describe("stored explanations", () => {
     await waitForText(changed.root);
     expect(changed.root.querySelector(".explanation-result")).toBeNull();
     act(() => explainButtons(changed.root)[0]!.click());
-    await vi.waitFor(() => expect(changed.root.textContent).toContain("Score 55 of 100"));
+    await vi.waitFor(() => expect(changed.root.textContent).toContain("Fit score55 of 100"));
     expect((changed.fake.requests[0] as { model: string }).model).toBe("claude-haiku-5-5");
   });
 
@@ -412,7 +434,7 @@ describe("stored explanations", () => {
     const broken = explanationStoreOn({ ...memoryDocumentStore(), put: () => Promise.reject(new Error("full")) });
     const { root } = await mount({ explanationStore: broken });
     await explainOnce(root);
-    expect(root.querySelector(".explanation-result")?.textContent).toContain("Score 82 of 100");
+    expect(root.querySelector(".explanation-result")?.textContent).toContain("Fit score82 of 100");
     expect(root.querySelector(".explanation")?.textContent).toContain("could not be stored");
   });
 
@@ -493,6 +515,143 @@ describe("the cost guard of the explanation", () => {
   });
 });
 
+describe("the estimate before the press", () => {
+  const dear = { provider: "anthropic", model: "claude-sonnet-5-5", enabled: true, costLimitUsd: 0.0001 };
+  const local = { provider: "ollama", model: "qwen3:14b", enabled: true, costLimitUsd: 0 };
+  const estimateOf = (root: HTMLElement) => root.querySelector<HTMLElement>("[data-part='estimate']");
+  const dollarsIn = (text: string | null | undefined) => Number(/\$(\d+\.\d+)/.exec(text ?? "")?.[1]);
+
+  it("shows the estimate and the limit before any press, without a request, and no extra step below the limit", async () => {
+    const { root, fake } = await mount();
+    await openDetail(root, "Fleet Tools Lead");
+    await waitForText(root);
+
+    expect(estimateOf(root)?.textContent).toMatch(/^Estimated cost: up to \$0\.\d+, within the limit of this task \(\$0\.25\)\.$/);
+    expect(estimateOf(root)?.getAttribute("data-status")).toBe("within-limit");
+    expect(root.querySelector("[data-part='local-note']")).toBeNull();
+    expect(fake.requests).toHaveLength(0);
+
+    act(() => explainButtons(root)[0]!.click());
+    await vi.waitFor(() => expect(root.querySelector(".explanation-result")).not.toBeNull());
+    expect(root.querySelector(".explanation-cost")).toBeNull();
+    expect(fake.requests).toHaveLength(1);
+  });
+
+  it("says before the press that an estimate above the limit asks for a confirmation, and still asks on the press", async () => {
+    const { root, fake } = await mount({ task: dear });
+    await openDetail(root, "Fleet Tools Lead");
+    await waitForText(root);
+
+    expect(estimateOf(root)?.textContent).toMatch(/above the limit of this task \(\$0\.0001\): you are asked to confirm before anything is sent\./);
+    expect(estimateOf(root)?.getAttribute("data-status")).toBe("needs-confirmation");
+    expect(fake.requests).toHaveLength(0);
+
+    act(() => explainButtons(root)[0]!.click());
+    await vi.waitFor(() => expect(root.querySelector(".explanation-cost")).not.toBeNull());
+    expect(fake.requests).toHaveLength(0);
+  });
+
+  it("says that the price of a model is unknown, before the press", async () => {
+    const { root } = await mount({ task: { ...dear, model: "claude-unpriced-7", costLimitUsd: 5 } });
+    await openDetail(root, "Fleet Tools Lead");
+    await waitForText(root);
+    expect(estimateOf(root)?.textContent).toContain("price of claude-unpriced-7 is not known");
+  });
+
+  /** Mounts the page (which replaces an earlier one), opens the posting and reads the estimate before the press. */
+  const estimateFor = async (options: Options) => {
+    const { root } = await mount(options);
+    await openDetail(root, "Fleet Tools Lead");
+    await waitForText(root);
+    return dollarsIn(estimateOf(root)?.textContent);
+  };
+  const filler = (times: number) => `${POSTING_TEXT}\n${"More about the company and its benefits. ".repeat(times)}`;
+
+  it("estimates from the posting length, up to the limit of the text that is sent", async () => {
+    const short = await estimateFor({});
+    const medium = await estimateFor({ loadText: async () => filler(100) });
+    const long = await estimateFor({ loadText: async () => filler(2000) });
+    const longer = await estimateFor({ loadText: async () => filler(6000) });
+    expect(short).toBeLessThan(medium);
+    expect(medium).toBeLessThan(long);
+    expect(longer).toBe(long);
+  });
+
+  it("estimates from the size of the profile: more facts in the variant cost more", async () => {
+    const small = await estimateFor({});
+    const manySkills = Array.from({ length: 40 }, (_, index) => ({ id: `skill-extra-${index}`, name: `Invented skill ${index}`, years: 2 }));
+    const extra = parseProfile({
+      schemaVersion: PROFILE_SCHEMA_VERSION,
+      profileId: "explain-tests",
+      profileVersion: 1,
+      master: { positions: [{ id: "pos-lead", title: "Team Lead", company: "Marblefield Example AG", start: "2021-03", achievements: [] }], skills: [{ id: "skill-ts", name: "TypeScript", years: 6 }, ...manySkills], languages: [], education: [], certifications: [], contact: [] },
+      variants: [{ ...lead, factIds: ["pos-lead", "skill-ts", ...manySkills.map((skill) => skill.id)] }],
+    });
+    const store = profileStoreOn(memoryDocumentStore());
+    await store.save(extra);
+    expect(small).toBeLessThan(await estimateFor({ profileStore: store }));
+  });
+
+  it("uses the pinned model of the task: a cheaper model estimates less", async () => {
+    const sonnet = await estimateFor({ task: { provider: "anthropic", model: "claude-sonnet-5-5", enabled: true, costLimitUsd: 1 } });
+    const haiku = await estimateFor({ task: { provider: "anthropic", model: "claude-haiku-5-5", enabled: true, costLimitUsd: 1 } });
+    expect(haiku).toBeLessThan(sonnet);
+  });
+
+  it("shows no price and the quality note for a local model, and sends without asking", async () => {
+    const { root, fake } = await mount({ task: local, withKey: false, withOllama: true });
+    await openDetail(root, "Fleet Tools Lead");
+    await waitForText(root);
+
+    expect(estimateOf(root)).toBeNull();
+    const note = root.querySelector<HTMLElement>("[data-part='local-note']");
+    expect(note?.textContent).toContain("qwen3:14b runs locally with Ollama");
+    expect(note?.textContent).toContain("quality of the explanation depends on that model");
+    expect(root.querySelector(".explanation")?.textContent).not.toMatch(/\$/);
+
+    act(() => explainButtons(root)[0]!.click());
+    await vi.waitFor(() => expect(root.querySelector(".explanation-result")).not.toBeNull());
+    expect(root.querySelector(".explanation-cost")).toBeNull();
+    expect(fake.requests).toHaveLength(1);
+  });
+
+  it("names the variant on each estimate when there are several, and shows none for an explained variant", async () => {
+    const { root } = await mount({ variants: [lead, platform] });
+    await openDetail(root, "Fleet Tools Lead");
+    await waitForText(root);
+    const lines = [...root.querySelectorAll<HTMLElement>("[data-part='estimate']")].map((line) => line.textContent);
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toMatch(/^Engineering lead: Estimated cost/);
+    expect(lines[1]).toMatch(/^Platform engineering: Estimated cost/);
+
+    act(() => explainButtons(root)[0]!.click());
+    await vi.waitFor(() => expect(root.querySelector(".explanation-result")).not.toBeNull());
+    expect([...root.querySelectorAll("[data-part='estimate']")]).toHaveLength(1);
+  });
+
+  it("shows no estimate when the task cannot run, a stored verdict, or no key", async () => {
+    const off = await mount({ task: { ...dear, enabled: false } });
+    await openDetail(off.root, "Fleet Tools Lead");
+    await waitForText(off.root);
+    expect(estimateOf(off.root)).toBeNull();
+    const noKey = await mount({ withKey: false });
+    await openDetail(noKey.root, "Fleet Tools Lead");
+    await waitForText(noKey.root);
+    expect(estimateOf(noKey.root)).toBeNull();
+  });
+
+  it("words the estimate and the local note in German", async () => {
+    const above = await mount({ task: dear, messages: de });
+    await openDetail(above.root, "Fleet Tools Lead");
+    await waitForText(above.root);
+    expect(estimateOf(above.root)?.textContent).toContain("über dem Limit dieser Aufgabe");
+    const onLocal = await mount({ task: local, withKey: false, withOllama: true, messages: de });
+    await openDetail(onLocal.root, "Fleet Tools Lead");
+    await waitForText(onLocal.root);
+    expect(onLocal.root.querySelector("[data-part='local-note']")?.textContent).toContain("läuft lokal mit Ollama");
+  });
+});
+
 describe("a posting text that is cut", () => {
   const longText = `${POSTING_TEXT}\n${"More about the company and its benefits. ".repeat(500)}`;
   const limit = MAX_EXPLANATION_POSTING_CHARS.toLocaleString("en");
@@ -529,5 +688,223 @@ describe("a posting text that is cut", () => {
     await openDetail(root, "Fleet Tools Lead");
     await waitForText(root);
     expect(root.querySelector(".explanation")?.textContent).toContain(`ersten ${MAX_EXPLANATION_POSTING_CHARS.toLocaleString("de")} Zeichen`);
+  });
+});
+
+describe("rating from the explanation", () => {
+  const panelOf = (root: HTMLElement, variantId = lead.id) => root.querySelector<HTMLElement>(`.explanation-result[data-variant="${variantId}"]`)!;
+  const panelButton = (root: HTMLElement, rating: number, variantId = lead.id) => panelOf(root, variantId).querySelector<HTMLButtonElement>(`.rating button[data-rating="${rating}"]`);
+  const pressedIn = (scope: ParentNode, variantId = lead.id) =>
+    [...scope.querySelectorAll(`.rating[data-variant="${variantId}"] button[data-rating]`)].filter((button) => button.getAttribute("aria-pressed") === "true").map((button) => button.getAttribute("data-rating"));
+
+  it("creates the label of the posting and variant with the frozen posting, and shows it in the panel and in the rating of the detail view", async () => {
+    const labelStore = labelStoreOn(memoryDocumentStore());
+    const { root } = await mount({ labelStore });
+    await explainOnce(root);
+    expect(pressedIn(panelOf(root))).toEqual([]);
+
+    act(() => panelButton(root, 3)?.click());
+
+    await vi.waitFor(() => expect(pressedIn(panelOf(root))).toEqual(["3"]));
+    const labels = await labelStore.list();
+    expect(labels).toHaveLength(1);
+    expect(labels[0]).toMatchObject({ variantId: "lead", rating: 3, snapshot: { id: "fakeboard:b1", title: "Fleet Tools Lead", company: "Brightloom Example GmbH", text: POSTING_TEXT } });
+    // The rating of the detail view is the same label.
+    expect(pressedIn(root.querySelector<HTMLElement>(".detail-ratings")!)).toEqual(["3"]);
+  });
+
+  it("updates the existing label instead of adding one, and keeps the first snapshot", async () => {
+    const labelStore = labelStoreOn(memoryDocumentStore());
+    await labelStore.rate({ variantId: "lead", postingId: backend.id, rating: 1, ratedOn: "2026-12-01", snapshot: snapshotOf(backend, "The text as it was when first rated.") });
+    const { root } = await mount({ labelStore });
+    await explainOnce(root);
+    await vi.waitFor(() => expect(pressedIn(panelOf(root))).toEqual(["1"]));
+
+    act(() => panelButton(root, 2)?.click());
+
+    await vi.waitFor(() => expect(pressedIn(panelOf(root))).toEqual(["2"]));
+    const labels = await labelStore.list();
+    expect(labels).toHaveLength(1);
+    expect(labels[0]).toMatchObject({ rating: 2, snapshot: { text: "The text as it was when first rated." } });
+  });
+
+  it("shows an existing rating of the variant when the stored explanation is opened again", async () => {
+    const labelStore = labelStoreOn(memoryDocumentStore());
+    const first = await mount({ labelStore });
+    await explainOnce(first.root);
+    act(() => panelButton(first.root, 0)?.click());
+    await vi.waitFor(async () => expect(await labelStore.list()).toHaveLength(1));
+
+    const again = await reopen(first, { answers: [], labelStore });
+
+    await vi.waitFor(() => expect(pressedIn(panelOf(again.root))).toEqual(["0"]));
+    expect(again.fake.requests).toHaveLength(0);
+  });
+
+  it("rates each variant on its own panel and removes the rating from the panel", async () => {
+    const labelStore = labelStoreOn(memoryDocumentStore());
+    const { root } = await mount({ variants: [lead, platform], labelStore, answers: [verdict(), verdict({ score: 60 })] });
+    await openDetail(root, "Fleet Tools Lead");
+    await waitForText(root);
+    act(() => explainButtons(root)[0]!.click());
+    await vi.waitFor(() => expect(panelOf(root, "lead")).not.toBeNull());
+    act(() => explainButtons(root)[0]!.click());
+    await vi.waitFor(() => expect(panelOf(root, "platform")).not.toBeNull());
+
+    act(() => panelButton(root, 2, "platform")?.click());
+    await vi.waitFor(() => expect(pressedIn(panelOf(root, "platform"), "platform")).toEqual(["2"]));
+    expect(pressedIn(panelOf(root, "lead"), "lead")).toEqual([]);
+    expect((await labelStore.list()).map((label) => [label.variantId, label.rating])).toEqual([["platform", 2]]);
+
+    act(() => panelOf(root, "platform").querySelector<HTMLButtonElement>("button.rate-remove")?.click());
+    await vi.waitFor(() => expect(pressedIn(panelOf(root, "platform"), "platform")).toEqual([]));
+    expect(await labelStore.list()).toEqual([]);
+  });
+
+  it("offers no rating where the page has no label store", async () => {
+    const { root } = await mount();
+    await explainOnce(root);
+    expect(panelOf(root).querySelector(".rating")).toBeNull();
+  });
+
+  it("words the rating of the panel in German", async () => {
+    const { root } = await mount({ labelStore: labelStoreOn(memoryDocumentStore()), messages: de });
+    await explainOnce(root);
+    expect(panelOf(root).querySelector("[data-part='rating'] h4")?.textContent).toBe("Deine Bewertung");
+  });
+});
+
+describe("the fit score of the explanation", () => {
+  it("is shown under its own label, apart from the total score of the risk breakdown", async () => {
+    const { root } = await mount({ answers: [verdict({ score: 77 })] });
+    await explainOnce(root);
+
+    const fit = root.querySelector<HTMLElement>(".explanation-result [data-part='fit-score']")!;
+    expect(fit.querySelector("h4")?.textContent).toBe("Fit score");
+    expect(fit.textContent).toContain("77 of 100");
+    expect(fit.textContent).not.toContain("Total score");
+    expect(root.querySelector(".risk-figure[data-figure='total']")?.textContent).toContain("Total score");
+  });
+
+  it("is worded in German", async () => {
+    const { root } = await mount({ messages: de });
+    await explainOnce(root);
+    expect(root.querySelector(".explanation-result [data-part='fit-score'] h4")?.textContent).toBe("Passungswert");
+  });
+});
+
+describe("suggested skills as questions", () => {
+  const suggestion = (skill: string, quote: string, reason = "Your position shows work that needs it.") => ({ skill, reason, quote });
+  const mentoring = suggestion("Mentoring", "led a team of engineers for at least a year");
+  const nodejs = suggestion("Node.js", "TypeScript or Node.js");
+  const budgeting = suggestion("Budgeting", "owns the department budget");
+  const questions = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".suggested-skill")];
+  const confirmButton = (root: HTMLElement, skill: string) => root.querySelector<HTMLButtonElement>(`.suggested-skill[data-skill="${skill}"] button.confirm-skill`)!;
+
+  it("shows each skill as a question with the reason and the quote, flags a quote that is not in the posting, and leaves out a skill the profile lists", async () => {
+    const { root } = await mount({ answers: [verdict({ suggestedSkills: [mentoring, budgeting, suggestion("typescript", "TypeScript or Node.js")] })] });
+    await explainOnce(root);
+
+    const [first, second, ...rest] = questions(root);
+    expect(rest).toHaveLength(0);
+    expect(first?.textContent).toContain("Do you have Mentoring?");
+    expect(first?.textContent).toContain("Your position shows work that needs it.");
+    expect(first?.querySelector("q")?.textContent).toBe("led a team of engineers for at least a year");
+    expect(first?.querySelector(".flag")).toBeNull();
+    expect(second?.textContent).toContain("Do you have Budgeting?");
+    expect(second?.querySelector(".flag.unsupported")).not.toBeNull();
+    expect(second?.textContent).toContain("The quote is not in the posting.");
+    expect(root.textContent).not.toContain("Do you have typescript?");
+  });
+
+  it("shows no part when the verdict suggests nothing", async () => {
+    const { root } = await mount();
+    await explainOnce(root);
+    expect(root.querySelector("[data-part='suggested-skills']")).toBeNull();
+  });
+
+  it("adds exactly one skill fact with one click, raises the profile version once, keeps the variants and persists the profile", async () => {
+    const { root, profileStore, fake } = await mount({ answers: [verdict({ suggestedSkills: [mentoring, nodejs] })] });
+    await explainOnce(root);
+    const before = (await profileStore.load())!;
+
+    act(() => confirmButton(root, "Mentoring").click());
+    await vi.waitFor(() => expect(root.querySelector("[data-part='skill-added']")).not.toBeNull());
+
+    const after = (await profileStore.load())!;
+    expect(after.master.skills).toEqual([...before.master.skills, { id: "skill-mentoring", name: "Mentoring" }]);
+    expect(after.profileVersion).toBe(before.profileVersion + 1);
+    expect(after.variants).toEqual(before.variants);
+    expect(after.master.positions).toEqual(before.master.positions);
+    expect(fake.requests).toHaveLength(1);
+  });
+
+  it("reads the explanation as out of date after the confirmation, offers a new run and does not suggest the confirmed skill again", async () => {
+    const { root, fake } = await mount({ answers: [verdict({ suggestedSkills: [mentoring, nodejs] }), verdict({ score: 90, suggestedSkills: [mentoring, nodejs] })] });
+    await explainOnce(root);
+    act(() => confirmButton(root, "Mentoring").click());
+    await vi.waitFor(() => expect(root.querySelector("[data-part='skill-added']")).not.toBeNull());
+
+    // The verdict made for the earlier profile is not shown as current; the note says why, and the button is back.
+    expect(root.querySelector(".explanation-result")).toBeNull();
+    expect(root.querySelector("[data-part='skill-added']")?.textContent).toContain("Mentoring is now in your profile");
+    expect(root.querySelector("[data-part='skill-added']")?.textContent).toContain("out of date");
+    expect(explainButtons(root)).toHaveLength(1);
+    expect(fake.requests).toHaveLength(1);
+
+    await vi.waitFor(() => expect(explainButtons(root)[0]?.disabled).toBe(false));
+    act(() => explainButtons(root)[0]!.click());
+    await vi.waitFor(() => expect(root.querySelector(".explanation-result")).not.toBeNull());
+    expect(fake.requests).toHaveLength(2);
+    // The model suggests Mentoring again; the profile lists it now, so only Node.js is asked.
+    expect(questions(root).map((item) => item.getAttribute("data-skill"))).toEqual(["Node.js"]);
+    expect(root.querySelector("[data-part='skill-added']")).toBeNull();
+  });
+
+  it("does not add a skill twice when the button is clicked twice", async () => {
+    const { root, profileStore } = await mount({ answers: [verdict({ suggestedSkills: [mentoring] })] });
+    await explainOnce(root);
+    const before = (await profileStore.load())!;
+    const button = confirmButton(root, "Mentoring");
+    act(() => {
+      button.click();
+      button.click();
+    });
+    await vi.waitFor(() => expect(root.querySelector("[data-part='skill-added']")).not.toBeNull());
+    const after = (await profileStore.load())!;
+    expect(after.master.skills.filter(({ name }) => name === "Mentoring")).toHaveLength(1);
+    expect(after.profileVersion).toBe(before.profileVersion + 1);
+  });
+
+  it("says why when the profile cannot be saved, and keeps the verdict and the question", async () => {
+    const real = profileStoreOn(memoryDocumentStore());
+    await real.save(profile([lead]));
+    const broken: ProfileStore = { ...real, save: () => Promise.reject(new Error("storage is full")) };
+    const { root } = await mount({ profileStore: broken, answers: [verdict({ suggestedSkills: [mentoring] })] });
+    await explainOnce(root);
+
+    act(() => confirmButton(root, "Mentoring").click());
+    await vi.waitFor(() => expect(root.querySelector(".suggested-skills .problem")?.textContent).toContain("storage is full"));
+    expect(root.querySelector(".explanation-result")).not.toBeNull();
+    expect(questions(root)).toHaveLength(1);
+    expect(confirmButton(root, "Mentoring").disabled).toBe(false);
+    expect((await real.load())?.master.skills.map(({ name }) => name)).toEqual(["TypeScript"]);
+  });
+
+  it("shows the questions again when the stored explanation is opened again", async () => {
+    const first = await mount({ answers: [verdict({ suggestedSkills: [mentoring] })] });
+    await explainOnce(first.root);
+    const again = await reopen(first, { answers: [] });
+    await vi.waitFor(() => expect(questions(again.root)).toHaveLength(1));
+    expect(again.fake.requests).toHaveLength(0);
+  });
+
+  it("is worded in German", async () => {
+    const { root } = await mount({ messages: de, answers: [verdict({ suggestedSkills: [mentoring] })] });
+    await explainOnce(root);
+    expect(root.querySelector(".suggested-skill")?.textContent).toContain("Hast du Mentoring?");
+    expect(confirmButton(root, "Mentoring").textContent).toBe("Ja, Mentoring zu meinem Profil hinzufügen");
+    act(() => confirmButton(root, "Mentoring").click());
+    await vi.waitFor(() => expect(root.querySelector("[data-part='skill-added']")?.textContent).toContain("steht jetzt in deinem Profil"));
   });
 });

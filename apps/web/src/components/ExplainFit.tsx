@@ -1,15 +1,19 @@
 import {
+  AI_PROVIDERS,
   explainFit,
   explainFitCached,
   explanationCacheKey,
   explanationKeyFor,
   explanationTextCut,
+  findSkillFact,
   MAX_EXPLANATION_POSTING_CHARS,
   planExplanation,
   storedExplanation,
   type AiProvider,
   type AiTaskSetting,
   type BulkOperationPlan,
+  type EmployerAssessment,
+  type ConfirmedSkill,
   type ExplainedStatement,
   type ExplanationStore,
   type FitExplanation,
@@ -21,7 +25,12 @@ import type { AiKeyProvider } from "../ai-keys.js";
 import type { AiTaskPlan } from "../ai-task-settings.js";
 import type { Messages } from "../i18n/en.js";
 import type { Posting } from "../mark-views.js";
+import { labelOf } from "../ratings.js";
+import { RatingControl, type RatingActions } from "./RatingControl.js";
+import { RiskBreakdown } from "./RiskBreakdown.js";
+import { SuggestedSkills } from "./SuggestedSkills.js";
 import type { TextState } from "./use-full-text.js";
+import type { OpenPositionsState } from "./use-open-positions.js";
 
 /** What the explanation needs from the app: the profile and the explanation task as the user set it up. */
 export interface ExplainActions {
@@ -37,6 +46,14 @@ export interface ExplainActions {
   store?: ExplanationStore | undefined;
   /** The version of the saved profile, part of what decides whether a stored explanation is still valid. */
   profileVersion: number;
+  /** Rating the posting for a variant, the same actions and labels as the list and the detail view; undefined where this view cannot rate. */
+  rating?: RatingActions | undefined;
+  /**
+   * Adds a skill the user confirmed to the saved profile (raising its version, so that this view's `profileVersion` and
+   * `master` change and the verdict reads as stale). Undefined where the profile cannot be changed from this view: the
+   * suggested skills are then not shown, as they could not be confirmed.
+   */
+  confirmSkill?: ((skill: string) => Promise<ConfirmedSkill>) | undefined;
 }
 
 interface ExplainFitProps {
@@ -45,6 +62,10 @@ interface ExplainFitProps {
   text: TextState;
   messages: Messages;
   actions: ExplainActions;
+  /** The company's open-position history, which feeds the growth signal; none while it is not read or the app has no history. */
+  openPositions?: OpenPositionsState | undefined;
+  /** The employer research of the posting's company in this visit, which feeds the size, funding and layoffs signals; none when it was not made. */
+  research?: EmployerAssessment | undefined;
 }
 
 /** What the panel says besides the verdicts. `confirm`: the estimate is above the limit of the task (or has no price), and the user is asked first. */
@@ -64,6 +85,15 @@ interface Verdict {
   notStored: boolean;
 }
 
+/** The plan of one variant's call, or undefined when it cannot be made (the press then says why). */
+function estimateOf(setting: AiTaskSetting, options: Parameters<typeof planExplanation>[1]): BulkOperationPlan | undefined {
+  try {
+    return planExplanation(setting, options);
+  } catch {
+    return undefined;
+  }
+}
+
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -74,6 +104,11 @@ function Statement({ statement, messages }: { statement: ExplainedStatement; mes
     <li class="statement" data-status={statement.status}>
       <p class="statement-requirement">
         {statement.requirement}
+        {statement.status === "supported" && (
+          <span class="flag supported" title={text.supportedReason}>
+            {text.supported}
+          </span>
+        )}
         {statement.status === "unsupported" && (
           <span class="flag unsupported" title={statement.problems.map((problem) => text.unsupportedReasons[problem]).join(" ")}>
             {text.unsupported}
@@ -125,26 +160,69 @@ function MissingList({ title, items, messages }: { title: string; items: readonl
   );
 }
 
-function VerdictPanel({ variant, verdict, messages }: { variant: ProfileVariant; verdict: Verdict; messages: Messages }) {
+interface VerdictPanelProps {
+  posting: Posting;
+  variant: ProfileVariant;
+  verdict: Verdict;
+  openPositions: OpenPositionsState | undefined;
+  rating: RatingActions | undefined;
+  research: EmployerAssessment | undefined;
+  /** The skills the profile lists now; a suggested skill among them is not offered. */
+  master: ProfileMaster;
+  onConfirmSkill: ((skill: string) => Promise<void>) | undefined;
+  messages: Messages;
+}
+
+function VerdictPanel({ posting, variant, verdict, openPositions, rating, research, master, onConfirmSkill, messages }: VerdictPanelProps) {
   const text = messages.explanation;
   const { explanation } = verdict;
   return (
     <section class="explanation-result" aria-label={text.result(variant.label)} data-variant={variant.id}>
       <h3>{text.result(variant.label)}</h3>
-      <p class="explanation-score">{text.score(explanation.score)}</p>
+      <section class="fit-score" aria-label={text.fitScore} data-part="fit-score">
+        <h4>{text.fitScore}</h4>
+        <p class="explanation-score">{text.score(explanation.score)}</p>
+      </section>
+      <RiskBreakdown fit={explanation.score} openPositions={openPositions} research={research} messages={messages} />
       <StatementList title={text.mustHavesMet} statements={explanation.mustHavesMet} messages={messages} />
       <MissingList title={text.mustHavesMissing} items={explanation.mustHavesMissing} messages={messages} />
       <StatementList title={text.niceToHavesMet} statements={explanation.niceToHavesMet} messages={messages} />
       <MissingList title={text.niceToHavesMissing} items={explanation.niceToHavesMissing} messages={messages} />
+      {onConfirmSkill && <SuggestedSkills suggestions={explanation.suggestedSkills.filter(({ skill }) => !findSkillFact(master, skill))} messages={messages} onConfirm={onConfirmSkill} />}
       <section class="explanation-part">
         <h4>{text.impression}</h4>
         <p>{explanation.impression}</p>
       </section>
       {explanation.textCut && <p class="notice">{text.textCut(MAX_EXPLANATION_POSTING_CHARS)}</p>}
-      <p class="detail-note">{text.unchecked}</p>
+      {[...explanation.mustHavesMet, ...explanation.niceToHavesMet].some((statement) => statement.status === "unchecked") && <p class="detail-note">{text.unchecked}</p>}
+      {rating && (
+        <section class="explanation-part explanation-rating" aria-label={text.rating.heading} data-part="rating">
+          <h4>{text.rating.heading}</h4>
+          <RatingControl posting={posting} variant={variant} label={labelOf(rating.labels, variant.id, posting.row.id)} messages={messages} actions={rating} />
+          <p class="detail-note">{text.rating.hint}</p>
+        </section>
+      )}
       {verdict.stored && <p class="detail-note">{text.stored}</p>}
       {verdict.notStored && <p class="detail-note">{text.notStored}</p>}
     </section>
+  );
+}
+
+/** What a press costs, said before the press: the estimate against the limit, or that a local model costs nothing. */
+function CostEstimate({ messages, variant, plan, many }: { messages: Messages; variant: ProfileVariant; plan: BulkOperationPlan; many: boolean }) {
+  const text = messages.explanation.cost;
+  if (plan.status === "disabled") return null;
+  const { estimate } = plan;
+  const sentence =
+    estimate.costUsd === undefined
+      ? text.beforeUnknown(estimate.model)
+      : plan.status === "needs-confirmation"
+        ? text.beforeAbove(messages.usd(estimate.costUsd), messages.usd(plan.limitUsd))
+        : text.beforeWithin(messages.usd(estimate.costUsd), messages.usd(plan.limitUsd));
+  return (
+    <p class="detail-note explanation-estimate" data-part="estimate" data-variant={variant.id} data-status={plan.status}>
+      {many ? `${variant.label}: ${sentence}` : sentence}
+    </p>
   );
 }
 
@@ -179,10 +257,12 @@ function CostQuestion({ messages, plan, onConfirm, onDecline }: { messages: Mess
  * explanation. A task that is switched off, or whose provider is not set up, answers the press with the reason and
  * sends nothing, and a press whose estimate is above the task's limit asks first.
  */
-export function ExplainFit({ posting, text, messages, actions }: ExplainFitProps) {
+export function ExplainFit({ posting, text, messages, actions, openPositions, research }: ExplainFitProps) {
   const t = messages.explanation;
-  const { variants, master, setting, plan, providerFor, store, profileVersion } = actions;
+  const { variants, master, setting, plan, providerFor, store, profileVersion, rating, confirmSkill } = actions;
   const [shown, setShown] = useState<Shown | undefined>();
+  // The skill the user confirmed last: the verdict it was suggested in is out of date from then on, and this says why.
+  const [added, setAdded] = useState<{ skill: string; version: number; listed: boolean } | undefined>();
   const [verdicts, setVerdicts] = useState<Readonly<Record<string, Verdict>>>({});
   // Only the latest request counts; a slower earlier one, or one that finishes after the page moved on, is dropped.
   const latest = useRef(0);
@@ -195,6 +275,12 @@ export function ExplainFit({ posting, text, messages, actions }: ExplainFitProps
 
   /** What decides whether a stored verdict is valid now, per variant. Undefined while there is nothing to explain yet. */
   const cache = store !== undefined ? { store, postingId: posting.row.id, profileVersion } : undefined;
+  // The estimate of each variant's call, shown before any press; the same planning the press itself uses. Local models cost nothing.
+  const local = AI_PROVIDERS[setting.provider].local;
+  const estimates = useMemo(() => {
+    if (!plan.ready || !master || postingText === undefined) return undefined;
+    return new Map(variants.map((variant) => [variant.id, estimateOf(setting, { variant, master, posting: { title: posting.row.title, company: posting.row.company, text: postingText }, uiLanguage: messages.locale })]));
+  }, [plan.ready, master, posting.row.title, posting.row.company, postingText, setting, variants, messages.locale]);
   const keys = useMemo(() => {
     if (postingText === undefined) return undefined;
     const sent = { title: posting.row.title, company: posting.row.company, text: postingText };
@@ -222,9 +308,17 @@ export function ExplainFit({ posting, text, messages, actions }: ExplainFitProps
     return held !== undefined && held.key === keys?.get(variant.id) ? held : undefined;
   };
 
+  const confirmSuggested = confirmSkill
+    ? async (skill: string) => {
+        const result = await confirmSkill(skill);
+        setAdded({ skill, version: result.profile.profileVersion, listed: !result.added });
+      }
+    : undefined;
+
   const run = (variant: ProfileVariant, provider: AiProvider, sentText: string, key: string | undefined) => {
     if (!master) return;
     const mine = (latest.current += 1);
+    setAdded(undefined);
     setShown({ name: "running" });
     const options = { model, variant, master, posting: { title: posting.row.title, company: posting.row.company, text: sentText }, uiLanguage: messages.locale };
     const made = cache ? explainFitCached(provider, options, cache) : explainFit(provider, options).then((explanation) => ({ explanation, cached: false, cacheFailed: undefined }));
@@ -310,8 +404,22 @@ export function ExplainFit({ posting, text, messages, actions }: ExplainFitProps
       </div>
       {noText && <p class="detail-note">{t.noText}</p>}
       {plan.ready && <p class="detail-note">{t.sends(providerName, model)}</p>}
+      {plan.ready && local && (
+        <p class="notice" data-part="local-note">
+          {t.cost.local(providerName, model)}
+        </p>
+      )}
+      {!local && estimates && pending.map((variant) => {
+        const estimate = estimates.get(variant.id);
+        return estimate ? <CostEstimate key={variant.id} messages={messages} variant={variant} plan={estimate} many={variants.length > 1} /> : null;
+      })}
       {store && <p class="detail-note">{t.keeps}</p>}
       {postingText !== undefined && explanationTextCut(postingText) && pending.length > 0 && <p class="detail-note">{t.textLong(MAX_EXPLANATION_POSTING_CHARS)}</p>}
+      {added && (
+        <p class="notice" role="status" data-part="skill-added">
+          {added.listed ? t.skills.alreadyListed(added.skill) : t.skills.added(added.skill, added.version)}
+        </p>
+      )}
       {shown?.name === "running" && (
         <p class="detail-note" role="status">
           {t.running}
@@ -329,7 +437,7 @@ export function ExplainFit({ posting, text, messages, actions }: ExplainFitProps
         </p>
       )}
       {shownVerdicts.map(({ variant, verdict }) => (
-        <VerdictPanel key={variant.id} variant={variant} verdict={verdict} messages={messages} />
+        <VerdictPanel key={variant.id} posting={posting} variant={variant} verdict={verdict} openPositions={openPositions} rating={rating} research={research} master={master} onConfirmSkill={confirmSuggested} messages={messages} />
       ))}
     </section>
   );
