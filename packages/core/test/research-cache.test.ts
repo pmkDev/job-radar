@@ -33,6 +33,8 @@ const recorded = [
   answer("50-250", [source("headcount", "Fernwood Analytics employs about 180 people at two sites.")]),
   answer("strained", [source("funding", "The company missed its last bridge round.")]),
   answer("unknown", []),
+  // The employer rating: cited, so a known signal.
+  answer("low", [source("ratings-page", "Fernwood Analytics: overall rating 2.4 out of 5 on the rating page.")]),
   // The four searches for legal disputes (customers, employees, competitors, authorities).
   answer("dispute", [source("customer-suit", "Fernwood Analytics is a defendant in a suit brought by a group of customers.")]),
   answer("unknown", []),
@@ -171,9 +173,10 @@ describe("the stored research", () => {
     const [id] = await documents.ids();
     expect(Object.keys((await documents.get(id!)) as object).sort()).toEqual(["companyKey", "record", "schemaVersion"]);
     const restored = assessmentOf((await store.dataset()).research[0]!.record);
-    expect(restored.riskSignals.map((signal) => signal.id)).toEqual(["size", "funding", "legal", "legal"]);
+    expect(restored.riskSignals.map((signal) => signal.id)).toEqual(["size", "funding", "rating", "legal", "legal"]);
+    expect(restored.signals.find((signal) => signal.id === "rating")).toMatchObject({ state: "known", finding: "low", citation: { url: "https://news.example.invalid/ratings-page" } });
     expect(restored.disputes.map((dispute) => [dispute.kind, dispute.state === "known" ? dispute.finding : "unknown"])).toEqual([["customers", "dispute"], ["employees", "unknown"], ["competitors", "none"], ["authorities", "dispute"]]);
-    // 50 to 250 employees: funding.strained 12 + legal.customers 8 + legal.authorities 10.
+    // 50 to 250 employees: funding.strained 12 + rating.low 5 + legal.customers 8 + legal.authorities 10 = 35, capped at 30.
     expect(restored.penalty).toBe(30);
   });
 
@@ -216,6 +219,28 @@ describe("a result kept for the first prompt version", () => {
   it("is not offered when it claims the current prompt version but holds no disputes", async () => {
     const store = researchStoreOn(memoryDocumentStore());
     await store.put({ companyKey: KEY, record: { ...recordOf(await researched()), disputes: [] } });
+    await expect(cachedResearch(store, KEY, NOW)).resolves.toBeUndefined();
+  });
+});
+
+describe("a result kept for the prompt version before the employer rating", () => {
+  /** What `employer-research@2` kept: three signals and the disputes, no rating. */
+  const withoutRating = async () => {
+    const record = recordOf(await researched());
+    return { ...record, signals: record.signals.slice(0, 3), promptVersion: "employer-research@2" };
+  };
+
+  it("is still read back from a backup and never offered", async () => {
+    const store = researchStoreOn(memoryDocumentStore());
+    await store.replaceDataset(parseResearchDataset({ schemaVersion: RESEARCH_SCHEMA_VERSION, research: [{ companyKey: KEY, record: await withoutRating() }] }));
+
+    expect((await store.dataset()).research[0]?.record.signals).toHaveLength(3);
+    await expect(cachedResearch(store, KEY, NOW)).resolves.toBeUndefined();
+  });
+
+  it("is not offered when it claims the current prompt version but holds no rating", async () => {
+    const store = researchStoreOn(memoryDocumentStore());
+    await store.put({ companyKey: KEY, record: { ...(await withoutRating()), promptVersion: EMPLOYER_RESEARCH_PROMPT_VERSION } });
     await expect(cachedResearch(store, KEY, NOW)).resolves.toBeUndefined();
   });
 });
@@ -273,7 +298,7 @@ describe("parseResearchDataset", () => {
     ["a source without quoted text", (item) => void (item.record["signals"][0].citation.quote = ""), /quote/],
     ["a finding the signal cannot have", (item) => void (item.record["signals"][0].finding = "strained"), /finding/],
     ["signals in another order", (item) => void item.record["signals"].reverse(), /signals\[0\]\.id/],
-    ["too few signals", (item) => void item.record["signals"].pop(), /3 signals/],
+    ["too few signals", (item) => void item.record["signals"].splice(2), /4 signals/],
     ["an unknown signal with a finding", (item) => void Object.assign(item.record["signals"][2], { finding: "none" }), /no finding/],
     ["an unknown signal without a reason", (item) => void delete item.record["signals"][2].reason, /reason/],
     ["a research day that is no day", (item) => void (item.record["researchedOn"] = "yesterday"), /researchedOn/],

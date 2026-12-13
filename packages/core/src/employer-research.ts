@@ -149,13 +149,14 @@ export function researchRiskSignals(signals: readonly EmployerSignal[], disputes
 
 /**
  * Researches one employer: one web search per signal (company size, funding and financial situation, layoffs in the last 24
- * months) and one per kind of legal dispute (customers, employees, competitors, authorities), each answered with a label and
+ * months, the employer rating) and one per kind of legal dispute (customers, employees, competitors, authorities), each answered with a label and
  * backed by the source the provider cited. A signal or dispute whose answer has no label, no citation, or a citation without a
  * web address or without quoted text is unknown, never guessed, and a dispute without a source never costs anything. The retrieval date of a
  * source is read from the clock when its search returns. The growth signal comes from `history`, free and deterministic; the
  * penalty is what the known signals cost. The searches run one after another; a provider failure (a `JobRadarError`, for
  * example `UNSUPPORTED_CAPABILITY` before any request when the provider cannot search) ends the research with that error.
- * Nothing but the company's name is sent.
+ * Nothing but the company's name is sent. The rating is read like every other signal: from the provider's citation alone; job-radar
+ * itself makes no request to a rating site, and a rating the answer mentions without a usable citation is unknown.
  */
 export async function assessEmployer(provider: AiProvider, options: AssessEmployerOptions): Promise<EmployerAssessment> {
   const { model, history } = options;

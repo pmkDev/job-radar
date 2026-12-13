@@ -110,11 +110,17 @@ function parseDisputes(where: string, value: unknown): DisputeSignal[] {
   return value.map((item, index) => parseDispute(`${where}[${index}]`, item, LEGAL_DISPUTE_KINDS[index]!));
 }
 
+/** The researched signals before the employer rating: size, funding and layoffs. */
+const LEGACY_SIGNAL_COUNT = 3;
+
 function parseRecord(where: string, value: unknown): ResearchRecord {
   const fields = objectAt(where, value, ["company", "signals", "disputes", "researchedOn", "promptVersion", "model", "usage"]);
   const list = fields["signals"];
-  if (!Array.isArray(list) || list.length !== RESEARCHED_SIGNAL_IDS.length) throw invalid(`${where}.signals`, `expected ${RESEARCHED_SIGNAL_IDS.length} signals (${RESEARCHED_SIGNAL_IDS.join(", ")}) in that order`);
-  const signals = RESEARCHED_SIGNAL_IDS.map((id, index) => parseSignal(`${where}.signals[${index}]`, list[index], id));
+  // A result kept for an older prompt version has fewer signals (no rating before `employer-research@3`); it is never offered.
+  if (!Array.isArray(list) || (list.length !== RESEARCHED_SIGNAL_IDS.length && list.length !== LEGACY_SIGNAL_COUNT)) {
+    throw invalid(`${where}.signals`, `expected ${RESEARCHED_SIGNAL_IDS.length} signals (${RESEARCHED_SIGNAL_IDS.join(", ")}) in that order`);
+  }
+  const signals = RESEARCHED_SIGNAL_IDS.slice(0, list.length).map((id, index) => parseSignal(`${where}.signals[${index}]`, list[index], id));
   let usage: ResearchRecord["usage"];
   if (fields["usage"] !== undefined) {
     const at = `${where}.usage`;
@@ -260,7 +266,7 @@ export async function cachedResearch(store: ResearchStore, companyKey: string, n
   } catch {
     return undefined;
   }
-  if (record === undefined || record.promptVersion !== EMPLOYER_RESEARCH_PROMPT_VERSION || record.disputes.length === 0) return undefined;
+  if (record === undefined || record.promptVersion !== EMPLOYER_RESEARCH_PROMPT_VERSION || record.disputes.length === 0 || record.signals.length !== RESEARCHED_SIGNAL_IDS.length) return undefined;
   return { assessment: assessmentOf(record), ...researchFreshness(record.researchedOn, now) };
 }
 

@@ -225,7 +225,7 @@ export const de: Messages = {
       capped: (cap: number) => `Die Signale ergeben mehr als ${cap} %, daher ist der Abschlag auf ${cap} % begrenzt.`,
       calculation: "So wird gerechnet",
       calculationText: (cap: number) =>
-        `Gesamtwert = Passungswert × (1 − Risikoabschlag). Der Abschlag ist die Summe der Punkte aller bekannten Signale, die auf ein Risiko hinweisen, aus einer Gewichtstabelle nach Firmengröße (unter 50, 50 bis 250, 250 bis 1000, über 1000 Beschäftigte; 50 bis 250, solange die Größe unbekannt ist) und nie mehr als ${cap} %, sodass Risiko eine Stelle nur nach unten schiebt und nie ausblendet. Ein unbekanntes Signal kostet nichts, wird aber mitgezählt: Unbekannt heißt nicht sicher. Rechtsstreitigkeiten werden nach Art (mit Kunden, Beschäftigten, Wettbewerbern oder Behörden) und nach Größe gewichtet: Derselbe Streit kostet bei einer größeren Firma weniger Punkte. Nichts ist geraten: Die Entwicklung kommt aus der Aufzeichnung der offenen Stellen, die job-radar führt, Größe, Finanzierung, Entlassungen und Rechtsstreitigkeiten nur aus der Arbeitgeber-Recherche, jeweils mit Quelle (Link, zitierter Text, Datum); ein Rechtsstreit ohne Quelle ist unbekannt und kostet nichts. Nur ein Klick auf „Arbeitgeber recherchieren“ löst einen KI-Aufruf aus.`,
+        `Gesamtwert = Passungswert × (1 − Risikoabschlag). Der Abschlag ist die Summe der Punkte aller bekannten Signale, die auf ein Risiko hinweisen, aus einer Gewichtstabelle nach Firmengröße (unter 50, 50 bis 250, 250 bis 1000, über 1000 Beschäftigte; 50 bis 250, solange die Größe unbekannt ist) und nie mehr als ${cap} %, sodass Risiko eine Stelle nur nach unten schiebt und nie ausblendet. Ein unbekanntes Signal kostet nichts, wird aber mitgezählt: Unbekannt heißt nicht sicher. Rechtsstreitigkeiten werden nach Art (mit Kunden, Beschäftigten, Wettbewerbern oder Behörden) und nach Größe gewichtet: Derselbe Streit kostet bei einer größeren Firma weniger Punkte. Nichts ist geraten: Die Entwicklung kommt aus der Aufzeichnung der offenen Stellen, die job-radar führt, Größe, Finanzierung, Entlassungen, Arbeitgeberbewertungen und Rechtsstreitigkeiten nur aus der Arbeitgeber-Recherche, jeweils mit Quelle (Link, zitierter Text, Datum); eine Bewertung oder ein Rechtsstreit ohne Quelle ist unbekannt und kostet nichts. Nur ein Klick auf „Arbeitgeber recherchieren“ löst einen KI-Aufruf aus.`,
     },
   },
   companies: {
@@ -412,7 +412,7 @@ export const de: Messages = {
   research: {
     heading: "Recherche zum Arbeitgeber",
     intro: (company: string) =>
-      `Sucht im Web nach öffentlichen Quellen zu ${company}, und zwar nur zur Firma: Größe, Finanzierung und Finanzlage, Entlassungen in den letzten 24 Monaten sowie Rechtsstreitigkeiten der Firma mit Kunden, Beschäftigten, Wettbewerbern oder Behörden. Ein Signal braucht eine Quelle mit zitiertem Text; ohne sie bleibt es unbekannt.`,
+      `Sucht im Web nach öffentlichen Quellen zu ${company}, und zwar nur zur Firma: Größe, Finanzierung und Finanzlage, Entlassungen in den letzten 24 Monaten, die Gesamtbewertung als Arbeitgeber, wo eine öffentliche Bewertungsseite sie zeigt, sowie Rechtsstreitigkeiten der Firma mit Kunden, Beschäftigten, Wettbewerbern oder Behörden. job-radar öffnet selbst keine Bewertungsseite: Eine Bewertung zählt nur, wenn die Suche die Seite nennt, die sie zeigt. Ein Signal braucht eine Quelle mit zitiertem Text; ohne sie bleibt es unbekannt.`,
     notice: "Ergebnisse können falsch oder veraltet sein, öffne also die Quellen und prüfe sie. Es werden nur öffentliche Quellen über die Firma genutzt, nie über einzelne Personen.",
     button: "Arbeitgeber recherchieren",
     again: "Erneut recherchieren",
@@ -422,7 +422,7 @@ export const de: Messages = {
     notSetUp: (provider: string) => `Die Arbeitgeber-Recherche ist nicht verfügbar: ${provider} ist nicht eingerichtet. Trage den Schlüssel unter „KI-Anbieter“ in den Einstellungen ein.`,
     noKey: (provider: string) => `Die Arbeitgeber-Recherche ist nicht verfügbar: ${provider} hat in diesem Besuch keinen Schlüssel. Gib ihn unter „KI-Anbieter“ in den Einstellungen erneut ein.`,
     missingCapability: (provider: string) => `Die Arbeitgeber-Recherche ist mit ${provider} nicht verfügbar: Es hat keine Websuche, die sie braucht. Wähle dafür unter „KI-Aufgaben“ Anthropic oder Gemini.`,
-    sends: (provider: string, model: string, company: string) => `Ein Klick sendet den Namen „${company}“ in sieben Websuchen, eine je Signal und eine je Art von Rechtsstreit, an ${provider} (${model}). Sonst wird nichts gesendet. Recherchiert wird nur diese eine Firma.`,
+    sends: (provider: string, model: string, company: string) => `Ein Klick sendet den Namen „${company}“ in acht Websuchen, eine je Signal (Größe, Finanzierung, Entlassungen, Arbeitgeberbewertung) und eine je Art von Rechtsstreit, an ${provider} (${model}). Sonst wird nichts gesendet. Recherchiert wird nur diese eine Firma.`,
     cost: {
       title: "Diesen Arbeitgeber recherchieren?",
       titleAgain: "Diesen Arbeitgeber erneut recherchieren?",
@@ -467,6 +467,8 @@ export const de: Messages = {
       sound: "Finanziell solide",
       recent: "Entlassungen gemeldet",
       none: "Keine Entlassungen gemeldet",
+      low: "Niedrige Arbeitgeberbewertung (unter 3 von 5)",
+      fine: "Arbeitgeberbewertung von 3 von 5 oder besser",
     },
     unknownReasons: {
       "not-found": "Keine Quelle gefunden.",

@@ -64,7 +64,7 @@ interface ExplainFitProps {
   actions: ExplainActions;
   /** The company's open-position history, which feeds the growth signal; none while it is not read or the app has no history. */
   openPositions?: OpenPositionsState | undefined;
-  /** The employer research of the posting's company in this visit, which feeds the size, funding and layoffs signals; none when it was not made. */
+  /** The employer research of the posting's company in this visit, which feeds the size, funding, layoffs and rating signals; none when it was not made. */
   research?: EmployerAssessment | undefined;
 }
 

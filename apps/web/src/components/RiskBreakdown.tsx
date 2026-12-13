@@ -91,7 +91,7 @@ function Figure({ name, label, value }: { name: "fit" | "penalty" | "total"; lab
 /**
  * The employer risk of one posting next to its fit: fit, risk penalty and total as three separate figures, the signals behind
  * the penalty with their source, how many are unknown, and an expandable description of the calculation. The signals are the
- * growth of the open positions and, once the employer was researched, its size, funding, layoffs and legal disputes (each with its kind) with a link to each source;
+ * growth of the open positions and, once the employer was researched, its size, funding, layoffs, employer rating and legal disputes (each with its kind) with a link to each source;
  * the rest are unknown and cost nothing. No AI call.
  */
 export function RiskBreakdown({ fit, openPositions, research, messages }: { fit: number; openPositions: OpenPositionsState | undefined; research?: EmployerAssessment | undefined; messages: Messages }) {
