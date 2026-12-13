@@ -442,16 +442,18 @@ export const en = {
   research: {
     heading: "Employer research",
     intro: (company: string) =>
-      `Searches the web for public sources about ${company}, and only about the company: its size, its funding and financial situation, layoffs in the last 24 months, and legal disputes of the company with its customers, employees, competitors or authorities. Results can be wrong or outdated, so open the sources and check them. A signal needs a source with a quoted text; without one it stays unknown.`,
+      `Searches the web for public sources about ${company}, and only about the company: its size, its funding and financial situation, layoffs in the last 24 months, and legal disputes of the company with its customers, employees, competitors or authorities. A signal needs a source with a quoted text; without one it stays unknown.`,
+    /** Said in the panel in every state: how far the result can be trusted, and what is searched. */
+    notice: "Results can be wrong or outdated, so open the sources and check them. Only public sources about the company are used, never about individuals.",
     button: "Research employer",
     again: "Research again",
     running: "Researching …",
     noCompany: "This posting names no company, so there is nothing to research.",
-    /** Why the research does not run; said when the button is pressed, and under it while it cannot work. */
-    off: 'Employer research is switched off. It needs a provider with web search (Anthropic or Gemini); switch it on under "AI tasks" in the settings.',
-    notSetUp: (provider: string) => `${provider} is not set up. Add its key under "AI providers" in the settings.`,
-    noKey: (provider: string) => `${provider} has no key in this visit. Enter it again under "AI providers" in the settings.`,
-    missingCapability: (provider: string) => `${provider} has no web search, which employer research needs. Choose Anthropic or Gemini for it under "AI tasks".`,
+    /** Why the research is unavailable; said in the panel before any press, with the button off. */
+    off: 'Employer research is unavailable: it is switched off. It needs a provider with web search (Anthropic or Gemini); switch it on under "AI tasks" in the settings.',
+    notSetUp: (provider: string) => `Employer research is unavailable: ${provider} is not set up. Add its key under "AI providers" in the settings.`,
+    noKey: (provider: string) => `Employer research is unavailable: ${provider} has no key in this visit. Enter it again under "AI providers" in the settings.`,
+    missingCapability: (provider: string) => `Employer research is unavailable with ${provider}: it has no web search, which employer research needs. Choose Anthropic or Gemini for it under "AI tasks".`,
     /** Said before the first result: what is sent where. */
     sends: (provider: string, model: string, company: string) => `Pressing the button sends the name "${company}" to ${provider} (${model}) in seven web searches, one for each signal and one for each kind of legal dispute. Nothing else is sent. It researches this one company only.`,
     /** The estimate, said before the press, and the question asked when it is above the limit of the task or the model has no known price. */

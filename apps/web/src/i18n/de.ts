@@ -412,15 +412,16 @@ export const de: Messages = {
   research: {
     heading: "Recherche zum Arbeitgeber",
     intro: (company: string) =>
-      `Sucht im Web nach öffentlichen Quellen zu ${company}, und zwar nur zur Firma: Größe, Finanzierung und Finanzlage, Entlassungen in den letzten 24 Monaten sowie Rechtsstreitigkeiten der Firma mit Kunden, Beschäftigten, Wettbewerbern oder Behörden. Ergebnisse können falsch oder veraltet sein, öffne also die Quellen und prüfe sie. Ein Signal braucht eine Quelle mit zitiertem Text; ohne sie bleibt es unbekannt.`,
+      `Sucht im Web nach öffentlichen Quellen zu ${company}, und zwar nur zur Firma: Größe, Finanzierung und Finanzlage, Entlassungen in den letzten 24 Monaten sowie Rechtsstreitigkeiten der Firma mit Kunden, Beschäftigten, Wettbewerbern oder Behörden. Ein Signal braucht eine Quelle mit zitiertem Text; ohne sie bleibt es unbekannt.`,
+    notice: "Ergebnisse können falsch oder veraltet sein, öffne also die Quellen und prüfe sie. Es werden nur öffentliche Quellen über die Firma genutzt, nie über einzelne Personen.",
     button: "Arbeitgeber recherchieren",
     again: "Erneut recherchieren",
     running: "Recherchiere …",
     noCompany: "Diese Stelle nennt keine Firma, daher gibt es nichts zu recherchieren.",
-    off: 'Die Arbeitgeber-Recherche ist ausgeschaltet. Sie braucht einen Anbieter mit Websuche (Anthropic oder Gemini); schalte sie unter „KI-Aufgaben“ in den Einstellungen ein.',
-    notSetUp: (provider: string) => `${provider} ist nicht eingerichtet. Trage den Schlüssel unter „KI-Anbieter“ in den Einstellungen ein.`,
-    noKey: (provider: string) => `${provider} hat in diesem Besuch keinen Schlüssel. Gib ihn unter „KI-Anbieter“ in den Einstellungen erneut ein.`,
-    missingCapability: (provider: string) => `${provider} hat keine Websuche, die die Arbeitgeber-Recherche braucht. Wähle dafür unter „KI-Aufgaben“ Anthropic oder Gemini.`,
+    off: 'Die Arbeitgeber-Recherche ist nicht verfügbar: Sie ist ausgeschaltet. Sie braucht einen Anbieter mit Websuche (Anthropic oder Gemini); schalte sie unter „KI-Aufgaben“ in den Einstellungen ein.',
+    notSetUp: (provider: string) => `Die Arbeitgeber-Recherche ist nicht verfügbar: ${provider} ist nicht eingerichtet. Trage den Schlüssel unter „KI-Anbieter“ in den Einstellungen ein.`,
+    noKey: (provider: string) => `Die Arbeitgeber-Recherche ist nicht verfügbar: ${provider} hat in diesem Besuch keinen Schlüssel. Gib ihn unter „KI-Anbieter“ in den Einstellungen erneut ein.`,
+    missingCapability: (provider: string) => `Die Arbeitgeber-Recherche ist mit ${provider} nicht verfügbar: Es hat keine Websuche, die sie braucht. Wähle dafür unter „KI-Aufgaben“ Anthropic oder Gemini.`,
     sends: (provider: string, model: string, company: string) => `Ein Klick sendet den Namen „${company}“ in sieben Websuchen, eine je Signal und eine je Art von Rechtsstreit, an ${provider} (${model}). Sonst wird nichts gesendet. Recherchiert wird nur diese eine Firma.`,
     cost: {
       title: "Diesen Arbeitgeber recherchieren?",

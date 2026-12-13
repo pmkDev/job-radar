@@ -12,7 +12,7 @@ import {
   type StructuredRequest,
 } from "@job-radar/core";
 import { EXPLANATION_RUNS, type ExplanationEvalDataset, type ScriptedAnswer } from "./explanation-dataset.js";
-import { schemaValidityRate, scoreSpread, unsupportedStatementRate, type ExplanationOutcome, type ScoreSpread } from "./explanation-metrics.js";
+import { rankAgreement, schemaValidityRate, scoreSpread, unsupportedStatementRate, type ExplanationOutcome, type RankAgreement, type ScoredLabel, type ScoreSpread } from "./explanation-metrics.js";
 
 /** The name of the fake explanation model; a change to how it answers changes the name, so that records of different scriptings are not compared. */
 export const FAKE_EXPLAINER_MODEL = "fake-explainer-v1";
@@ -57,18 +57,22 @@ export interface ExplanationEvalResult {
   /** The statements of the verdicts that were answered (met must-haves and met nice-to-haves, every run). */
   statements: { total: number; supported: number; unchecked: number; unsupported: number; unsupportedRate: number | undefined };
   scoreSpread: ScoreSpread | undefined;
+  /** Agreement of the score with the user's ratings (rank correlation), over all labelled postings and per variant, in the order of the profile's variants. */
+  ratingAgreement: { overall: RankAgreement; variants: { variantId: string; agreement: RankAgreement }[] };
 }
 
 /**
  * Asks the explanation task for every posting of the dataset three times, with a fake provider that gives the scripted
  * answers, and measures the schema validity (first answers that followed the schema), the share of unsupported
- * statements and the spread of the score over the runs of a posting. A request whose answers never follow the schema
+ * statements and the spread of the score over the runs of a posting. The mean score of each posting that has a rating is compared with the
+ * rating by rank correlation, over all postings and per variant. A request whose answers never follow the schema
  * counts as `failed` and adds no statements and no score. Any other failure (for example an exhausted script) is thrown.
  */
 export async function evaluateExplanations({ cases, profile }: ExplanationEvalDataset, options: ExplanationEvalOptions = {}): Promise<ExplanationEvalResult> {
   const outcomes: ExplanationOutcome[] = [];
   const statuses: StatementStatus[] = [];
   const scoresPerPosting: number[][] = [];
+  const labelled: { variantId: string; label: ScoredLabel }[] = [];
   for (const entry of cases) {
     const variant = profile.variants.find((candidate) => candidate.id === entry.variantId);
     if (variant === undefined) throw new JobRadarError("INVALID_CONFIG", `The profile has no variant "${entry.variantId}"`);
@@ -97,6 +101,8 @@ export async function evaluateExplanations({ cases, profile }: ExplanationEvalDa
       statuses.push(...[...verdict.mustHavesMet, ...verdict.niceToHavesMet].map((statement) => statement.status));
     }
     scoresPerPosting.push(scores);
+    // A posting is labelled when it has a rating; the score it is compared with is the mean over its answered runs.
+    if (entry.rating !== undefined && scores.length > 0) labelled.push({ variantId: entry.variantId, label: { rating: entry.rating, score: scores.reduce((sum, score) => sum + score, 0) / scores.length } });
   }
   const count = (status: StatementStatus): number => statuses.filter((candidate) => candidate === status).length;
   const countOutcome = (outcome: ExplanationOutcome): number => outcomes.filter((candidate) => candidate === outcome).length;
@@ -110,5 +116,11 @@ export async function evaluateExplanations({ cases, profile }: ExplanationEvalDa
     schemaValidity: { rate: schemaValidityRate(outcomes), valid: countOutcome("valid"), repaired: countOutcome("repaired"), failed: countOutcome("failed") },
     statements: { total: statuses.length, supported: count("supported"), unchecked: count("unchecked"), unsupported: count("unsupported"), unsupportedRate: unsupportedStatementRate(statuses) },
     scoreSpread: scoreSpread(scoresPerPosting),
+    ratingAgreement: {
+      overall: rankAgreement(labelled.map((entry) => entry.label)),
+      variants: profile.variants
+        .filter((variant) => cases.some((entry) => entry.variantId === variant.id))
+        .map((variant) => ({ variantId: variant.id, agreement: rankAgreement(labelled.filter((entry) => entry.variantId === variant.id).map((entry) => entry.label)) })),
+    },
   };
 }
