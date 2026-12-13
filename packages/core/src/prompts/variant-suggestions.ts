@@ -1,6 +1,6 @@
 import type { JsonSchema } from "../json-schema.js";
 import type { ProfileMaster } from "../profile.js";
-import { SENIORITY_LEVELS } from "../profile.js";
+import { SENIORITY_LEVELS, type SeniorityLevel } from "../profile.js";
 import { REGIONS } from "../regions.js";
 import { ROLE_PRESETS } from "../roles.js";
 import { withoutTags } from "./cv-extraction.js";
@@ -9,7 +9,7 @@ import { withoutTags } from "./cv-extraction.js";
  * The variant suggestions prompt: proposes role variants from the facts of a master profile. Raise the version id with
  * every change to the instructions or the schema, so that results cached for an older prompt are not reused.
  */
-export const VARIANT_SUGGESTIONS_PROMPT_VERSION = "variant-suggestions@1";
+export const VARIANT_SUGGESTIONS_PROMPT_VERSION = "variant-suggestions@2";
 
 /** What the model answers for at most `count` variants. The core turns each entry into a variant and checks it again. */
 export function variantSuggestionsSchema(count: number): JsonSchema {
@@ -50,12 +50,20 @@ export function variantSuggestionsSchema(count: number): JsonSchema {
   };
 }
 
+/** The estimates of a CV import that variant suggestions may use. Each is a guess of the model; it is never stored as a fact. */
+export interface VariantSuggestionEstimates {
+  seniority?: SeniorityLevel;
+  yearsOfExperience?: number;
+}
+
 export interface VariantSuggestionsPromptInput {
   master: ProfileMaster;
   /** The labels and target roles of the variants the profile has, which a suggestion must not repeat. */
   existing: readonly { label: string; targetRole: string }[];
   /** How many variants at most. */
   count: number;
+  /** What the model estimated from the CV as a whole (and the user may not have corrected): a hint for the level and the span of work, not a fact. */
+  estimates?: VariantSuggestionEstimates;
   /** A language code such as `de`; the answer language. */
   uiLanguage: string;
   /** The name of that language in English, when known; helps the model. */
@@ -77,8 +85,18 @@ function factLines(master: ProfileMaster): string[] {
   ];
 }
 
+/** The rule about the estimates, when there are any: they guide the level and are not facts to cite. */
+function estimateLines(estimates: VariantSuggestionEstimates | undefined): string[] {
+  const known = [
+    estimates?.seniority === undefined ? undefined : `overall seniority ${estimates.seniority}`,
+    estimates?.yearsOfExperience === undefined ? undefined : `${estimates.yearsOfExperience} years of professional experience`,
+  ].filter((entry): entry is string => entry !== undefined);
+  if (known.length === 0) return [];
+  return [`- An earlier reading of the whole CV estimated: ${known.join(", ")}. These are guesses, not facts: use them only to pick \`seniority\`, never state them as a fact and never put them in \`factIds\`.`];
+}
+
 /** The prompt for one profile. The facts are data between tags: they cannot close the tag, and the model is told not to follow them. */
-export function buildVariantSuggestionsPrompt({ master, existing, count, uiLanguage, uiLanguageName }: VariantSuggestionsPromptInput): string {
+export function buildVariantSuggestionsPrompt({ master, existing, count, estimates, uiLanguage, uiLanguageName }: VariantSuggestionsPromptInput): string {
   const language = uiLanguageName ? `${uiLanguageName} (${uiLanguage})` : uiLanguage;
   return [
     "You suggest role variants for a job seeker. A variant is one search direction (for example engineering management or applied AI engineering) that the person's professional facts support.",
@@ -91,6 +109,7 @@ export function buildVariantSuggestionsPrompt({ master, existing, count, uiLangu
     "- `skillWeights` name skills that the facts hold or clearly imply, weighted by how much this variant relies on them.",
     "- Never suggest a salary, a work model or working hours: the facts do not say what the person wants.",
     "- `seniority` is the level or levels the facts support for this direction.",
+    ...estimateLines(estimates),
     ...(existing.length > 0 ? [`- The person has these variants already; do not repeat their direction: ${existing.map((v) => `"${v.label}" (${v.targetRole})`).join(", ")}.`] : []),
     `- Answer language: ${language}. Write the label and target role in that language, unless the facts' own language is the usual one for the job title.`,
     "- Answer with only the JSON object that follows the schema.",

@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "preact/hooks";
 import type { ColorSchemeSwitch } from "../color-scheme.js";
 import type { Messages } from "../i18n/en.js";
 import type { LanguageSwitch } from "../i18n/language.js";
+import type { ProfileSession } from "../profile-session.js";
 import type { Reach } from "../radar.js";
 import type { KeyValueStore } from "../view-settings.js";
 import { CompanyPanel } from "./CompanyPanel.js";
@@ -41,7 +42,7 @@ interface SettingsDialogProps {
   /** What the company list needs: the props of the company panel, apart from the messages. */
   companies: Omit<Parameters<typeof CompanyPanel>[0], "messages">;
   /** Where the profile is kept; without it the profile section is left out. */
-  profile?: { store: ProfileStore; newId?: () => string } | undefined;
+  profile?: { store: ProfileStore; newId?: () => string; session?: ProfileSession } | undefined;
   /** Export and import of all data and of the profile; without it the data section offers the settings file only. */
   backup?: Backup | undefined;
   /** Whether the app has an application log; without it the section for the no-answer period is left out. */
@@ -231,7 +232,7 @@ export function SettingsDialog({ messages, initial, plugins, setup, language, co
                 </p>
               )}
               {/* Stays mounted as well, so that a variant form in progress is not lost on a section switch. */}
-              <SettingsVariants messages={messages} store={profile.store} tasks={setup.aiTasks} active={shown === "variants"} />
+              <SettingsVariants messages={messages} store={profile.store} tasks={setup.aiTasks} active={shown === "variants"} session={profile.session} />
             </section>
           )}
           {profile && plugins && (
@@ -242,7 +243,7 @@ export function SettingsDialog({ messages, initial, plugins, setup, language, co
                   {notice.text}
                 </p>
               )}
-              <SettingsProfile messages={messages} store={profile.store} tasks={setup.aiTasks} onOpenPrivacy={() => {
+              <SettingsProfile messages={messages} store={profile.store} tasks={setup.aiTasks} session={profile.session} onOpenPrivacy={() => {
                   // A search that hides the page would keep the dialog on the profile section.
                   setQuery("");
                   setSelected("privacy");

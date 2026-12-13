@@ -120,6 +120,7 @@ export {
   changeProfile,
   changeVariant,
   CONTACT_KINDS,
+  InvalidProfileError,
   EMPLOYMENT_TYPES,
   MAX_PROFILE_VARIANTS,
   parseProfile,
@@ -144,6 +145,8 @@ export {
   type Profile,
   type ProfileChange,
   type ProfileMaster,
+  type ProfileProblem,
+  type ProfileRule,
   type ProfileVariant,
   type SalaryPeriod,
   type SeniorityLevel,
@@ -157,11 +160,11 @@ export {
   skillFactIdFor,
   type AddedSkill,
 } from "./profile.js";
-export { extractFacts, extractProfile, type EstimatedValue, type ExtractFactsOptions, type ExtractProfileOptions, type FactsDraft, type ProfileDraft } from "./profile-extraction.js";
+export { extractFacts, extractProfile, planFactsExtraction, planProfileExtraction, type EstimatedValue, type ExtractFactsOptions, type ExtractProfileOptions, type FactsDraft, type ProfileDraft } from "./profile-extraction.js";
 export { CV_EXTRACTION_PROMPT_VERSION } from "./prompts/cv-extraction.js";
 export { FREE_TEXT_FACTS_PROMPT_VERSION } from "./prompts/free-text-facts.js";
 export { suggestVariants, variantIdFor, type SuggestVariantsOptions, type VariantSuggestions } from "./variant-suggestion.js";
-export { VARIANT_SUGGESTIONS_PROMPT_VERSION } from "./prompts/variant-suggestions.js";
+export { VARIANT_SUGGESTIONS_PROMPT_VERSION, type VariantSuggestionEstimates } from "./prompts/variant-suggestions.js";
 export { memoryDocumentStore, type DocumentStore } from "./document-store.js";
 export {
   CRITERIA_MAX_LENGTH,

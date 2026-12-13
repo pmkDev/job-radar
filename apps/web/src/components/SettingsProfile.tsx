@@ -1,7 +1,8 @@
-import { CONTACT_KINDS, extractFacts, extractProfile, JobRadarError, type AiPdfDocument, type FactsDraft, type Profile, type ProfileDraft, type ProfileMaster, type ProfileStore } from "@job-radar/core";
+import { CONTACT_KINDS, extractFacts, extractProfile, type AiPdfDocument, type FactsDraft, type Profile, type ProfileDraft, type ProfileMaster, type ProfileStore } from "@job-radar/core";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Messages } from "../i18n/en.js";
-import { cvExtractionPlan, cvPdfAllowed, factCount, FACT_LISTS, MAX_CV_PDF_BYTES, profileFromReview, profileWithAddedFacts, readCvPdf, type CvFileProblem, type FactList } from "../profile-import.js";
+import { cvExtractionPlan, cvPdfAllowed, extractionCostPlan, factCount, FACT_LISTS, MAX_CV_PDF_BYTES, profileFromReview, profileProblemText, profileWithAddedFacts, readCvPdf, type CvFileProblem, type FactList } from "../profile-import.js";
+import { estimatesOf, type FactRecord, type ProfileSession, type Reviewed } from "../profile-session.js";
 import type { useSetup } from "./use-setup.js";
 
 interface SettingsProfileProps {
@@ -12,11 +13,9 @@ interface SettingsProfileProps {
   newId?: () => string;
   /** Opens the "Data and privacy" page; the notice before sending links to it. The import stays as it is while the page is shown. */
   onOpenPrivacy?: () => void;
+  /** Where a review in progress and the estimates of the last import are kept while the dialog is closed; without it they live as long as the page is open. */
+  session?: ProfileSession | undefined;
 }
-
-/** A fact while it is reviewed: the profile's fields are read and written by name, and the format check is left to the profile parser at save. */
-type FactRecord = { id: string; uncertain?: boolean; [field: string]: unknown };
-type Reviewed = Record<FactList, FactRecord[]>;
 
 type InputKind = "text" | "number" | "lines" | "level" | "contact-kind";
 interface FieldSpec {
@@ -89,9 +88,10 @@ function nameOf(fact: FactRecord, list: FactList): string {
  * facts are added to the saved profile and change none of its facts. The input stays when the extraction fails and is
  * dropped once the profile is saved.
  */
-export function SettingsProfile({ messages, store, tasks, newId = () => crypto.randomUUID(), onOpenPrivacy }: SettingsProfileProps) {
+export function SettingsProfile({ messages, store, tasks, newId = () => crypto.randomUUID(), onOpenPrivacy, session }: SettingsProfileProps) {
   const text = messages.setup.dialog.profile;
-  const [stage, setStage] = useState<Stage>("paste");
+  // A review kept from before the dialog was closed is shown again.
+  const [stage, setStage] = useState<Stage>(() => (session?.review ? "review" : "paste"));
   const [mode, setMode] = useState<Mode>("cv");
   const [source, setSource] = useState<Source>("text");
   const [cv, setCv] = useState("");
@@ -99,20 +99,25 @@ export function SettingsProfile({ messages, store, tasks, newId = () => crypto.r
   const [fileProblem, setFileProblem] = useState<CvFileProblem | "unreadable" | undefined>();
   const [factsText, setFactsText] = useState("");
   // Set while the review shows new facts to add to the saved profile; unset for the review of a CV.
-  const [added, setAdded] = useState<FactsDraft | undefined>();
+  const [added, setAdded] = useState<FactsDraft | undefined>(() => session?.review?.added);
   // The version of the saved profile (none: undefined) the new facts were extracted against; their ids are free in it only.
-  const [baseVersion, setBaseVersion] = useState<number | undefined>();
+  const [baseVersion, setBaseVersion] = useState<number | undefined>(() => session?.review?.baseVersion);
   const [failure, setFailure] = useState<string | undefined>();
-  const [draft, setDraft] = useState<ProfileDraft | undefined>();
-  const [facts, setFacts] = useState<Reviewed | undefined>();
+  const [draft, setDraft] = useState<ProfileDraft | undefined>(() => session?.review?.draft);
+  const [facts, setFacts] = useState<Reviewed | undefined>(() => session?.review?.facts);
   const [stored, setStored] = useState<Stored>({ state: "loading" });
   // The version of the saved profile whose facts the user agreed to replace; a profile of another version needs a new yes.
-  const [replaceVersion, setReplaceVersion] = useState<number | undefined>();
+  const [replaceVersion, setReplaceVersion] = useState<number | undefined>(() => session?.review?.replaceVersion);
   const [saveProblem, setSaveProblem] = useState<SaveProblem | undefined>();
   const [result, setResult] = useState<{ profile: Profile; droppedReferences: number; addedFacts?: number | undefined } | undefined>();
   // The page may close while a request runs; its answer is then not shown.
   const alive = useRef(true);
   useEffect(() => () => void (alive.current = false), []);
+
+  // The review is kept for the next time the dialog opens, until it is saved or discarded. It is written while rendering,
+  // not in an effect, so that a close right after an edit still finds it. The CV text is not kept: it is dropped with the
+  // dialog, as the extraction is done and the review holds what was read from it.
+  if (session) session.review = (stage === "review" || stage === "saving") && facts ? { draft, added, baseVersion, replaceVersion, facts } : undefined;
 
   const loadStored = () => {
     setStored({ state: "loading" });
@@ -215,10 +220,17 @@ export function SettingsProfile({ messages, store, tasks, newId = () => crypto.r
     try {
       reviewedProfile = added && current ? { profile: profileWithAddedFacts(current, asMaster(facts)), droppedReferences: 0 } : profileFromReview(added ? undefined : current, asMaster(facts), newId());
     } catch (error) {
-      return stay({ kind: "invalid", message: error instanceof JobRadarError ? error.message : messageOf(error) });
+      return stay({ kind: "invalid", message: profileProblemText(error, facts, text) });
     }
     try {
       const profile = await store.save(reviewedProfile.profile);
+      // Saved: the review is done, also when the dialog was closed while it saved.
+      if (session) {
+        session.review = undefined;
+        // A CV import brings its estimates for the variant suggestions; adding facts leaves them as they were.
+        const estimates = added ? undefined : estimatesOf(draft);
+        if (!added) session.estimates = estimates && { profileId: profile.profileId, values: estimates };
+      }
       if (!alive.current) return;
       // The CV and the facts text are not needed any more and are not kept.
       setCv("");
@@ -349,6 +361,11 @@ export function SettingsProfile({ messages, store, tasks, newId = () => crypto.r
     return (
       <div class="profile-import" data-stage="review">
         <p class="setting-hint">{added ? text.addedIntro : text.reviewIntro}</p>
+        {session && (
+          <p class="setting-hint" data-hint="review-kept">
+            {text.reviewKept}
+          </p>
+        )}
         {added && added.skippedDuplicates > 0 && <p class="setting-hint">{text.skippedDuplicates(added.skippedDuplicates)}</p>}
         {added && factCount(asMaster(facts)) === 0 && <p class="setting-hint">{text.nothingNew}</p>}
         {existing && !added && (
@@ -408,6 +425,9 @@ export function SettingsProfile({ messages, store, tasks, newId = () => crypto.r
   }
 
   if (stage === "confirm" && plan.ready) {
+    // The one call is checked against the cost limit of the task: above it, or with no known price, the user is told and the press says so.
+    const costPlan = extractionCostPlan(tasks.settings["cv-extraction"], input === "facts" ? { kind: "facts", text: factsText } : input === "pdf" && pdf ? { kind: "pdf", document: pdf.document } : { kind: "text", text: cv }, messages.locale);
+    const askCost = costPlan?.status === "needs-confirmation" ? costPlan : undefined;
     return (
       <div class="profile-import" data-stage="confirm">
         <p class="notice" role="status" data-notice="send">
@@ -420,9 +440,15 @@ export function SettingsProfile({ messages, store, tasks, newId = () => crypto.r
             </button>
           </p>
         )}
+        {askCost && (
+          <div class="notice" role="alert" data-notice="cost">
+            <p>{askCost.estimate.costUsd === undefined ? text.cost.unknown(askCost.estimate.model) : text.cost.above(messages.usd(askCost.estimate.costUsd), messages.usd(askCost.limitUsd))}</p>
+            <p class="setting-hint">{text.cost.hint}</p>
+          </div>
+        )}
         <div class="profile-actions">
-          <button type="button" onClick={() => void send()}>
-            {input === "facts" ? text.confirmSendFacts(providerName) : input === "pdf" ? text.confirmSendFile(providerName) : text.confirmSend(providerName)}
+          <button type="button" data-action="send" disabled={costPlan === undefined || costPlan.status === "disabled"} onClick={() => void send()}>
+            {askCost ? text.confirmSendCost(providerName) : input === "facts" ? text.confirmSendFacts(providerName) : input === "pdf" ? text.confirmSendFile(providerName) : text.confirmSend(providerName)}
           </button>
           <button type="button" class="plain" onClick={() => setStage("paste")}>
             {text.back}
