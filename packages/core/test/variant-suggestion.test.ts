@@ -80,6 +80,21 @@ describe("suggestVariants", () => {
     expect(VARIANT_SUGGESTIONS_PROMPT_VERSION).toMatch(/^variant-suggestions@\d+$/);
   });
 
+  it("hands the estimates of the CV import to the model as guesses, not as facts", async () => {
+    const fake = fakeAiProvider({ structured: [answer(management)] });
+    await suggestVariants(fake.provider, { model: "model-for-tests", master: MASTER, uiLanguage: "de", estimates: { seniority: "lead", yearsOfExperience: 11 } });
+    const prompt = (fake.requests as StructuredRequest[])[0]?.prompt ?? "";
+    expect(prompt).toContain("overall seniority lead, 11 years of professional experience");
+    expect(prompt).toContain("guesses, not facts");
+    // The facts themselves are unchanged: the estimates are not a line of the fact list.
+    expect(prompt.slice(prompt.lastIndexOf("<facts>"))).not.toContain("lead, 11");
+  });
+
+  it("says nothing about estimates when there are none", async () => {
+    const { requests } = await suggest([answer(management)]);
+    expect(requests[0]?.prompt).not.toContain("earlier reading");
+  });
+
   it("takes an unknown fact out of a suggestion and drops a suggestion that keeps no known fact", async () => {
     const { result } = await suggest([answer({ ...management, factIds: ["pos-lead", "pos-invented", "pos-lead"] }, { ...applied, factIds: ["skill-invented"] })]);
     expect(result.variants.map(({ factIds }) => factIds)).toEqual([["pos-lead"]]);

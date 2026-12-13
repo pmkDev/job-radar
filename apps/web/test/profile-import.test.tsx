@@ -16,7 +16,7 @@ import { VIEW_STORAGE_KEY } from "../src/view-settings.js";
 import { fakeBoard } from "./support/fake-plugins.js";
 import { memoryMarkStore } from "./support/memory-mark-store.js";
 import { memoryStorage } from "./support/memory-storage.js";
-import { openSettings } from "./support/settings-dialog.js";
+import { openSettings, pressEscape } from "./support/settings-dialog.js";
 
 const PLACEHOLDER = "placeholder-ai-key";
 const plugins = [fakeBoard("fakeboard", "Fake Board")];
@@ -90,8 +90,8 @@ function storage(providers: readonly AiProviderName[] = ["anthropic"], task?: ob
 }
 
 /** A fake provider that answers the extraction with `answer`, and the factory that hands it out. */
-function scripted(answer: unknown = ANSWER, capabilities: AiCapabilities = TEXT_ONLY) {
-  const fake = fakeAiProvider({ capabilities, structured: [typeof answer === "string" ? answer : JSON.stringify(answer)] });
+function scripted(answer: unknown = ANSWER, capabilities: AiCapabilities = TEXT_ONLY, times = 1) {
+  const fake = fakeAiProvider({ capabilities, structured: Array.from({ length: times }, () => (typeof answer === "string" ? answer : JSON.stringify(answer))) });
   const factory = vi.fn<AiProviderFactory>(() => fake.provider);
   return { fake, factory };
 }
@@ -418,5 +418,283 @@ describe("the profile page: import a pasted CV", () => {
     button(dialog, text.save).click();
     await waitForStage(dialog, "saved");
     expect(dialog.textContent).toContain(text.saved(2));
+  });
+});
+
+/** The task "CV extraction" on Anthropic with the given limit. */
+const withLimit = (costLimitUsd: number, model = suggestedAiModel("cv-extraction", "anthropic")!) => storage(["anthropic"], { provider: "anthropic", model, enabled: true, costLimitUsd });
+
+/** Closes the dialog with Esc and opens the profile page again, as the user does. */
+async function closeAndReopen(messages: Messages = en): Promise<HTMLElement> {
+  pressEscape();
+  await vi.waitFor(() => expect(container?.querySelector(".settings-dialog")).toBeNull());
+  return openSettings(container!, "profile", messages);
+}
+
+describe("the review survives closing the settings", () => {
+  it("shows the review again after Esc, with the corrections made so far, and saves it", async () => {
+    const { store, dialog } = await mount({ factory: scripted().factory });
+    await pasteAndSend(dialog);
+    type(input(dialog, LEAD_ID, "company"), "Beispiel Software AG");
+    await vi.waitFor(() => expect(input(dialog, LEAD_ID, "company").value).toBe("Beispiel Software AG"));
+
+    const reopened = await closeAndReopen();
+
+    expect(stage(reopened)).toBe("review");
+    expect(input(reopened, LEAD_ID, "company").value).toBe("Beispiel Software AG");
+    expect(reopened.querySelector('[data-group="estimates"]')?.textContent).toContain("Seniority: lead (unsure)");
+    expect(reopened.querySelector('[data-hint="review-kept"]')?.textContent).toBe(en.setup.dialog.profile.reviewKept);
+    // Nothing was saved by closing.
+    await expect(store.load()).resolves.toBeUndefined();
+
+    button(reopened, en.setup.dialog.profile.save).click();
+    await waitForStage(reopened, "saved");
+    expect((await store.load())?.master.positions.find(({ id }) => id === LEAD_ID)?.company).toBe("Beispiel Software AG");
+  });
+
+  it("keeps the review when the dialog is closed by the close button and by a click beside it", async () => {
+    const { dialog } = await mount({ factory: scripted().factory });
+    await pasteAndSend(dialog);
+
+    button(dialog, en.setup.settings.close).click();
+    await vi.waitFor(() => expect(container?.querySelector(".settings-dialog")).toBeNull());
+    const second = await openSettings(container!, "profile");
+    expect(stage(second)).toBe("review");
+
+    container!.querySelector<HTMLElement>(".dialog-backdrop")!.click();
+    await vi.waitFor(() => expect(container?.querySelector(".settings-dialog")).toBeNull());
+    expect(stage(await openSettings(container!, "profile"))).toBe("review");
+  });
+
+  it("keeps the review while the user looks at another section", async () => {
+    const { dialog } = await mount({ factory: scripted().factory });
+    await pasteAndSend(dialog);
+    const reopened = await closeAndReopen();
+    const other = [...reopened.querySelectorAll<HTMLButtonElement>("nav button")].find((item) => item.textContent === en.setup.dialog.sections.appearance)!;
+    other.click();
+    await vi.waitFor(() => expect(reopened.querySelector('[data-section="appearance"]')).not.toBeNull());
+    expect(stage(reopened)).toBe("review");
+  });
+
+  it("starts empty again after the review was discarded or saved", async () => {
+    const { dialog } = await mount({ factory: scripted(ANSWER, TEXT_ONLY, 2).factory });
+    await pasteAndSend(dialog);
+    button(dialog, en.setup.dialog.profile.discard).click();
+    await waitForStage(dialog, "paste");
+    expect(stage(await closeAndReopen())).toBe("paste");
+
+    const again = await closeAndReopen();
+    await pasteAndSend(again);
+    button(again, en.setup.dialog.profile.save).click();
+    await waitForStage(again, "saved");
+    const after = await closeAndReopen();
+    expect(stage(after)).toBe("paste");
+    expect(after.querySelector<HTMLTextAreaElement>(".profile-cv textarea")?.value).toBe("");
+  });
+
+  it("does not keep the review across a reload of the page", async () => {
+    const { dialog } = await mount({ factory: scripted().factory });
+    await pasteAndSend(dialog);
+    // A new App is a new page: nothing was written to the browser's storage.
+    const fresh = await mount({ factory: scripted().factory });
+    expect(stage(fresh.dialog)).toBe("paste");
+  });
+
+  it("does not show a review again that was saved while the dialog was closed", async () => {
+    let release: () => void = () => undefined;
+    const real = indexedDbProfileStore(new IDBFactory());
+    const store: ProfileStore = { ...real, save: async (profile) => (await new Promise<void>((resolve) => (release = resolve)), real.save(profile)) };
+    const { dialog } = await mount({ store, factory: scripted().factory });
+    await pasteAndSend(dialog);
+    button(dialog, en.setup.dialog.profile.save).click();
+    await vi.waitFor(() => expect(button(dialog, en.setup.dialog.profile.saving).disabled).toBe(true));
+    pressEscape();
+    await vi.waitFor(() => expect(container?.querySelector(".settings-dialog")).toBeNull());
+    release();
+    await vi.waitFor(async () => expect(await real.load()).toBeDefined());
+    expect(stage(await openSettings(container!, "profile"))).toBe("paste");
+  });
+});
+
+describe("the cost of the extraction", () => {
+  it("asks before sending when the estimate is above the limit of the task, and sends nothing until then", async () => {
+    const { fake, factory } = scripted();
+    const { dialog } = await mount({ factory, browserStorage: withLimit(0.0001) });
+
+    await pasteAndAsk(dialog);
+    const cost = dialog.querySelector("[data-notice=cost]");
+    expect(cost?.textContent).toContain("above the limit of $0.0001");
+    expect(cost?.textContent).toMatch(/up to \$0\.\d+/);
+    expect(button(dialog, en.setup.dialog.profile.confirmSendCost("Anthropic"))).toBeDefined();
+    expect(() => button(dialog, en.setup.dialog.profile.confirmSend("Anthropic"))).toThrow();
+    expect(fake.requests).toHaveLength(0);
+    expect(factory).not.toHaveBeenCalled();
+
+    button(dialog, en.setup.dialog.profile.confirmSendCost("Anthropic")).click();
+    await waitForStage(dialog, "review");
+    expect(fake.requests).toHaveLength(1);
+  });
+
+  it("sends with the plain confirmation when the estimate is within the limit", async () => {
+    const { dialog } = await mount({ factory: scripted().factory });
+    await pasteAndAsk(dialog);
+    expect(dialog.querySelector("[data-notice=cost]")).toBeNull();
+    expect(button(dialog, en.setup.dialog.profile.confirmSend("Anthropic"))).toBeDefined();
+  });
+
+  it("asks when the model has no known price, and not for a model on this device", async () => {
+    const unpriced = await mount({ factory: scripted().factory, browserStorage: withLimit(0.5, "model-without-price") });
+    await pasteAndAsk(unpriced.dialog);
+    expect(unpriced.dialog.querySelector("[data-notice=cost]")?.textContent).toContain("has no known price");
+
+    const local = await mount({
+      factory: scripted().factory,
+      browserStorage: storage(["ollama"], { provider: "ollama", model: "qwen3:14b", enabled: true, costLimitUsd: 0 }),
+    });
+    type(local.dialog.querySelector<HTMLTextAreaElement>(".profile-cv textarea")!, CV_TEXT);
+    await vi.waitFor(() => expect(button(local.dialog, en.setup.dialog.profile.extract).disabled).toBe(false));
+    button(local.dialog, en.setup.dialog.profile.extract).click();
+    await waitForStage(local.dialog, "confirm");
+    expect(local.dialog.querySelector("[data-notice=cost]")).toBeNull();
+  });
+
+  it("asks for the free text of new facts as well, in German with the German texts", async () => {
+    const { fake, factory } = scripted({ positions: [], skills: [{ name: "Rust", years: 2, lastUsedYear: null, uncertain: false }], languages: [], education: [], certifications: [], contact: [] });
+    const { dialog } = await mount({ factory, browserStorage: withLimit(0.0000001), messages: de });
+    const text = de.setup.dialog.profile;
+
+    button(dialog, text.modes.facts).click();
+    await vi.waitFor(() => expect(dialog.querySelector(".profile-facts textarea")).not.toBeNull());
+    type(dialog.querySelector<HTMLTextAreaElement>(".profile-facts textarea")!, "Ich habe zwei Jahre Rust-Erfahrung.");
+    await vi.waitFor(() => expect(button(dialog, text.extractFacts).disabled).toBe(false));
+    button(dialog, text.extractFacts).click();
+    await waitForStage(dialog, "confirm");
+
+    expect(dialog.querySelector("[data-notice=cost]")?.textContent).toContain("über dem Limit");
+    expect(fake.requests).toHaveLength(0);
+    button(dialog, text.confirmSendCost("Anthropic")).click();
+    await waitForStage(dialog, "review");
+    expect(fake.requests).toHaveLength(1);
+  });
+});
+
+describe("a review that cannot be saved is explained in the language of the page", () => {
+  const breakStart = async (messages: Messages) => {
+    const { store, dialog } = await mount({ factory: scripted().factory, messages });
+    await pasteAndSend(dialog, messages);
+    type(input(dialog, LEAD_ID, "start"), "March 2021");
+    await vi.waitFor(() => expect(input(dialog, LEAD_ID, "start").value).toBe("March 2021"));
+    button(dialog, messages.setup.dialog.profile.save).click();
+    await vi.waitFor(() => expect(dialog.querySelector('[role="alert"]')?.textContent).toContain(messages.setup.dialog.profile.invalid("").trim().slice(0, 12)));
+    await expect(store.load()).resolves.toBeUndefined();
+    return { dialog, alert: dialog.querySelector('[role="alert"]')?.textContent ?? "" };
+  };
+
+  it("in English: the entry, its name, the field and the rule", async () => {
+    const { alert } = await breakStart(en);
+    expect(alert).toBe("The profile cannot be saved yet: Positions, entry 1 (Teamleiter Plattform), Start: must be a month as YYYY-MM, for example 2021-03");
+    expect(alert).not.toContain("Invalid profile");
+  });
+
+  it("in German: nothing of the English message of the core", async () => {
+    const { alert } = await breakStart(de);
+    expect(alert).toBe("Das Profil lässt sich noch nicht speichern: Stationen, Eintrag 1 (Teamleiter Plattform), Beginn: muss ein Monat als JJJJ-MM sein, zum Beispiel 2021-03");
+    expect(alert).not.toContain("Invalid profile");
+    expect(alert).not.toContain("must be");
+  });
+
+  it("names an empty required field and a number out of range", async () => {
+    const { dialog } = await mount({ factory: scripted().factory, messages: de });
+    await pasteAndSend(dialog, de);
+    type(input(dialog, "skill-typescript", "years"), "99");
+    type(input(dialog, LEAD_ID, "company"), " ");
+    await vi.waitFor(() => expect(input(dialog, "skill-typescript", "years").value).toBe("99"));
+    button(dialog, de.setup.dialog.profile.save).click();
+    await vi.waitFor(() => expect(dialog.querySelector('[role="alert"]')).not.toBeNull());
+    // The format check stops at the first problem, in the order of the lists.
+    expect(dialog.querySelector('[role="alert"]')?.textContent).toContain("Stationen, Eintrag 1 (Teamleiter Plattform), Firma: darf nicht leer sein");
+    type(input(dialog, LEAD_ID, "company"), "Beispiel Software GmbH");
+    await vi.waitFor(() => expect(dialog.querySelector('[role="alert"]')).toBeNull());
+    button(dialog, de.setup.dialog.profile.save).click();
+    await vi.waitFor(() => expect(dialog.querySelector('[role="alert"]')?.textContent).toContain("Kenntnisse, Eintrag 1 (TypeScript), Jahre: muss eine Zahl zwischen 0 und 80 sein"));
+  });
+});
+
+describe("the estimates of the import guide the variant suggestions", () => {
+  const SUGGESTION = { variants: [{ label: "Platform Leadership", targetRole: "Head of Platform", rolePresets: [], skillWeights: [], regions: [], seniority: ["lead"], factIds: [LEAD_ID] }] };
+
+  async function importThenSuggest(messages: Messages = en) {
+    const fake = fakeAiProvider({ capabilities: TEXT_ONLY, structured: [JSON.stringify(ANSWER), JSON.stringify(SUGGESTION), JSON.stringify(SUGGESTION)] });
+    const { dialog, store } = await mount({ factory: () => fake.provider, messages });
+    await pasteAndSend(dialog, messages);
+    button(dialog, messages.setup.dialog.profile.save).click();
+    await waitForStage(dialog, "saved");
+    const item = [...dialog.querySelectorAll<HTMLButtonElement>("nav button")].find((candidate) => candidate.textContent === messages.setup.dialog.sections.variants)!;
+    item.click();
+    return { dialog, fake, store };
+  }
+
+  const ask = async (dialog: HTMLElement, messages: Messages) => {
+    const text = messages.setup.dialog.variants.suggest;
+    await vi.waitFor(() => expect(button(dialog, text.button).disabled).toBe(false));
+    button(dialog, text.button).click();
+    await vi.waitFor(() => expect(dialog.querySelector('[data-suggest="confirm"]')).not.toBeNull());
+    return text;
+  };
+
+  it("sends the seniority and the years as a hint, says so before sending, and stores no estimate", async () => {
+    const { dialog, fake, store } = await importThenSuggest();
+    const text = await ask(dialog, en);
+    expect(dialog.querySelector('[data-suggest="estimates"]')?.textContent).toBe(text.noticeEstimates);
+    expect(fake.requests).toHaveLength(1);
+
+    button(dialog, text.confirmSend("Anthropic")).click();
+    await vi.waitFor(() => expect(dialog.querySelector('[data-suggest="shown"]')).not.toBeNull());
+    expect(fake.requests).toHaveLength(2);
+    expect(JSON.stringify(fake.requests[1])).toContain("overall seniority lead, 11 years of professional experience");
+    // The profile file has no field for them.
+    expect(JSON.stringify(await store.load())).not.toContain("11");
+    expect(JSON.stringify(await store.load())).not.toContain("yearsOfExperience");
+  });
+
+  it("is in German as well", async () => {
+    const { dialog } = await importThenSuggest(de);
+    const text = await ask(dialog, de);
+    expect(dialog.querySelector('[data-suggest="estimates"]')?.textContent).toBe(text.noticeEstimates);
+  });
+
+  it("sends none after a reload of the page, and none for a profile that did not come from this import", async () => {
+    const real = indexedDbProfileStore(new IDBFactory());
+    const { dialog } = await mount({ store: real, factory: scripted().factory });
+    await pasteAndSend(dialog);
+    button(dialog, en.setup.dialog.profile.save).click();
+    await waitForStage(dialog, "saved");
+
+    // A new page with the same stored profile: the estimates were in memory only.
+    const fake = fakeAiProvider({ capabilities: TEXT_ONLY, structured: [JSON.stringify(SUGGESTION)] });
+    if (container) render(null, container);
+    container?.remove();
+    container = document.createElement("div");
+    document.body.append(container);
+    render(<App load={async () => radarView(plugins, { jobs: [], sources: [] })} messages={en} storage={storage()} markStore={memoryMarkStore()} plugins={plugins} profileStore={real} createAiProvider={() => fake.provider} />, container);
+    await vi.waitFor(() => expect(container?.querySelector("h1")).not.toBeNull());
+    const variants = await openSettings(container, "variants");
+    const text = await ask(variants, en);
+    expect(variants.querySelector('[data-suggest="estimates"]')).toBeNull();
+    button(variants, text.confirmSend("Anthropic")).click();
+    await vi.waitFor(() => expect(fake.requests).toHaveLength(1));
+    expect(JSON.stringify(fake.requests[0])).not.toContain("overall seniority");
+  });
+
+  it("leaves the hint out when the model estimated nothing", async () => {
+    const { seniority: _seniority, yearsOfExperience: _years, ...withoutEstimates } = ANSWER;
+    const fake = fakeAiProvider({ capabilities: TEXT_ONLY, structured: [JSON.stringify({ ...withoutEstimates, seniority: null, yearsOfExperience: null }), JSON.stringify(SUGGESTION)] });
+    const { dialog } = await mount({ factory: () => fake.provider });
+    await pasteAndSend(dialog);
+    button(dialog, en.setup.dialog.profile.save).click();
+    await waitForStage(dialog, "saved");
+    [...dialog.querySelectorAll<HTMLButtonElement>("nav button")].find((candidate) => candidate.textContent === en.setup.dialog.sections.variants)!.click();
+    await ask(dialog, en);
+    expect(dialog.querySelector('[data-suggest="estimates"]')).toBeNull();
   });
 });

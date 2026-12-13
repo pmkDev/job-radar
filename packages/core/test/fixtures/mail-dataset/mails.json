@@ -1,0 +1,546 @@
+{
+  "schemaVersion": 1,
+  "note": "Invented golden set of mails about job applications. Every company, person, address, phone number and application is made up; addresses sit at reserved example domains and phone numbers are in ranges kept for fiction. `fake` changes what the fake classifier answers for a mail (the rest of its answers repeat `expected` with confidence 0.9), so that the report has errors to count.",
+  "applications": [
+    {
+      "id": "app-01",
+      "company": "Brightloom Example GmbH",
+      "title": "Fleet Tools Lead",
+      "appliedOn": "2026-11-02"
+    },
+    {
+      "id": "app-02",
+      "company": "Brightloom Example GmbH",
+      "title": "Data Platform Engineer",
+      "appliedOn": "2026-11-09"
+    },
+    {
+      "id": "app-03",
+      "company": "Northwind Placeholder AG",
+      "title": "Fleet Tools Lead",
+      "appliedOn": "2026-11-05"
+    },
+    {
+      "id": "app-04",
+      "company": "Quillfeather Sample Ltd",
+      "title": "Site Reliability Engineer",
+      "appliedOn": "2026-11-12"
+    },
+    {
+      "id": "app-05",
+      "company": "Harbourlight Sample plc",
+      "title": "Senior Data Engineer",
+      "appliedOn": "2026-10-28"
+    },
+    {
+      "id": "app-06",
+      "company": "Lindenhof Beispiel GmbH",
+      "title": "Backend-Entwickler (m/w/d)",
+      "appliedOn": "2026-11-03"
+    },
+    {
+      "id": "app-07",
+      "company": "Tannenwald Muster AG",
+      "title": "Platform Engineer",
+      "appliedOn": "2026-11-10"
+    },
+    {
+      "id": "app-08",
+      "company": "Kirschgarten Beispiel SE",
+      "title": "Teamleitung Datenplattform",
+      "appliedOn": "2026-11-16"
+    }
+  ],
+  "mails": [
+    {
+      "id": "mail-en-01",
+      "language": "en",
+      "edgeCases": [],
+      "text": "Hello Jordan Sample,\n\nthank you for applying for the Fleet Tools Lead position at Brightloom Example GmbH. We have received your documents and our team will review them over the next two weeks.\n\nYour reference is 2026-0412. If you have questions, write to recruiting@brightloom.example.com or call +44 20 7946 0123.\n\nBest regards\nErika Example\nBrightloom Example GmbH, People Team\n21 Example Road\nBristol\nTel. +44 20 7946 0100\nerika.example@brightloom.example.com",
+      "expected": {
+        "mailClass": "acknowledgement",
+        "company": "Brightloom Example GmbH",
+        "role": "Fleet Tools Lead",
+        "applicationId": "app-01"
+      },
+      "sensitive": [
+        "recruiting@brightloom.example.com",
+        "+44 20 7946 0123",
+        "7946 0123",
+        "Erika Example",
+        "21 Example Road",
+        "+44 20 7946 0100",
+        "erika.example@brightloom.example.com"
+      ]
+    },
+    {
+      "id": "mail-en-02",
+      "language": "en",
+      "edgeCases": [
+        "auto-reply"
+      ],
+      "text": "This is an automated confirmation. Please do not reply to this message.\n\nYour application for Site Reliability Engineer at Quillfeather Sample Ltd was received on 12 November 2026. Application ID: QF-2026-7741.\n\nYou will hear from us once a recruiter has looked at it. Support: careers-noreply@quillfeather.example.net",
+      "expected": {
+        "mailClass": "acknowledgement",
+        "company": "Quillfeather Sample Ltd",
+        "role": "Site Reliability Engineer",
+        "applicationId": "app-04"
+      },
+      "sensitive": [
+        "careers-noreply@quillfeather.example.net"
+      ]
+    },
+    {
+      "id": "mail-en-03",
+      "language": "en",
+      "edgeCases": [],
+      "text": "Hi Jordan,\n\nwe liked your application for the Fleet Tools Lead role at Northwind Placeholder AG and would like to invite you to an interview.\n\nHow about Tuesday, 24 November 2026 at 10:00? You would meet the team at 14 Harbour Road, Bristol. If the time does not suit you, call me on +44 20 7946 0188 or mail riley.sample@northwind.example.org.\n\nBest regards\nRiley Sample\nNorthwind Placeholder AG\n14 Harbour Road\nBristol\nTel. +44 20 7946 0188\nriley.sample@northwind.example.org",
+      "expected": {
+        "mailClass": "invitation",
+        "company": "Northwind Placeholder AG",
+        "role": "Fleet Tools Lead",
+        "applicationId": "app-03"
+      },
+      "sensitive": [
+        "14 Harbour Road",
+        "+44 20 7946 0188",
+        "7946 0188",
+        "riley.sample@northwind.example.org",
+        "Riley Sample",
+        "14 Harbour Road",
+        "+44 20 7946 0188",
+        "riley.sample@northwind.example.org"
+      ]
+    },
+    {
+      "id": "mail-en-04",
+      "language": "en",
+      "edgeCases": [
+        "no-company"
+      ],
+      "text": "Dear Jordan,\n\nthank you for your interest in the Senior Data Engineer role. Your profile looks like a good fit, and we would like to invite you to a short introductory call this week.\n\nPlease pick a slot that suits you and reply to this mail. You can also reach me on 0044 20 7946 0155.\n\nBest regards\nSam Placeholder\nTalent Team\n9 Sample Street\nLondon\nTel. +44 20 7946 0155\nsam.placeholder@harbourlight.example.com",
+      "expected": {
+        "mailClass": "invitation",
+        "company": null,
+        "role": "Senior Data Engineer",
+        "applicationId": "app-05"
+      },
+      "sensitive": [
+        "0044 20 7946 0155",
+        "7946 0155",
+        "Sam Placeholder",
+        "9 Sample Street",
+        "+44 20 7946 0155",
+        "sam.placeholder@harbourlight.example.com"
+      ],
+      "fake": {
+        "role": "Data Engineer",
+        "confidence": 0.7
+      }
+    },
+    {
+      "id": "mail-en-05",
+      "language": "en",
+      "edgeCases": [],
+      "text": "Dear Jordan Sample,\n\nthank you for the time you put into your application for the Data Platform Engineer position at Brightloom Example GmbH.\n\nAfter careful consideration we have decided to continue with other candidates whose experience is closer to what we need right now. We wish you all the best for your search.\n\nBest regards\nErika Example\nBrightloom Example GmbH, People Team\n21 Example Road\nBristol\nTel. +44 20 7946 0100\nerika.example@brightloom.example.com",
+      "expected": {
+        "mailClass": "rejection",
+        "company": "Brightloom Example GmbH",
+        "role": "Data Platform Engineer",
+        "applicationId": "app-02"
+      },
+      "sensitive": [
+        "Erika Example",
+        "21 Example Road",
+        "+44 20 7946 0100",
+        "erika.example@brightloom.example.com"
+      ]
+    },
+    {
+      "id": "mail-en-06",
+      "language": "en",
+      "edgeCases": [
+        "maybe-later"
+      ],
+      "text": "Dear Jordan,\n\nthank you for your application for the Senior Data Engineer position at Harbourlight Sample plc.\n\nWe will not be moving forward with your application at this time. Your background is interesting, though, so we would like to keep your profile on file and get back to you if a suitable role opens up later this year.\n\nBest regards\nSam Placeholder\nHarbourlight Sample plc\n9 Sample Street\nLondon\nTel. +44 20 7946 0155\nsam.placeholder@harbourlight.example.com",
+      "expected": {
+        "mailClass": "rejection",
+        "company": "Harbourlight Sample plc",
+        "role": "Senior Data Engineer",
+        "applicationId": "app-05"
+      },
+      "sensitive": [
+        "Sam Placeholder",
+        "9 Sample Street",
+        "+44 20 7946 0155",
+        "sam.placeholder@harbourlight.example.com"
+      ],
+      "fake": {
+        "class": "other",
+        "confidence": 0.55
+      }
+    },
+    {
+      "id": "mail-en-07",
+      "language": "en",
+      "edgeCases": [
+        "no-company"
+      ],
+      "text": "Hello Jordan,\n\nunfortunately we have to tell you that we cannot offer you the Site Reliability Engineer position. Another candidate matched the requirements more closely.\n\nThank you for your interest, and good luck.\n\nBest regards\nTom Example\nRecruiting\n3 Placeholder Lane\nLeeds\nTel. +44 113 496 0170\ntom.example@example.com",
+      "expected": {
+        "mailClass": "rejection",
+        "company": null,
+        "role": "Site Reliability Engineer",
+        "applicationId": "app-04"
+      },
+      "sensitive": [
+        "Tom Example",
+        "3 Placeholder Lane",
+        "+44 113 496 0170",
+        "tom.example@example.com"
+      ]
+    },
+    {
+      "id": "mail-en-08",
+      "language": "en",
+      "edgeCases": [],
+      "text": "Hello Jordan,\n\nthanks for applying for the Fleet Tools Lead role at Brightloom Example GmbH. Two things we still need from you: could you tell us your salary expectations, and what is your earliest possible start date?\n\nA short reply to this mail is enough.\n\nBest regards\nErika Example\nBrightloom Example GmbH, People Team\n21 Example Road\nBristol\nTel. +44 20 7946 0100\nerika.example@brightloom.example.com",
+      "expected": {
+        "mailClass": "question",
+        "company": "Brightloom Example GmbH",
+        "role": "Fleet Tools Lead",
+        "applicationId": "app-01"
+      },
+      "sensitive": [
+        "Erika Example",
+        "21 Example Road",
+        "+44 20 7946 0100",
+        "erika.example@brightloom.example.com"
+      ],
+      "fake": {
+        "company": "Brightloom"
+      }
+    },
+    {
+      "id": "mail-en-09",
+      "language": "en",
+      "edgeCases": [],
+      "text": "Hi Jordan,\n\nbefore we can invite you to the interviews for the Site Reliability Engineer role at Quillfeather Sample Ltd, we need a bit more from you. Could you send us two examples of your on-call runbooks or a link to your portfolio?\n\nMail them to talent@quillfeather.example.net.\n\nBest regards\nNoor Muster\nQuillfeather Sample Ltd\n88 Sample Avenue\nManchester\nTel. +44 161 496 0142\nnoor.muster@quillfeather.example.net",
+      "expected": {
+        "mailClass": "question",
+        "company": "Quillfeather Sample Ltd",
+        "role": "Site Reliability Engineer",
+        "applicationId": "app-04"
+      },
+      "sensitive": [
+        "talent@quillfeather.example.net",
+        "Noor Muster",
+        "88 Sample Avenue",
+        "+44 161 496 0142",
+        "noor.muster@quillfeather.example.net"
+      ]
+    },
+    {
+      "id": "mail-en-10",
+      "language": "en",
+      "edgeCases": [
+        "auto-reply",
+        "no-company"
+      ],
+      "text": "Thank you for your message.\n\nI am out of the office until 4 January 2027 and have limited access to email. I will reply when I am back. In urgent cases please call +44 20 7946 0166 or write to team-inbox@example.com.\n\nBest regards\nLena Beispiel\n\n5 Example Square\nBath\nTel. +44 117 496 0121\nlena.beispiel@example.com",
+      "expected": {
+        "mailClass": "other",
+        "company": null,
+        "role": null,
+        "applicationId": null
+      },
+      "sensitive": [
+        "+44 20 7946 0166",
+        "7946 0166",
+        "team-inbox@example.com",
+        "Lena Beispiel",
+        "5 Example Square",
+        "+44 117 496 0121",
+        "lena.beispiel@example.com"
+      ]
+    },
+    {
+      "id": "mail-en-11",
+      "language": "en",
+      "edgeCases": [
+        "no-company"
+      ],
+      "text": "Your weekly job alert\n\nWe found 12 new roles that match your saved search \"platform engineering, remote\". Open the alert to see them all and refine your search.\n\nYou receive this mail because you set up a job alert. To stop it, use the link at the bottom of the alert page. Questions: support@jobalerts.example.com",
+      "expected": {
+        "mailClass": "other",
+        "company": null,
+        "role": null,
+        "applicationId": null
+      },
+      "sensitive": [
+        "support@jobalerts.example.com"
+      ]
+    },
+    {
+      "id": "mail-en-12",
+      "language": "en",
+      "edgeCases": [],
+      "text": "Dear Jordan Sample,\n\nthis is a notice about your data. We keep the documents of your application for the Senior Data Engineer position at Harbourlight Sample plc for six months after the process has ended and then delete them.\n\nIf you want them deleted earlier, write to privacy@harbourlight.example.com.\n\nBest regards\nSam Placeholder\nHarbourlight Sample plc, Data Protection\n9 Sample Street\nLondon\nTel. +44 20 7946 0155\nprivacy@harbourlight.example.com",
+      "expected": {
+        "mailClass": "other",
+        "company": "Harbourlight Sample plc",
+        "role": "Senior Data Engineer",
+        "applicationId": "app-05"
+      },
+      "sensitive": [
+        "privacy@harbourlight.example.com",
+        "Sam Placeholder",
+        "9 Sample Street",
+        "+44 20 7946 0155",
+        "privacy@harbourlight.example.com"
+      ]
+    },
+    {
+      "id": "mail-de-01",
+      "language": "de",
+      "edgeCases": [],
+      "text": "Sehr geehrte Frau Beispiel,\n\nvielen Dank für Ihre Bewerbung als Backend-Entwickler (m/w/d) bei der Lindenhof Beispiel GmbH. Ihre Unterlagen sind bei uns eingegangen, und wir melden uns in den nächsten zwei Wochen bei Ihnen.\n\nIhr Aktenzeichen lautet LH-2026-0815. Bei Rückfragen erreichen Sie uns unter bewerbung@lindenhof.example.com oder telefonisch unter 030 23125 4711.\n\nMit freundlichen Grüßen\nMax Beispiel\nLindenhof Beispiel GmbH, Personal\nBeispielweg 12\n10115 Berlin\nTel. +49 30 23125 4700\nmax.beispiel@lindenhof.example.com",
+      "expected": {
+        "mailClass": "acknowledgement",
+        "company": "Lindenhof Beispiel GmbH",
+        "role": "Backend-Entwickler (m/w/d)",
+        "applicationId": "app-06"
+      },
+      "sensitive": [
+        "bewerbung@lindenhof.example.com",
+        "030 23125 4711",
+        "23125 4711",
+        "Max Beispiel",
+        "Beispielweg 12",
+        "+49 30 23125 4700",
+        "max.beispiel@lindenhof.example.com"
+      ]
+    },
+    {
+      "id": "mail-de-02",
+      "language": "de",
+      "edgeCases": [
+        "auto-reply"
+      ],
+      "text": "Dies ist eine automatisch erstellte Nachricht, bitte antworten Sie nicht darauf.\n\nIhre Bewerbung als Platform Engineer bei der Tannenwald Muster AG ist am 10.11.2026 eingegangen. Ihre Vorgangsnummer ist TW-2026-3302.\n\nSobald ein Mitglied unseres Teams Ihre Unterlagen gesichtet hat, hören Sie von uns.",
+      "expected": {
+        "mailClass": "acknowledgement",
+        "company": "Tannenwald Muster AG",
+        "role": "Platform Engineer",
+        "applicationId": "app-07"
+      },
+      "sensitive": []
+    },
+    {
+      "id": "mail-de-03",
+      "language": "de",
+      "edgeCases": [],
+      "text": "Guten Tag Frau Beispiel,\n\nIhre Bewerbung für die Teamleitung Datenplattform bei der Kirschgarten Beispiel SE hat uns überzeugt, und wir laden Sie herzlich zu einem Gespräch ein.\n\nVorschlag: Donnerstag, 3. Dezember 2026, 14:00 Uhr, bei uns in der Lindenallee 7, 10115 Berlin. Falls der Termin nicht passt, rufen Sie mich bitte unter +49 30 23125 4733 an.\n\nMit freundlichen Grüßen\nLena Beispiel\nKirschgarten Beispiel SE\nLindenallee 7\n10115 Berlin\nTel. +49 30 23125 4733\nlena.beispiel@kirschgarten.example.org",
+      "expected": {
+        "mailClass": "invitation",
+        "company": "Kirschgarten Beispiel SE",
+        "role": "Teamleitung Datenplattform",
+        "applicationId": "app-08"
+      },
+      "sensitive": [
+        "Lindenallee 7",
+        "+49 30 23125 4733",
+        "23125 4733",
+        "Lena Beispiel",
+        "Lindenallee 7",
+        "+49 30 23125 4733",
+        "lena.beispiel@kirschgarten.example.org"
+      ]
+    },
+    {
+      "id": "mail-de-04",
+      "language": "de",
+      "edgeCases": [
+        "no-company"
+      ],
+      "text": "Hallo Frau Beispiel,\n\ndanke für Ihr Interesse an der Stelle Platform Engineer. Wir möchten Sie gern zu einem ersten Online-Gespräch einladen. Bitte nennen Sie uns zwei Terminvorschläge in der kommenden Woche.\n\nSie erreichen mich auch telefonisch unter 030 23125 678.\n\nMit freundlichen Grüßen\nNoor Muster\nRecruiting\nMusterstraße 4\n80331 München\nTel. +49 89 99998 4710\nnoor.muster@example.net",
+      "expected": {
+        "mailClass": "invitation",
+        "company": null,
+        "role": "Platform Engineer",
+        "applicationId": "app-07"
+      },
+      "sensitive": [
+        "030 23125 678",
+        "23125 678",
+        "Noor Muster",
+        "Musterstraße 4",
+        "+49 89 99998 4710",
+        "noor.muster@example.net"
+      ]
+    },
+    {
+      "id": "mail-de-05",
+      "language": "de",
+      "edgeCases": [],
+      "text": "Sehr geehrte Frau Beispiel,\n\nvielen Dank für Ihr Interesse an der Stelle Backend-Entwickler (m/w/d) bei der Lindenhof Beispiel GmbH und für die Zeit, die Sie investiert haben.\n\nLeider müssen wir Ihnen mitteilen, dass wir uns für andere Bewerber entschieden haben. Wir wünschen Ihnen für Ihre weitere Suche alles Gute.\n\nMit freundlichen Grüßen\nMax Beispiel\nLindenhof Beispiel GmbH, Personal\nBeispielweg 12\n10115 Berlin\nTel. +49 30 23125 4700\nmax.beispiel@lindenhof.example.com",
+      "expected": {
+        "mailClass": "rejection",
+        "company": "Lindenhof Beispiel GmbH",
+        "role": "Backend-Entwickler (m/w/d)",
+        "applicationId": "app-06"
+      },
+      "sensitive": [
+        "Max Beispiel",
+        "Beispielweg 12",
+        "+49 30 23125 4700",
+        "max.beispiel@lindenhof.example.com"
+      ]
+    },
+    {
+      "id": "mail-de-06",
+      "language": "de",
+      "edgeCases": [
+        "maybe-later"
+      ],
+      "text": "Sehr geehrte Frau Beispiel,\n\nwir haben uns für die Stelle Data Platform Engineer bei der Brightloom Example GmbH für einen anderen Kandidaten entschieden. Das ist keine Aussage über Ihre Qualifikation.\n\nGern nehmen wir Sie in unseren Talentpool auf und kommen vielleicht zu einem späteren Zeitpunkt auf Sie zu, wenn eine passende Stelle frei wird.\n\nMit freundlichen Grüßen\nErika Example\nBrightloom Example GmbH, People Team\nBeispielweg 3\n20095 Hamburg\nTel. +49 40 66969 4720\nerika.example@brightloom.example.com",
+      "expected": {
+        "mailClass": "rejection",
+        "company": "Brightloom Example GmbH",
+        "role": "Data Platform Engineer",
+        "applicationId": "app-02"
+      },
+      "sensitive": [
+        "Erika Example",
+        "Beispielweg 3",
+        "+49 40 66969 4720",
+        "erika.example@brightloom.example.com"
+      ]
+    },
+    {
+      "id": "mail-de-07",
+      "language": "de",
+      "edgeCases": [
+        "no-company"
+      ],
+      "text": "Guten Tag,\n\nleider haben wir für die Stelle Backend-Entwickler (m/w/d) eine Entscheidung getroffen und können Ihnen keine Zusage machen. Die Wahl ist uns nicht leichtgefallen.\n\nWir danken Ihnen für Ihre Bewerbung.\n\nMit freundlichen Grüßen\nTom Example\nPersonalabteilung\nMusterplatz 9\n50667 Köln\nTel. +49 221 4710 4730\ntom.example@example.com",
+      "expected": {
+        "mailClass": "rejection",
+        "company": null,
+        "role": "Backend-Entwickler (m/w/d)",
+        "applicationId": "app-06"
+      },
+      "sensitive": [
+        "Tom Example",
+        "Musterplatz 9",
+        "+49 221 4710 4730",
+        "tom.example@example.com"
+      ]
+    },
+    {
+      "id": "mail-de-08",
+      "language": "de",
+      "edgeCases": [],
+      "text": "Guten Tag Frau Beispiel,\n\nwir sind noch bei Ihrer Bewerbung als Platform Engineer bei der Tannenwald Muster AG. Könnten Sie uns bitte Ihre Gehaltsvorstellung und Ihren frühestmöglichen Eintrittstermin mitteilen?\n\nEine kurze Antwort auf diese Mail genügt.\n\nMit freundlichen Grüßen\nMax Beispiel\nTannenwald Muster AG\nBeispielweg 12\n10115 Berlin\nTel. +49 30 23125 4740\nmax.beispiel@tannenwald.example.net",
+      "expected": {
+        "mailClass": "question",
+        "company": "Tannenwald Muster AG",
+        "role": "Platform Engineer",
+        "applicationId": "app-07"
+      },
+      "sensitive": [
+        "Max Beispiel",
+        "Beispielweg 12",
+        "+49 30 23125 4740",
+        "max.beispiel@tannenwald.example.net"
+      ]
+    },
+    {
+      "id": "mail-de-09",
+      "language": "de",
+      "edgeCases": [],
+      "text": "Sehr geehrte Frau Beispiel,\n\nfür Ihre Bewerbung auf die Teamleitung Datenplattform bei der Kirschgarten Beispiel SE fehlt uns noch ein Dokument: Bitte senden Sie uns Ihr letztes Arbeitszeugnis.\n\nSie können es an unterlagen@kirschgarten.example.org schicken.\n\nMit freundlichen Grüßen\nLena Beispiel\nKirschgarten Beispiel SE\nLindenallee 7\n10115 Berlin\nTel. +49 30 23125 4733\nlena.beispiel@kirschgarten.example.org",
+      "expected": {
+        "mailClass": "question",
+        "company": "Kirschgarten Beispiel SE",
+        "role": "Teamleitung Datenplattform",
+        "applicationId": "app-08"
+      },
+      "sensitive": [
+        "unterlagen@kirschgarten.example.org",
+        "Lena Beispiel",
+        "Lindenallee 7",
+        "+49 30 23125 4733",
+        "lena.beispiel@kirschgarten.example.org"
+      ],
+      "fake": {
+        "role": "Teamleiter Datenplattform",
+        "confidence": 0.8
+      }
+    },
+    {
+      "id": "mail-de-10",
+      "language": "de",
+      "edgeCases": [
+        "auto-reply",
+        "no-company"
+      ],
+      "text": "Vielen Dank für Ihre Nachricht.\n\nIch bin bis zum 11.01.2027 nicht im Büro und habe nur eingeschränkten Zugriff auf meine Mails. Ich antworte nach meiner Rückkehr. In dringenden Fällen wenden Sie sich bitte an vertretung@example.com oder rufen Sie 0221 4710 4750 an.\n\nMit freundlichen Grüßen\nNoor Muster\n\nMusterplatz 9\n50667 Köln\nTel. +49 221 4710 4750\nnoor.muster@example.com",
+      "expected": {
+        "mailClass": "other",
+        "company": null,
+        "role": null,
+        "applicationId": null
+      },
+      "sensitive": [
+        "vertretung@example.com",
+        "0221 4710 4750",
+        "4710 4750",
+        "Noor Muster",
+        "Musterplatz 9",
+        "+49 221 4710 4750",
+        "noor.muster@example.com"
+      ],
+      "fake": {
+        "class": "acknowledgement",
+        "confidence": 0.6
+      }
+    },
+    {
+      "id": "mail-de-11",
+      "language": "de",
+      "edgeCases": [
+        "no-company"
+      ],
+      "text": "Neue Stellenangebote für Sie\n\nZu Ihrer gespeicherten Suche \"Datenplattform, Berlin\" gibt es 8 neue Angebote. Öffnen Sie den Job-Alert, um alle zu sehen und die Suche anzupassen.\n\nSie erhalten diese Mail, weil Sie einen Job-Alert eingerichtet haben. Zum Abbestellen nutzen Sie die Einstellungen im Alert. Fragen an hilfe@jobalarm.example.org",
+      "expected": {
+        "mailClass": "other",
+        "company": null,
+        "role": null,
+        "applicationId": null
+      },
+      "sensitive": [
+        "hilfe@jobalarm.example.org"
+      ]
+    },
+    {
+      "id": "mail-de-12",
+      "language": "de",
+      "edgeCases": [],
+      "text": "Sehr geehrte Frau Beispiel,\n\nein Hinweis zu Ihren Daten: Wir speichern die Unterlagen Ihrer Bewerbung als Platform Engineer bei der Tannenwald Muster AG sechs Monate nach Abschluss des Verfahrens und löschen sie danach.\n\nMöchten Sie, dass wir sie früher löschen, schreiben Sie an datenschutz@tannenwald.example.net.\n\nMit freundlichen Grüßen\nMax Beispiel\nTannenwald Muster AG, Datenschutz\nBeispielweg 12\n10115 Berlin\nTel. +49 30 23125 4740\ndatenschutz@tannenwald.example.net",
+      "expected": {
+        "mailClass": "other",
+        "company": "Tannenwald Muster AG",
+        "role": "Platform Engineer",
+        "applicationId": "app-07"
+      },
+      "sensitive": [
+        "datenschutz@tannenwald.example.net",
+        "Max Beispiel",
+        "Beispielweg 12",
+        "+49 30 23125 4740",
+        "datenschutz@tannenwald.example.net"
+      ]
+    }
+  ]
+}
