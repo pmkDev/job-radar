@@ -1,4 +1,4 @@
-import type { StructuredCv } from "@job-radar/core";
+import { JobRadarError, type StructuredCv } from "@job-radar/core";
 
 /** The MIME type of a PDF file, for the download. */
 export const PDF_MIME_TYPE = "application/pdf";
@@ -19,7 +19,7 @@ const OUTSIDE_WINDOWS_1252 = new RegExp(`[^\\n\\t\\x20-\\x7e${WINDOWS_1252_EXTRA
  * the same bytes: the creation date is fixed. The library loads on the first call, as its own chunk, so the app's start does not
  * grow.
  *
- * Fails with an `Error` that names the characters when the CV contains any outside Windows-1252 (for example Polish ł), because
+ * Fails with a `JobRadarError` coded `UNSUPPORTED_CHARACTERS` that names the characters when the CV contains any outside Windows-1252 (for example Polish ł), because
  * Helvetica would draw them as the wrong letters and an ATS would read the garbled text; nothing is exported then. Fails with
  * the library's error if it cannot load.
  */
@@ -38,7 +38,7 @@ export async function renderCvPdf(cv: StructuredCv): Promise<Uint8Array> {
 
   const text = [...name, ...others, ...cv.sections.flatMap((section) => (section.lines.length > 0 ? [cv.headings[section.kind], ...section.lines.map((line) => line.text)] : []))].join("\n");
   const outside = [...new Set(text.match(OUTSIDE_WINDOWS_1252) ?? [])];
-  if (outside.length > 0) throw new Error(`The PDF font cannot draw these characters: ${outside.join(" ")}`);
+  if (outside.length > 0) throw new JobRadarError("UNSUPPORTED_CHARACTERS", `The PDF font cannot draw these characters: ${outside.join(" ")}`);
 
   const [{ default: pdfMake }, { default: helvetica }] = await Promise.all([import("pdfmake/build/pdfmake"), import("pdfmake/build/standard-fonts/Helvetica")]);
   pdfMake.addFontContainer(helvetica);

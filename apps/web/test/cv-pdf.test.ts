@@ -95,6 +95,6 @@ describe("renderCvPdf", () => {
 
   it("refuses text the standard font cannot draw, naming the characters, instead of exporting garbled text", async () => {
     const structured = { ...cv("en"), contact: [{ kind: "name" as const, value: "Zofia Łukasz" }] };
-    await expect(renderCvPdf(structured)).rejects.toThrow("Ł");
+    await expect(renderCvPdf(structured)).rejects.toMatchObject({ code: "UNSUPPORTED_CHARACTERS", message: expect.stringContaining("Ł") });
   });
 });
