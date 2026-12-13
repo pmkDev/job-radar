@@ -118,6 +118,20 @@ describe("eval --task cv", () => {
     expect(out).toContain("the unsupported-line share");
   });
 
+  it("exits 1 when a control case is missed, even without thresholds", async () => {
+    const dataset = temporary();
+    const cases = JSON.parse(readFileSync(join(GOLDEN_CV_DATASET, "cases.json"), "utf8")) as { cases: { id: string; answer: unknown }[] };
+    const control = cases.cases.find((entry) => entry.id === "cv-control");
+    if (control === undefined) throw new Error("the control case is missing");
+    control.answer = { sections: [{ kind: "skills", lines: [{ text: "Kubernetes", factIds: ["skill-kubernetes"] }] }] };
+    writeFileSync(join(dataset, "cases.json"), JSON.stringify(cases));
+    writeFileSync(join(dataset, "profile.json"), readFileSync(join(GOLDEN_CV_DATASET, "profile.json"), "utf8"));
+    const { code, out } = await run(["--task", "cv", "--dataset", dataset, "--no-record"]);
+    expect(code).toBe(1);
+    expect(out).toContain("caught 0 of 1 control cases");
+    expect(out).not.toContain("Thresholds:");
+  });
+
   it("refuses the options of other tasks", async () => {
     const { code, err } = await run(["--task", "cv", "--stage", "dense"]);
     expect(code).toBe(2);

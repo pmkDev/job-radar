@@ -28,7 +28,7 @@ export interface CvTaskOptions {
   evalApp: string;
 }
 
-/** Runs the CV task, prints its report, writes the run record, and returns the exit code (1 when a threshold is missed). */
+/** Runs the CV task, prints its report, writes the run record, and returns the exit code (1 when a threshold is missed or a control case is not caught, with or without thresholds). */
 export async function runCvTask(options: CvTaskOptions, stdout: (text: string) => void): Promise<number> {
   const useGolden = options.dataset === undefined;
   const loaded = loadCvDataset(options.dataset ?? GOLDEN_CV_DATASET, options.profile);
@@ -61,6 +61,9 @@ export async function runCvTask(options: CvTaskOptions, stdout: (text: string) =
     problems = cvThresholdFailures(result, parseCvThresholdsText(text));
   }
   stdout(formatCvReport(result, problems));
+  const controlMissed = result.controls.caught < result.controls.cases;
+  // Without a thresholds file nothing else reports a missed control case, and the metric would then miss unsupported lines.
+  if (controlMissed && problems === undefined) stdout(`FAILED: the check caught ${result.controls.caught} of ${result.controls.cases} control cases with a deliberately unsupported line\n`);
 
   if (options.writeRecord) {
     const record = buildCvRecord({
@@ -76,5 +79,5 @@ export async function runCvTask(options: CvTaskOptions, stdout: (text: string) =
     stdout(`Run record: ${file}\n`);
     if (calls.length > 0) stdout(`Telemetry: ${telemetryFile}\n`);
   }
-  return problems !== undefined && problems.length > 0 ? 1 : 0;
+  return controlMissed || (problems !== undefined && problems.length > 0) ? 1 : 0;
 }
