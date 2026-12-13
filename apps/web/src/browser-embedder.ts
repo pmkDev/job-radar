@@ -10,7 +10,7 @@ export interface EmbeddingRuntime {
 }
 
 /** Starts the runtime from the verified model files. */
-export type RuntimeFactory = (files: BrowserModelFiles) => Promise<EmbeddingRuntime>;
+export type RuntimeFactory = (files: BrowserModelFiles, pin: BrowserModelPin) => Promise<EmbeddingRuntime>;
 
 export type BrowserModelState =
   | { status: "idle" }
@@ -66,7 +66,7 @@ export function browserModel({ download, createRuntime, pin = BROWSER_MODEL }: B
       setState({ status: "downloading", loadedBytes: 0, totalBytes: 0 });
       const files = await download((progress) => setState({ status: "downloading", ...progress }));
       setState({ status: "starting" });
-      const started = await createRuntime(files).catch((error: unknown) => {
+      const started = await createRuntime(files, pin).catch((error: unknown) => {
         throw asJobRadarError(error, "This browser could not start the embedding model");
       });
       runtime = started;
@@ -130,7 +130,7 @@ export interface EmbeddingWorkerHandle {
  * files to the worker once and then sends texts and gets vectors back, one request at a time, matched by id.
  */
 export function workerRuntime(createWorker: () => EmbeddingWorkerHandle): RuntimeFactory {
-  return (files) =>
+  return (files, pin) =>
     new Promise<EmbeddingRuntime>((resolve, reject) => {
       const worker = createWorker();
       const pending = new Map<number, { resolve: (vectors: number[][]) => void; reject: (error: unknown) => void }>();
@@ -183,6 +183,6 @@ export function workerRuntime(createWorker: () => EmbeddingWorkerHandle): Runtim
         transferred[path] = own;
         buffers.push(own.buffer as ArrayBuffer);
       }
-      worker.postMessage({ type: "init", files: transferred }, buffers);
+      worker.postMessage({ type: "init", files: transferred, pin }, buffers);
     });
 }
