@@ -1,6 +1,6 @@
 import type { BrowserModel } from "../browser-embedder.js";
 import type { PersistentStorage } from "../persistent-storage.js";
-import { cachedResearch, companyIdentity, confirmSuggestedSkill, findRegion, memoryDocumentStore, namesCompany, openPositionsKey, parseRiskWeights, rememberResearch, researchFreshness, researchStoreOn, today, type Label, type ApplicationStore, type CvVersionStore, type ExplanationStore, type LabelStore, type OpenPositionStore, type Rating, type ProfileMaster, type ProfileStore, type ProfileVariant, type RerankCache, type ResearchStore, type RiskWeightRow, type ShortlistStore, type VectorStore, type FindResult, type FoundBoard, type RegionDefinition, type SourcePlugin, type TelemetryStore } from "@job-radar/core";
+import { cachedResearch, companyIdentity, confirmSuggestedSkill, findRegion, memoryDocumentStore, namesCompany, openPositionsKey, parseRiskWeights, rememberResearch, researchFreshness, researchStoreOn, today, type Label, type ApplicationAnswerStore, type ApplicationStore, type CvVersionStore, type ExplanationStore, type LabelStore, type OpenPositionStore, type Rating, type ProfileMaster, type ProfileStore, type ProfileVariant, type RerankCache, type ResearchStore, type RiskWeightRow, type ShortlistStore, type VectorStore, type FindResult, type FoundBoard, type RegionDefinition, type SourcePlugin, type TelemetryStore } from "@job-radar/core";
 import type { CompanyEntry } from "@job-radar/sources";
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
@@ -111,8 +111,11 @@ interface AppProps {
   openPositionStore?: OpenPositionStore;
   /** Where applications are kept; without it (the claude.ai artifact) marking a posting applied creates no application. */
   applicationStore?: ApplicationStore;
-  /** Where finished fit explanations are kept; without it "Explain fit" asks the provider on every press and nothing is stored or exported. */
+  /** Where saved CV versions are kept; without it a CV is not saved. */
   cvVersionStore?: CvVersionStore;
+  /** Where answers to application questions are kept; without it none are stored or exported. */
+  answerStore?: ApplicationAnswerStore;
+  /** Where finished fit explanations are kept; without it "Explain fit" asks the provider on every press and nothing is stored or exported. */
   explanationStore?: ExplanationStore;
   /** Where finished employer research is kept for 30 days, so that every posting of a company shows it without a call and the backup carries it; without it a research is kept for this visit only. */
   researchStore?: ResearchStore;
@@ -154,7 +157,7 @@ class TextUnavailable extends Error {
 }
 
 /** The radar: the sidebar (lists, sources, companies, settings), the top bar with the search and the filter card, the active filters and the job table. */
-export function App({ load, messages, language, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, plugins, loadText, testKey = untested, testAiKey, customEndpoints = false, createAiProvider, browserModel, profileStore, labelStore, openPositionStore, applicationStore, cvVersionStore, explanationStore, researchStore, telemetryStore, shortlistStore, vectorStore, rerankCache, newProfileId, credits = [], now = Date.now, reach = "browser", banner, requestPersistence, reload }: AppProps) {
+export function App({ load, messages, language, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, plugins, loadText, testKey = untested, testAiKey, customEndpoints = false, createAiProvider, browserModel, profileStore, labelStore, openPositionStore, applicationStore, answerStore, cvVersionStore, explanationStore, researchStore, telemetryStore, shortlistStore, vectorStore, rerankCache, newProfileId, credits = [], now = Date.now, reach = "browser", banner, requestPersistence, reload }: AppProps) {
   const colorScheme = useColorScheme(storage);
   const [phase, setPhase] = useState<Phase>({ name: "loading" });
   // When the data on screen is from: for a live load, now less the age of its oldest cached page; for a snapshot, when it was taken.
@@ -295,7 +298,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
 
   // The settings, the keys and the setup assistant. `setup.run` is undefined without `plugins`.
   const setup = useSetup({ plugins, storage, messages, roles: settings.filters.roles, saveFile, reach, testAiKey, customEndpoints, createAiProvider });
-  const backup = useBackup({ storage, markStore, profileStore, labelStore, openPositionStore, applicationStore, cvVersionStore, explanationStore, researchStore, telemetryStore, customEndpoints, saveFile, now, hasProfile, requestPersistence, reload });
+  const backup = useBackup({ storage, markStore, profileStore, labelStore, openPositionStore, applicationStore, answerStore, cvVersionStore, explanationStore, researchStore, telemetryStore, customEndpoints, saveFile, now, hasProfile, requestPersistence, reload });
   const importCompaniesForSetup = (text: string) => {
     const result = importCompanies(latestCompanies.current, text);
     changeCompanies(() => result.list);

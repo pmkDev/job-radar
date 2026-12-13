@@ -1,4 +1,4 @@
-import { findCompany, telemetrySinkOn, type AiTelemetrySink, type ApplicationStore, type CacheStore, type CvVersionStore, type ExplanationStore, type LabelStore, type OpenPositionStore, type ProfileStore, type RegionDefinition, type RerankCache, type ResearchStore, type ShortlistStore, type SourcePlugin, type TelemetryStore, type VectorStore } from "@job-radar/core";
+import { findCompany, telemetrySinkOn, type AiTelemetrySink, type ApplicationAnswerStore, type ApplicationStore, type CacheStore, type CvVersionStore, type ExplanationStore, type LabelStore, type OpenPositionStore, type ProfileStore, type RegionDefinition, type RerankCache, type ResearchStore, type ShortlistStore, type SourcePlugin, type TelemetryStore, type VectorStore } from "@job-radar/core";
 import type { BrowserModel } from "../browser-embedder.js";
 import type { PersistentStorage } from "../persistent-storage.js";
 import type { CompanyEntry } from "@job-radar/sources";
@@ -49,8 +49,11 @@ interface RuntimeAppProps {
   openPositionStore?: OpenPositionStore;
   /** Where applications are kept; used outside the claude.ai artifact only, which has none. */
   applicationStore?: ApplicationStore;
-  /** Where finished fit explanations are kept, so that a posting is shown again without a call; without it every press asks the provider. */
+  /** Where saved CV versions are kept; without it a CV is not saved. */
   cvVersionStore?: CvVersionStore;
+  /** Where answers to application questions are kept; without it none are stored. */
+  answerStore?: ApplicationAnswerStore;
+  /** Where finished fit explanations are kept, so that a posting is shown again without a call; without it every press asks the provider. */
   explanationStore?: ExplanationStore;
   /** Where finished employer research is kept for 30 days, so that every posting of a company shows it without a call; without it every research is only kept for this visit. */
   researchStore?: ResearchStore;
@@ -96,7 +99,7 @@ function liveServices({ transport, reach }: LiveQueries, plugins: readonly Sourc
  * The app where it runs (see `detectRuntime`): live queries where the transport allows them, else the snapshot view.
  * In the language the user chose in the settings, or else the one the browser prefers.
  */
-export function RuntimeApp({ claude, storage, plugins, starterCompanies, cacheStore, languages, saveFile, fetch, proxyUrl, customEndpoints = false, profileStore, labelStore, openPositionStore, applicationStore, cvVersionStore, explanationStore, researchStore, telemetryStore, shortlistStore, vectorStore, rerankCache, requestPersistence, browserModel, now = Date.now }: RuntimeAppProps) {
+export function RuntimeApp({ claude, storage, plugins, starterCompanies, cacheStore, languages, saveFile, fetch, proxyUrl, customEndpoints = false, profileStore, labelStore, openPositionStore, applicationStore, answerStore, cvVersionStore, explanationStore, researchStore, telemetryStore, shortlistStore, vectorStore, rerankCache, requestPersistence, browserModel, now = Date.now }: RuntimeAppProps) {
   const [choice, setChoice] = useState<LanguageChoice>(() => loadLanguageChoice(storage));
   const messages = messagesFor(languageFor(choice, languages));
   // Set during the render, not in an effect, so that the first paint already has the right `lang`; setting it twice is harmless.
@@ -134,7 +137,7 @@ export function RuntimeApp({ claude, storage, plugins, starterCompanies, cacheSt
   const credits = useMemo(() => sourceCredits(plugins), [plugins]);
 
   if (!runtime) return <p class="summary">{messages.runtime.starting}</p>;
-  const shared = { messages, storage, markStore: runtime.markStore, starterCompanies, systems, credits, now, ...(browserModel ? { browserModel } : {}), ...(saveFile ? { saveFile } : {}), ...(profileStore ? { profileStore } : {}), ...(labelStore ? { labelStore } : {}), ...(openPositionStore ? { openPositionStore } : {}), ...(explanationStore ? { explanationStore } : {}), ...(researchStore ? { researchStore } : {}), ...(telemetryStore ? { telemetryStore } : {}), ...(shortlistStore ? { shortlistStore } : {}), ...(vectorStore ? { vectorStore } : {}), ...(rerankCache ? { rerankCache } : {}), ...(applicationStore && runtime.kind === "local" ? { applicationStore, ...(cvVersionStore ? { cvVersionStore } : {}) } : {}) };
+  const shared = { messages, storage, markStore: runtime.markStore, starterCompanies, systems, credits, now, ...(browserModel ? { browserModel } : {}), ...(saveFile ? { saveFile } : {}), ...(profileStore ? { profileStore } : {}), ...(labelStore ? { labelStore } : {}), ...(openPositionStore ? { openPositionStore } : {}), ...(answerStore ? { answerStore } : {}), ...(explanationStore ? { explanationStore } : {}), ...(researchStore ? { researchStore } : {}), ...(telemetryStore ? { telemetryStore } : {}), ...(shortlistStore ? { shortlistStore } : {}), ...(vectorStore ? { vectorStore } : {}), ...(rerankCache ? { rerankCache } : {}), ...(applicationStore && runtime.kind === "local" ? { applicationStore, ...(cvVersionStore ? { cvVersionStore } : {}) } : {}) };
   if (live && runtime.live) {
     return <App {...shared} load={live.load} loadText={live.loadText} language={languageSwitch} find={live.find} plugins={plugins} testKey={live.testKey} testAiKey={live.testAiKey} createAiProvider={live.createAiProvider} {...(requestPersistence ? { requestPersistence } : {})} customEndpoints={customEndpoints} reach={runtime.live.reach} />;
   }
