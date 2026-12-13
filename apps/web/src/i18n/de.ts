@@ -227,7 +227,11 @@ export const de: Messages = {
       exportDocx: "Als DOCX exportieren",
       exportPdf: "Als PDF exportieren",
       exportBlocked: (count: number) => (count === 1 ? "Der Export ist gesperrt, bis diese nicht belegte Zeile geändert, entfernt oder bestätigt ist:" : `Der Export ist gesperrt, bis diese ${count} nicht belegten Zeilen geändert, entfernt oder bestätigt sind:`),
-      exportHint: "Die Dateien enthalten den Lebenslauf wie hier gezeigt, mit Name und Kontakt aus deinem Profil. Um das DOCX in Google Docs zu nutzen, lade es in Google Drive hoch und öffne es dort.",
+      exportUnsaved: "Es gibt ungespeicherte Änderungen. Der Export ist aus, bis du sie als neue Version speicherst, damit eine Datei immer zu einer gespeicherten Version passt.",
+      exportNotStored: "Dieser Lebenslauf ist nicht gespeichert und kann nicht exportiert werden: Eine Datei passt immer zu einer gespeicherten Version.",
+      exportSaved: "Gespeichert. Die Dateien enthalten diese gespeicherte Version.",
+      close: "Schließen",
+      exportHint: "Die Dateien enthalten die gespeicherte Version des hier gezeigten Lebenslaufs, mit Name und Kontakt aus deinem Profil. Um das DOCX in Google Docs zu nutzen, lade es in Google Drive hoch und öffne es dort.",
       exportFailed: (message: string) => `Der Lebenslauf konnte nicht exportiert werden: ${message}`,
       ats: {
         heading: "ATS-Check",

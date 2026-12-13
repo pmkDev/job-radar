@@ -39,6 +39,8 @@ export interface CvEditorProps {
   onCancel: () => void;
   /** The ATS check panel's link to the posting; without it the panel is not shown. */
   ats?: CvEditorAts | undefined;
+  /** Whether `cv` (with `confirmedLines`) is a version in storage; only a CV that is can be exported. False where nothing is stored or the save failed. */
+  stored?: boolean | undefined;
 }
 
 function draftOf(cv: StructuredCv, confirmedLines: CvLineRef[]): DraftSection[] {
@@ -49,6 +51,11 @@ function draftOf(cv: StructuredCv, confirmedLines: CvLineRef[]): DraftSection[] 
     kind: section.kind,
     lines: section.lines.map((line, lineIndex) => ({ key: key++, text: line.text, factIds: [...line.factIds], confirmed: confirmed.has(`${sectionIndex}:${lineIndex}`) })),
   }));
+}
+
+/** The draft as text, for comparing it with a saved version: sections, lines, their facts and confirmations, in order. */
+function signatureOf(sections: DraftSection[]): string {
+  return JSON.stringify(sections.map(({ kind, lines }) => [kind, lines.map(({ text, factIds, confirmed }) => [text, factIds, confirmed])]));
 }
 
 function moved<T>(items: T[], from: number, by: -1 | 1): T[] {
@@ -66,7 +73,7 @@ function moved<T>(items: T[], from: number, by: -1 | 1): T[] {
  * confirmation back, and a confirmation is only kept for a line that is still unsupported when it is saved. Saving makes
  * a new version; the earlier ones stay.
  */
-export function CvEditor({ cv, confirmedLines, master, messages, onSave, onCancel, ats }: CvEditorProps) {
+export function CvEditor({ cv, confirmedLines, master, messages, onSave, onCancel, ats, stored = true }: CvEditorProps) {
   const t = messages.tailorCv.edit;
   const status = messages.tailorCv;
   const facts = useMemo(() => explanationFacts(master), [master]);
@@ -74,6 +81,7 @@ export function CvEditor({ cv, confirmedLines, master, messages, onSave, onCance
   const [draft, setDraft] = useState<DraftSection[]>(() => draftOf(cv, confirmedLines));
   const [checked, setChecked] = useState<{ for: DraftSection[]; result: CheckedCv } | undefined>();
   const [saving, setSaving] = useState(false);
+  const [justSaved, setJustSaved] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportProblem, setExportProblem] = useState<string | undefined>();
   const [problem, setProblem] = useState<string | undefined>();
@@ -110,7 +118,9 @@ export function CvEditor({ cv, confirmedLines, master, messages, onSave, onCance
 
   const openLines: string[] = [];
   draft.forEach((section, sectionIndex) => section.lines.forEach((line, lineIndex) => unsupportedAt(sectionIndex, lineIndex) && !line.confirmed && openLines.push(line.text.trim() === "" ? "…" : line.text.trim())));
-  const exportBlocked = !result || openLines.length > 0 || blank || lineCount === 0;
+  // A file always matches a stored version: the draft has to be the saved one (the shown `cv` and its confirmations), and saved.
+  const unsaved = signatureOf(draft) !== signatureOf(draftOf(cv, confirmedLines));
+  const exportBlocked = !result || openLines.length > 0 || blank || lineCount === 0 || unsaved || !stored;
 
   const exportAs = (name: string, mimeType: string, render: (cv: StructuredCv) => Promise<Uint8Array>) => {
     if (exportBlocked || exporting) return;
@@ -156,10 +166,16 @@ export function CvEditor({ cv, confirmedLines, master, messages, onSave, onCance
     draft.forEach((section, sectionIndex) => section.lines.forEach((line, lineIndex) => line.confirmed && unsupportedAt(sectionIndex, lineIndex) && confirmed.push({ section: sectionIndex, line: lineIndex })));
     setSaving(true);
     setProblem(undefined);
-    onSave(asCv(draft), confirmed).catch((error: unknown) => {
-      setSaving(false);
-      setProblem(error instanceof Error ? error.message : String(error));
-    });
+    onSave(asCv(draft), confirmed).then(
+      () => {
+        setSaving(false);
+        setJustSaved(true);
+      },
+      (error: unknown) => {
+        setSaving(false);
+        setProblem(error instanceof Error ? error.message : String(error));
+      },
+    );
   };
 
   const add = () => {
@@ -349,6 +365,21 @@ export function CvEditor({ cv, confirmedLines, master, messages, onSave, onCance
             {t.exportPdf}
           </button>
         </div>
+        {unsaved && (
+          <p class="notice" data-part="export-unsaved" role="status">
+            {t.exportUnsaved}
+          </p>
+        )}
+        {!unsaved && !stored && (
+          <p class="notice" data-part="export-not-stored" role="status">
+            {t.exportNotStored}
+          </p>
+        )}
+        {!unsaved && justSaved && stored && (
+          <p class="detail-note" data-part="export-saved" role="status">
+            {t.exportSaved}
+          </p>
+        )}
         {openLines.length > 0 && (
           <div class="notice" data-part="export-blocked" role="status">
             <p>{t.exportBlocked(openLines.length)}</p>
@@ -371,7 +402,7 @@ export function CvEditor({ cv, confirmedLines, master, messages, onSave, onCance
           {t.save}
         </button>
         <button type="button" data-action="cancel" disabled={saving} onClick={onCancel}>
-          {t.cancel}
+          {unsaved ? t.cancel : t.close}
         </button>
       </div>
     </section>

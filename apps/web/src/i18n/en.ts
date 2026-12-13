@@ -224,7 +224,11 @@ export const en = {
       exportDocx: "Export DOCX",
       exportPdf: "Export PDF",
       exportBlocked: (count: number) => (count === 1 ? "Export is blocked until this unsupported line is edited, removed or confirmed:" : `Export is blocked until these ${count} unsupported lines are edited, removed or confirmed:`),
-      exportHint: "The files hold the CV as shown here, with the name and contact from your profile. To use the DOCX in Google Docs, upload it to Google Drive and open it there.",
+      exportUnsaved: "There are changes that are not saved. Export is off until you save them as a new version, so that a file always matches a saved version.",
+      exportNotStored: "This CV is not saved, so it cannot be exported: a file always matches a saved version.",
+      exportSaved: "Saved. The files hold this saved version.",
+      close: "Close",
+      exportHint: "The files hold the saved version of the CV shown here, with the name and contact from your profile. To use the DOCX in Google Docs, upload it to Google Drive and open it there.",
       exportFailed: (message: string) => `The CV could not be exported: ${message}`,
       ats: {
         heading: "ATS check",
