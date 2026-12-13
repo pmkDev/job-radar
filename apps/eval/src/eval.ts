@@ -151,6 +151,7 @@ async function run(args: readonly string[], io: EvalIo): Promise<number> {
     },
     allowPositionals: false,
   });
+  if (values["compare-models"] !== true && (values["fake-models"] !== undefined || values.revision !== undefined)) throw new JobRadarError("INVALID_OPTION", "--fake-models and --revision belong to --compare-models");
   if (values.outcomes !== undefined || values["local-outcomes"] !== undefined || values["export-outcomes"] !== undefined) return runOutcomes(values, io);
   if (values.today !== undefined || values["no-answer-days"] !== undefined) throw new JobRadarError("INVALID_OPTION", "--today and --no-answer-days belong to --export-outcomes");
   if (values.dataset !== undefined && values.local !== undefined) throw new JobRadarError("INVALID_OPTION", "Give --dataset or --local, not both");

@@ -36,7 +36,11 @@ describe("eval --compare-models with the fake models (what CI runs)", () => {
     expect(stdout).toMatch(/model\s+revision\s+date\s+Recall@100\s+Precision@20\s+nDCG@20\s+MRR/);
     for (const candidate of BROWSER_MODEL_CANDIDATES) expect(stdout).toMatch(new RegExp(`${candidate.id}\\s+fake\\s+2026-12-12\\s+\\d\\.\\d{3}`));
     expect(stdout).toContain("Split (stratified-hash)");
-    expect(stdout).toMatch(/Result: .* (is better|no difference)/);
+    // Nothing real was measured: no model is called better and no change of the default is suggested.
+    expect(stdout).toContain("Result: not a measurement");
+    expect(stdout).not.toMatch(/is better \(/);
+    expect(stdout).not.toContain("To change the default");
+    expect(stdout).toContain("Backend: the eval runs the models on onnxruntime-node");
   });
 
   it("writes one run record per model and one for the comparison, with the date, models, commits and the decision", async () => {
@@ -72,6 +76,15 @@ describe("eval --compare-models with the fake models (what CI runs)", () => {
     const exitCode = await runEval(["--fake-models"], { stdout: () => {}, stderr: (text) => (stderr += text) });
     expect(exitCode).toBe(2);
     expect(stderr).toContain("belong to --compare-models");
+  });
+
+  it("refuses --fake-models and --revision on the outcomes runs instead of ignoring them", async () => {
+    for (const args of [["--outcomes", "x", "--fake-models"], ["--local-outcomes", "x", "--revision", "a=b"], ["--export-outcomes", "x", "--fake-models"]]) {
+      let stderr = "";
+      const exitCode = await runEval(args, { stdout: () => {}, stderr: (text) => (stderr += text) });
+      expect(exitCode, args.join(" ")).toBe(2);
+      expect(stderr, args.join(" ")).toContain("belong to --compare-models");
+    }
   });
 });
 
@@ -114,6 +127,7 @@ describe("eval --compare-models with the real models, replaced by a fake extract
     expect(stdout).toContain(BROWSER_MODEL.revision.slice(0, 12));
     expect(stdout).toContain(gemmaCommit.slice(0, 12));
     expect(stdout).not.toContain("Fake models");
+    expect(stdout).toContain("Backend: the eval runs the models on onnxruntime-node");
     expect((seen.get(BROWSER_MODEL.id) ?? []).every((text) => text.startsWith("query: "))).toBe(true);
     expect((seen.get(gemmaId) ?? []).every((text) => text.startsWith("task: sentence similarity | query: "))).toBe(true);
     const summary = read(files.find((name) => name.endsWith("-compare.json")) ?? "") as ComparisonRecord;

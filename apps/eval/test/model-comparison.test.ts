@@ -101,6 +101,15 @@ describe("the comparison report and record", () => {
     for (const variant of golden.profile.variants) expect(text).toContain(variant.id);
   });
 
+  it("names the backend difference, and for fake models neither recommends a model nor prints the hint", async () => {
+    const comparison = await compare();
+    expect(formatComparisonReport(comparison, date)).toContain("Backend: the eval runs the models on onnxruntime-node");
+    const fake = formatComparisonReport(comparison, date, { fakeModels: true });
+    expect(fake).toContain("Result: not a measurement");
+    expect(fake).not.toMatch(/is better \(/);
+    expect(fake).not.toContain(CHANGE_DEFAULT_HINT);
+  });
+
   it("leaves the hint out when the default stays", async () => {
     const comparison = { ...(await compare()), better: "Invented/noise", changesDefault: false, basis: "tie" as const };
     const text = formatComparisonReport(comparison, date);

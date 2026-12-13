@@ -10,11 +10,16 @@ const metricCells = (metrics: Metrics): string[] => [number(metrics.recall), num
 export const CHANGE_DEFAULT_HINT =
   'To change the default: set BROWSER_EMBEDDING_MODEL_ID in packages/core/src/browser-model.ts to the model id and run "npm run pin:browser-model" (it writes the commit and the file hashes); the app, the settings and this command then read the new model.';
 
+/** The eval runs the models on the Node backend; the app runs them with the WebAssembly runtime in the page. */
+export const BACKEND_NOTE =
+  "Backend: the eval runs the models on onnxruntime-node (quantised q8, as the app); the app runs them on onnxruntime-web (WebAssembly). The weights are the same, the numerics can differ slightly, so the numbers say something about the app, not everything.";
+
 /**
  * The comparison as text: the models side by side (model, commit, date, mean metrics of the test part), then the metrics
  * per variant, the parameters each model's search chose, and which model the measurement favours.
  */
-export function formatComparisonReport(comparison: ModelComparison, date: Date): string {
+export function formatComparisonReport(comparison: ModelComparison, date: Date, options: { fakeModels?: boolean } = {}): string {
+  const fake = options.fakeModels === true;
   const { ks, candidates } = comparison;
   const day = date.toISOString().slice(0, 10);
   const first = candidates[0]?.run;
@@ -45,10 +50,11 @@ export function formatComparisonReport(comparison: ModelComparison, date: Date):
     ...candidates.map(({ id, run }) => `Chosen parameters for ${id}: ${Object.entries(run.chosen).map(([name, value]) => `${name} ${value}`).join(", ")}`),
     "",
     `Rating scale 0 to 3: a rating of ${RATING_MAPPING.interesting} or ${RATING_MAPPING.clearlyFitting} is "interesting" and counts as a hit; only a rating of ${RATING_MAPPING.clearlyFitting} is "clearly fitting".`,
-    decisionLine(comparison),
+    fake ? "Result: not a measurement. Fake models stand in for the candidates, so no model is better or worse and the default is not questioned." : decisionLine(comparison),
+    BACKEND_NOTE,
     "A small dataset decides little: the difference may be noise. Run it on your own dataset (--local <name>) before changing the default.",
   ];
-  if (comparison.changesDefault) lines.push(CHANGE_DEFAULT_HINT);
+  if (comparison.changesDefault && !fake) lines.push(CHANGE_DEFAULT_HINT);
   return `${lines.join("\n")}\n`;
 }
 

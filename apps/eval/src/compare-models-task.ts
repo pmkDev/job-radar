@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { BROWSER_EMBEDDING_MODEL_ID, BROWSER_MODEL, BROWSER_MODEL_CANDIDATES, isCommitRevision, JobRadarError, LABEL_SCHEMA_VERSION, PROFILE_SCHEMA_VERSION, summarizeAiCalls } from "@job-radar/core";
+import { BROWSER_EMBEDDING_MODEL_ID, BROWSER_MODEL, BROWSER_MODEL_CANDIDATES, isBrowserModelPinned, isCommitRevision, JobRadarError, LABEL_SCHEMA_VERSION, PROFILE_SCHEMA_VERSION, summarizeAiCalls } from "@job-radar/core";
 import { loadDataset } from "./dataset-files.js";
 import { DEFAULT_KS, type EvalKs, type EvalStage } from "./evaluate.js";
 import { fakeHashingEmbedder } from "./fake-embedder.js";
@@ -50,6 +50,10 @@ async function candidatesOf(options: CompareModelsOptions): Promise<ComparisonCa
   for (const id of Object.keys(options.revisions)) {
     if (!known.has(id)) throw new JobRadarError("INVALID_OPTION", `--revision names "${id}", which is not a candidate (${[...known].join(", ")})`);
   }
+  // A stale or empty pin of the app's model would only surface as a bare "not a commit hash"; say what to run instead.
+  if (!options.fakeModels && options.revisions[BROWSER_MODEL.id] === undefined && !isBrowserModelPinned()) {
+    throw new JobRadarError("INVALID_CONFIG", `The pin of ${BROWSER_MODEL.id} is empty or not a full commit hash; run "npm run pin:browser-model" to write it, or give --revision ${BROWSER_MODEL.id}=<commit>`);
+  }
   const candidates: ComparisonCandidate[] = [];
   for (const [index, candidate] of BROWSER_MODEL_CANDIDATES.entries()) {
     if (options.fakeModels) {
@@ -75,7 +79,7 @@ export async function runCompareModels(options: CompareModelsOptions, stdout: (t
   const candidates = await candidatesOf(options);
   const comparison = await compareEmbeddingModels(loaded.dataset, loaded.profile, candidates, { stage: options.stage, ks: options.ks ?? DEFAULT_KS, defaultId: BROWSER_EMBEDDING_MODEL_ID });
   if (options.fakeModels) stdout("Fake models: two hashing models stand in for the candidates (no weights, no network). The numbers test the comparison, not the models.\n\n");
-  stdout(formatComparisonReport(comparison, options.date));
+  stdout(formatComparisonReport(comparison, options.date, { fakeModels: options.fakeModels }));
   if (options.writeRecord) {
     const record = buildComparisonRecord({
       comparison,
