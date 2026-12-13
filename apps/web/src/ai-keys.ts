@@ -85,7 +85,7 @@ export function withRemembered(remembered: ReadonlySet<AiKeyProvider>, provider:
 }
 
 /** Why a key test failed, in words that never hold the key. */
-export type AiKeyFailure = "rejected" | "rate-limited" | "network" | "ollama-unreachable" | "model-missing" | "other";
+export type AiKeyFailure = "rejected" | "rate-limited" | "network" | "ollama-unreachable" | "ollama-refused" | "model-missing" | "endpoint-not-found" | "other";
 
 export type AiKeyTestResult = { result: "working" } | { result: "failed"; reason: AiKeyFailure };
 
@@ -153,6 +153,9 @@ function failureOf(provider: AiKeyProvider, error: unknown): AiKeyFailure {
   if (error.code === "UNAUTHORIZED") return "rejected";
   if (error.code === "RATE_LIMITED") return "rate-limited";
   if (error.code === "MODEL_NOT_FOUND") return "model-missing";
+  if (error.code === "ENDPOINT_NOT_FOUND") return "endpoint-not-found";
+  // Ollama answered 403 to a request that carried a key: the page's origin or a proxy in front of Ollama refused it.
+  if (error.code === "REQUEST_REFUSED") return "ollama-refused";
   // A failed connection to Ollama most often means that its origin setting does not allow this page.
   if (error.code === "NETWORK") return provider === "ollama" ? "ollama-unreachable" : "network";
   return "other";

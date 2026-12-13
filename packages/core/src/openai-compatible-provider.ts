@@ -46,6 +46,24 @@ function isRecord(value: unknown): value is Json {
 const NAMES: Record<OpenAiCompatibleFlavor, string> = { openai: "OpenAI", ollama: "Ollama" };
 
 /**
+ * Whether the body of a 404 says that the model is missing. Ollama answers `{"error":"model \"x\" not found, ..."}`
+ * and OpenAI `{"error":{"code":"model_not_found",...}}`; a wrong path or host gives plain text, HTML or nothing.
+ * Only the classification is used, never the text of the body.
+ */
+function namesMissingModel(text: string): boolean {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return false;
+  }
+  const error = isRecord(parsed) ? parsed.error : undefined;
+  if (isRecord(error) && error.code === "model_not_found") return true;
+  const message = typeof error === "string" ? error : isRecord(error) && typeof error.message === "string" ? error.message : "";
+  return /\bmodel\b/i.test(message) && /not found|does not exist|try pulling/i.test(message);
+}
+
+/**
  * The adapter for OpenAI and Ollama, which both serve the OpenAI chat completions and embeddings API: structured
  * generation from text (`response_format` with a JSON schema) and embeddings. No PDF input and no web search.
  *
@@ -84,21 +102,27 @@ export function openAiCompatibleProvider(options: OpenAiCompatibleProviderOption
     return new JobRadarError("NETWORK", scrub(`Could not reach ${name} at ${endpoint}: ${detail}`));
   }
 
-  function statusError(status: number, model: string): JobRadarError {
+  function statusError(status: number, model: string, text: string): JobRadarError {
     // Ollama answers a request from an origin it does not allow with 403; a browser shows it as a failed connection.
     if (flavor === "ollama" && status === 403) {
       // A key was sent: a proxy in front of Ollama may have refused it, which is as likely as the origin setting.
-      return unreachable(
-        apiKey
-          ? "Ollama answered with HTTP 403: either this page's origin is not allowed (OLLAMA_ORIGINS) or the key was not accepted by a proxy in front of Ollama."
-          : "Ollama answered with HTTP 403: this page's origin is not allowed (OLLAMA_ORIGINS).",
-      );
+      if (apiKey) {
+        return new JobRadarError(
+          "REQUEST_REFUSED",
+          "Ollama answered with HTTP 403: either this page's origin is not allowed (OLLAMA_ORIGINS) or the key was not accepted by a proxy in front of Ollama.",
+        );
+      }
+      return unreachable("Ollama answered with HTTP 403: this page's origin is not allowed (OLLAMA_ORIGINS).");
     }
     if (status === 401 || status === 402 || status === 403) {
       return new JobRadarError("UNAUTHORIZED", `${name} answered with HTTP ${status}: the API key is missing, not accepted or has no credit`);
     }
     if (status === 404) {
-      const hint = flavor === "ollama" ? `is not installed (run "ollama pull ${model}") or the endpoint is wrong` : "does not exist or the key has no access to it";
+      // Only an answer that names the model is a missing model; any other 404 means the URL is wrong.
+      if (!namesMissingModel(text)) {
+        return new JobRadarError("ENDPOINT_NOT_FOUND", `${name} answered with HTTP 404 at ${endpoint}: nothing is served at this address, so the endpoint is probably wrong`);
+      }
+      const hint = flavor === "ollama" ? `is not installed (run "ollama pull ${model}")` : "does not exist or the key has no access to it";
       return new JobRadarError("MODEL_NOT_FOUND", `${name} answered with HTTP 404: the model "${model}" ${hint}`);
     }
     if (status === 429) return new JobRadarError("RATE_LIMITED", `${name} answered with HTTP 429: rate limit or quota reached, try again later`);
@@ -115,6 +139,7 @@ export function openAiCompatibleProvider(options: OpenAiCompatibleProviderOption
         method: "POST",
         headers: { "content-type": "application/json", ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) },
         body: JSON.stringify(body),
+        errorBody: true,
         ...(timeoutMs === undefined ? {} : { timeoutMs }),
       });
     } catch (error) {
@@ -123,7 +148,7 @@ export function openAiCompatibleProvider(options: OpenAiCompatibleProviderOption
       const detail = error instanceof JobRadarError ? error.message : String(error);
       throw unreachable(scrub(detail));
     }
-    if (response.status < 200 || response.status >= 300) throw statusError(response.status, model);
+    if (response.status < 200 || response.status >= 300) throw statusError(response.status, model, response.text);
     let parsed: unknown;
     try {
       parsed = JSON.parse(response.text);

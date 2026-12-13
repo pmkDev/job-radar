@@ -2,6 +2,7 @@ import {
   conditionalHeaders,
   DEFAULT_MAX_BYTES,
   DEFAULT_TIMEOUT_MS,
+  ERROR_BODY_MAX_BYTES,
   JobRadarError,
   limitConcurrency,
   type Transport,
@@ -143,7 +144,7 @@ function runCurl(processes: DesktopChildProcesses, config: string, maxBytes: num
 }
 
 /** The response in curl's output: the body, then the marker with status and bytes received, then the marker and `%{header_json}`. */
-function responseOf(run: CurlRun, maxBytes: number, timeoutMs: number, host: string): TransportResponse {
+function responseOf(run: CurlRun, maxBytes: number, timeoutMs: number, host: string, errorBody: boolean): TransportResponse {
   if (run.code === CURL_TIMED_OUT) throw new JobRadarError("NETWORK", `Request to ${host} timed out after ${timeoutMs} ms`);
   if (run.code === CURL_TOO_LARGE) throw new JobRadarError("RESPONSE_TOO_LARGE", `Response is larger than ${maxBytes} bytes`);
   const headerStart = run.stdout.lastIndexOf(WRITE_OUT_MARKER);
@@ -158,7 +159,9 @@ function responseOf(run: CurlRun, maxBytes: number, timeoutMs: number, host: str
   if (new TextEncoder().encode(text).byteLength > maxBytes) throw new JobRadarError("RESPONSE_TOO_LARGE", `Response is larger than ${maxBytes} bytes`);
   const headers = headersOf(run.stdout.slice(headerStart + WRITE_OUT_MARKER.length));
   const ok = status >= 200 && status < 300;
-  return { status, text: ok ? text : "", headers, bytes: Number(info?.[2] ?? 0) };
+  // An error answer keeps its body only when the request asked for it, and then cut like the fetch transport does.
+  const kept = ok ? text : errorBody ? text.slice(0, ERROR_BODY_MAX_BYTES) : "";
+  return { status, text: kept, headers, bytes: Number(info?.[2] ?? 0) };
 }
 
 /**
@@ -174,7 +177,7 @@ export function curlTransport(processes: DesktopChildProcesses, options: CurlTra
     const timeoutMs = request.timeoutMs ?? defaultTimeoutMs;
     const host = hostOf(request.url);
     const run = await runCurl(processes, curlConfig(request, maxBytes, timeoutMs), maxBytes, timeoutMs, host);
-    return responseOf(run, maxBytes, timeoutMs, host);
+    return responseOf(run, maxBytes, timeoutMs, host, request.errorBody === true);
   };
   return limitConcurrency(send, options.concurrency ?? 6);
 }
