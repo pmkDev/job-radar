@@ -95,7 +95,7 @@ export function parseExplanationCasesText(text: string, profile: Profile): Expla
   });
 }
 
-function readText(path: string, what: string): string {
+export function readText(path: string, what: string): string {
   try {
     return readFileSync(path, "utf8");
   } catch (error) {

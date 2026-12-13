@@ -25,10 +25,10 @@ const EVAL_UI_LANGUAGE = "en";
  * order, and fails with `UNEXPECTED_RESPONSE` when asked more often than scripted. Its token counts are a deterministic
  * stand-in for a real model's (about four characters per token), so that the telemetry has tokens to add up.
  */
-export function fakeExplainerProvider(answers: readonly ScriptedAnswer[]): AiProvider {
+export function fakeExplainerProvider(answers: readonly ScriptedAnswer[], id = "fake-explainer"): AiProvider {
   const queue = answers.map((answer) => (typeof answer === "string" ? answer : JSON.stringify(answer)));
   return {
-    id: "fake-explainer",
+    id,
     capabilities: { structuredOutput: true, pdfInput: false, embeddings: false, webSearch: false },
     async generateStructured(request: StructuredRequest) {
       const text = queue.shift();

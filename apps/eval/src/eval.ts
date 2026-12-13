@@ -12,6 +12,7 @@ import { loadApplications, loadDataset, loadOutcomes, localDatasetPath, OUTCOMES
 import { DEFAULT_KS, EVAL_STAGES, evaluateDataset, isDenseStage, isFusedStage, isRerankedStage, type EvalKs, type EvalStage } from "./evaluate.js";
 import { evaluateOutcomes } from "./outcomes.js";
 import { formatOutcomeReport } from "./outcomes-report.js";
+import { GOLDEN_CV_DATASET, GOLDEN_CV_THRESHOLDS, runCvTask } from "./cv-task.js";
 import { GOLDEN_EXPLANATION_DATASET, GOLDEN_EXPLANATION_THRESHOLDS, runExplanationTask } from "./explanation-task.js";
 import { chooseRealModels, DEFAULT_COST_CEILING_USD, MODEL_VARIABLES } from "./real-models.js";
 import { fakeMailClassifier } from "./mail-eval.js";
@@ -40,10 +41,10 @@ export const GOLDEN_FUSED_THRESHOLDS = fileURLToPath(new URL("../thresholds/fuse
 /** The thresholds picked from the first measurement of the reranked stage (the fused ranking reranked by the fake reranker) on the golden dataset. */
 export const GOLDEN_RERANKED_THRESHOLDS = fileURLToPath(new URL("../thresholds/reranked-golden.json", import.meta.url));
 
-export { GOLDEN_EXPLANATION_DATASET, GOLDEN_EXPLANATION_THRESHOLDS, GOLDEN_MAIL_DATASET, GOLDEN_MAIL_THRESHOLDS };
+export { GOLDEN_CV_DATASET, GOLDEN_CV_THRESHOLDS, GOLDEN_EXPLANATION_DATASET, GOLDEN_EXPLANATION_THRESHOLDS, GOLDEN_MAIL_DATASET, GOLDEN_MAIL_THRESHOLDS };
 
-/** The tasks the runner measures: the matching stages (the default), the explanation of a posting's fit and the classification of a mail. */
-export const EVAL_TASKS = ["matching", "explanation", "mail-classification"] as const;
+/** The tasks the runner measures: the matching stages (the default), the explanation of a posting's fit, the classification of a mail and the quality of a generated CV. */
+export const EVAL_TASKS = ["matching", "explanation", "mail-classification", "cv"] as const;
 
 /** Where run records go: inside `.job-radar/`, which git ignores. */
 export const DEFAULT_RECORD_DIRECTORY = join(".job-radar", "eval-runs");
@@ -79,6 +80,10 @@ const USAGE = `usage: eval [--task ${EVAL_TASKS.join("|")}] [--dataset <folder o
   --task explanation asks the explanation task for every posting of an explanation dataset (a folder with cases.json and profile.json) three times with a fake explainer that gives scripted answers (no network, no cost),
   and prints the schema validity, the share of unsupported statements and the score spread over the three runs, with the model, prompt version and answer schema version. Without --dataset and --local it measures the
   invented explanation dataset against the committed thresholds (thresholds/explanation-golden.json); --thresholds names another file. It takes no stage, K, query builder, fusion constant, --search or --update-baseline.
+  --task cv generates a CV for every invented posting of a CV dataset (a folder with cases.json and profile.json) with a fake CV model that gives scripted answers (no network, no cost), checks every line with the evidence check
+  and the layout with the ATS rules, and prints per variant and overall the share of unsupported lines (the target is 0), the result of each ATS rule and the keyword coverage of the posting's must-have terms. A control case with a
+  deliberately unsupported line must be caught by the check; it is reported apart and not counted in the share. Without --dataset and --local it measures the invented CV dataset against the committed thresholds
+  (thresholds/cv-golden.json); --thresholds names another file. It takes no stage, K, query builder, fusion constant, --search, --update-baseline, --provider or --model.
   --task mail-classification classifies every invented mail of a mail dataset (a folder with mails.json) through the app's own classifyMail, checks that redaction leaves no address or number in what would be sent, matches the
   answer to the dataset's applications and prints the class accuracy with a confusion table, the company and role accuracy and the match accuracy. Without --provider the classifier is fake (scripted answers, no network, no cost):
   the numbers then guard the checks and measure no model. With --provider and --model a real model answers (the key is read from JOB_RADAR_<PROVIDER>_API_KEY; Ollama needs none); only redacted text is sent, and the run
@@ -171,6 +176,7 @@ async function run(args: readonly string[], io: EvalIo): Promise<number> {
   const task = oneOf("task", values.task, EVAL_TASKS, "matching");
   if (task === "explanation") return runExplanation(values, io);
   if (task === "mail-classification") return runMail(values, io);
+  if (task === "cv") return runCv(values, io);
   for (const name of MAIL_ONLY_OPTIONS) if (values[name] !== undefined) throw new JobRadarError("INVALID_OPTION", `--${name} is an option of the mail-classification task; drop it`);
   const costLimitUsd = costCeilingOf(values["cost-ceiling"]);
   const stage: EvalStage = oneOf("stage", values.stage, EVAL_STAGES, "bm25");
@@ -381,6 +387,24 @@ async function runExplanation(values: Record<string, string | boolean | string[]
   if (mailOnly !== undefined) throw new JobRadarError("INVALID_OPTION", `--${mailOnly} is an option of the mail-classification task; drop it for --task explanation`);
   const dataset = typeof values["dataset"] === "string" ? values["dataset"] : typeof values["local"] === "string" ? localDatasetPath(io.root ?? REPOSITORY_ROOT, values["local"] === "" ? undefined : values["local"]) : undefined;
   return runExplanationTask(
+    {
+      ...(dataset === undefined ? {} : { dataset }),
+      ...(typeof values["profile"] === "string" ? { profile: values["profile"] } : {}),
+      ...(typeof values["thresholds"] === "string" ? { thresholds: values["thresholds"] } : {}),
+      writeRecord: values["no-record"] !== true,
+      recordDirectory: io.recordDirectory ?? DEFAULT_RECORD_DIRECTORY,
+      date: (io.now ?? (() => new Date()))(),
+      evalApp: appVersion(),
+    },
+    io.stdout,
+  );
+}
+
+async function runCv(values: Record<string, string | boolean | string[] | undefined>, io: EvalIo): Promise<number> {
+  const foreign = [...MATCHING_ONLY_OPTIONS, ...MAIL_ONLY_OPTIONS].find((name) => values[name] !== undefined);
+  if (foreign !== undefined) throw new JobRadarError("INVALID_OPTION", `--${foreign} is an option of another task; drop it for --task cv`);
+  const dataset = typeof values["dataset"] === "string" ? values["dataset"] : typeof values["local"] === "string" ? localDatasetPath(io.root ?? REPOSITORY_ROOT, values["local"] === "" ? undefined : values["local"]) : undefined;
+  return runCvTask(
     {
       ...(dataset === undefined ? {} : { dataset }),
       ...(typeof values["profile"] === "string" ? { profile: values["profile"] } : {}),
