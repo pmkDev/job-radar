@@ -236,6 +236,7 @@ export const de: Messages = {
       close: "Schließen",
       exportHint: "Die Dateien enthalten die gespeicherte Version des hier gezeigten Lebenslaufs, mit Name und Kontakt aus deinem Profil. Um das DOCX in Google Docs zu nutzen, lade es in Google Drive hoch und öffne es dort.",
       exportFailed: (message: string) => `Der Lebenslauf konnte nicht exportiert werden: ${message}`,
+      linkFailed: (message: string) => `Die Datei wurde heruntergeladen, aber die Bewerbung konnte nicht mit dieser Lebenslauf-Version verknüpft werden: ${message}`,
       ats: {
         heading: "ATS-Check",
         intro: "Erzeugt das PDF auf diesem Gerät, liest seinen Text zurück und prüft die Layout-Regeln und wie viele der Muss-Begriffe der Anzeige der Lebenslauf nennt. Es wird nichts gesendet.",
@@ -446,6 +447,7 @@ export const de: Messages = {
     variant: "Rollenvariante",
     noVariant: "Keine",
     cvVersion: "Lebenslauf-Version",
+    cvVersionSaved: (day: string) => `gespeichert am ${day}`,
     appliedOn: "Beworben am",
     timeline: "Verlauf",
     timelineEmpty: "Bisher nur die Bewerbung.",

@@ -479,7 +479,7 @@ export { CV_ANSWER_SCHEMA_VERSION, CV_PROMPT_VERSION, CV_SECTION_KINDS, cvSchema
 export { buildRerankingBatchPrompt, labelOfScore, MATCH_BANDS, MATCH_LABELS, RERANKING_PROMPT_VERSION, type MatchLabel } from "./prompts/reranking.js";
 export { checkChunking, chunkText, DEFAULT_CHUNKING, type ChunkingOptions } from "./chunking.js";
 export { planEmbedding } from "./embedding-plan.js";
-export { chunkVectorKey, DEFAULT_BEST_CHUNKS, providerEmbedder, queryVectorKey, scoreFromChunks, textHash, type ChunkKeyInput, type Embedder } from "./dense.js";
+export { chunkVectorKey, DEFAULT_BEST_CHUNKS, providerEmbedder, queryVectorKey, scoreFromChunks, textHash, type ChunkKeyInput, type Embedder, type EmbeddingCacheTelemetry } from "./dense.js";
 export { cosineSimilarity, memoryVectorStore, nearestVectors, type VectorEntry, type VectorHit, type VectorSearch, type VectorStore } from "./vector-store.js";
 export { checkFusionConstant, DEFAULT_FUSION_CONSTANT, fuseRanks, type FusedPosition } from "./fusion.js";
 export { bm25Scores, DEFAULT_BM25_B, DEFAULT_BM25_K1, type Bm25Parameters } from "./bm25.js";

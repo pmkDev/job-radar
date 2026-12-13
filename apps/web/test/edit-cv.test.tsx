@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cvVersionStoreOn, fakeAiProvider, memoryDocumentStore, parseProfile, profileStoreOn, PROFILE_SCHEMA_VERSION, type AiProvider, type CvVersionStore, type ProfileStore } from "@job-radar/core";
+import { applicationFor, applicationStoreOn, cvVersionStoreOn, fakeAiProvider, memoryDocumentStore, parseProfile, profileStoreOn, PROFILE_SCHEMA_VERSION, type AiProvider, type ApplicationStore, type CvVersionStore, type ProfileStore } from "@job-radar/core";
 import { render } from "preact";
 import { extractText, getDocumentProxy } from "unpdf";
 import { act } from "preact/test-utils";
@@ -64,6 +64,7 @@ interface Options {
   /** Scripted embedding results; with them the embedding task is on (Ollama, so that its key is set up too). */
   embeddings?: readonly { vectors: number[][] }[];
   cvVersionStore?: CvVersionStore;
+  applicationStore?: ApplicationStore;
   profileStore?: ProfileStore;
   /** Mounted without a place for CV versions: a CV is shown but never stored. */
   withoutVersionStore?: boolean;
@@ -87,7 +88,7 @@ async function mount(options: Options = {}) {
   });
   const profileStore = options.profileStore ?? profileStoreOn(memoryDocumentStore());
   if (!noProfile && !options.profileStore) await profileStore.save(profile());
-  render(<App load={async () => view} messages={messages} storage={storage} markStore={memoryMarkStore()} profileStore={profileStore} {...(options.withoutVersionStore ? {} : { cvVersionStore })} createAiProvider={factory} loadText={async () => POSTING_TEXT} plugins={[]} />, container);
+  render(<App load={async () => view} messages={messages} storage={storage} markStore={memoryMarkStore()} profileStore={profileStore} {...(options.withoutVersionStore ? {} : { cvVersionStore })} {...(options.applicationStore ? { applicationStore: options.applicationStore } : {})} createAiProvider={factory} loadText={async () => POSTING_TEXT} plugins={[]} />, container);
   await vi.waitFor(() => expect(container?.querySelector("tbody tr")).not.toBeNull());
   return { root: container, fake, factory, cvVersionStore, profileStore };
 }
@@ -122,14 +123,15 @@ const type = async (input: HTMLTextAreaElement | HTMLInputElement, value: string
 const press = (root: HTMLElement, selector: string) => act(() => root.querySelector<HTMLButtonElement>(selector)!.click());
 const lineTexts = (root: HTMLElement) => lineItems(root).map((item) => item.querySelector("textarea")!.value);
 
-async function started() {
-  const mounted = await mount();
+async function started0(applicationStore?: ApplicationStore) {
+  const mounted = await mount(applicationStore ? { applicationStore } : {});
   await openDetail(mounted.root);
   await ready(mounted.root);
   await generated(mounted.root);
   await settled(mounted.root);
   return mounted;
 }
+const started = () => started0();
 
 describe("editing the generated CV", () => {
   it("marks a line unsupported after an edit adds a term its facts lack, and clears the mark when it is reworded", async () => {
@@ -344,6 +346,32 @@ describe("exporting the edited CV", () => {
     const { text } = await extractText(await getDocumentProxy(new Uint8Array(await new Response(saved[0]!.blob).arrayBuffer())), { mergePages: true });
     expect(text).toContain("Team Lead, edited twice.");
     expect(text).not.toContain("edited once");
+  });
+
+  it("links the edited version to the application when it is exported, not the first generated one", async () => {
+    stubDownloads();
+    const applicationStore = applicationStoreOn(memoryDocumentStore());
+    await applicationStore.create(applicationFor({ snapshot: { id: "fakeboard:b1", sourceId: "fakeboard", source: "Fake Board", company: "Brightloom Example GmbH", title: "Fleet Tools Lead", locations: ["Berlin"], workModel: "hybrid", remote: false, url: "https://fakeboard.invalid/b1" }, text: POSTING_TEXT, appliedOn: "2026-12-01" }));
+    const { root, cvVersionStore } = await started0(applicationStore);
+    const [generatedVersion] = await cvVersionStore.forPosting("fakeboard:b1");
+    // Generating links the first version, because the application had no CV.
+    expect((await applicationStore.get("fakeboard:b1"))?.cvVersionId).toBe(generatedVersion?.id);
+
+    await openEditor(root);
+    press(lineItems(root)[2]!, "[data-action=confirm]");
+    await vi.waitFor(() => expect(lineItems(root)[2]?.getAttribute("data-confirmed")).toBe("true"));
+    await type(lineItems(root)[0]!.querySelector("textarea")!, "Team Lead, edited for the application.");
+    await settled(root);
+    press(editor(root), "[data-action=save]");
+    await vi.waitFor(() => expect(exportButton(root, "pdf").disabled).toBe(false));
+    // Saving alone keeps the link as it was; only the export chooses the version.
+    expect((await applicationStore.get("fakeboard:b1"))?.cvVersionId).toBe(generatedVersion?.id);
+
+    press(editor(root), "[data-action=export-pdf]");
+    await vi.waitFor(() => expect(saved).toHaveLength(1));
+    const edited = (await cvVersionStore.forPosting("fakeboard:b1")).find((version) => version.id !== generatedVersion?.id);
+    await vi.waitFor(async () => expect((await applicationStore.get("fakeboard:b1"))?.cvVersionId).toBe(edited?.id));
+    expect(edited?.cv.sections[0]?.lines[0]?.text).toBe("Team Lead, edited for the application.");
   });
 
   it("does not export a CV that is shown but not stored", async () => {

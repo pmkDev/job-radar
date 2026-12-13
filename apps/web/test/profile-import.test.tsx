@@ -179,7 +179,7 @@ describe("the profile page: import a pasted CV", () => {
     button(dialog, en.setup.dialog.profile.confirmSend("Anthropic")).click();
     await waitForStage(dialog, "review");
     expect(fake.requests).toHaveLength(1);
-    expect(factory).toHaveBeenCalledWith("anthropic", PLACEHOLDER);
+    expect(factory).toHaveBeenCalledWith("anthropic", PLACEHOLDER, undefined, { task: "cv-extraction", promptVersion: expect.stringMatching(/^cv-extraction@/) });
     // The review is not yet the save.
     await expect(store.load()).resolves.toBeUndefined();
 

@@ -1,4 +1,4 @@
-import { AI_PROVIDERS, AI_TASK_IDS, applyAiPreset, checkAiEndpoint, type AiEndpointCheck, type AiTaskId, type AiTaskSetting, type AiTaskSettings, type AiPresetId, type AiPresetResult, type AiSetupProviderSpec, type SourcePlugin } from "@job-radar/core";
+import { AI_PROVIDERS, AI_TASK_IDS, applyAiPreset, checkAiEndpoint, type AiCallContext, type AiEndpointCheck, type AiTaskId, type AiTaskSetting, type AiTaskSettings, type AiPresetId, type AiPresetResult, type AiSetupProviderSpec, type SourcePlugin } from "@job-radar/core";
 import { useMemo, useRef, useState } from "preact/hooks";
 import { aiCapabilitiesOf, AI_KEY_PROVIDERS, hasEndpoint, isKeyOptional, splitStoredKeys, storedKeysOf, withRemembered, type AiEndpointProvider, type AiKeys, type AiKeyProvider, type AiKeyTester, type AiKeyTestResult, type AiProviderFactory } from "../ai-keys.js";
 import { DEFAULT_AI_ENDPOINTS, endpointOf, loadAiEndpoints, saveAiEndpoints, type AiEndpoints } from "../ai-endpoints.js";
@@ -217,10 +217,10 @@ export function useSetup({ plugins, storage, messages, roles, saveFile, reach, t
       /** The provider adapter with the key of this visit, for a task to call; the key itself never leaves this hook. */
       /** Whether `providerFor` can build the provider: it has a key in memory (an Ollama may have none) and the app can build adapters. */
       canCall: (provider: AiKeyProvider) => createAiProvider !== undefined && keyOfProvider(provider) !== undefined,
-      providerFor: (provider: AiKeyProvider) => {
+      providerFor: (provider: AiKeyProvider, context: AiCallContext) => {
         const key = keyOfProvider(provider);
         if (key === undefined || !createAiProvider) return undefined;
-        return hasEndpoint(provider) ? createAiProvider(provider, key, endpointOf(latest.current.endpoints, provider)) : createAiProvider(provider, key);
+        return createAiProvider(provider, key, hasEndpoint(provider) ? endpointOf(latest.current.endpoints, provider) : undefined, context);
       },
     },
     notice: notice && { kind: notice.kind, text: notice.text(text) },

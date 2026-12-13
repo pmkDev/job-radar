@@ -234,6 +234,7 @@ export const en = {
       close: "Close",
       exportHint: "The files hold the saved version of the CV shown here, with the name and contact from your profile. To use the DOCX in Google Docs, upload it to Google Drive and open it there.",
       exportFailed: (message: string) => `The CV could not be exported: ${message}`,
+      linkFailed: (message: string) => `The file was downloaded, but the application could not be linked to this CV version: ${message}`,
       ats: {
         heading: "ATS check",
         intro: "Makes the PDF on this device, reads its text back and checks the layout rules and how many of the posting's must-have terms the CV names. Nothing is sent anywhere.",
@@ -473,6 +474,7 @@ export const en = {
     variant: "Role variant",
     noVariant: "None",
     cvVersion: "CV version",
+    cvVersionSaved: (day: string) => `saved ${day}`,
     appliedOn: "Applied on",
     timeline: "Timeline",
     timelineEmpty: "Nothing but the application yet.",

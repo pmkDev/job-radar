@@ -6,6 +6,7 @@ import {
   MAX_CV_POSTING_CHARS,
   planCvGeneration,
   planJudgeBand,
+  linkCvVersion,
   saveCvVersion,
   storedExplanation,
   type AiProvider,
@@ -20,6 +21,7 @@ import {
   type ProfileMaster,
   type ProfileVariant,
   type StructuredCv,
+  type AiCallContext,
 } from "@job-radar/core";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { AiKeyProvider } from "../ai-keys.js";
@@ -32,6 +34,7 @@ import type { Posting } from "../mark-views.js";
 import { CvEditor } from "./CvEditor.js";
 import { PrivacyLink } from "./PrivacyLink.js";
 import type { TextState } from "./use-full-text.js";
+import { AI_CALLS } from "../ai-calls.js";
 
 /** What "Tailor CV" needs from the app: the profile, the selected role variant and the CV generation task as the user set it up. */
 export interface TailorCvActions {
@@ -43,7 +46,7 @@ export interface TailorCvActions {
   setting: AiTaskSetting;
   plan: AiTaskPlan;
   /** The provider adapter with the key of this visit; undefined when the key is not in memory. */
-  providerFor: (provider: AiKeyProvider) => AiProvider | undefined;
+  providerFor: (provider: AiKeyProvider, context: AiCallContext) => AiProvider | undefined;
   /** Where CV versions are kept; undefined when the page has none, so that a CV is shown but not saved. */
   store?: CvVersionStore | undefined;
   /** Where applications are kept: a saved version is linked at once to the application of the posting, when there is one. */
@@ -389,6 +392,13 @@ export function TailorCv({ posting, text, messages, actions }: TailorCvProps) {
     setHeld(next);
   };
 
+  // Exporting a saved version is the user's choice of the CV that is sent: the application for the posting then links that version (replacing an earlier link). Without an application there is nothing to link.
+  const linkExported = async () => {
+    const versionId = held?.versionId;
+    if (!store || !applications || versionId === undefined) return;
+    await linkCvVersion(applications, store, postingId, versionId);
+  };
+
   // The must-have terms for the ATS check: read from the stored explanation of this posting and variant at the moment of the check.
   const ats = useMemo(
     () =>
@@ -403,7 +413,7 @@ export function TailorCv({ posting, text, messages, actions }: TailorCvProps) {
 
   const press = () => {
     if (!master || !variant || postingText === undefined) return;
-    const provider = plan.ready ? providerFor(plan.provider) : undefined;
+    const provider = plan.ready ? providerFor(plan.provider, AI_CALLS.cvGeneration) : undefined;
     if (!plan.ready || !provider) {
       latest.current += 1;
       setShown({ name: "blocked", message: !plan.ready ? (plan.reason === "off" ? t.off : plan.reason === "not-set-up" ? t.notSetUp(providerName) : t.missingCapability(providerName)) : t.noKey(providerName) });
@@ -428,7 +438,7 @@ export function TailorCv({ posting, text, messages, actions }: TailorCvProps) {
 
   const confirm = () => {
     if (shown?.name !== "confirm") return;
-    const provider = plan.ready ? providerFor(plan.provider) : undefined;
+    const provider = plan.ready ? providerFor(plan.provider, AI_CALLS.cvGeneration) : undefined;
     if (!provider) {
       setShown({ name: "blocked", message: t.noKey(providerName) });
       return;
@@ -501,7 +511,7 @@ export function TailorCv({ posting, text, messages, actions }: TailorCvProps) {
           {t.failed(shown.message)}
         </p>
       )}
-      {held && variant && editing && <CvEditor cv={held.cv} confirmedLines={held.confirmedLines} master={master} stages={stages} messages={messages} onSave={saveEdit} onCancel={() => setEditing(false)} ats={ats} stored={held.versionId !== undefined} />}
+      {held && variant && editing && <CvEditor cv={held.cv} confirmedLines={held.confirmedLines} master={master} stages={stages} messages={messages} onSave={saveEdit} onCancel={() => setEditing(false)} ats={ats} stored={held.versionId !== undefined} onExported={linkExported} />}
       {held && variant && !editing && (
         <CvView
           held={held}

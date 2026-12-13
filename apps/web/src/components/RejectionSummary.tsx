@@ -1,4 +1,4 @@
-import { acceptSuggestion, AI_PROVIDERS, DEFAULT_DEMOTION_WEIGHT, JobRadarError, MIN_REJECTIONS_FOR_SUMMARY, pendingSuggestions, planRejectionSummary, rejectionSummaryScope, summarizeRejections, type AiProvider, type AiTaskSetting, type Application, type BulkOperationPlan, type PatternSuggestion, type RejectionSummary as Summary, type RejectionTheme } from "@job-radar/core";
+import { type AiCallContext, acceptSuggestion, AI_PROVIDERS, DEFAULT_DEMOTION_WEIGHT, JobRadarError, MIN_REJECTIONS_FOR_SUMMARY, pendingSuggestions, planRejectionSummary, rejectionSummaryScope, summarizeRejections, type AiProvider, type AiTaskSetting, type Application, type BulkOperationPlan, type PatternSuggestion, type RejectionSummary as Summary, type RejectionTheme } from "@job-radar/core";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { AiKeyProvider } from "../ai-keys.js";
 import type { AiTaskPlan } from "../ai-task-settings.js";
@@ -7,6 +7,7 @@ import { loadIgnoredSuggestions, saveIgnoredSuggestions } from "../ignored-sugge
 import type { Messages } from "../i18n/en.js";
 import type { KeyValueStore } from "../view-settings.js";
 import { PrivacyLink } from "./PrivacyLink.js";
+import { AI_CALLS } from "../ai-calls.js";
 
 /** What the summary needs from the app: the rejection summary task as the user set it up. */
 export interface RejectionSummaryActions {
@@ -14,7 +15,7 @@ export interface RejectionSummaryActions {
   setting: AiTaskSetting;
   plan: AiTaskPlan;
   /** The provider adapter with the key of this visit; undefined when the key is not in memory. */
-  providerFor: (provider: AiKeyProvider) => AiProvider | undefined;
+  providerFor: (provider: AiKeyProvider, context: AiCallContext) => AiProvider | undefined;
   /** Where the demotion patterns and the ignored suggestions are kept; without it no suggestion is offered. */
   storage?: KeyValueStore | undefined;
   /** Called after a suggestion was accepted into the pattern list, so that the scores are calculated from the new list. */
@@ -75,7 +76,7 @@ export function RejectionSummary({ applications, messages, actions, onOpen }: Re
       setShown({ name: "notice", message: plan.reason === "off" ? text.off : plan.reason === "not-set-up" ? text.notSetUp(providerName) : text.missingCapability(providerName) });
       return;
     }
-    if (!actions.providerFor(plan.provider)) {
+    if (!actions.providerFor(plan.provider, AI_CALLS.rejectionSummary)) {
       setShown({ name: "notice", message: text.noKey(providerName) });
       return;
     }
@@ -91,7 +92,7 @@ export function RejectionSummary({ applications, messages, actions, onOpen }: Re
   const send = () => {
     const { plan } = actions;
     if (!plan.ready || !scope.enough) return;
-    const provider = actions.providerFor(plan.provider);
+    const provider = actions.providerFor(plan.provider, AI_CALLS.rejectionSummary);
     if (!provider) {
       setShown({ name: "notice", message: text.noKey(providerName) });
       return;
