@@ -1,5 +1,5 @@
 import { JobRadarError } from "@job-radar/core";
-import { EVAL_STAGES, METRIC_NAMES, type EvalKs, type EvalStage, type Metrics } from "./evaluate.js";
+import { EVAL_STAGES, METRIC_NAMES, type EvalKs, type EvalStage } from "./evaluate.js";
 import type { RunRecord } from "./run-record.js";
 
 export const BASELINE_SCHEMA_VERSION = 1;
@@ -142,7 +142,21 @@ export function parseDeviationThresholdsText(text: string): DeviationThresholds 
   };
 }
 
-function metricsOf(metrics: Metrics): Partial<Record<MetricName, number>> {
+/** The metrics of a run record as read back from a file: a metric that was undefined in the run is absent. */
+export type RecordedMetrics = Partial<Record<MetricName, number | undefined>>;
+
+/** What `compareToBaseline` needs of a run: a full `RunRecord` is one, and so is what the drift check reads back from a record file. */
+export interface ComparableRun {
+  schemaVersion: number;
+  stage: EvalStage;
+  ks: EvalKs;
+  dataset: { sha256: string };
+  versions: { labelSchema: number; profileSchema: number };
+  variants: readonly { variantId: string; metrics: RecordedMetrics }[];
+  mean: RecordedMetrics;
+}
+
+function metricsOf(metrics: RecordedMetrics): Partial<Record<MetricName, number>> {
   const result: Partial<Record<MetricName, number>> = {};
   for (const name of METRIC_NAMES) {
     const value = metrics[name];
@@ -203,7 +217,7 @@ export type Comparison =
     };
 
 /** Why a run cannot be compared to the baseline: another dataset, schema version, stage or K. Empty when it can. */
-export function incomparableReasons(record: RunRecord, baseline: Baseline): string[] {
+export function incomparableReasons(record: ComparableRun, baseline: Baseline): string[] {
   const reasons: string[] = [];
   if (record.dataset.sha256 !== baseline.dataset.sha256) reasons.push("the dataset differs");
   if (record.schemaVersion !== baseline.runSchemaVersion) reasons.push(`the run record schema version differs (${record.schemaVersion}, baseline ${baseline.runSchemaVersion})`);
@@ -219,7 +233,7 @@ export function incomparableReasons(record: RunRecord, baseline: Baseline): stri
  * more than the tolerance is "worse", a rise of more than the tolerance is "better" (an improvement, no alarm), anything
  * between is "within". Pure: no files, no clock.
  */
-export function compareToBaseline(record: RunRecord, baseline: Baseline, thresholds: DeviationThresholds): Comparison {
+export function compareToBaseline(record: ComparableRun, baseline: Baseline, thresholds: DeviationThresholds): Comparison {
   const reasons = incomparableReasons(record, baseline);
   if (reasons.length > 0) return { comparable: false, reasons };
   const run: Baseline["metrics"] = {};

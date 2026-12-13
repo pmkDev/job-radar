@@ -4,6 +4,9 @@ name: evals
 # Not a required check: it costs money, so a failure here never blocks a merge.
 # The maintainer adds the repository secret JOB_RADAR_ANTHROPIC_API_KEY (a key with a spending limit) before
 # the first live run; without it the run uses the fake reranker and says so in its report.
+# The weekly run compares its metrics with the committed baseline (apps/eval/baselines); a deviation beyond the tolerance
+# fails the run and, on the schedule only, opens a GitHub issue (or updates the open one) from a second job that alone
+# holds the issue write permission, has no secret and runs no eval. Pull request and manual runs print the comparison and open nothing.
 # Fork pull requests never run (no secrets, and the job is skipped); the privileged pull-request trigger is not used.
 on:
   schedule:
@@ -40,6 +43,9 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
+    outputs:
+      drift: ${{ steps.compare.outputs.drift }}
+      issue: ${{ steps.compare.outputs.issue }}
     env:
       # The hard cost ceiling of one run in USD; the runner stops with exit code 3 before a request would pass it.
       EVAL_COST_CEILING_USD: "1"
@@ -61,11 +67,37 @@ jobs:
           JOB_RADAR_EVAL_EMBEDDING_PROVIDER: browser
         run: |
           set +e
-          npm run eval -- --stage reranked --cost-ceiling "$EVAL_COST_CEILING_USD" --no-record > eval-report.txt 2>&1
+          npm run eval -- --stage reranked --cost-ceiling "$EVAL_COST_CEILING_USD" > eval-report.txt 2>&1
           echo "$?" > eval-exit-code.txt
           cat eval-report.txt
 
+      - name: Compare with the baseline
+        id: compare
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          record=$(ls -t .job-radar/eval-runs/*.json 2>/dev/null | head -n 1)
+          echo "drift=false" >> "$GITHUB_OUTPUT"
+          if [ -z "$record" ]; then
+            echo "No run record: nothing to compare." | tee -a drift-report.txt
+            exit 0
+          fi
+          set +e
+          npm run --silent drift -- compare --record "$record" --run-url "$RUN_URL" --issue-file drift-issue.json > drift-report.txt 2>&1
+          status=$?
+          set -e
+          cat drift-report.txt
+          if [ "$status" -eq 1 ]; then
+            echo "drift=true" >> "$GITHUB_OUTPUT"
+            # One line of JSON: the issue text for the job that opens it (the schedule only).
+            echo "issue=$(jq -c . drift-issue.json)" >> "$GITHUB_OUTPUT"
+          elif [ "$status" -ne 0 ]; then
+            exit "$status"
+          fi
+
       - name: Report
+        # Also after a failed comparison, so that the report is never lost.
+        if: ${{ always() }}
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -83,6 +115,12 @@ jobs:
             head -c 60000 eval-report.txt
             echo
             echo '```'
+            echo
+            echo "Comparison with the baseline:"
+            echo
+            echo '```text'
+            head -c 8000 drift-report.txt
+            echo '```'
           } > comment.md
           cat comment.md >> "$GITHUB_STEP_SUMMARY"
           if [ -n "$PR_NUMBER" ]; then
@@ -95,3 +133,39 @@ jobs:
             fi
           fi
           exit "$code"
+
+      - name: Fail the run on drift
+        # The run status reflects drift: red means a metric moved beyond its tolerance.
+        if: ${{ always() && steps.compare.outputs.drift == 'true' }}
+        run: |
+          echo "A metric moved beyond its tolerance against the baseline." >&2
+          exit 1
+
+  drift-issue:
+    name: drift issue
+    # The weekly run only; a pull request or a manual run reports the comparison and opens no issue.
+    needs: evals
+    if: ${{ always() && github.event_name == 'schedule' && needs.evals.outputs.drift == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: Open or update the drift issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ISSUE_JSON: ${{ needs.evals.outputs.issue }}
+        run: |
+          printf '%s' "$ISSUE_JSON" > drift-issue.json
+          npm run --silent drift -- publish --issue-file drift-issue.json --repo "$REPO"
