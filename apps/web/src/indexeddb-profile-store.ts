@@ -1,4 +1,4 @@
-import { applicationStoreOn, explanationStoreOn, labelStoreOn, openPositionStoreOn, profileStoreOn, researchStoreOn, type ApplicationStore, type ExplanationStore, type LabelStore, type OpenPositionStore, type ProfileStore, type RerankCache, type ResearchStore, type TelemetryStore, type VectorStore } from "@job-radar/core";
+import { applicationStoreOn, explanationStoreOn, labelStoreOn, openPositionStoreOn, profileStoreOn, researchStoreOn, shortlistStoreOn, type ApplicationStore, type ExplanationStore, type LabelStore, type OpenPositionStore, type ProfileStore, type RerankCache, type ResearchStore, type ShortlistStore, type TelemetryStore, type VectorStore } from "@job-radar/core";
 import { indexedDbDatabase, type IndexedDbDatabase, type IndexedDbFactory, type StoreDeclaration } from "./indexeddb-database.js";
 import { applicationStoreDeclaration } from "./indexeddb-applications.js";
 import { documentStoreIn } from "./indexeddb-document-store.js";
@@ -6,6 +6,7 @@ import { explanationStoreDeclaration } from "./indexeddb-explanations.js";
 import { openPositionStoreDeclaration } from "./indexeddb-open-positions.js";
 import { rerankCacheDeclaration, rerankCacheIn } from "./indexeddb-rerank-cache.js";
 import { researchStoreDeclaration } from "./indexeddb-research.js";
+import { shortlistStoreDeclaration } from "./indexeddb-shortlists.js";
 import { telemetryStoreDeclaration, telemetryStoreIn } from "./indexeddb-telemetry.js";
 import { vectorStoreDeclaration, vectorStoreIn } from "./indexeddb-vector-store.js";
 
@@ -16,12 +17,12 @@ export const profileStoreDeclaration: StoreDeclaration = { name: "profile", sinc
 export const labelStoreDeclaration: StoreDeclaration = { name: "labels", since: 2 };
 
 /**
- * The browser database for what the user owns (the profile, the labels, the open-position history, the applications, the fit explanations, the employer research and the telemetry) and the vector and rerank caches, apart from the
+ * The browser database for what the user owns (the profile, the labels, the open-position history, the applications, the fit explanations, the employer research and the telemetry) and the vector and rerank caches and the shortlists, apart from the
  * cache database so that clearing the cache never touches it. A later store is added to the declarations below
  * with a `since` above every earlier one; see `indexedDbDatabase`.
  */
 export function userDataDatabase(factory?: IndexedDbFactory): IndexedDbDatabase {
-  return indexedDbDatabase("job-radar-data", [profileStoreDeclaration, labelStoreDeclaration, vectorStoreDeclaration, rerankCacheDeclaration, openPositionStoreDeclaration, applicationStoreDeclaration, telemetryStoreDeclaration, explanationStoreDeclaration, researchStoreDeclaration], factory);
+  return indexedDbDatabase("job-radar-data", [profileStoreDeclaration, labelStoreDeclaration, vectorStoreDeclaration, rerankCacheDeclaration, openPositionStoreDeclaration, applicationStoreDeclaration, telemetryStoreDeclaration, explanationStoreDeclaration, researchStoreDeclaration, shortlistStoreDeclaration], factory);
 }
 
 /** The profile store in the object store `profile` of `database`. */
@@ -100,4 +101,14 @@ export function researchStoreIn(database: IndexedDbDatabase): ResearchStore {
 /** The employer research in the browser's IndexedDB; like the profile it stays in the browser and is part of a data export. It holds no key. */
 export function indexedDbResearchStore(factory?: IndexedDbFactory): ResearchStore {
   return researchStoreIn(userDataDatabase(factory));
+}
+
+/** The shortlists in the object store `shortlists` of `database`. */
+export function shortlistStoreIn(database: IndexedDbDatabase): ShortlistStore {
+  return shortlistStoreOn(documentStoreIn(database, shortlistStoreDeclaration.name));
+}
+
+/** The last shortlist of each variant in the browser's IndexedDB: a result that stays in the browser and is no part of a data export. */
+export function indexedDbShortlistStore(factory?: IndexedDbFactory): ShortlistStore {
+  return shortlistStoreIn(userDataDatabase(factory));
 }

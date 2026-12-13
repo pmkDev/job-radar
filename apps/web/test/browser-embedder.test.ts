@@ -1,7 +1,7 @@
-import { JobRadarError, rankJobs, memoryVectorStore, type ProfileMaster, type ProfileVariant, type RankableJob } from "@job-radar/core";
+import { JobRadarError, browserModelFileUrl, rankJobs, memoryVectorStore, type BrowserModelPin, type ProfileMaster, type ProfileVariant, type RankableJob } from "@job-radar/core";
 import { describe, expect, it } from "vitest";
 import { browserModel, workerRuntime, type BrowserModelState, type EmbeddingRuntime, type EmbeddingWorkerHandle } from "../src/browser-embedder.js";
-import { serveEmbedding, type CreateEmbedTexts, type EmbeddingWorkerRequest, type EmbeddingWorkerResponse } from "../src/browser-embedding-protocol.js";
+import { pinnedFileFor, serveEmbedding, type CreateEmbedTexts, type EmbeddingWorkerRequest, type EmbeddingWorkerResponse } from "../src/browser-embedding-protocol.js";
 import type { BrowserModelFiles } from "../src/browser-model-download.js";
 
 /** Invented model: counts words of a small vocabulary. No weights are involved. */
@@ -9,6 +9,15 @@ const VOCABULARY = ["backend", "engineer", "cook", "soup"];
 const vectorOf = (text: string): number[] => {
   const words = text.toLowerCase().split(/[^a-z]+/);
   return VOCABULARY.map((word) => words.filter((candidate) => candidate === word).length);
+};
+
+/** An invented pin that is not the build's default. */
+const PIN: BrowserModelPin = {
+  id: "Invented/other-model",
+  host: "https://models.example.invalid",
+  redirectHosts: [],
+  revision: "fedcba9876543210fedcba9876543210fedcba98",
+  files: [{ path: "config.json", bytes: 2, sha256: "1".repeat(64) }],
 };
 
 const FILES: BrowserModelFiles = new Map([["config.json", new TextEncoder().encode("{}")]]);
@@ -50,7 +59,7 @@ describe("the embedding worker protocol", () => {
       seenFiles.push(...files.keys());
       return async (texts) => texts.map(vectorOf);
     });
-    const runtime = await workerRuntime(() => worker)(FILES);
+    const runtime = await workerRuntime(() => worker)(FILES, PIN);
     expect(seenFiles).toEqual(["config.json"]);
     const [first, second] = await Promise.all([runtime.embed(["Backend Engineer"]), runtime.embed(["cook soup soup", "engineer"])]);
     expect(first).toEqual([[1, 1, 0, 0]]);
@@ -61,7 +70,7 @@ describe("the embedding worker protocol", () => {
     const worker = fakeWorker(async () => {
       throw new Error("WebAssembly is not available");
     });
-    await expect(workerRuntime(() => worker)(FILES)).rejects.toMatchObject({ code: "UNSUPPORTED_CAPABILITY", message: expect.stringContaining("WebAssembly is not available") });
+    await expect(workerRuntime(() => worker)(FILES, PIN)).rejects.toMatchObject({ code: "UNSUPPORTED_CAPABILITY", message: expect.stringContaining("WebAssembly is not available") });
     expect(worker.terminated).toBe(true);
   });
 
@@ -71,7 +80,7 @@ describe("the embedding worker protocol", () => {
       if (++calls === 1) throw new Error("out of memory");
       return texts.map(vectorOf);
     });
-    const runtime = await workerRuntime(() => worker)(FILES);
+    const runtime = await workerRuntime(() => worker)(FILES, PIN);
     await expect(runtime.embed(["a"])).rejects.toMatchObject({ message: expect.stringContaining("out of memory") });
     await expect(runtime.embed(["cook"])).resolves.toEqual([[0, 0, 1, 0]]);
   });
@@ -98,6 +107,28 @@ function controlled(options: { fail?: "download" | "start"; runtime?: EmbeddingR
   model.subscribe(() => states.push(model.state().status));
   return { model, states, texts, downloads: () => downloads };
 }
+
+describe("the pin of the worker", () => {
+  it("is the pin the page hands over with the files, passed on to the model", async () => {
+    const seen: BrowserModelPin[] = [];
+    const worker = fakeWorker(async (_files, pin) => {
+      seen.push(pin);
+      return async (texts) => texts.map(vectorOf);
+    });
+    const model = browserModel({ download: async () => FILES, createRuntime: workerRuntime(() => worker), pin: PIN });
+    await model.load();
+    expect(seen).toEqual([PIN]);
+  });
+
+  it("answers the runtime's requests from the files of that pin, whatever revision the address names, and nothing else", () => {
+    const own = (revision: string) => `${PIN.host}/${PIN.id}/resolve/${revision}/config.json`;
+    expect(pinnedFileFor(own(PIN.revision), PIN, FILES)).toBe(FILES.get("config.json"));
+    expect(pinnedFileFor(own("main"), PIN, FILES)).toBe(FILES.get("config.json"));
+    expect(pinnedFileFor(`${PIN.host}/${PIN.id}/resolve/main/tokenizer.json`, PIN, FILES)).toBeUndefined();
+    // The default pin's repository is foreign to this pin.
+    expect(pinnedFileFor(browserModelFileUrl({ path: "config.json", bytes: 2, sha256: "" }), PIN, FILES)).toBeUndefined();
+  });
+});
 
 describe("browserModel", () => {
   it("shows the way from idle through the download and the start to ready, and loads only once", async () => {
@@ -219,7 +250,7 @@ describe("browserModel", () => {
       else original(type, listener);
     }) as typeof worker.addEventListener;
     worker.postMessage = () => {};
-    const starting = workerRuntime(() => worker)(FILES);
+    const starting = workerRuntime(() => worker)(FILES, PIN);
     fire?.({ message: "bad script" });
     await expect(starting).rejects.toMatchObject({ code: "UNSUPPORTED_CAPABILITY" });
     expect(worker.terminated).toBe(true);

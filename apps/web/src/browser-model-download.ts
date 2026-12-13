@@ -13,7 +13,7 @@ export interface DownloadProgress {
 export interface ModelFileStore {
   get(address: string): Promise<Uint8Array | undefined>;
   put(address: string, bytes: Uint8Array): Promise<void>;
-  /** Drops every file whose address is not in the list (files of an earlier revision). */
+  /** Drops every file whose address is not in the list (files of an earlier revision). Called after a failed download too. */
   retain(addresses: readonly string[]): Promise<void>;
 }
 
@@ -87,48 +87,52 @@ export async function downloadBrowserModel({ fetch: fetchFile, store, onProgress
   const report = () => onProgress?.({ loadedBytes, totalBytes });
   report();
   const files: BrowserModelFiles = new Map();
-  for (const file of pin.files) {
-    const address = browserModelFileUrl(file, pin);
-    const kept = await store.get(address).catch(() => undefined);
-    if (kept && (await matchesPin(kept, file))) {
-      files.set(file.path, kept);
-      loadedBytes += file.bytes;
+  try {
+    for (const file of pin.files) {
+      const address = browserModelFileUrl(file, pin);
+      const kept = await store.get(address).catch(() => undefined);
+      if (kept && (await matchesPin(kept, file))) {
+        files.set(file.path, kept);
+        loadedBytes += file.bytes;
+        report();
+        continue;
+      }
+      let response: Response;
+      try {
+        response = await fetchFile(address, { signal: signal ?? null, credentials: "omit", referrerPolicy: "no-referrer" });
+      } catch (cause) {
+        if (signal?.aborted) throw cause;
+        throw new JobRadarError("NETWORK", `${file.path} of the browser model could not be downloaded from ${new URL(address).host}; check your connection`, { cause });
+      }
+      if (!response.ok) throw new JobRadarError("NETWORK", `${file.path} of the browser model could not be downloaded from ${new URL(address).host} (HTTP ${response.status})`);
+      const before = loadedBytes;
+      let bytes: Uint8Array;
+      try {
+        bytes = await readBody(
+          response,
+          file.bytes,
+          (count) => {
+            loadedBytes += count;
+            report();
+          },
+          file.path,
+        );
+      } catch (cause) {
+        if (cause instanceof JobRadarError || signal?.aborted) throw cause;
+        throw new JobRadarError("NETWORK", `The download of ${file.path} of the browser model was interrupted`, { cause });
+      }
+      if (!(await matchesPin(bytes, file))) {
+        throw new JobRadarError("UNEXPECTED_RESPONSE", `${file.path} of the browser model does not match the pinned file (size or SHA-256), so it is not used`);
+      }
+      loadedBytes = before + file.bytes;
       report();
-      continue;
+      await store.put(address, bytes).catch(() => undefined);
+      files.set(file.path, bytes);
     }
-    let response: Response;
-    try {
-      response = await fetchFile(address, { signal: signal ?? null, credentials: "omit", referrerPolicy: "no-referrer" });
-    } catch (cause) {
-      if (signal?.aborted) throw cause;
-      throw new JobRadarError("NETWORK", `${file.path} of the browser model could not be downloaded from ${new URL(address).host}; check your connection`, { cause });
-    }
-    if (!response.ok) throw new JobRadarError("NETWORK", `${file.path} of the browser model could not be downloaded from ${new URL(address).host} (HTTP ${response.status})`);
-    const before = loadedBytes;
-    let bytes: Uint8Array;
-    try {
-      bytes = await readBody(
-        response,
-        file.bytes,
-        (count) => {
-          loadedBytes += count;
-          report();
-        },
-        file.path,
-      );
-    } catch (cause) {
-      if (cause instanceof JobRadarError || signal?.aborted) throw cause;
-      throw new JobRadarError("NETWORK", `The download of ${file.path} of the browser model was interrupted`, { cause });
-    }
-    if (!(await matchesPin(bytes, file))) {
-      throw new JobRadarError("UNEXPECTED_RESPONSE", `${file.path} of the browser model does not match the pinned file (size or SHA-256), so it is not used`);
-    }
-    loadedBytes = before + file.bytes;
-    report();
-    await store.put(address, bytes).catch(() => undefined);
-    files.set(file.path, bytes);
+  } finally {
+    // Also after a failure: files of an earlier revision are of no use to this build; the files of this pin that came in stay.
+    await store.retain(pin.files.map((file) => browserModelFileUrl(file, pin))).catch(() => undefined);
   }
-  await store.retain(pin.files.map((file) => browserModelFileUrl(file, pin))).catch(() => undefined);
   return files;
 }
 

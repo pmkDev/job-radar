@@ -93,6 +93,17 @@ describe("downloadBrowserModel", () => {
     expect([...store.entries.keys()].sort()).toEqual(pin.files.map((file) => browserModelFileUrl(file, pin)).sort());
   });
 
+  it("drops files of another revision also when a download fails, and keeps the files of this pin that came in", async () => {
+    const pin = await pinFor(FILES);
+    const [first, second] = pin.files as [BrowserModelPin["files"][number], BrowserModelPin["files"][number]];
+    const old = "https://models.example.invalid/Invented/model/resolve/old/config.json";
+    const served = servedBy(pin, FILES);
+    delete served[browserModelFileUrl(second, pin)];
+    const store = memoryStore({ [old]: encode("old") });
+    await expect(downloadBrowserModel({ fetch: fakeFetch(served), store, pin })).rejects.toMatchObject({ code: "NETWORK" });
+    expect([...store.entries.keys()]).toEqual([browserModelFileUrl(first, pin)]);
+  });
+
   it("fails with a NETWORK error that names the host when the connection fails or the host answers with an error", async () => {
     const pin = await pinFor(FILES);
     const offline = downloadBrowserModel({ fetch: fakeFetch({}), store: memoryStore(), pin });

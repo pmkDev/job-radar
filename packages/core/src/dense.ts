@@ -1,5 +1,6 @@
 import { embed, type AiProvider } from "./ai-provider.js";
 import type { ChunkingOptions } from "./chunking.js";
+import { throwIfCancelled } from "./cancellation.js";
 import { JobRadarError } from "./errors.js";
 import type { VectorStore } from "./vector-store.js";
 
@@ -66,8 +67,13 @@ export function queryVectorKey(queryText: string, model: string): string {
   return ["query", textHash(queryText), `${model.length}:${model}`].join("|");
 }
 
-/** The vectors of the texts under the keys: those the store holds are read, the others are embedded in batches and stored. */
-export async function vectorsOf(store: VectorStore, embedder: Embedder, items: readonly { key: string; text: string }[]): Promise<{ vectors: Map<string, readonly number[]>; embedded: number }> {
+/** The vectors of the texts under the keys: those the store holds are read, the others are embedded in batches and stored. A cancelled `signal` stops before the next batch (`CANCELLED`); what was stored stays. */
+export async function vectorsOf(
+  store: VectorStore,
+  embedder: Embedder,
+  items: readonly { key: string; text: string }[],
+  signal?: AbortSignal,
+): Promise<{ vectors: Map<string, readonly number[]>; embedded: number }> {
   const stored = await store.get(items.map(({ key }) => key));
   const vectors = new Map<string, readonly number[]>();
   const missing = new Map<string, string>();
@@ -78,6 +84,7 @@ export async function vectorsOf(store: VectorStore, embedder: Embedder, items: r
   });
   const pending = [...missing];
   for (let start = 0; start < pending.length; start += EMBED_BATCH_SIZE) {
+    throwIfCancelled(signal);
     const batch = pending.slice(start, start + EMBED_BATCH_SIZE);
     const result = await embedder.embed(batch.map(([, text]) => text));
     const first = result[0];

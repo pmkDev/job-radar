@@ -5,7 +5,7 @@ import { FACT_LIST_NAMES, FACT_LIST_PROPERTIES, withoutTags } from "./cv-extract
  * The free-text facts prompt: structures facts a user wrote or dictated, which their CV lacks. Raise the version id
  * with every change to the instructions or the schema, so that results cached for an older prompt are not reused.
  */
-export const FREE_TEXT_FACTS_PROMPT_VERSION = "free-text-facts@1";
+export const FREE_TEXT_FACTS_PROMPT_VERSION = "free-text-facts@2";
 
 /** What the model answers: the same lists of facts as the CV extraction, without the estimates about a whole CV. */
 export const FREE_TEXT_FACTS_SCHEMA: JsonSchema = {

@@ -438,6 +438,72 @@ export const en = {
     decline: "Use the fused ranking",
     declineHint: "Without reranking, the scores follow each posting's place in the fused ranking, not how well it fits.",
   },
+  /** The shortlist of one role variant: the whole matching pipeline, started by a button. */
+  shortlist: {
+    /** The sidebar entry and the heading of the view. */
+    title: "Shortlist",
+    heading: (variant: string) => `Shortlist: ${variant}`,
+    intro: (size: number) =>
+      `Runs the whole matching for this role variant on the postings loaded now: hard filters, full texts, keyword search, embeddings, fusion and reranking. It shows the top ${formats.number(size)} with a score from 0 to 100 and a label, without an explanation. Nothing runs until you press the button, and a later run only computes new or changed postings.`,
+    chooseVariant: "Choose a role variant in the sidebar to see or compute its shortlist.",
+    noPostings: "No postings are loaded, so there is nothing to rank.",
+    compute: "Compute shortlist",
+    computeAgain: "Compute again",
+    cancel: "Cancel",
+    leaveNote: "Leaving this view or choosing another role variant cancels the run.",
+    /** Shown while a shortlist is read from this browser. */
+    loading: "Reading the last shortlist …",
+    readFailed: (reason: string) => `The last shortlist could not be read: ${reason}`,
+    empty: "No shortlist for this role variant yet.",
+    /** When the shown list was computed and from how many postings. */
+    computed: (when: string, considered: number, passed: number) => `Computed ${when} from ${formats.counted(considered, { one: "posting", other: "postings" })}; ${formats.number(passed)} passed the hard filters.`,
+    notStored: "This shortlist could not be kept in this browser, so it is gone when you leave the page.",
+    stages: {
+      "hard-filters": "Hard filters",
+      "full-text": "Full texts",
+      bm25: "Keyword search (BM25)",
+      dense: "Embeddings",
+      fused: "Fusion",
+      reranked: "Reranking",
+    },
+    progressLabel: "Progress of the run",
+    stageStatus: {
+      waiting: "waiting",
+      running: "running",
+      skipped: "not used",
+      done: (kept: number) => `done, ${formats.number(kept)} kept`,
+    },
+    cancelled: "The run was cancelled. The previous shortlist is unchanged.",
+    failed: (stage: string, message: string) => `The stage "${stage}" failed: ${message} The previous shortlist is unchanged.`,
+    failedNoStage: (message: string) => `The run failed: ${message} The previous shortlist is unchanged.`,
+    /** The embedding task is off or runs on the page's model where the page has none: the dense stage is left out. */
+    embeddingOff: "Embeddings are not used (switched off under Settings > AI tasks), so the ranking relies on keyword search alone.",
+    /** The browser model is not downloaded yet: the run waits for the user to start the download. */
+    needsModel: {
+      title: "Download the embedding model first",
+      text: "The embeddings run on a model in this browser, which is not downloaded yet. Start the download here; when the model is ready, press \"Compute shortlist\" again. Nothing is downloaded before you start it.",
+    },
+    /** The list was scored without an AI reranker. */
+    rankOnly: "No AI reranking was used: scores and labels follow each posting's place in the ranking, not how well it fits.",
+    rankOnlyReasons: {
+      "no-reranker": "The reranking task is switched off, or its provider is not set up in this visit.",
+      "unsupported-provider": "The provider of the reranking task cannot answer in a fixed format.",
+      declined: "You declined the cost estimate.",
+    },
+    failedBatches: (count: number) => `${formats.counted(count, { one: "reranking request", other: "reranking requests" })} failed. Their postings carry a score from the ranking, not from the model.`,
+    columns: { rank: "Rank", score: "Score", label: "Label", posting: "Posting", link: "Link" },
+    tableLabel: "Shortlist",
+    labels: { strong: "strong", partial: "partial", weak: "weak" },
+    scoreOf: (score: number) => `${formats.number(score)} of 100`,
+    textMissing: "text missing",
+    textMissingReasons: {
+      "over-limit": "The full text was not loaded: this run's limit of full texts was used up. The posting is ranked by its listing alone.",
+      "load-failed": "The full text could not be loaded. The posting is ranked by its listing alone.",
+      replaced: "The posting left the list while the run was loading texts. It is ranked by its listing alone.",
+    },
+    gone: "not in the current list",
+    openPosting: "Open posting",
+  },
   /** The employer research of one company on its detail page: what is sent, what it costs, and the signals with their sources. */
   research: {
     heading: "Employer research",

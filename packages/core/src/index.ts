@@ -371,11 +371,23 @@ export {
   type RankOptions,
   type RankResult,
   type RankStage,
+  type RankStageEvent,
   type RankStageReport,
   type RankStageSwitches,
   type TextLoader,
   type TextMissingReason,
 } from "./rank-jobs.js";
+export {
+  computeShortlist,
+  DEFAULT_SHORTLIST_SIZE,
+  parseShortlist,
+  SHORTLIST_SCHEMA_VERSION,
+  shortlistStoreOn,
+  type Shortlist,
+  type ShortlistEntry,
+  type ShortlistOptions,
+  type ShortlistStore,
+} from "./shortlist.js";
 export {
   DEFAULT_RERANK_BATCH_SIZE,
   DEFAULT_RERANK_TOP,

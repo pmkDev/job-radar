@@ -64,7 +64,7 @@ export interface WebSearchRequest {
 export interface Citation {
   url: string;
   title: string;
-  /** A quote from the source, in the source's language. */
+  /** A quote from the source, in the source's language. Gemini gives no passage of the source: its quote is the span of the answer that the source backs. */
   quote?: string;
 }
 
@@ -149,7 +149,28 @@ export interface StructuredAttempt {
   valid: boolean;
 }
 
-/** Like `generateStructured`, and reports every answer that reached the provider to `onAttempt`. */
+/**
+ * Checks an answer and reports it to `onAttempt`. If the caller's `check` throws, the answer is still reported (as
+ * invalid) before the error goes on, so telemetry counts the tokens the provider already charged for.
+ */
+function observeAnswer(
+  answer: StructuredAnswer,
+  schema: JsonSchema,
+  onAttempt: (attempt: StructuredAttempt) => void,
+  check?: AnswerCheck,
+): { value: unknown; problems: string[] } {
+  let checked: { value: unknown; problems: string[] };
+  try {
+    checked = checkAnswer(answer.text, schema, check);
+  } catch (error) {
+    onAttempt({ answer, valid: false });
+    throw error;
+  }
+  onAttempt({ answer, valid: checked.problems.length === 0 });
+  return checked;
+}
+
+/** Like `generateStructured`, and reports every answer that reached the provider to `onAttempt`, also when the caller's `check` throws on it. */
 export async function generateStructuredObserved(
   provider: AiProvider,
   request: StructuredRequest,
@@ -160,14 +181,12 @@ export async function generateStructuredObserved(
   if (request.document && !provider.capabilities.pdfInput) throw unsupported(provider, "PDF input");
 
   const firstAnswer = await provider.generateStructured(request);
-  const first = checkAnswer(firstAnswer.text, request.schema, check);
-  onAttempt({ answer: firstAnswer, valid: first.problems.length === 0 });
+  const first = observeAnswer(firstAnswer, request.schema, onAttempt, check);
   if (first.problems.length === 0) return { value: first.value, repaired: false };
 
   const retry = { ...request, prompt: repairPrompt(request.prompt, first.problems) };
   const secondAnswer = await provider.generateStructured(retry);
-  const second = checkAnswer(secondAnswer.text, request.schema, check);
-  onAttempt({ answer: secondAnswer, valid: second.problems.length === 0 });
+  const second = observeAnswer(secondAnswer, request.schema, onAttempt, check);
   if (second.problems.length === 0) return { value: second.value, repaired: true };
 
   const shown = second.problems.slice(0, MAX_PROBLEMS_SHOWN).join("; ");
