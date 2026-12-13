@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { embed, fakeAiProvider, generateStructured, JobRadarError, searchWeb, type JsonSchema } from "@job-radar/core";
+import { generateStructuredObserved, type StructuredAttempt } from "../src/ai-provider.js";
 
 const PERSON: JsonSchema = {
   type: "object",
@@ -45,6 +46,11 @@ describe("capabilities", () => {
       searches: [{ text: "Answer", citations: [{ url: "https://example.test/a", title: "A" }] }],
     });
     expect(await embed(fake.provider, { model: "m", texts: ["x", "y"] })).toEqual({ vectors: [[0.1, 0.2], [0.3, 0.4]] });
+    const empty = fakeAiProvider({
+      capabilities: { structuredOutput: false, pdfInput: false, embeddings: true, webSearch: false },
+      embeddings: [{ vectors: [[], []] }],
+    });
+    await expect(embed(empty.provider, { model: "m", texts: ["x", "y"] })).rejects.toMatchObject({ code: "UNEXPECTED_RESPONSE" });
     expect((await searchWeb(fake.provider, { model: "m", query: "q" })).citations).toEqual([{ url: "https://example.test/a", title: "A" }]);
   });
 });
@@ -130,5 +136,86 @@ describe("generateStructured", () => {
     };
     const fake = fakeAiProvider({ structured: [JSON.stringify({ end: null, skills: ["a"] })] });
     expect((await generateStructured(fake.provider, { model: "m", prompt: "p", schema })).repaired).toBe(false);
+  });
+});
+
+describe("generateStructuredObserved", () => {
+  const usage = { inputTokens: 120, outputTokens: 9 };
+
+  it("reports an answer whose extra check throws, with its usage, before the error goes on", async () => {
+    const fake = fakeAiProvider({ structured: [{ text: valid, usage }] });
+    const attempts: StructuredAttempt[] = [];
+    const check = (): string[] => {
+      throw new JobRadarError("INVALID_PROFILE", "The check itself failed");
+    };
+
+    await expect(generateStructuredObserved(fake.provider, { model: "m", prompt: "Extract", schema: PERSON }, (attempt) => attempts.push(attempt), check)).rejects.toMatchObject({
+      code: "INVALID_PROFILE",
+    });
+
+    expect(attempts).toEqual([{ answer: { text: valid, usage }, valid: false }]);
+    expect(fake.requests).toHaveLength(1);
+  });
+
+  it("reports the repair answer whose check throws as well, so both answers are counted", async () => {
+    const fake = fakeAiProvider({ structured: [{ text: "not json", usage }, { text: valid, usage }] });
+    const attempts: StructuredAttempt[] = [];
+    let calls = 0;
+    const check = (): string[] => {
+      calls += 1;
+      throw new JobRadarError("INVALID_PROFILE", "The check itself failed");
+    };
+
+    // The first answer is not JSON, so the check never runs for it; the repair answer reaches the check and it throws.
+    await expect(generateStructuredObserved(fake.provider, { model: "m", prompt: "Extract", schema: PERSON }, (attempt) => attempts.push(attempt), check)).rejects.toMatchObject({
+      code: "INVALID_PROFILE",
+    });
+
+    expect(calls).toBe(1);
+    expect(attempts.map((attempt) => [attempt.valid, attempt.answer.usage])).toEqual([[false, usage], [false, usage]]);
+  });
+});
+
+describe("pattern in the schema", () => {
+  const MONTHLY: JsonSchema = {
+    type: "object",
+    required: ["start", "end"],
+    additionalProperties: false,
+    properties: {
+      start: { type: "string", pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$" },
+      end: { type: ["string", "null"], pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$" },
+    },
+  };
+
+  it("accepts a string that matches and a null where the type allows it", async () => {
+    const answer = JSON.stringify({ start: "2021-03", end: null });
+    const result = await generateStructured(fakeAiProvider({ structured: [answer] }).provider, { model: "m", prompt: "p", schema: MONTHLY });
+    expect(result).toEqual({ value: { start: "2021-03", end: null }, repaired: false });
+  });
+
+  it("repairs a string that does not match, naming the path but not the value", async () => {
+    const bad = JSON.stringify({ start: "März 2021", end: "2022-13" });
+    const fake = fakeAiProvider({ structured: [bad, JSON.stringify({ start: "2021-03", end: "2022-12" })] });
+    const result = await generateStructured(fake.provider, { model: "m", prompt: "p", schema: MONTHLY });
+    expect(result.repaired).toBe(true);
+    const retry = fake.requests[1];
+    const prompt = retry && "prompt" in retry ? retry.prompt : "";
+    expect(prompt).toContain("$.start: does not match the pattern");
+    expect(prompt).toContain("$.end: does not match the pattern");
+    expect(prompt).not.toContain("März 2021");
+    expect(prompt).not.toContain("2022-13");
+  });
+
+  it("matches anywhere unless the schema anchors the pattern", async () => {
+    const loose: JsonSchema = { type: "string", pattern: "[0-9]{4}" };
+    const fake = fakeAiProvider({ structured: ['"in 2021 or so"'] });
+    expect((await generateStructured(fake.provider, { model: "m", prompt: "p", schema: loose })).value).toBe("in 2021 or so");
+  });
+
+  it("fails with INVALID_OPTION for a pattern that is not a regular expression, before it can cost a repair", async () => {
+    const broken: JsonSchema = { type: "string", pattern: "([" };
+    const fake = fakeAiProvider({ structured: ['"x"', '"x"'] });
+    expect(await codeOf(generateStructured(fake.provider, { model: "m", prompt: "p", schema: broken }))).toBe("INVALID_OPTION");
+    expect(fake.requests).toHaveLength(1);
   });
 });

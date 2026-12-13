@@ -65,6 +65,7 @@ describe("indexedDbDatabase", () => {
     expect(() => indexedDbDatabase("radar-test", [], factory)).toThrow(JobRadarError);
     expect(() => indexedDbDatabase("radar-test", [{ name: "profile", since: 0 }], factory)).toThrow(JobRadarError);
     expect(() => indexedDbDatabase("radar-test", [{ name: "profile", since: 1.5 }], factory)).toThrow(JobRadarError);
+    expect(() => indexedDbDatabase("radar-test", [{ name: "profile", since: 1 }, { name: "profile", since: 2 }], factory)).toThrow(JobRadarError);
   });
 
   it("fails where the browser has no IndexedDB", async () => {

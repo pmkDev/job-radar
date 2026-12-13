@@ -204,6 +204,20 @@ describe("structured generation", () => {
     expect(sent.label).toEqual({ type: "string" });
   });
 
+  it("keeps pattern in the sent schema, also on an optional string", async () => {
+    const month = "^[0-9]{4}-(0[1-9]|1[0-2])$";
+    const schema: JsonSchema = {
+      type: "object",
+      required: ["start", "end"],
+      properties: { start: { type: "string", minLength: 1, pattern: month }, end: { type: ["string", "null"], pattern: month } },
+    };
+    const { transport, requests } = scripted(ok(message([{ type: "text", text: "{}" }])));
+    await anthropicProvider({ transport, apiKey: KEY }).generateStructured?.({ model: "m", prompt: "p", schema });
+    const sent = (bodyOf(requests[0]).output_config as { format: { schema: { properties: Record<string, Record<string, unknown>> } } }).format.schema.properties;
+    expect(sent.start).toEqual({ type: "string", pattern: month });
+    expect(sent.end).toEqual({ type: ["string", "null"], pattern: month });
+  });
+
   it("fails with INVALID_MODEL_OUTPUT when the model refuses", async () => {
     const { transport } = scripted(ok(message([], { input_tokens: 5, output_tokens: 0 }, "refusal")));
     await expect(generateStructured(anthropicProvider({ transport, apiKey: KEY }), { model: "m", prompt: "p", schema: PERSON })).rejects.toMatchObject({

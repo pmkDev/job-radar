@@ -23,3 +23,13 @@ that it stays that way).
 larger invented golden dataset (profile with two role variants, more than 100 rated postings, hard
 negatives); its own `README.md` says what it covers. Both are made up; real datasets stay in
 `datasets/local/`.
+
+## Invented mails
+
+`mail-dataset/` is the invented golden set of mails about job applications (24 mails, German and
+English) with the invented applications they belong to, the expected class, company and role of each
+mail, and the strings that redaction must remove from it. Every class and the edge cases (automatic
+replies, a rejection that says "maybe later", a mail without a company name) appear in both
+languages. All names, companies, addresses (at `example.com`, `example.org` and `example.net`) and
+phone numbers are made up. The eval runner measures it (`npm run eval -- --task mail-classification`,
+see `apps/eval/README.md`). Real mails never go here.

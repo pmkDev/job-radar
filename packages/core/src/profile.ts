@@ -151,8 +151,46 @@ const FACT_LISTS = ["positions", "skills", "languages", "education", "certificat
 
 type Fields = Record<string, unknown>;
 
-function invalid(where: string, detail: string): JobRadarError {
-  return new JobRadarError("INVALID_PROFILE", `Invalid profile: ${where}: ${detail}`);
+/**
+ * What is wrong with a profile, apart from the English message: the place (`master.positions[0]`, `variants[1]`, `the
+ * profile`), the field when one is at fault and the rule it breaks. Apps use it to word the problem in their own
+ * language. It names no value of the profile.
+ */
+export type ProfileProblem = { where: string; field?: string } & ProfileRule;
+
+/** The rule a profile breaks. */
+export type ProfileRule =
+  | { rule: "not-object" }
+  | { rule: "unknown-field" }
+  | { rule: "text" }
+  | { rule: "id" }
+  | { rule: "month" }
+  | { rule: "level" }
+  | { rule: "currency" }
+  | { rule: "number"; min: number; max?: number; integer: boolean }
+  | { rule: "flag" }
+  | { rule: "choice"; allowed: readonly string[] }
+  | { rule: "list" }
+  | { rule: "text-list" }
+  | { rule: "choice-list"; allowed: readonly string[] }
+  | { rule: "duplicate-entry" }
+  | { rule: "end-before-start" }
+  | { rule: "fact-id-twice" }
+  | { rule: "other" };
+
+/** An `INVALID_PROFILE` error that also says what is wrong in `problem`, for apps that show it in their own language. */
+export class InvalidProfileError extends JobRadarError {
+  readonly problem: ProfileProblem;
+
+  constructor(message: string, problem: ProfileProblem) {
+    super("INVALID_PROFILE", message);
+    this.name = "JobRadarError";
+    this.problem = problem;
+  }
+}
+
+function invalid(where: string, detail: string, problem: ProfileRule & { field?: string } = { rule: "other" }): InvalidProfileError {
+  return new InvalidProfileError(`Invalid profile: ${where}: ${detail}`, { ...problem, where } as ProfileProblem);
 }
 
 function isRecord(value: unknown): value is Fields {
@@ -169,20 +207,20 @@ class Reader {
     this.object = object;
   }
 
-  fail(detail: string): never {
-    throw invalid(this.where, detail);
+  fail(detail: string, problem: ProfileRule & { field?: string } = { rule: "other" }): never {
+    throw invalid(this.where, detail, problem);
   }
 
   /** Rejects fields the type does not have, so that a typo or a fact in the wrong place is not silently dropped. */
   only(...allowed: readonly string[]): void {
     for (const field of Object.keys(this.object)) {
-      if (!allowed.includes(field)) this.fail(`unknown field "${field}"`);
+      if (!allowed.includes(field)) this.fail(`unknown field "${field}"`, { rule: "unknown-field", field });
     }
   }
 
   text(field: string): string {
     const value = this.object[field];
-    if (typeof value !== "string" || value.trim() === "") this.fail(`"${field}" must be a non-empty text`);
+    if (typeof value !== "string" || value.trim() === "") this.fail(`"${field}" must be a non-empty text`, { rule: "text", field });
     return value.trim();
   }
 
@@ -192,25 +230,25 @@ class Reader {
 
   id(field: string): string {
     const value = this.object[field];
-    if (typeof value !== "string" || !ID_PATTERN.test(value)) this.fail(`"${field}" must be lower case letters, digits and hyphens`);
+    if (typeof value !== "string" || !ID_PATTERN.test(value)) this.fail(`"${field}" must be lower case letters, digits and hyphens`, { rule: "id", field });
     return value;
   }
 
-  patterned(field: string, pattern: RegExp, expected: string): string {
+  patterned(field: string, pattern: RegExp, expected: string, rule: "month" | "level" | "currency"): string {
     const value = this.object[field];
-    if (typeof value !== "string" || !pattern.test(value)) this.fail(`"${field}" must be ${expected}`);
+    if (typeof value !== "string" || !pattern.test(value)) this.fail(`"${field}" must be ${expected}`, { rule, field });
     return value;
   }
 
   optionalMonth(field: string): string | undefined {
-    return this.object[field] === undefined ? undefined : this.patterned(field, MONTH_PATTERN, "a month as YYYY-MM");
+    return this.object[field] === undefined ? undefined : this.patterned(field, MONTH_PATTERN, "a month as YYYY-MM", "month");
   }
 
   number(field: string, { min, max, integer }: { min: number; max?: number; integer: boolean }): number {
     const value = this.object[field];
     const range = max === undefined ? `at least ${min}` : `between ${min} and ${max}`;
     if (typeof value !== "number" || !Number.isFinite(value) || (integer && !Number.isInteger(value)) || value < min || (max !== undefined && value > max)) {
-      this.fail(`"${field}" must be ${integer ? "a whole number" : "a number"} ${range}`);
+      this.fail(`"${field}" must be ${integer ? "a whole number" : "a number"} ${range}`, { rule: "number", field, min, ...(max === undefined ? {} : { max }), integer });
     }
     return value;
   }
@@ -222,26 +260,26 @@ class Reader {
   optionalFlag(field: string): boolean | undefined {
     const value = this.object[field];
     if (value === undefined) return undefined;
-    if (typeof value !== "boolean") this.fail(`"${field}" must be true or false`);
+    if (typeof value !== "boolean") this.fail(`"${field}" must be true or false`, { rule: "flag", field });
     return value;
   }
 
   choice<T extends string>(field: string, allowed: readonly T[]): T {
     const value = this.object[field];
     const match = allowed.find((candidate) => candidate === value);
-    if (match === undefined) this.fail(`"${field}" must be one of ${allowed.join(", ")}`);
+    if (match === undefined) this.fail(`"${field}" must be one of ${allowed.join(", ")}`, { rule: "choice", field, allowed });
     return match;
   }
 
   list(field: string): unknown[] {
     const value = this.object[field];
-    if (!Array.isArray(value)) this.fail(`"${field}" must be a list`);
+    if (!Array.isArray(value)) this.fail(`"${field}" must be a list`, { rule: "list", field });
     return value;
   }
 
   textList(field: string, check?: (value: string) => boolean, expected = "non-empty texts"): string[] {
     return this.list(field).map((entry) => {
-      if (typeof entry !== "string" || entry.trim() === "" || (check && !check(entry))) this.fail(`"${field}" must hold only ${expected}`);
+      if (typeof entry !== "string" || entry.trim() === "" || (check && !check(entry))) this.fail(`"${field}" must hold only ${expected}`, { rule: "text-list", field });
       return entry.trim();
     });
   }
@@ -249,10 +287,10 @@ class Reader {
   choiceList<T extends string>(field: string, allowed: readonly T[]): T[] {
     const values = this.list(field).map((entry) => {
       const match = allowed.find((candidate) => candidate === entry);
-      if (match === undefined) this.fail(`"${field}" must hold only ${allowed.join(", ")}`);
+      if (match === undefined) this.fail(`"${field}" must hold only ${allowed.join(", ")}`, { rule: "choice-list", field, allowed });
       return match;
     });
-    if (new Set(values).size !== values.length) this.fail(`"${field}" lists a value twice`);
+    if (new Set(values).size !== values.length) this.fail(`"${field}" lists a value twice`, { rule: "duplicate-entry", field });
     return values;
   }
 
@@ -264,7 +302,7 @@ class Reader {
 }
 
 function reader(where: string, value: unknown): Reader {
-  if (!isRecord(value)) throw invalid(where, "must be an object");
+  if (!isRecord(value)) throw invalid(where, "must be an object", { rule: "not-object" });
   return new Reader(where, value);
 }
 
@@ -292,9 +330,9 @@ function parseMaster(input: unknown): ProfileMaster {
   const facts = {
     positions: factList(master, "positions", (f, base): PositionFact => {
       f.only("id", "uncertain", "title", "company", "start", "end", "summary", "achievements");
-      const start = f.patterned("start", MONTH_PATTERN, "a month as YYYY-MM");
+      const start = f.patterned("start", MONTH_PATTERN, "a month as YYYY-MM", "month");
       const end = f.optionalMonth("end");
-      if (end !== undefined && end < start) f.fail('"end" must not be before "start"');
+      if (end !== undefined && end < start) f.fail('"end" must not be before "start"', { rule: "end-before-start", field: "end" });
       return {
         ...base,
         title: f.text("title"),
@@ -316,7 +354,7 @@ function parseMaster(input: unknown): ProfileMaster {
     }),
     languages: factList(master, "languages", (f, base): LanguageFact => {
       f.only("id", "uncertain", "name", "level");
-      return { ...base, name: f.text("name"), level: f.patterned("level", CEFR_PATTERN, "A1 to C2 or native") };
+      return { ...base, name: f.text("name"), level: f.patterned("level", CEFR_PATTERN, "A1 to C2 or native", "level") };
     }),
     education: factList(master, "education", (f, base): EducationFact => {
       f.only("id", "uncertain", "degree", "institution", "year");
@@ -339,7 +377,7 @@ function parseMaster(input: unknown): ProfileMaster {
   const seen = new Set<string>();
   for (const list of FACT_LISTS) {
     facts[list].forEach((fact, index) => {
-      if (seen.has(fact.id)) throw invalid(`master.${list}[${index}]`, `the fact id "${fact.id}" is used twice`);
+      if (seen.has(fact.id)) throw invalid(`master.${list}[${index}]`, `the fact id "${fact.id}" is used twice`, { rule: "fact-id-twice", field: "id" });
       seen.add(fact.id);
     });
   }
@@ -357,7 +395,7 @@ function parseConditions(input: Reader): HardConditions {
     s.only("amount", "currency", "period");
     result.minimumSalary = {
       amount: s.number("amount", { min: 0, integer: false }),
-      currency: s.patterned("currency", CURRENCY_PATTERN, "a three letter currency code such as EUR"),
+      currency: s.patterned("currency", CURRENCY_PATTERN, "a three letter currency code such as EUR", "currency"),
       period: s.choice("period", SALARY_PERIODS),
     };
   }

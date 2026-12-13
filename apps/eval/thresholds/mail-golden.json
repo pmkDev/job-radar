@@ -1,0 +1,9 @@
+{
+  "task": "mail-classification",
+  "note": "Limits of the mail classification task with the fake classifier on the invented mail dataset, picked from the first measurement (the measured share rounded down to two decimals, minus 0.02): class 22 of 24, company 23 of 24, role 22 of 24, match 23 of 24, and no mail that keeps an address, a number or a listed string after redaction.",
+  "classAccuracyMin": 0.89,
+  "companyAccuracyMin": 0.93,
+  "roleAccuracyMin": 0.89,
+  "matchAccuracyMin": 0.93,
+  "leakedMailsMax": 0
+}

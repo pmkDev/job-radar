@@ -25,6 +25,7 @@ function scratchRepo(checkExit: number): string {
     JSON.stringify({ private: true, scripts: { "privacy:check": `node -e "console.log('guard finding'); process.exit(${checkExit})"` } }),
   );
   git(dir, "init", "-q");
+  git(dir, "add", "package.json");
   return dir;
 }
 
@@ -37,6 +38,20 @@ function commit(cwd: string): { status: number | null; stderr: string } {
   git(cwd, "add", "note.txt");
   const result = spawnSync("git", [...IDENTITY, "commit", "-q", "-m", "x"], { cwd, encoding: "utf8", env: isolatedEnv() });
   return { status: result.status, stderr: result.stderr };
+}
+
+/** A scratch clone whose `privacy:check` fails when `secret.txt` in the exported tree contains the word "leak". */
+function contentCheckRepo(): string {
+  const dir = scratchRepo(0);
+  writeFileSync(
+    join(dir, "package.json"),
+    JSON.stringify({ private: true, scripts: { "privacy:check": `node -e "process.exit(require('fs').readFileSync('secret.txt','utf8').includes('leak') ? 1 : 0)"` } }),
+  );
+  writeFileSync(join(dir, "secret.txt"), "clean\n");
+  git(dir, "add", "package.json", "secret.txt");
+  git(dir, "commit", "-q", "-m", "base");
+  installScript(dir);
+  return dir;
 }
 
 function installScript(cwd: string, ...args: string[]) {
@@ -65,6 +80,20 @@ describe("optional pre-commit hook", () => {
   it("lets a commit through when the privacy guard passes", () => {
     const dir = scratchRepo(0);
     installScript(dir);
+    expect(commit(dir).status).toBe(0);
+  });
+
+  it("blocks a finding that exists only in the staged version", () => {
+    const dir = contentCheckRepo();
+    writeFileSync(join(dir, "secret.txt"), "leak\n");
+    git(dir, "add", "secret.txt");
+    writeFileSync(join(dir, "secret.txt"), "clean\n");
+    expect(commit(dir).status).not.toBe(0);
+  });
+
+  it("ignores a finding that exists only in an unstaged edit", () => {
+    const dir = contentCheckRepo();
+    writeFileSync(join(dir, "secret.txt"), "leak\n");
     expect(commit(dir).status).toBe(0);
   });
 

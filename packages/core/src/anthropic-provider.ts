@@ -60,7 +60,8 @@ function unexpected(what: string): JobRadarError {
  * `additionalProperties: false` on every object and rejects numeric and string bounds (`minimum`, `maximum`,
  * `minLength`, `maxLength`) and array bounds beyond `minItems` of 0 or 1 (documented under "JSON Schema
  * limitations" of the structured outputs page, checked 2026-12-12). Those are dropped from the request only;
- * `minItems` 0 and 1 are kept. The core still validates the answer against the full schema.
+ * `minItems` 0 and 1 are kept, and so is `pattern`, which the page lists as supported for a subset of regular
+ * expressions (no look-around, no back-references; the schemas of the core stay within it). The core still validates the answer against the full schema.
  */
 function toProviderSchema(schema: JsonSchema): Json {
   const { minimum: _min, maximum: _max, minLength: _minLength, maxItems: _maxItems, minItems, ...kept } = schema;

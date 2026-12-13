@@ -1,8 +1,10 @@
+import { planBulkOperation, type BulkOperationPlan } from "./ai-cost-guard.js";
+import type { AiTaskSetting } from "./ai-tasks.js";
 import { generateStructured, type AiProvider } from "./ai-provider.js";
 import { JobRadarError } from "./errors.js";
 import { languageName, LANGUAGE_CODE } from "./language.js";
 import { MAX_PROFILE_VARIANTS, parseProfile, suggestionFactIds, PROFILE_SCHEMA_VERSION, SENIORITY_LEVELS, type ProfileMaster, type ProfileVariant } from "./profile.js";
-import { buildVariantSuggestionsPrompt, variantSuggestionsSchema, VARIANT_SUGGESTIONS_PROMPT_VERSION } from "./prompts/variant-suggestions.js";
+import { buildVariantSuggestionsPrompt, variantSuggestionsSchema, VARIANT_SUGGESTIONS_PROMPT_VERSION, type VariantSuggestionEstimates } from "./prompts/variant-suggestions.js";
 import { REGIONS } from "./regions.js";
 import { ROLE_PRESETS } from "./roles.js";
 
@@ -21,6 +23,8 @@ export interface SuggestVariantsOptions {
   master: ProfileMaster;
   /** The variants the profile has: a suggestion gets an id that none of them uses, and one that repeats a label of theirs (ignoring case) is dropped. */
   existing?: readonly ProfileVariant[];
+  /** The seniority and years of experience the CV import estimated, if the app still has them. They only guide the suggested seniority; they are not facts and are never stored. */
+  estimates?: VariantSuggestionEstimates;
   /** The UI language as a code such as `en` or `de`: the language the model composes its own text in. */
   uiLanguage: string;
 }
@@ -58,6 +62,28 @@ function distinct(values: readonly string[]): string[] {
 }
 
 /**
+ * Plans the one call of `suggestVariants` for the cost guard, priced with the model of the setting; it runs under the
+ * CV extraction task. The caller asks the user when the plan needs confirmation and does not call `suggestVariants`
+ * when the task is switched off. Fails with `INVALID_OPTION` for the same input as `suggestVariants`.
+ */
+export function planVariantSuggestions(setting: AiTaskSetting, options: Omit<SuggestVariantsOptions, "model">): BulkOperationPlan {
+  const { master, uiLanguage, estimates } = options;
+  const existing = options.existing ?? [];
+  const count = MAX_PROFILE_VARIANTS - existing.length;
+  if (count < 1) throw new JobRadarError("INVALID_OPTION", `A profile holds at most ${MAX_PROFILE_VARIANTS} variants; there is no room for a suggestion`);
+  if (suggestionFactIds(master).size === 0) throw new JobRadarError("INVALID_OPTION", "The profile has no facts to suggest variants from");
+  if (!LANGUAGE_CODE.test(uiLanguage)) throw new JobRadarError("INVALID_OPTION", "The UI language must be a language code such as en or de");
+  const uiLanguageName = languageName(uiLanguage);
+  const prompt = buildVariantSuggestionsPrompt({ master, existing, count, ...(estimates ? { estimates } : {}), uiLanguage, ...(uiLanguageName ? { uiLanguageName } : {}) });
+  return planBulkOperation(setting, {
+    task: "cv-extraction",
+    calls: 1,
+    inputCharsPerCall: prompt.length + JSON.stringify(variantSuggestionsSchema(count)).length,
+    outputCharsPerCall: 600 * count,
+  });
+}
+
+/**
  * Proposes role variants for a master profile with the given provider. The answer must follow the output schema; an
  * invalid answer gets one repair attempt, then the call fails with `INVALID_MODEL_OUTPUT`. A suggestion is then
  * checked like a stored variant: references to facts the master part does not have are taken out, a suggestion that
@@ -71,7 +97,7 @@ function distinct(values: readonly string[]): string[] {
  * code, and with `UNSUPPORTED_CAPABILITY` when the provider cannot do structured output.
  */
 export async function suggestVariants(provider: AiProvider, options: SuggestVariantsOptions): Promise<VariantSuggestions> {
-  const { model, master, uiLanguage } = options;
+  const { model, master, uiLanguage, estimates } = options;
   const existing = options.existing ?? [];
   const count = MAX_PROFILE_VARIANTS - existing.length;
   if (count < 1) throw new JobRadarError("INVALID_OPTION", `A profile holds at most ${MAX_PROFILE_VARIANTS} variants; there is no room for a suggestion`);
@@ -80,7 +106,7 @@ export async function suggestVariants(provider: AiProvider, options: SuggestVari
   if (!LANGUAGE_CODE.test(uiLanguage)) throw new JobRadarError("INVALID_OPTION", "The UI language must be a language code such as en or de");
 
   const uiLanguageName = languageName(uiLanguage);
-  const prompt = buildVariantSuggestionsPrompt({ master, existing, count, uiLanguage, ...(uiLanguageName ? { uiLanguageName } : {}) });
+  const prompt = buildVariantSuggestionsPrompt({ master, existing, count, ...(estimates ? { estimates } : {}), uiLanguage, ...(uiLanguageName ? { uiLanguageName } : {}) });
   const { value, repaired } = await generateStructured(provider, { model, prompt, schema: variantSuggestionsSchema(count) });
 
   const taken = new Set(existing.map(({ id }) => id));

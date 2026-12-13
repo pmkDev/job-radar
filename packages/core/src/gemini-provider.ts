@@ -141,19 +141,42 @@ function searchesOf(candidate: Json): number {
   return isRecord(metadata) && Array.isArray(metadata.webSearchQueries) ? metadata.webSearchQueries.length : 0;
 }
 
+/**
+ * The text segments of the answer that each grounding chunk backs, in the order of the answer's supports. Gemini gives no
+ * passage of the source, only the span of the answer that cites it; a support that names no chunk or has no text is skipped.
+ */
+function segmentsByChunk(metadata: Json): Map<number, string[]> {
+  const byChunk = new Map<number, string[]>();
+  if (!Array.isArray(metadata.groundingSupports)) return byChunk;
+  for (const support of metadata.groundingSupports) {
+    if (!isRecord(support) || !isRecord(support.segment) || !Array.isArray(support.groundingChunkIndices)) continue;
+    const text = typeof support.segment.text === "string" ? support.segment.text.replace(/\s+/g, " ").trim() : "";
+    if (text === "") continue;
+    for (const index of support.groundingChunkIndices) {
+      if (typeof index !== "number" || !Number.isInteger(index) || index < 0) continue;
+      const segments = byChunk.get(index) ?? [];
+      if (!segments.includes(text)) byChunk.set(index, [...segments, text]);
+    }
+  }
+  return byChunk;
+}
+
 function citationsOf(candidate: Json): Citation[] {
   const { groundingMetadata: metadata } = candidate;
   if (!isRecord(metadata) || !Array.isArray(metadata.groundingChunks)) return [];
-  const byUrl = new Map<string, Citation>();
-  for (const chunk of metadata.groundingChunks) {
-    if (!isRecord(chunk) || !isRecord(chunk.web)) continue;
+  const segments = segmentsByChunk(metadata);
+  const byUrl = new Map<string, { title: string; quotes: string[] }>();
+  metadata.groundingChunks.forEach((chunk: unknown, index) => {
+    if (!isRecord(chunk) || !isRecord(chunk.web)) return;
     const { uri, title } = chunk.web;
-    if (typeof uri !== "string" || byUrl.has(uri)) continue;
-    // Gemini gives the source's domain as title and a redirect link as uri; the cited span is part of the
-    // answer, not a quote from the source, so no quote is set.
-    byUrl.set(uri, { url: uri, title: typeof title === "string" && title ? title : uri });
-  }
-  return [...byUrl.values()];
+    if (typeof uri !== "string") return;
+    // Gemini gives the source's domain as title and a redirect link as uri. It gives no passage of the source: the quote is
+    // the span of the answer that the source backs, joined over the chunks that share a link, so a source no span links to has none.
+    const entry = byUrl.get(uri) ?? { title: typeof title === "string" && title ? title : uri, quotes: [] };
+    for (const text of segments.get(index) ?? []) if (!entry.quotes.includes(text)) entry.quotes.push(text);
+    byUrl.set(uri, entry);
+  });
+  return [...byUrl].map(([url, { title, quotes }]) => ({ url, title, ...(quotes.length > 0 ? { quote: quotes.join(" ") } : {}) }));
 }
 
 function vectorOf(value: unknown): number[] {

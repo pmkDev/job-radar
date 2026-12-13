@@ -166,6 +166,42 @@ describe.each([
     expect(after.profileVersion).toBeGreaterThan(saved.profileVersion);
   });
 
+  it("links the send notice to the privacy page and returns focus to the link from there", async () => {
+    const store = indexedDbProfileStore(new IDBFactory());
+    await store.save(profileWith());
+    const { dialog, fake } = await mount(store, messages);
+    button(dialog, suggest.button).click();
+    await vi.waitFor(() => expect(dialog.querySelector('[data-suggest="confirm"]')).not.toBeNull());
+
+    const link = dialog.querySelector<HTMLButtonElement>('[data-suggest="confirm"] [data-action="privacy"]')!;
+    expect(link.textContent).toBe(messages.privacyLink);
+    link.click();
+    await vi.waitFor(() => expect(dialog.querySelector('[data-section="privacy"]')).not.toBeNull());
+    const back = dialog.querySelector<HTMLButtonElement>('[data-action="privacy-back"]')!;
+    expect(back.textContent).toBe(messages.setup.dialog.privacy.back(messages.setup.dialog.sections.variants));
+    await vi.waitFor(() => expect(document.activeElement).toBe(back));
+
+    back.click();
+    await vi.waitFor(() => expect(document.activeElement).toBe(dialog.querySelector('[data-suggest="confirm"] [data-action="privacy"]')));
+    expect(dialog.querySelector('[data-suggest="confirm"]')).not.toBeNull();
+    expect(fake.requests).toHaveLength(0);
+  });
+
+  it("asks again with the cost when the estimate is above the limit of the task, and sends only after that press", async () => {
+    const store = indexedDbProfileStore(new IDBFactory());
+    await store.save(profileWith());
+    const { dialog, fake } = await mount(store, messages, undefined, storage({ provider: "anthropic", model: "claude-sonnet-5-5", enabled: true, costLimitUsd: 0.000001 }));
+
+    button(dialog, suggest.button).click();
+    await vi.waitFor(() => expect(dialog.querySelector('[data-suggest="cost"]')).not.toBeNull());
+    expect(dialog.querySelector('[data-suggest="cost"]')?.textContent).toContain(suggest.cost.hint);
+    expect(fake.requests).toHaveLength(0);
+
+    button(dialog, messages.setup.dialog.profile.confirmSendCost(messages.setup.dialog.aiTasks.providers.anthropic)).click();
+    await vi.waitFor(() => expect(dialog.querySelector('[data-suggest="shown"]')).not.toBeNull());
+    expect(fake.requests).toHaveLength(1);
+  });
+
   it("keeps a suggestion whose edit form is cancelled, and stores nothing", async () => {
     const store = indexedDbProfileStore(new IDBFactory());
     const saved = await store.save(profileWith());

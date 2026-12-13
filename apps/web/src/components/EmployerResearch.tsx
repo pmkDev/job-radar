@@ -17,6 +17,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { AiKeyProvider } from "../ai-keys.js";
 import type { AiTaskPlan } from "../ai-task-settings.js";
 import type { Messages } from "../i18n/en.js";
+import { PrivacyLink } from "./PrivacyLink.js";
 
 /** What the research needs from the app: the research task as the user set it up, the history that feeds the growth signal, and where results are kept. */
 export interface ResearchActions {
@@ -279,6 +280,7 @@ export function EmployerResearch({ company, companyKey, messages, actions }: Emp
             </button>
           </div>
           {!unavailable && <p class="detail-note">{t.sends(providerName, setting.model, company)}</p>}
+          {!unavailable && <PrivacyLink messages={messages} />}
           {!unavailable && !AI_PROVIDERS[setting.provider].local && estimate && <CostEstimate messages={messages} plan={estimate} />}
           {shown?.name === "running" && (
             <p class="detail-note" role="status">

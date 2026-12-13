@@ -1,4 +1,6 @@
+import { planBulkOperation, type BulkOperationPlan } from "./ai-cost-guard.js";
 import { generateStructured, type AiPdfDocument, type AiProvider } from "./ai-provider.js";
+import type { AiTaskSetting } from "./ai-tasks.js";
 import { JobRadarError } from "./errors.js";
 import { languageName, LANGUAGE_CODE } from "./language.js";
 import { parseProfile, PROFILE_SCHEMA_VERSION, SENIORITY_LEVELS, type ProfileMaster, type SeniorityLevel } from "./profile.js";
@@ -57,16 +59,51 @@ function slug(...parts: readonly string[]): string {
     .replace(/-+$/, "");
 }
 
-/** Stable ids: the same CV entry yields the same id on every run. A repeated slug, or one in `taken`, gets a numeric suffix in order of appearance. */
-function idMaker(prefix: string, taken: ReadonlySet<string> = new Set()): (...parts: readonly string[]) => string {
+/** What names a fact (`names`, which also make the readable part of its id) and what tells apart facts of the same name (`distinct`). */
+interface IdParts {
+  names: readonly string[];
+  distinct?: readonly string[];
+}
+
+/** A text without accents, case or repeated spaces, for comparing and hashing entries. */
+function normalized(text: string): string {
+  return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replaceAll("ß", "ss").replace(/\s+/g, " ").trim();
+}
+
+/** A short hash of a text (FNV-1a over its UTF-16 units, 6 hex digits), so that ids need no Node-only module and stay the same on every run. */
+function shortHash(text: string): string {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < text.length; index += 1) {
+    hash = Math.imul(hash ^ text.charCodeAt(index), 0x01000193) >>> 0;
+  }
+  return hash.toString(16).padStart(8, "0").slice(0, 6);
+}
+
+/**
+ * Ids for the entries of one list, which depend on what an entry says and not on where it stands in the list, so that
+ * re-extracting the same CV, also with the entries in another order, gives the same ids. An id is the prefix and the
+ * slug of the names. A short hash of the whole entry is added when the slug would not tell entries apart: it is empty
+ * (a title in Chinese or Cyrillic letters), or entries with other content share it (the same title at one company
+ * from different months, or titles that are the same in their first 48 characters). Only entries that are exactly the same
+ * get numeric suffixes, in order of appearance, because nothing else can tell them apart. An id in `taken` is never
+ * handed out.
+ */
+function assignIds(prefix: string, entries: readonly IdParts[], taken: ReadonlySet<string>): string[] {
+  const slugs = entries.map(({ names }) => slug(...names));
+  const keys = entries.map(({ names, distinct = [] }) => [...names, ...distinct].map(normalized).join("|"));
+  const contentBySlug = new Map<string, Set<string>>();
+  slugs.forEach((entrySlug, index) => contentBySlug.set(entrySlug, (contentBySlug.get(entrySlug) ?? new Set()).add(keys[index] ?? "")));
   const used = new Set<string>(taken);
-  return (...parts) => {
-    const base = `${prefix}-${slug(...parts) || "entry"}`;
+  return entries.map((_entry, index) => {
+    const entrySlug = slugs[index] ?? "";
+    const hashed = [entrySlug, shortHash(keys[index] ?? "")].filter(Boolean).join("-");
+    const plain = `${prefix}-${entrySlug}`;
+    const base = entrySlug === "" || (contentBySlug.get(entrySlug)?.size ?? 0) > 1 || taken.has(plain) ? `${prefix}-${hashed}` : plain;
     let id = base;
     for (let n = 2; used.has(id); n += 1) id = `${base}-${n}`;
     used.add(id);
     return id;
-  };
+  });
 }
 
 /** `uncertain: true` only when set, like the stored profile. */
@@ -85,50 +122,57 @@ function list(value: unknown): Fields[] {
 }
 
 /** The master part of an answer that follows the schema: ids assigned, `null` left out. Not yet checked for the rules the schema cannot state. */
-function masterFrom(answer: Fields, taken?: ReadonlySet<string>): ProfileMaster {
-  const positionId = idMaker("pos", taken);
-  const skillId = idMaker("skill", taken);
-  const languageId = idMaker("lang", taken);
-  const educationId = idMaker("edu", taken);
-  const certificationId = idMaker("cert", taken);
-  const contactId = idMaker("contact", taken);
+function masterFrom(answer: Fields, taken: ReadonlySet<string> = new Set()): ProfileMaster {
+  const text = (entry: Fields, key: string): string => String(entry[key]);
+  const positions = list(answer["positions"]);
+  const skills = list(answer["skills"]);
+  const languages = list(answer["languages"]);
+  const education = list(answer["education"]);
+  const certifications = list(answer["certifications"]);
+  const contact = list(answer["contact"]);
+  const positionIds = assignIds("pos", positions.map((p) => ({ names: [text(p, "title"), text(p, "company")], distinct: [text(p, "start")] })), taken);
+  const skillIds = assignIds("skill", skills.map((s) => ({ names: [text(s, "name")] })), taken);
+  const languageIds = assignIds("lang", languages.map((l) => ({ names: [text(l, "name")] })), taken);
+  const educationIds = assignIds("edu", education.map((e) => ({ names: [text(e, "degree"), text(e, "institution")], distinct: [String(e["year"] ?? "")] })), taken);
+  const certificationIds = assignIds("cert", certifications.map((c) => ({ names: [text(c, "name")], distinct: [String(c["year"] ?? "")] })), taken);
+  const contactIds = assignIds("contact", contact.map((c) => ({ names: [text(c, "kind")], distinct: [text(c, "value")] })), taken);
   return {
-    positions: list(answer["positions"]).map((p) => ({
-      id: positionId(String(p["title"]), String(p["company"])),
+    positions: positions.map((p, index) => ({
+      id: positionIds[index] ?? "",
       ...flag(p),
-      title: String(p["title"]),
-      company: String(p["company"]),
-      start: String(p["start"]),
+      title: text(p, "title"),
+      company: text(p, "company"),
+      start: text(p, "start"),
       ...present("end", p["end"] as string | null),
       ...present("summary", p["summary"] as string | null),
       achievements: (p["achievements"] as string[] | undefined) ?? [],
     })),
-    skills: list(answer["skills"]).map((s) => ({
-      id: skillId(String(s["name"])),
+    skills: skills.map((s, index) => ({
+      id: skillIds[index] ?? "",
       ...flag(s),
-      name: String(s["name"]),
+      name: text(s, "name"),
       ...present("years", s["years"] as number | null),
       ...present("lastUsedYear", s["lastUsedYear"] as number | null),
     })),
-    languages: list(answer["languages"]).map((l) => ({ id: languageId(String(l["name"])), ...flag(l), name: String(l["name"]), level: String(l["level"]) })),
-    education: list(answer["education"]).map((e) => ({
-      id: educationId(String(e["degree"]), String(e["institution"])),
+    languages: languages.map((l, index) => ({ id: languageIds[index] ?? "", ...flag(l), name: text(l, "name"), level: text(l, "level") })),
+    education: education.map((e, index) => ({
+      id: educationIds[index] ?? "",
       ...flag(e),
-      degree: String(e["degree"]),
-      institution: String(e["institution"]),
+      degree: text(e, "degree"),
+      institution: text(e, "institution"),
       ...present("year", e["year"] as number | null),
     })),
-    certifications: list(answer["certifications"]).map((c) => ({
-      id: certificationId(String(c["name"])),
+    certifications: certifications.map((c, index) => ({
+      id: certificationIds[index] ?? "",
       ...flag(c),
-      name: String(c["name"]),
+      name: text(c, "name"),
       ...present("year", c["year"] as number | null),
     })),
-    contact: list(answer["contact"]).map((c) => ({
-      id: contactId(String(c["kind"])),
+    contact: contact.map((c, index) => ({
+      id: contactIds[index] ?? "",
       ...flag(c),
       kind: c["kind"] as ProfileMaster["contact"][number]["kind"],
-      value: String(c["value"]),
+      value: text(c, "value"),
     })),
   };
 }
@@ -178,6 +222,42 @@ function estimated<T>(raw: unknown, read: (value: unknown) => T | undefined): Es
   return value === undefined ? undefined : { value, ...flag(entry) };
 }
 
+function requireCv({ cvText, document, uiLanguage }: Omit<ExtractProfileOptions, "model">): void {
+  if (cvText !== undefined && document !== undefined) throw new JobRadarError("INVALID_OPTION", "Give the CV as text or as a document, not both");
+  if (document !== undefined ? document.base64 === "" : (cvText ?? "").trim() === "") throw new JobRadarError("INVALID_OPTION", "The CV is empty");
+  if (!LANGUAGE_CODE.test(uiLanguage)) throw new JobRadarError("INVALID_OPTION", "The UI language must be a language code such as en or de");
+}
+
+/** The most characters an answer is assumed to hold: a profile with many positions. An upper bound, not a forecast. */
+const MAX_ANSWER_CHARS = 20_000;
+/** A PDF has no text length before the provider reads it: one page is assumed per 50 kB, and a page counts like 12,000 characters (about 3,000 tokens). */
+const PDF_BYTES_PER_PAGE = 50_000;
+const PDF_CHARS_PER_PAGE = 12_000;
+/** The answer for a CV of unknown text length. */
+const PDF_ANSWER_CHARS = 8_000;
+/** The size in bytes of a document that is base64 encoded. */
+const bytesOf = (base64: string) => Math.floor((base64.length * 3) / 4);
+
+/**
+ * Plans the one call of `extractProfile` for the cost guard: the prompt and the schema for this CV, priced with the model
+ * of the task's setting. A PDF is counted by its size (a page per 50 kB). The caller asks the user when the plan needs
+ * confirmation and does not call `extractProfile` when the task is switched off. Fails with `INVALID_OPTION` for the same
+ * input as `extractProfile`.
+ */
+export function planProfileExtraction(setting: AiTaskSetting, options: Omit<ExtractProfileOptions, "model">): BulkOperationPlan {
+  requireCv(options);
+  const { cvText, document, uiLanguage } = options;
+  const uiLanguageName = languageName(uiLanguage);
+  const prompt = buildCvExtractionPrompt({ ...(cvText !== undefined ? { cvText } : {}), uiLanguage, ...(uiLanguageName ? { uiLanguageName } : {}) });
+  const attached = document ? Math.max(1, Math.ceil(bytesOf(document.base64) / PDF_BYTES_PER_PAGE)) * PDF_CHARS_PER_PAGE : 0;
+  return planBulkOperation(setting, {
+    task: "cv-extraction",
+    calls: 1,
+    inputCharsPerCall: prompt.length + attached + JSON.stringify(CV_EXTRACTION_SCHEMA).length,
+    outputCharsPerCall: Math.min(MAX_ANSWER_CHARS, cvText === undefined ? PDF_ANSWER_CHARS : 2_000 + cvText.length),
+  });
+}
+
 /**
  * Turns the text of a CV into a draft profile with the given provider. The model's answer must follow the output
  * schema of the prompt and the rules of a stored profile; an invalid answer gets one repair attempt, then the call
@@ -190,9 +270,7 @@ function estimated<T>(raw: unknown, read: (value: unknown) => T | undefined): Es
  */
 export async function extractProfile(provider: AiProvider, options: ExtractProfileOptions): Promise<ProfileDraft> {
   const { model, cvText, document, uiLanguage } = options;
-  if (cvText !== undefined && document !== undefined) throw new JobRadarError("INVALID_OPTION", "Give the CV as text or as a document, not both");
-  if (document !== undefined ? document.base64 === "" : (cvText ?? "").trim() === "") throw new JobRadarError("INVALID_OPTION", "The CV is empty");
-  if (!LANGUAGE_CODE.test(uiLanguage)) throw new JobRadarError("INVALID_OPTION", "The UI language must be a language code such as en or de");
+  requireCv(options);
 
   const uiLanguageName = languageName(uiLanguage);
   const prompt = buildCvExtractionPrompt({ ...(cvText !== undefined ? { cvText } : {}), uiLanguage, ...(uiLanguageName ? { uiLanguageName } : {}) });
@@ -250,6 +328,25 @@ function comparable(text: string): string {
   return reduced || text.trim().toLowerCase();
 }
 
+function requireFactsText({ text, uiLanguage }: Pick<ExtractFactsOptions, "text" | "uiLanguage">): void {
+  if (text.trim() === "") throw new JobRadarError("INVALID_OPTION", "The text is empty");
+  if (!LANGUAGE_CODE.test(uiLanguage)) throw new JobRadarError("INVALID_OPTION", "The UI language must be a language code such as en or de");
+}
+
+/** Plans the one call of `extractFacts` for the cost guard, like `planProfileExtraction`; it runs under the CV extraction task. Fails with `INVALID_OPTION` for the same input as `extractFacts`. */
+export function planFactsExtraction(setting: AiTaskSetting, options: Pick<ExtractFactsOptions, "text" | "uiLanguage">): BulkOperationPlan {
+  requireFactsText(options);
+  const { text, uiLanguage } = options;
+  const uiLanguageName = languageName(uiLanguage);
+  const prompt = buildFreeTextFactsPrompt({ text, uiLanguage, ...(uiLanguageName ? { uiLanguageName } : {}) });
+  return planBulkOperation(setting, {
+    task: "cv-extraction",
+    calls: 1,
+    inputCharsPerCall: prompt.length + JSON.stringify(FREE_TEXT_FACTS_SCHEMA).length,
+    outputCharsPerCall: Math.min(MAX_ANSWER_CHARS, 2_000 + text.length),
+  });
+}
+
 /**
  * Structures facts that the user wrote or dictated into new facts with the given provider, for the same review as a
  * CV import. The answer follows the rules of `extractProfile`. Ids are new: none repeats an id of `existing`. A fact
@@ -262,8 +359,7 @@ function comparable(text: string): string {
  */
 export async function extractFacts(provider: AiProvider, options: ExtractFactsOptions): Promise<FactsDraft> {
   const { model, text, uiLanguage, existing } = options;
-  if (text.trim() === "") throw new JobRadarError("INVALID_OPTION", "The text is empty");
-  if (!LANGUAGE_CODE.test(uiLanguage)) throw new JobRadarError("INVALID_OPTION", "The UI language must be a language code such as en or de");
+  requireFactsText(options);
 
   const uiLanguageName = languageName(uiLanguage);
   const prompt = buildFreeTextFactsPrompt({ text, uiLanguage, ...(uiLanguageName ? { uiLanguageName } : {}) });

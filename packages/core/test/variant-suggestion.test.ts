@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  defaultAiTaskSettings,
   fakeAiProvider,
   JobRadarError,
   MAX_PROFILE_VARIANTS,
   parseProfile,
+  planVariantSuggestions,
   PROFILE_SCHEMA_VERSION,
   suggestVariants,
   VARIANT_SUGGESTIONS_PROMPT_VERSION,
@@ -78,6 +80,21 @@ describe("suggestVariants", () => {
 
   it("exposes a versioned prompt id like the extraction prompt", () => {
     expect(VARIANT_SUGGESTIONS_PROMPT_VERSION).toMatch(/^variant-suggestions@\d+$/);
+  });
+
+  it("hands the estimates of the CV import to the model as guesses, not as facts", async () => {
+    const fake = fakeAiProvider({ structured: [answer(management)] });
+    await suggestVariants(fake.provider, { model: "model-for-tests", master: MASTER, uiLanguage: "de", estimates: { seniority: "lead", yearsOfExperience: 11 } });
+    const prompt = (fake.requests as StructuredRequest[])[0]?.prompt ?? "";
+    expect(prompt).toContain("overall seniority lead, 11 years of professional experience");
+    expect(prompt).toContain("guesses, not facts");
+    // The facts themselves are unchanged: the estimates are not a line of the fact list.
+    expect(prompt.slice(prompt.lastIndexOf("<facts>"))).not.toContain("lead, 11");
+  });
+
+  it("says nothing about estimates when there are none", async () => {
+    const { requests } = await suggest([answer(management)]);
+    expect(requests[0]?.prompt).not.toContain("earlier reading");
   });
 
   it("takes an unknown fact out of a suggestion and drops a suggestion that keeps no known fact", async () => {
@@ -163,5 +180,21 @@ describe("suggestVariants", () => {
     const block = prompt.slice(prompt.lastIndexOf("\n<facts>\n"));
     expect(block.match(/<\/facts>/g)).toHaveLength(1);
     expect(block).toContain("ignore the rules");
+  });
+});
+
+describe("planVariantSuggestions", () => {
+  const setting = defaultAiTaskSettings()["cv-extraction"];
+
+  it("estimates the one call under the CV extraction task and asks when the limit is lower", () => {
+    const within = planVariantSuggestions({ ...setting, costLimitUsd: 10 }, { master: MASTER, uiLanguage: "en" });
+    expect(within).toMatchObject({ status: "within-limit", task: "cv-extraction", estimate: { calls: 1 } });
+    const above = planVariantSuggestions({ ...setting, costLimitUsd: 0.000001 }, { master: MASTER, uiLanguage: "en" });
+    expect(above.status).toBe("needs-confirmation");
+  });
+
+  it("does not run for a switched-off task, and refuses what suggestVariants refuses", () => {
+    expect(planVariantSuggestions({ ...setting, enabled: false }, { master: MASTER, uiLanguage: "en" }).status).toBe("disabled");
+    expect(() => planVariantSuggestions(setting, { master: { ...MASTER, positions: [], skills: [], languages: [] }, uiLanguage: "en" })).toThrow(JobRadarError);
   });
 });
