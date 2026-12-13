@@ -248,3 +248,82 @@ describe("editing the generated CV", () => {
     expect(editor(german.root).querySelector("[data-action=save]")?.textContent).toBe("Als neue Version speichern");
   });
 });
+
+describe("exporting the edited CV", () => {
+  const saved: { name: string; blob: Blob }[] = [];
+  let pending: Blob | undefined;
+  const stubDownloads = () => {
+    saved.length = 0;
+    vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
+      pending = blob as Blob;
+      return "blob:placeholder";
+    });
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      saved.push({ name: this.download, blob: pending! });
+    });
+  };
+  const exportButton = (root: HTMLElement, kind: "docx" | "pdf") => editor(root).querySelector<HTMLButtonElement>(`[data-action=export-${kind}]`)!;
+  const head = async (blob: Blob, length: number) => new TextDecoder("latin1").decode(await new Response(blob.slice(0, length)).arrayBuffer());
+  afterEach(() => vi.restoreAllMocks());
+
+  it("blocks both exports and names the unsupported line until it is confirmed, then downloads a DOCX and a PDF", async () => {
+    stubDownloads();
+    const { root } = await started();
+    await openEditor(root);
+    expect(exportButton(root, "docx").disabled).toBe(true);
+    expect(exportButton(root, "pdf").disabled).toBe(true);
+    const blocked = editor(root).querySelector("[data-part=export-blocked]");
+    expect(blocked?.textContent).toContain("Export is blocked until this unsupported line");
+    expect(blocked?.textContent).toContain("Ran Kubernetes clusters.");
+    expect(editor(root).querySelector("[data-part=export-hint]")?.textContent).toContain("upload it to Google Drive");
+
+    press(lineItems(root)[2]!, "[data-action=confirm]");
+    await vi.waitFor(() => expect(exportButton(root, "docx").disabled).toBe(false));
+    expect(exportButton(root, "pdf").disabled).toBe(false);
+    expect(editor(root).querySelector("[data-part=export-blocked]")).toBeNull();
+
+    press(editor(root), "[data-action=export-docx]");
+    await vi.waitFor(() => expect(saved).toHaveLength(1));
+    press(editor(root), "[data-action=export-pdf]");
+    await vi.waitFor(() => expect(saved).toHaveLength(2));
+    expect(saved.map(({ name }) => name)).toEqual(["cv.docx", "cv.pdf"]);
+    expect(await head(saved[0]!.blob, 2)).toBe("PK");
+    expect(saved[0]!.blob.type).toContain("wordprocessingml");
+    expect(await head(saved[1]!.blob, 5)).toBe("%PDF-");
+  });
+
+  it("allows the export again after the line is reworded to a supported text", async () => {
+    stubDownloads();
+    const { root } = await started();
+    await openEditor(root);
+    await type(lineItems(root)[2]!.querySelector("textarea")!, "Led a team of engineers.");
+    await vi.waitFor(() => expect(exportButton(root, "docx").disabled).toBe(false));
+  });
+
+  it("shows the hint and the blocked reason in German", async () => {
+    const german = await mount({ messages: de });
+    await openDetail(german.root);
+    await ready(german.root);
+    await generated(german.root);
+    await settled(german.root);
+    await openEditor(german.root);
+    expect(exportButton(german.root, "docx").textContent).toBe("Als DOCX exportieren");
+    expect(exportButton(german.root, "docx").disabled).toBe(true);
+    expect(editor(german.root).querySelector("[data-part=export-blocked]")?.textContent).toContain("Der Export ist gesperrt");
+    expect(editor(german.root).querySelector("[data-part=export-hint]")?.textContent).toContain("Google Drive hoch");
+  });
+
+  it("says why a PDF cannot be made from a character its font lacks", async () => {
+    stubDownloads();
+    const { root } = await started();
+    await openEditor(root);
+    await type(lineItems(root)[0]!.querySelector("textarea")!, "Team Lead with six years of TypeScript in Łódź.");
+    await vi.waitFor(() => expect(lineItems(root)[2]?.querySelector("[data-action=confirm]")).not.toBeNull());
+    press(lineItems(root)[2]!, "[data-action=confirm]");
+    await vi.waitFor(() => expect(exportButton(root, "pdf").disabled).toBe(false));
+    press(editor(root), "[data-action=export-pdf]");
+    await vi.waitFor(() => expect(editor(root).querySelector("[data-part=export] .problem")?.textContent).toContain("could not be exported"));
+    expect(saved).toHaveLength(0);
+  });
+});

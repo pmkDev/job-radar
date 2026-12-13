@@ -1,5 +1,8 @@
 import { checkCvEvidence, explanationFacts, type CheckedCv, type CvLineRef, type CvSectionKind, type ProfileMaster, type StructuredCv } from "@job-radar/core";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { DOCX_MIME_TYPE, renderCvDocx } from "../cv-docx.js";
+import { PDF_MIME_TYPE, renderCvPdf } from "../cv-pdf.js";
+import { downloadFile } from "../download-file.js";
 import type { Messages } from "../i18n/en.js";
 
 /** A line while it is edited: it keeps its key when it moves, so that a confirmation follows the line, not its place. */
@@ -60,6 +63,8 @@ export function CvEditor({ cv, confirmedLines, master, messages, onSave, onCance
   const [draft, setDraft] = useState<DraftSection[]>(() => draftOf(cv, confirmedLines));
   const [checked, setChecked] = useState<{ for: DraftSection[]; result: CheckedCv } | undefined>();
   const [saving, setSaving] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportProblem, setExportProblem] = useState<string | undefined>();
   const [problem, setProblem] = useState<string | undefined>();
   const [addTo, setAddTo] = useState(0);
   const [addFact, setAddFact] = useState("");
@@ -88,6 +93,26 @@ export function CvEditor({ cv, confirmedLines, master, messages, onSave, onCance
   draft.forEach((section, sectionIndex) => section.lines.forEach((line, lineIndex) => unsupportedAt(sectionIndex, lineIndex) && !line.confirmed && (open += 1)));
   const blank = draft.some((section) => section.lines.some((line) => line.text.trim() === ""));
   const lineCount = draft.reduce((sum, section) => sum + section.lines.length, 0);
+
+  const openLines: string[] = [];
+  draft.forEach((section, sectionIndex) => section.lines.forEach((line, lineIndex) => unsupportedAt(sectionIndex, lineIndex) && !line.confirmed && openLines.push(line.text.trim() === "" ? "…" : line.text.trim())));
+  const exportBlocked = !result || openLines.length > 0 || blank || lineCount === 0;
+
+  const exportAs = (name: string, mimeType: string, render: (cv: StructuredCv) => Promise<Uint8Array>) => {
+    if (exportBlocked || exporting) return;
+    setExporting(true);
+    setExportProblem(undefined);
+    render(asCv(draft)).then(
+      (bytes) => {
+        downloadFile(name, bytes, mimeType);
+        setExporting(false);
+      },
+      (error: unknown) => {
+        setExporting(false);
+        setExportProblem(error instanceof Error ? error.message : String(error));
+      },
+    );
+  };
 
   const save = () => {
     if (!result || blank || lineCount === 0) return;
@@ -216,6 +241,32 @@ export function CvEditor({ cv, confirmedLines, master, messages, onSave, onCance
           {t.saveFailed(problem)}
         </p>
       )}
+      <div class="cv-export" data-part="export">
+        <div class="explanation-cost-actions">
+          <button type="button" data-action="export-docx" disabled={exportBlocked || exporting} onClick={() => exportAs("cv.docx", DOCX_MIME_TYPE, renderCvDocx)}>
+            {t.exportDocx}
+          </button>
+          <button type="button" data-action="export-pdf" disabled={exportBlocked || exporting} onClick={() => exportAs("cv.pdf", PDF_MIME_TYPE, renderCvPdf)}>
+            {t.exportPdf}
+          </button>
+        </div>
+        {openLines.length > 0 && (
+          <div class="notice" data-part="export-blocked" role="status">
+            <p>{t.exportBlocked(openLines.length)}</p>
+            <ul>
+              {openLines.map((text, index) => (
+                <li key={index}>{text}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <p class="detail-note" data-part="export-hint">{t.exportHint}</p>
+        {exportProblem !== undefined && (
+          <p class="problem" role="alert">
+            {t.exportFailed(exportProblem)}
+          </p>
+        )}
+      </div>
       <div class="explanation-cost-actions">
         <button type="button" data-action="save" disabled={saving || !result || blank || lineCount === 0} onClick={save}>
           {t.save}
