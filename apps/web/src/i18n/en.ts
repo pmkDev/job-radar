@@ -491,6 +491,20 @@ export const en = {
     count: (shown: number) => formats.counted(shown, { one: "posting", other: "postings" }),
     countOf: (shown: number, listed: number) => `${formats.number(shown)} of ${formats.counted(listed, { one: "posting", other: "postings" })}`,
     noRowsMatch: "No posting of this shortlist matches the chosen list and filters.",
+    /** The dataset hints under the shortlist: where ratings are missing, and the coverage figure. */
+    hints: {
+      heading: "Rate more postings",
+      coverage: (rated: number, of: number) => `Coverage: ${formats.number(rated)} of the top ${formats.number(of)} rated`,
+      coverageHint: "The measurements of the evaluation are only as trustworthy as the share of the top postings that you rated. Rate the suggestions below to raise it.",
+      listLabel: "Suggested postings to rate",
+      none: "Nothing to suggest: every posting you marked and every posting of the top 20 is rated.",
+      reasonsLabel: "Why",
+      reasons: {
+        marked: { interesting: "marked interesting, not rated", applied: "marked applied, not rated", hidden: "marked hidden, not rated" },
+        top: (rank: number) => `unrated at place ${formats.number(rank)} of the shortlist`,
+        disagreement: (lexicalRank: number, denseRank: number) => `keyword search ranks it ${formats.number(lexicalRank)}, embeddings rank it ${formats.number(denseRank)}`,
+      },
+    },
     chooseVariant: "Choose a role variant in the sidebar to see or compute its shortlist.",
     noPostings: "No postings are loaded, so there is nothing to rank.",
     compute: "Compute shortlist",

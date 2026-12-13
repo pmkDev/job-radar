@@ -2,6 +2,7 @@ import {
   DEFAULT_SHORTLIST_SIZE,
   JobRadarError,
   computeShortlist,
+  datasetHints,
   planEmbedding,
   planReranking,
   RANK_STAGES,
@@ -33,6 +34,7 @@ import type { Messages } from "../i18n/en.js";
 import type { Posting } from "../mark-views.js";
 import { labelOf } from "../ratings.js";
 import { MAX_SHORTLIST_SIZE, parseShortlistSize, type ShortlistSizeProblem } from "../shortlist-size.js";
+import { DatasetHints } from "./DatasetHints.js";
 import { BrowserModelPanel } from "./BrowserModelPanel.js";
 import { MarkControls, type MarkActions } from "./MarkControls.js";
 import { RatingControl, type RatingActions } from "./RatingControl.js";
@@ -324,6 +326,15 @@ export function ShortlistView({ variant, messages, actions, size = DEFAULT_SHORT
     if (parsed.size !== size) onSize?.(parsed.size);
   };
   const sizeProblemText = sizeProblem === undefined ? undefined : sizeProblem === "range" ? t.sizeProblems.range(MAX_SHORTLIST_SIZE) : t.sizeProblems[sizeProblem];
+  // What the dataset lacks for this variant; computed from the ratings as they are, so a rating changes the hints at once.
+  const { rating } = actions;
+  const hints = useMemo(() => {
+    if (!rating) return undefined;
+    const rated = new Set(rating.labels.filter((label) => label.variantId === variant.id).map((label) => label.snapshot.id));
+    const marked = [...actions.postings.values()].flatMap(({ row, mark }) => (mark ? [{ postingId: row.id, kind: mark.kind }] : []));
+    return datasetHints({ ordered: ranked.map(({ entry }) => entry), rated, marked });
+  }, [rating, variant.id, ranked, actions.postings]);
+  const entriesById = useMemo(() => new Map(entries.map((entry) => [entry.postingId, entry])), [entries]);
   const patternsActive = actions.patterns?.some((pattern) => pattern.enabled) === true;
   const withControls = actions.marking !== undefined || actions.rating !== undefined;
 
@@ -428,6 +439,7 @@ export function ShortlistView({ variant, messages, actions, size = DEFAULT_SHORT
           {shortlist.embeddingDeclined && <p class="notice" data-part="embedding-declined">{t.embeddingDeclined}</p>}
           {shortlist.failedBatches > 0 && <p class="notice" data-part="failed-batches">{t.failedBatches(shortlist.failedBatches)}</p>}
           {notStored && <p class="notice" data-part="not-stored">{t.notStored}</p>}
+          {hints && rating && <DatasetHints hints={hints} variant={variant} messages={messages} rating={rating} entries={entriesById} postings={actions.postings} onOpen={actions.onOpen} />}
           {rows.length === 0 && listed > 0 && <p class="empty" data-part="no-rows-match">{t.noRowsMatch}</p>}
           {(rows.length > 0 || listed === 0) && (
           <div class="table-scroll" role="region" aria-label={t.tableLabel} tabIndex={0}>

@@ -151,6 +151,8 @@ Recall and nDCG are undefined (shown as `n/a`) for a variant with no posting rat
 
 **Success target** per variant: at least half of its top 20 are rated interesting, and no clearly fitting posting is missing from its top 100. The report states whether each variant meets it.
 
+**Coverage** per variant: how many of the top 20 places of the ranking hold a rated posting (`coverage` in the result, `coverageOfTop` in the core). The evaluation ranks only rated postings, so a variant with fewer than 20 rated postings cannot reach 20 of 20; the figure tells how much of the top the measurement covers and so how far to trust the numbers. The web app shows the same figure for the shortlist, with suggestions for what to rate next.
+
 ## Parameter search
 
 `--search` makes the numbers honest about parameters that were tuned. The split rule (`SPLIT_RULE` in `src/split.ts`, stored in the run record):

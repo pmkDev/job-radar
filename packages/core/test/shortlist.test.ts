@@ -87,6 +87,17 @@ describe("computeShortlist", () => {
     expect(events).toEqual(RANK_STAGES.flatMap((stage: RankStage) => [`${stage}:started`, `${stage}:finished`]));
   });
 
+  it("keeps the BM25 and dense ranks of the fusion on each entry, and reads them again from the store", async () => {
+    const shortlist = await computeShortlist(jobs, variant, { profileVersion: 3, now, bm25: { master }, dense: { embedder: countingEmbedder(), master }, fusion: {}, rerank: {} });
+    for (const entry of shortlist.entries) expect(entry.lexicalRank).toBeGreaterThanOrEqual(1);
+    expect(shortlist.entries.map(({ denseRank }) => denseRank).sort()).toEqual([1, 2, 3]);
+    const store = shortlistStoreOn(memoryDocumentStore());
+    await store.put(shortlist);
+    expect(await store.get("backend")).toEqual(shortlist);
+    const withoutFusion = await computeShortlist(jobs, variant, { profileVersion: 3, now, bm25: { master }, rerank: {} });
+    for (const entry of withoutFusion.entries) expect(entry).not.toHaveProperty("lexicalRank");
+  });
+
   it("lists the best score first with a label, from the reranker", async () => {
     // The answers follow the ranking the stages before made: p3, p2, p1.
     const fake = fakeAiProvider({ structured: [answer(80, 95, 10)] });

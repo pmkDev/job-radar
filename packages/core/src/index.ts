@@ -393,6 +393,23 @@ export {
   type ShortlistOptions,
   type ShortlistStore,
 } from "./shortlist.js";
+export {
+  COVERAGE_TOP,
+  coverageOfTop,
+  datasetHints,
+  DISAGREEMENT_LIMIT,
+  markedUnrated,
+  mergeSuggestions,
+  rankDisagreements,
+  topUnrated,
+  type Coverage,
+  type DatasetHints,
+  type DatasetHintsInput,
+  type MarkedAs,
+  type MarkedPosting,
+  type Suggestion,
+  type SuggestionReason,
+} from "./dataset-coverage.js";
 export { orderShortlistByTotal, shortlistCompanyKey, shortlistRiskSignals, type RankedShortlistEntry, type ShortlistPatterns, type ShortlistRiskOptions } from "./shortlist-order.js";
 export {
   DEFAULT_RERANK_BATCH_SIZE,
