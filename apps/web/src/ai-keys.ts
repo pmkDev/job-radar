@@ -7,6 +7,7 @@ import {
   OPENAI_PINNED_MODEL,
   openAiCompatibleProvider,
   suggestedAiModel,
+  type AiCallContext,
   type AiCapabilities,
   type AiProvider,
   type AiTelemetrySink,
@@ -85,7 +86,7 @@ export function withRemembered(remembered: ReadonlySet<AiKeyProvider>, provider:
 }
 
 /** Why a key test failed, in words that never hold the key. */
-export type AiKeyFailure = "rejected" | "rate-limited" | "network" | "ollama-unreachable" | "model-missing" | "other";
+export type AiKeyFailure = "rejected" | "rate-limited" | "network" | "ollama-unreachable" | "ollama-refused" | "model-missing" | "endpoint-not-found" | "other";
 
 export type AiKeyTestResult = { result: "working" } | { result: "failed"; reason: AiKeyFailure };
 
@@ -153,6 +154,9 @@ function failureOf(provider: AiKeyProvider, error: unknown): AiKeyFailure {
   if (error.code === "UNAUTHORIZED") return "rejected";
   if (error.code === "RATE_LIMITED") return "rate-limited";
   if (error.code === "MODEL_NOT_FOUND") return "model-missing";
+  if (error.code === "ENDPOINT_NOT_FOUND") return "endpoint-not-found";
+  // Ollama answered 403 to a request that carried a key: the page's origin or a proxy in front of Ollama refused it.
+  if (error.code === "REQUEST_REFUSED") return "ollama-refused";
   // A failed connection to Ollama most often means that its origin setting does not allow this page.
   if (error.code === "NETWORK") return provider === "ollama" ? "ollama-unreachable" : "network";
   return "other";
@@ -161,7 +165,8 @@ function failureOf(provider: AiKeyProvider, error: unknown): AiKeyFailure {
 /**
  * The key test of the web app: one request of at most a few tokens to the cheapest model of the reranking task.
  * Any answer that is a success counts as a working key; the answer's content is not looked at. The call leaves a
- * record in `telemetry` like any other AI call, when a sink is given.
+ * record in `telemetry` like any other AI call, when a sink is given. The record names no task: the test is no work of a
+ * registry task, and giving it the reranking task (whose model it borrows) would add its calls to that task's cost and error rate.
  */
 export function aiKeyTester(transport: Transport, customEndpoint = false, telemetry: AiTelemetrySink = noopTelemetrySink): AiKeyTester {
   return async (providerId, key, endpoint) => {
@@ -193,17 +198,20 @@ export function aiTestModelOf(provider: AiKeyProvider): string {
   return PROVIDERS[provider].testModel;
 }
 
-/** Builds the adapter of a provider for real work (not the few tokens of a key test); `key` is empty for an Ollama without a key. */
-export type AiProviderFactory = (provider: AiKeyProvider, key: string, endpoint?: string) => AiProvider;
+/**
+ * Builds the adapter of a provider for real work (not the few tokens of a key test); `key` is empty for an Ollama without a key.
+ * `context` names the task and prompt version that every record of the provider's calls carries (see `ai-calls.ts`).
+ */
+export type AiProviderFactory = (provider: AiKeyProvider, key: string, endpoint?: string, context?: AiCallContext) => AiProvider;
 
 /** The provider factory of the web app: the adapters send their requests through `transport`. */
 export function aiProviderFactory(transport: Transport, customEndpoint = false, telemetry: AiTelemetrySink = noopTelemetrySink): AiProviderFactory {
   return withTelemetry(adapterFactory(transport, customEndpoint), telemetry);
 }
 
-/** The same factory, with every provider it builds reporting its calls to `telemetry`; with the default sink the providers are the factory's own. */
+/** The same factory, with every provider it builds reporting its calls to `telemetry`, each record with the task and prompt version of the call's context; with the default sink the providers are the factory's own. */
 export function withTelemetry(factory: AiProviderFactory, telemetry: AiTelemetrySink): AiProviderFactory {
-  return (provider, apiKey, endpoint) => instrumentAiProvider(factory(provider, apiKey, endpoint), telemetry);
+  return (provider, apiKey, endpoint, context = {}) => instrumentAiProvider(factory(provider, apiKey, endpoint), telemetry, context);
 }
 
 function adapterFactory(transport: Transport, customEndpoint: boolean): AiProviderFactory {

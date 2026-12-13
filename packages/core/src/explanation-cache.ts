@@ -5,6 +5,7 @@ import { explainFit, type EvidenceProblem, type ExplainedStatement, type Explain
 import type { JudgeSkipReason } from "./explanation-judge.js";
 import { fieldParser, type Fields } from "./field-parser.js";
 import type { AiProvider } from "./ai-provider.js";
+import { reportAiCacheHit, type AiTelemetrySink } from "./ai-telemetry.js";
 import { explanationPostingText, EXPLANATION_PROMPT_VERSION } from "./prompts/explanation.js";
 
 /** The version of the stored explanation format; raised when the format changes so that older readers refuse newer data. */
@@ -287,6 +288,8 @@ export interface ExplanationCacheOptions {
   postingId: string;
   /** The profile's `profileVersion`; a raised version makes every stored explanation unused. */
   profileVersion: number;
+  /** Where a stored explanation that answers is reported as a cache hit (zero cost, task `explanation`), and the id of the provider the explanation task runs on; without it nothing is reported. */
+  telemetry?: { sink: AiTelemetrySink; provider: string };
 }
 
 /** The key parts of the explanation these options would ask for now. */
@@ -301,13 +304,18 @@ export function explanationKeyFor(cache: Pick<ExplanationCacheOptions, "postingI
   };
 }
 
-/** The stored explanation for these options, or undefined when there is none or the store cannot be read. Makes no provider call. */
+/** The stored explanation for these options, or undefined when there is none or the store cannot be read. Makes no provider call; one that is found is reported as a cache hit when the cache has `telemetry`. */
 export async function storedExplanation(cache: ExplanationCacheOptions, options: Pick<ExplainFitOptions, "model" | "variant" | "posting">): Promise<FitExplanation | undefined> {
+  let found: FitExplanation | undefined;
   try {
-    return await cache.store.get(explanationKeyFor(cache, options));
+    found = await cache.store.get(explanationKeyFor(cache, options));
   } catch {
     return undefined;
   }
+  if (found && cache.telemetry) {
+    reportAiCacheHit(cache.telemetry.sink, { provider: cache.telemetry.provider, operation: "structured", model: options.model, task: "explanation", promptVersion: EXPLANATION_PROMPT_VERSION });
+  }
+  return found;
 }
 
 /** An explanation, and whether it came from the store. */

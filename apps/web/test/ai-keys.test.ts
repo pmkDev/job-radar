@@ -116,7 +116,7 @@ describe("Gemini key test", () => {
     const retiredModel = JSON.stringify({ error: { code: 404, message: "models/x is not found.", status: "NOT_FOUND" } });
     const malformed = JSON.stringify({ error: { code: 400, message: "Invalid JSON payload.", status: "INVALID_ARGUMENT" } });
     expect(await aiKeyTester(answering(400, invalidKey).transport)("gemini", AI_KEY)).toEqual({ result: "failed", reason: "rejected" });
-    expect(await aiKeyTester(answering(404, retiredModel).transport)("gemini", AI_KEY)).toEqual({ result: "failed", reason: "other" });
+    expect(await aiKeyTester(answering(404, retiredModel).transport)("gemini", AI_KEY)).toEqual({ result: "failed", reason: "model-missing" });
     expect(await aiKeyTester(answering(400, malformed).transport)("gemini", AI_KEY)).toEqual({ result: "failed", reason: "other" });
   });
 
@@ -125,7 +125,7 @@ describe("Gemini key test", () => {
     [403, "rejected"],
     [429, "rate-limited"],
     [503, "network"],
-    [404, "other"],
+    [404, "model-missing"],
   ])("fails with a reason for HTTP %i", async (status, reason) => {
     expect(await aiKeyTester(answering(status).transport)("gemini", AI_KEY)).toEqual({ result: "failed", reason });
   });
@@ -188,12 +188,22 @@ describe("AI key test for OpenAI and Ollama", () => {
     };
     expect(await aiKeyTester(refused)("ollama", "")).toEqual({ result: "failed", reason: "ollama-unreachable" });
     expect(await aiKeyTester(answering(403).transport)("ollama", "")).toEqual({ result: "failed", reason: "ollama-unreachable" });
+    expect(await aiKeyTester(answering(403).transport)("ollama", AI_KEY)).toEqual({ result: "failed", reason: "ollama-refused" });
     expect(await aiKeyTester(refused)("openai", AI_KEY)).toEqual({ result: "failed", reason: "network" });
   });
 
-  it("reports a missing model as its own reason, for Ollama and for OpenAI", async () => {
-    expect(await aiKeyTester(answering(404).transport)("ollama", "")).toEqual({ result: "failed", reason: "model-missing" });
-    expect(await aiKeyTester(answering(404).transport)("openai", AI_KEY)).toEqual({ result: "failed", reason: "model-missing" });
+  it("reports a missing model as its own reason, for Ollama, OpenAI and Gemini", async () => {
+    const ollama = JSON.stringify({ error: 'model "placeholder-model" not found, try pulling it first' });
+    const openai = JSON.stringify({ error: { code: "model_not_found", message: "The model does not exist." } });
+    const gemini = JSON.stringify({ error: { code: 404, message: "models/placeholder is not found.", status: "NOT_FOUND" } });
+    expect(await aiKeyTester(answering(404, ollama).transport)("ollama", "")).toEqual({ result: "failed", reason: "model-missing" });
+    expect(await aiKeyTester(answering(404, openai).transport)("openai", AI_KEY)).toEqual({ result: "failed", reason: "model-missing" });
+    expect(await aiKeyTester(answering(404, gemini).transport)("gemini", AI_KEY)).toEqual({ result: "failed", reason: "model-missing" });
+  });
+
+  it("reports a 404 that does not name a model as a wrong endpoint", async () => {
+    expect(await aiKeyTester(answering(404, "404 page not found").transport)("ollama", "")).toEqual({ result: "failed", reason: "endpoint-not-found" });
+    expect(await aiKeyTester(answering(404).transport)("openai", AI_KEY)).toEqual({ result: "failed", reason: "endpoint-not-found" });
   });
 
   it("tests OpenAI with the pinned model", async () => {

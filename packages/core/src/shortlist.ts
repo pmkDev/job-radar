@@ -1,7 +1,7 @@
 import type { DocumentStore } from "./document-store.js";
 import { JobRadarError } from "./errors.js";
 import { fieldParser, type Fields } from "./field-parser.js";
-import type { RankableJob } from "./hard-filters.js";
+import { HARD_CONDITIONS, type HardCondition, type RankableJob } from "./hard-filters.js";
 import type { ProfileVariant } from "./profile.js";
 import { labelOfScore, MATCH_LABELS, type MatchLabel } from "./prompts/reranking.js";
 import { rankJobs, type RankOptions, type TextMissingReason } from "./rank-jobs.js";
@@ -28,6 +28,11 @@ export interface ShortlistEntry {
   source: MatchSource;
   /** Set when the posting needed a full text and has none; it is listed, never hidden. */
   textMissing?: TextMissingReason;
+  /** The hard conditions the posting could not be judged on (language, salary, ...); the posting is kept. Missing when none stayed unknown, and in entries stored before this field existed. */
+  unknownConditions?: HardCondition[];
+  /** The rank of the posting in the BM25 ranking and in the dense ranking the fusion read (1 is best); missing when that stage did not rank it or did not run. Kept for the dataset hints. */
+  lexicalRank?: number;
+  denseRank?: number;
 }
 
 /** The last shortlist of one role variant. */
@@ -81,10 +86,10 @@ export async function computeShortlist(jobs: readonly RankableJob[], variant: Pr
   const { size: _size, profileVersion, now = Date.now, rerank, ...rank } = options;
   const result = await rankJobs(jobs, variant, { ...rank, rerank: rerank ?? {} });
   const entries = result.jobs
-    .map(({ job, match, textMissing }, position) => ({ job, match, textMissing, position }))
+    .map(({ job, match, textMissing, fused, unknownConditions }, position) => ({ job, match, textMissing, fused, unknownConditions, position }))
     .sort((a, z) => (z.match?.score ?? 0) - (a.match?.score ?? 0) || a.position - z.position)
     .slice(0, size)
-    .map(({ job, match, textMissing }): ShortlistEntry => {
+    .map(({ job, match, textMissing, fused, unknownConditions }): ShortlistEntry => {
       const score = match?.score ?? 0;
       return {
         postingId: job.id,
@@ -96,6 +101,9 @@ export async function computeShortlist(jobs: readonly RankableJob[], variant: Pr
         label: match?.label ?? labelOfScore(score),
         source: match?.source ?? "fallback-rule",
         ...(textMissing === undefined ? {} : { textMissing }),
+        ...(unknownConditions.length === 0 ? {} : { unknownConditions: [...unknownConditions] }),
+        ...(fused?.lexicalRank === undefined ? {} : { lexicalRank: fused.lexicalRank }),
+        ...(fused?.denseRank === undefined ? {} : { denseRank: fused.denseRank }),
       };
     });
   const hardFilters = result.stages.find(({ stage }) => stage === "hard-filters");
@@ -129,7 +137,7 @@ const NO_RERANKER: readonly NoRerankerReason[] = ["no-reranker", "unsupported-pr
 const SOURCES: readonly MatchSource[] = ["reranker", "fallback-rule"];
 
 function parseEntry(where: string, value: unknown): ShortlistEntry {
-  const fields = objectAt(where, value, ["postingId", "company", "title", "locations", "url", "score", "label", "source", "textMissing"]);
+  const fields = objectAt(where, value, ["postingId", "company", "title", "locations", "url", "score", "label", "source", "textMissing", "unknownConditions", "lexicalRank", "denseRank"]);
   const locations = fields["locations"];
   if (!Array.isArray(locations) || locations.some((location) => typeof location !== "string")) throw invalid(`${where}.locations`, "expected a list of texts");
   const score = wholeNumberAt(where, fields, "score", 100);
@@ -139,6 +147,16 @@ function parseEntry(where: string, value: unknown): ShortlistEntry {
   if (source === undefined) throw invalid(`${where}.source`, `expected one of ${SOURCES.join(", ")}`);
   const missing = fields["textMissing"] === undefined ? undefined : TEXT_MISSING.find((allowed) => allowed === fields["textMissing"]);
   if (fields["textMissing"] !== undefined && missing === undefined) throw invalid(`${where}.textMissing`, `expected one of ${TEXT_MISSING.join(", ")}`);
+  const unknownAt = fields["unknownConditions"];
+  if (unknownAt !== undefined && (!Array.isArray(unknownAt) || unknownAt.length === 0 || unknownAt.some((condition) => !HARD_CONDITIONS.includes(condition as HardCondition)))) {
+    throw invalid(`${where}.unknownConditions`, `expected a list of ${HARD_CONDITIONS.join(", ")}`);
+  }
+  const rankAt = (name: "lexicalRank" | "denseRank"): { [key in typeof name]?: number } => {
+    if (fields[name] === undefined) return {};
+    const rank = wholeNumberAt(where, fields, name);
+    if (rank < 1) throw invalid(`${where}.${name}`, "expected a rank from 1");
+    return { [name]: rank };
+  };
   return {
     postingId: textAt(where, fields, "postingId"),
     company: textAt(where, fields, "company", { empty: true }),
@@ -149,6 +167,9 @@ function parseEntry(where: string, value: unknown): ShortlistEntry {
     label,
     source,
     ...(missing === undefined ? {} : { textMissing: missing }),
+    ...(unknownAt === undefined ? {} : { unknownConditions: [...(unknownAt as HardCondition[])] }),
+    ...rankAt("lexicalRank"),
+    ...rankAt("denseRank"),
   };
 }
 

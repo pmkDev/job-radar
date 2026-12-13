@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 1,
+  "note": "Invented statements for calibrating the judge: each pairs a claim with a quote and a label (supported or not), as a person would have labelled them by hand. fakeJudge is the scripted verdict of the fake judge of the CI run. Nothing here is real.",
+  "statements": [
+    {
+      "id": "statement-01",
+      "claim": "Operates Kubernetes clusters",
+      "quote": "You run container workloads on Kubernetes in production",
+      "supported": true,
+      "fakeJudge": true
+    },
+    {
+      "id": "statement-02",
+      "claim": "Writes services in TypeScript",
+      "quote": "Daily work in TypeScript and Node.js services",
+      "supported": true,
+      "fakeJudge": true
+    },
+    {
+      "id": "statement-03",
+      "claim": "Has led a team",
+      "quote": "You lead a team of five engineers",
+      "supported": true,
+      "fakeJudge": true
+    },
+    {
+      "id": "statement-04",
+      "claim": "Knows PostgreSQL",
+      "quote": "Experience with PostgreSQL and query tuning",
+      "supported": true,
+      "fakeJudge": true
+    },
+    {
+      "id": "statement-05",
+      "claim": "Works with infrastructure as code",
+      "quote": "You maintain infrastructure as code with Terraform",
+      "supported": true,
+      "fakeJudge": true
+    },
+    {
+      "id": "statement-06",
+      "claim": "Reviews code of colleagues",
+      "quote": "Pull requests are reviewed by two colleagues, and you review too",
+      "supported": true,
+      "fakeJudge": true
+    },
+    {
+      "id": "statement-07",
+      "claim": "Speaks German",
+      "quote": "Fluent German is required for customer calls",
+      "supported": true,
+      "fakeJudge": true
+    },
+    {
+      "id": "statement-08",
+      "claim": "Writes automated tests",
+      "quote": "You write unit tests for every change you ship",
+      "supported": true,
+      "fakeJudge": false
+    },
+    {
+      "id": "statement-09",
+      "claim": "Has a pilot licence",
+      "quote": "You enjoy the view from the office terrace",
+      "supported": false,
+      "fakeJudge": false
+    },
+    {
+      "id": "statement-10",
+      "claim": "Knows Rust",
+      "quote": "The company was founded in a small town",
+      "supported": false,
+      "fakeJudge": false
+    },
+    {
+      "id": "statement-11",
+      "claim": "Manages budgets",
+      "quote": "Lunch is provided on Fridays",
+      "supported": false,
+      "fakeJudge": false
+    },
+    {
+      "id": "statement-12",
+      "claim": "Has led a team",
+      "quote": "The team meets every Monday morning",
+      "supported": false,
+      "fakeJudge": false
+    },
+    {
+      "id": "statement-13",
+      "claim": "Knows Kubernetes",
+      "quote": "You deploy to virtual machines with shell scripts",
+      "supported": false,
+      "fakeJudge": false
+    },
+    {
+      "id": "statement-14",
+      "claim": "Speaks Spanish",
+      "quote": "Fluent English is required",
+      "supported": false,
+      "fakeJudge": false
+    },
+    {
+      "id": "statement-15",
+      "claim": "Has a degree in physics",
+      "quote": "Bring curiosity and a degree in any field",
+      "supported": false,
+      "fakeJudge": false
+    },
+    {
+      "id": "statement-16",
+      "claim": "Writes Go services",
+      "quote": "Services are written in Go or Python",
+      "supported": false,
+      "fakeJudge": true
+    }
+  ]
+}

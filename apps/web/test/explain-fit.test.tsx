@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
-import { explanationStoreOn, fakeAiProvider, labelStoreOn, MAX_EXPLANATION_POSTING_CHARS, memoryDocumentStore, parseProfile, profileStoreOn, PROFILE_SCHEMA_VERSION, type AiProvider, type ExplanationStore, type LabelStore, type ProfileStore, type ProfileVariant } from "@job-radar/core";
+import { EXPLANATION_PROMPT_VERSION, explanationStoreOn, fakeAiProvider, labelStoreOn, memoryTelemetryStore, qualityByTaskAndProvider, telemetrySinkOn, MAX_EXPLANATION_POSTING_CHARS, memoryDocumentStore, parseProfile, profileStoreOn, PROFILE_SCHEMA_VERSION, type AiProvider, type ExplanationStore, type LabelStore, type ProfileStore, type ProfileVariant, type TelemetryStore } from "@job-radar/core";
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AI_KEY_VARS, type AiProviderFactory } from "../src/ai-keys.js";
+import { AI_KEY_VARS, withTelemetry, type AiProviderFactory } from "../src/ai-keys.js";
 import { AI_TASKS_STORAGE_KEY } from "../src/ai-task-settings.js";
 import { App } from "../src/components/App.js";
 import { de } from "../src/i18n/de.js";
@@ -89,6 +89,8 @@ interface Options {
   embeddings?: readonly { vectors: number[][] }[];
   /** A setting of the judge task, to show that a switched-on judge is still not asked while it is not calibrated. */
   judgeTask?: object;
+  /** Where the calls and cache hits of the page are recorded; the provider factory and the page's sink write into it. */
+  telemetryStore?: TelemetryStore;
 }
 
 async function mount(options: Options = {}) {
@@ -96,7 +98,8 @@ async function mount(options: Options = {}) {
   const explanationStore = options.explanationStore ?? explanationStoreOn(memoryDocumentStore());
   const loadText = "loadText" in options ? options.loadText : async (id: string) => texts[id] ?? "";
   const fake = fakeAiProvider({ structured: answers, ...(options.embeddings ? { embeddings: options.embeddings } : {}) });
-  const factory = vi.fn<AiProviderFactory>((): AiProvider => fake.provider);
+  const telemetry = options.telemetryStore ? telemetrySinkOn(options.telemetryStore) : undefined;
+  const factory = vi.fn<AiProviderFactory>(telemetry ? withTelemetry((): AiProvider => fake.provider, telemetry.sink) : (): AiProvider => fake.provider);
   window.history.replaceState(null, "", "/");
   if (container) render(null, container);
   container?.remove();
@@ -111,11 +114,11 @@ async function mount(options: Options = {}) {
   const profileStore: ProfileStore = options.profileStore ?? profileStoreOn(memoryDocumentStore());
   if (!noProfile && !options.profileStore) await profileStore.save(profile(variants));
   render(
-    <App load={async () => view} messages={messages} storage={storage} markStore={memoryMarkStore()} profileStore={profileStore} {...(options.labelStore ? { labelStore: options.labelStore } : {})} {...(withoutStore ? {} : { explanationStore })} createAiProvider={factory} {...(loadText ? { loadText } : {})} plugins={[]} />,
+    <App load={async () => view} messages={messages} storage={storage} markStore={memoryMarkStore()} profileStore={profileStore} {...(options.labelStore ? { labelStore: options.labelStore } : {})} {...(withoutStore ? {} : { explanationStore })} createAiProvider={factory} {...(telemetry ? { telemetrySink: telemetry.sink } : {})} {...(loadText ? { loadText } : {})} plugins={[]} />,
     container,
   );
   await vi.waitFor(() => expect(container?.querySelector("tbody tr")).not.toBeNull());
-  return { root: container, fake, factory, profileStore, explanationStore };
+  return { root: container, fake, factory, profileStore, explanationStore, settled: telemetry?.settled ?? (async () => undefined) };
 }
 
 const rowOf = (root: HTMLElement, title: string) => [...root.querySelectorAll<HTMLElement>("tbody tr")].find((item) => item.querySelector(".name")?.textContent === title)!;
@@ -233,7 +236,7 @@ describe("explaining the fit of a posting", () => {
     act(() => explainButtons(root)[0]!.click());
     await vi.waitFor(() => expect(fake.requests).toHaveLength(1));
 
-    expect(factory).toHaveBeenCalledWith("anthropic", PLACEHOLDER);
+    expect(factory).toHaveBeenCalledWith("anthropic", PLACEHOLDER, undefined, { task: "explanation", promptVersion: expect.stringMatching(/^explanation@/) });
     const request = fake.requests[0] as { model: string; prompt: string };
     expect(request.model).toBe("claude-sonnet-5-5");
     expect(request.prompt).toContain("German (de)");
@@ -946,5 +949,36 @@ describe("suggested skills as questions", () => {
     expect(confirmButton(root, "Mentoring").textContent).toBe("Ja, Mentoring zu meinem Profil hinzufügen");
     act(() => confirmButton(root, "Mentoring").click());
     await vi.waitFor(() => expect(root.querySelector("[data-part='skill-added']")?.textContent).toContain("steht jetzt in deinem Profil"));
+  });
+});
+
+describe("telemetry of the explanation page", () => {
+  const taskOf = (calls: readonly { task?: string | undefined; cacheHit: boolean }[]) => calls.map((call) => `${call.task ?? "none"}${call.cacheHit ? " (cache)" : ""}`);
+
+  it("records the explanation and its embedding step as separate tasks with their prompt version, and a stored verdict shown again as one cache hit", async () => {
+    const telemetryStore = memoryTelemetryStore();
+    const answers = [verdict({ mustHavesMet: [statement("Roadmap planning", "You plan the roadmap", "pos-lead")], niceToHavesMet: [] })];
+    const embeddings = [{ vectors: [[1, 0], [1, 0]] }];
+    const first = await mount({ answers, embeddings, telemetryStore, loadText: async () => "You plan the roadmap." });
+    await explainOnce(first.root);
+    await first.settled();
+
+    const sent = await telemetryStore.list();
+    expect(taskOf(sent).sort()).toEqual(["embedding", "explanation"]);
+    expect(sent.find((call) => call.task === "explanation")).toMatchObject({ operation: "structured", promptVersion: EXPLANATION_PROMPT_VERSION, cacheHit: false });
+    expect(sent.find((call) => call.task === "embedding")).toMatchObject({ operation: "embeddings", cacheHit: false });
+    // The view groups by task: one row each, none under "no task".
+    expect(qualityByTaskAndProvider(sent).map((row) => row.task)).toEqual(["embedding", "explanation"]);
+
+    const again = await reopen(first, { answers: [], telemetryStore, loadText: async () => "You plan the roadmap." });
+    await vi.waitFor(() => expect(again.root.querySelector(".explanation-result")).not.toBeNull());
+    await again.settled();
+
+    const all = await telemetryStore.list();
+    expect(all).toHaveLength(3);
+    const hits = all.filter((call) => call.cacheHit);
+    expect(hits).toHaveLength(1);
+    expect(hits[0]).toMatchObject({ task: "explanation", promptVersion: EXPLANATION_PROMPT_VERSION, operation: "structured", model: "claude-sonnet-5-5", cost: { status: "estimated", usd: 0 }, latencyMs: 0 });
+    expect(again.fake.requests).toHaveLength(0);
   });
 });

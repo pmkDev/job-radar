@@ -5,6 +5,7 @@ import {
   DEFAULT_CHUNKING,
   DEFAULT_FUSION_CONSTANT,
   DEFAULT_QUERY_BUILDER,
+  coverageOfTop,
   JobRadarError,
   memoryVectorStore,
   rankJobs,
@@ -15,6 +16,7 @@ import {
   type RerankRun,
   type Bm25Parameters,
   type ChunkingOptions,
+  type Coverage,
   type Embedder,
   type LabelDataset,
   type PostingSnapshot,
@@ -137,6 +139,8 @@ export interface VariantResult {
   clearlyFitting: number;
   metrics: Metrics;
   target: TargetResult;
+  /** How many of the top 20 places of the ranking hold a rated posting. Only rated postings are ranked here, so a variant with fewer than 20 rated postings cannot reach 20: the figure says how much of the top the measurement covers. */
+  coverage: Coverage;
 }
 
 /** The rankings a fused run measures side by side: the two it fuses and their fusion; a reranked run adds the reranking of the fusion. */
@@ -299,6 +303,7 @@ function measureVariant(variantId: string, labels: LabelDataset["labels"], judgm
       ndcg: ndcgAtK(ranking, judgments, ks.ndcg),
       mrr: reciprocalRank(ranking, judgments),
     },
+    coverage: coverageOfTop(ranking, new Set(judgments.keys())),
     target: { interestingShare: share, clearlyFittingMissing: missing, met: share >= SUCCESS_TARGET.minInterestingShare && missing === 0 },
   };
 }

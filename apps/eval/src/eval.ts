@@ -13,6 +13,7 @@ import { loadApplications, loadDataset, loadOutcomes, localDatasetPath, OUTCOMES
 import { DEFAULT_KS, EVAL_STAGES, evaluateDataset, isDenseStage, isFusedStage, isRerankedStage, type EvalKs, type EvalStage } from "./evaluate.js";
 import { evaluateOutcomes } from "./outcomes.js";
 import { formatOutcomeReport } from "./outcomes-report.js";
+import { GOLDEN_CV_DATASET, GOLDEN_CV_THRESHOLDS, runCvTask } from "./cv-task.js";
 import { GOLDEN_EXPLANATION_DATASET, GOLDEN_EXPLANATION_THRESHOLDS, runExplanationTask } from "./explanation-task.js";
 import { chooseRealModels, DEFAULT_COST_CEILING_USD, MODEL_VARIABLES } from "./real-models.js";
 import { costCeiling } from "./cost-ceiling.js";
@@ -43,10 +44,10 @@ export const GOLDEN_FUSED_THRESHOLDS = fileURLToPath(new URL("../thresholds/fuse
 /** The thresholds picked from the first measurement of the reranked stage (the fused ranking reranked by the fake reranker) on the golden dataset. */
 export const GOLDEN_RERANKED_THRESHOLDS = fileURLToPath(new URL("../thresholds/reranked-golden.json", import.meta.url));
 
-export { GOLDEN_EXPLANATION_DATASET, GOLDEN_EXPLANATION_THRESHOLDS, GOLDEN_MAIL_DATASET, GOLDEN_MAIL_THRESHOLDS };
+export { GOLDEN_CV_DATASET, GOLDEN_CV_THRESHOLDS, GOLDEN_EXPLANATION_DATASET, GOLDEN_EXPLANATION_THRESHOLDS, GOLDEN_MAIL_DATASET, GOLDEN_MAIL_THRESHOLDS };
 
-/** The tasks the runner measures: the matching stages (the default), the explanation of a posting's fit and the classification of a mail. */
-export const EVAL_TASKS = ["matching", "explanation", "mail-classification"] as const;
+/** The tasks the runner measures: the matching stages (the default), the explanation of a posting's fit, the classification of a mail and the quality of a generated CV. */
+export const EVAL_TASKS = ["matching", "explanation", "mail-classification", "cv"] as const;
 
 /** Where run records go: inside `.job-radar/`, which git ignores. */
 export const DEFAULT_RECORD_DIRECTORY = join(".job-radar", "eval-runs");
@@ -73,6 +74,7 @@ const USAGE = `usage: eval [--task ${EVAL_TASKS.join("|")}] [--dataset <folder o
             [--recall-k <n>] [--precision-k <n>] [--ndcg-k <n>] [--query-builder ${QUERY_BUILDERS.join("|")}]
             [--fusion-constant <n>] [--thresholds <file>] [--search] [--no-record] [--update-baseline <file>]
             [--provider ${MAIL_EVAL_PROVIDERS.join("|")} --model <pinned model id>] [--cost-ceiling <usd>]
+            [--judge-provider ${MAIL_EVAL_PROVIDERS.join("|")} --judge-model <pinned model id> | --no-judge]
        eval --compare-models [--dataset <folder or file> | --local <name>] [--profile <file>] [--stage ${COMPARISON_STAGES.join("|")}] [--recall-k <n>] [--precision-k <n>] [--ndcg-k <n>]
             [--fake-models] [--revision <model id>=<commit>]... [--no-record]
        eval --export-outcomes <applications file or backup> --local-outcomes <name> [--today <YYYY-MM-DD>] [--no-answer-days <n>]
@@ -85,6 +87,13 @@ const USAGE = `usage: eval [--task ${EVAL_TASKS.join("|")}] [--dataset <folder o
   and prints the schema validity, the share of unsupported statements and the score spread over the three runs, with the model, prompt version and answer schema version. Without --dataset and --local it measures the
   invented explanation dataset against the committed thresholds (thresholds/explanation-golden.json); --thresholds names another file. It takes no stage, K, query builder, fusion constant, --search or --update-baseline.
   With --provider and --model a real model explains every posting three times instead (the key is read from JOB_RADAR_<PROVIDER>_API_KEY; Ollama needs none), counted against --cost-ceiling <usd> (default ${DEFAULT_COST_CEILING_USD}); the committed thresholds are then not checked.
+  The report also shows the judge's agreement with the hand-labelled statements of the dataset (statements.json beside cases.json) as Cohen's kappa and whether its verdicts count (kappa at or above the threshold of the core;
+  below it no metric depends on a judge verdict), and how often the embedding stage's statuses agree with the labels. By default a fake judge with scripted verdicts is calibrated (no network, no cost); --judge-provider and --judge-model
+  (a pinned model id; key from JOB_RADAR_<PROVIDER>_API_KEY, or for anthropic without a key CLAUDE_CODE_OAUTH_TOKEN through Claude Code) calibrate a real judge, counted against the same --cost-ceiling, and the run record's judge.calibration.record is the entry to commit for it; --no-judge measures none and the report says so.
+  --task cv generates a CV for every invented posting of a CV dataset (a folder with cases.json and profile.json) with a fake CV model that gives scripted answers (no network, no cost), checks every line with the evidence check
+  and the layout with the ATS rules, and prints per variant and overall the share of unsupported lines (the target is 0), the result of each ATS rule and the keyword coverage of the posting's must-have terms. A control case with a
+  deliberately unsupported line must be caught by the check; it is reported apart and not counted in the share. Without --dataset and --local it measures the invented CV dataset against the committed thresholds
+  (thresholds/cv-golden.json); --thresholds names another file. It takes no stage, K, query builder, fusion constant, --search, --update-baseline, --provider or --model.
   --task mail-classification classifies every invented mail of a mail dataset (a folder with mails.json) through the app's own classifyMail, checks that redaction leaves no address or number in what would be sent, matches the
   answer to the dataset's applications and prints the class accuracy with a confusion table, the company and role accuracy and the match accuracy. Without --provider the classifier is fake (scripted answers, no network, no cost):
   the numbers then guard the checks and measure no model. With --provider and --model a real model answers (the key is read from JOB_RADAR_<PROVIDER>_API_KEY; Ollama needs none); only redacted text is sent, and the run
@@ -159,6 +168,9 @@ async function run(args: readonly string[], io: EvalIo): Promise<number> {
       provider: { type: "string" },
       model: { type: "string" },
       "cost-ceiling": { type: "string" },
+      "judge-provider": { type: "string" },
+      "judge-model": { type: "string" },
+      "no-judge": { type: "boolean" },
       outcomes: { type: "string" },
       "local-outcomes": { type: "string" },
       "export-outcomes": { type: "string" },
@@ -177,8 +189,13 @@ async function run(args: readonly string[], io: EvalIo): Promise<number> {
   if (values["compare-models"] === true) return runComparison(values, io);
   if (values["fake-models"] !== undefined || values.revision !== undefined) throw new JobRadarError("INVALID_OPTION", "--fake-models and --revision belong to --compare-models");
   const task = oneOf("task", values.task, EVAL_TASKS, "matching");
+  if (task !== "explanation") {
+    const judgeOnly = (["judge-provider", "judge-model", "no-judge"] as const).find((name) => values[name] !== undefined);
+    if (judgeOnly !== undefined) throw new JobRadarError("INVALID_OPTION", `--${judgeOnly} is an option of the explanation task; drop it`);
+  }
   if (task === "explanation") return runExplanation(values, io);
   if (task === "mail-classification") return runMail(values, io);
+  if (task === "cv") return runCv(values, io);
   for (const name of REAL_RUN_OPTIONS) if (values[name] !== undefined) throw new JobRadarError("INVALID_OPTION", `--${name} is an option of the mail-classification task and the explanation task; drop it`);
   const costLimitUsd = costCeilingOf(values["cost-ceiling"]);
   const stage: EvalStage = oneOf("stage", values.stage, EVAL_STAGES, "bm25");
@@ -389,16 +406,27 @@ async function runExplanation(values: Record<string, string | boolean | string[]
   const model = typeof values["model"] === "string" ? values["model"] : undefined;
   if (provider === undefined && model !== undefined) throw new JobRadarError("INVALID_OPTION", "--model needs --provider: without one the explainer is the fake one");
   if (provider !== undefined && model === undefined) throw new JobRadarError("INVALID_OPTION", "--provider needs --model, a pinned model id");
-  if (provider === undefined && values["cost-ceiling"] !== undefined) throw new JobRadarError("INVALID_OPTION", "--cost-ceiling needs --provider: the fake explainer costs nothing");
+  if (provider === undefined && values["judge-provider"] === undefined && values["cost-ceiling"] !== undefined) throw new JobRadarError("INVALID_OPTION", "--cost-ceiling needs --provider or --judge-provider: the fake explainer and the fake judge cost nothing");
   const ceiling = costCeiling({ limitUsd: costCeilingOf(typeof values["cost-ceiling"] === "string" ? values["cost-ceiling"] : undefined) });
   const dataset = typeof values["dataset"] === "string" ? values["dataset"] : typeof values["local"] === "string" ? localDatasetPath(io.root ?? REPOSITORY_ROOT, values["local"] === "" ? undefined : values["local"]) : undefined;
+  const judgeProvider = values["judge-provider"];
+  const judgeModel = values["judge-model"];
+  if (typeof judgeProvider === "string" !== (typeof judgeModel === "string")) throw new JobRadarError("INVALID_OPTION", "--judge-provider and --judge-model go together");
+  if (typeof judgeProvider === "string" && values["no-judge"] === true) throw new JobRadarError("INVALID_OPTION", "--no-judge takes no --judge-provider or --judge-model");
+  const judge = typeof judgeProvider === "string" && typeof judgeModel === "string" ? { provider: oneOf("judge-provider", judgeProvider, MAIL_EVAL_PROVIDERS, "anthropic"), model: judgeModel } : values["no-judge"] === true ? ("off" as const) : undefined;
   const explainer =
     provider === undefined || model === undefined
       ? undefined
       : realExplanationModel({ provider: oneOf("provider", provider, MAIL_EVAL_PROVIDERS, "anthropic"), model, ceiling, ...(io.env === undefined ? {} : { env: io.env }), ...(io.transport === undefined ? {} : { transport: io.transport }), spawnClaude: io.spawnClaude });
+  const realJudge = typeof judge === "object";
   const code = await runExplanationTask(
     {
       ...(explainer === undefined ? {} : { explainer }),
+      ...(judge === undefined ? {} : { judge }),
+      ...(io.env === undefined ? {} : { env: io.env }),
+      ...(io.transport === undefined ? {} : { transport: io.transport }),
+      ceiling,
+      spawnClaude: io.spawnClaude,
       ...(dataset === undefined ? {} : { dataset }),
       ...(typeof values["profile"] === "string" ? { profile: values["profile"] } : {}),
       ...(typeof values["thresholds"] === "string" ? { thresholds: values["thresholds"] } : {}),
@@ -409,8 +437,26 @@ async function runExplanation(values: Record<string, string | boolean | string[]
     },
     io.stdout,
   );
-  if (explainer !== undefined) io.stdout(costLine(ceiling));
+  if (explainer !== undefined || realJudge) io.stdout(costLine(ceiling));
   return code;
+}
+
+async function runCv(values: Record<string, string | boolean | string[] | undefined>, io: EvalIo): Promise<number> {
+  const foreign = [...MATCHING_ONLY_OPTIONS, ...REAL_RUN_OPTIONS, "cost-ceiling" as const].find((name) => values[name] !== undefined);
+  if (foreign !== undefined) throw new JobRadarError("INVALID_OPTION", `--${foreign} is an option of another task; drop it for --task cv`);
+  const dataset = typeof values["dataset"] === "string" ? values["dataset"] : typeof values["local"] === "string" ? localDatasetPath(io.root ?? REPOSITORY_ROOT, values["local"] === "" ? undefined : values["local"]) : undefined;
+  return runCvTask(
+    {
+      ...(dataset === undefined ? {} : { dataset }),
+      ...(typeof values["profile"] === "string" ? { profile: values["profile"] } : {}),
+      ...(typeof values["thresholds"] === "string" ? { thresholds: values["thresholds"] } : {}),
+      writeRecord: values["no-record"] !== true,
+      recordDirectory: io.recordDirectory ?? DEFAULT_RECORD_DIRECTORY,
+      date: (io.now ?? (() => new Date()))(),
+      evalApp: appVersion(),
+    },
+    io.stdout,
+  );
 }
 
 /** What a real run cost, against its ceiling. */

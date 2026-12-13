@@ -1,10 +1,11 @@
-import { AI_PROVIDERS, classifyMail, JobRadarError, MAX_MAIL_CHARS, planMailClassification, redactMail, type AiProvider, type AiTaskSetting, type BulkOperationPlan, type MailClassification, type MailRedaction } from "@job-radar/core";
+import { type AiCallContext, AI_PROVIDERS, classifyMail, JobRadarError, MAX_MAIL_CHARS, planMailClassification, redactMail, type AiProvider, type AiTaskSetting, type BulkOperationPlan, type MailClassification, type MailRedaction } from "@job-radar/core";
 import { useEffect, useId, useRef, useState } from "preact/hooks";
 import type { AiKeyProvider } from "../ai-keys.js";
 import type { AiTaskPlan } from "../ai-task-settings.js";
 import type { Messages } from "../i18n/en.js";
 import { MailMatchStep, type MailMatching } from "./MailMatchStep.js";
 import { PrivacyLink } from "./PrivacyLink.js";
+import { AI_CALLS } from "../ai-calls.js";
 
 /** What the dialog needs from the app to classify a mail: the mail classification task as the user set it up. */
 export interface MailClassifyActions {
@@ -12,7 +13,7 @@ export interface MailClassifyActions {
   setting: AiTaskSetting;
   plan: AiTaskPlan;
   /** The provider adapter with the key of this visit; undefined when the key is not in memory. */
-  providerFor: (provider: AiKeyProvider) => AiProvider | undefined;
+  providerFor: (provider: AiKeyProvider, context: AiCallContext) => AiProvider | undefined;
 }
 
 interface MailPasteDialogProps {
@@ -108,7 +109,7 @@ export function MailPasteDialog({ messages, classify, matching, onClose }: MailP
       setShown({ name: "notice", message: reason === "off" ? t.off : reason === "not-set-up" ? t.notSetUp(providerName) : t.missingCapability(providerName) });
       return;
     }
-    const provider = classify.providerFor(classify.plan.provider);
+    const provider = classify.providerFor(classify.plan.provider, AI_CALLS.mailClassification);
     if (!provider) {
       setShown({ name: "notice", message: t.noKey(providerName) });
       return;
@@ -138,7 +139,7 @@ export function MailPasteDialog({ messages, classify, matching, onClose }: MailP
 
   const confirm = () => {
     if (!classify || !preview || !classify.plan.ready) return;
-    const provider = classify.providerFor(classify.plan.provider);
+    const provider = classify.providerFor(classify.plan.provider, AI_CALLS.mailClassification);
     if (!provider) {
       setShown({ name: "notice", message: t.noKey(providerName) });
       return;

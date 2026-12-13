@@ -3,6 +3,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { JobRadarError, parseProfileText, RATINGS, type Profile, type Rating } from "@job-radar/core";
 import { PROFILE_FILE_NAME } from "./dataset-files.js";
+import { loadLabelledStatements, STATEMENTS_FILE_NAME, type LabelledStatement } from "./judge-calibration.js";
 
 export const EXPLANATION_CASES_FILE_NAME = "cases.json";
 export const EXPLANATION_DATASET_SCHEMA_VERSION = 1;
@@ -28,6 +29,8 @@ export interface ExplanationCase {
 export interface ExplanationEvalDataset {
   cases: ExplanationCase[];
   profile: Profile;
+  /** Invented statements labelled by hand (`statements.json` beside the cases), for the judge's calibration; absent when the dataset has none. */
+  statements?: LabelledStatement[];
   sha256: string;
 }
 
@@ -95,7 +98,7 @@ export function parseExplanationCasesText(text: string, profile: Profile): Expla
   });
 }
 
-function readText(path: string, what: string): string {
+export function readText(path: string, what: string): string {
   try {
     return readFileSync(path, "utf8");
   } catch (error) {
@@ -114,5 +117,6 @@ export function loadExplanationDataset(path: string, profileFile?: string): Expl
   const folder = statSync(target).isDirectory();
   const text = readText(folder ? join(target, EXPLANATION_CASES_FILE_NAME) : target, "explanation cases");
   const profile = parseProfileText(readText(profileFile === undefined ? join(folder ? target : dirname(target), PROFILE_FILE_NAME) : resolve(profileFile), "profile"));
-  return { cases: parseExplanationCasesText(text, profile), profile, sha256: createHash("sha256").update(text).digest("hex") };
+  const statements = loadLabelledStatements(join(folder ? target : dirname(target), STATEMENTS_FILE_NAME));
+  return { cases: parseExplanationCasesText(text, profile), profile, ...(statements === undefined ? {} : { statements }), sha256: createHash("sha256").update(text).digest("hex") };
 }

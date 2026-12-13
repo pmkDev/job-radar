@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { applicationFor, applicationStoreOn, memoryDocumentStore, parseApplicationDataset, withEventAdded, type Application, type ApplicationStore } from "@job-radar/core";
+import { applicationFor, applicationStoreOn, cvVersionStoreOn, memoryDocumentStore, parseApplicationDataset, withEventAdded, type Application, type ApplicationStore, type CvVersionStore } from "@job-radar/core";
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -36,12 +36,12 @@ afterEach(() => {
   container = undefined;
 });
 
-async function mount(applicationStore: ApplicationStore | undefined, messages = en, address = "/", settings: Record<string, unknown> = {}): Promise<HTMLElement> {
+async function mount(applicationStore: ApplicationStore | undefined, messages = en, address = "/", settings: Record<string, unknown> = {}, cvVersionStore?: CvVersionStore): Promise<HTMLElement> {
   window.history.replaceState(null, "", address);
   container = document.createElement("div");
   document.body.append(container);
   const storage = memoryStorage({ [VIEW_STORAGE_KEY]: JSON.stringify({ sort: { key: "title", direction: "asc" }, markView: "all", filters: { region: "" } }), [SETTINGS_STORAGE_KEY]: JSON.stringify({ setupDone: true, ...settings }) });
-  render(<App load={async () => view} messages={messages} storage={storage} markStore={memoryMarkStore()} {...(applicationStore ? { applicationStore } : {})} now={() => NOW} />, container);
+  render(<App load={async () => view} messages={messages} storage={storage} markStore={memoryMarkStore()} {...(applicationStore ? { applicationStore } : {})} {...(cvVersionStore ? { cvVersionStore } : {})} now={() => NOW} />, container);
   await vi.waitFor(() => expect(container?.querySelector("tbody tr")).not.toBeNull());
   return container;
 }
@@ -207,6 +207,18 @@ describe("the application page", () => {
     const facts = root.querySelector("dl.facts")?.textContent ?? "";
     expect(facts).toContain("CV versioncv-2026-12");
     expect(facts).toContain("Role variantsupport");
+  });
+
+  it("shows the date of the linked CV version", async () => {
+    const store = applicationStoreOn(memoryDocumentStore());
+    const versions = cvVersionStoreOn(memoryDocumentStore(), { newId: () => "cv-linked", now: () => Date.UTC(2026, 11, 3, 9) });
+    const cv = { schemaVersion: 1, promptVersion: "cv-generation@1", model: "fake-model", language: "en" as const, headings: { summary: "Summary", experience: "Experience", skills: "Skills", education: "Education", languages: "Languages" }, contact: [], sections: [{ kind: "summary" as const, lines: [{ text: "Invented line.", factIds: ["pos-1"] }] }] };
+    await versions.save({ postingId: "fakeboard:x", cv });
+    await store.create({ ...application("fakeboard:x", "Initech", "Support Engineer", "2026-12-01"), cvVersionId: "cv-linked" });
+    const root = await mount(store, en, "/", {}, versions);
+    await openLog(root);
+    await openApplication(root, "Support Engineer", "Initech");
+    await vi.waitFor(() => expect(root.querySelector("dl.facts")?.textContent).toContain(`CV version${en.applicationLog.cvVersionSaved(en.day("2026-12-03"))}`));
   });
 
   it("shows no CV version without a link", async () => {

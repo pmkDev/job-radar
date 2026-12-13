@@ -1,9 +1,13 @@
-import { AI_PROVIDERS, JobRadarError, MIN_REJECTIONS_FOR_SUMMARY, planRejectionSummary, rejectionSummaryScope, summarizeRejections, type AiProvider, type AiTaskSetting, type Application, type BulkOperationPlan, type RejectionSummary as Summary } from "@job-radar/core";
+import { type AiCallContext, acceptSuggestion, AI_PROVIDERS, DEFAULT_DEMOTION_WEIGHT, JobRadarError, MIN_REJECTIONS_FOR_SUMMARY, pendingSuggestions, planRejectionSummary, rejectionSummaryScope, summarizeRejections, type AiProvider, type AiTaskSetting, type Application, type BulkOperationPlan, type PatternSuggestion, type RejectionSummary as Summary, type RejectionTheme } from "@job-radar/core";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { AiKeyProvider } from "../ai-keys.js";
 import type { AiTaskPlan } from "../ai-task-settings.js";
+import { loadDemotionPatterns, saveDemotionPatterns } from "../demotion-pattern-store.js";
+import { loadIgnoredSuggestions, saveIgnoredSuggestions } from "../ignored-suggestion-store.js";
 import type { Messages } from "../i18n/en.js";
+import type { KeyValueStore } from "../view-settings.js";
 import { PrivacyLink } from "./PrivacyLink.js";
+import { AI_CALLS } from "../ai-calls.js";
 
 /** What the summary needs from the app: the rejection summary task as the user set it up. */
 export interface RejectionSummaryActions {
@@ -11,7 +15,11 @@ export interface RejectionSummaryActions {
   setting: AiTaskSetting;
   plan: AiTaskPlan;
   /** The provider adapter with the key of this visit; undefined when the key is not in memory. */
-  providerFor: (provider: AiKeyProvider) => AiProvider | undefined;
+  providerFor: (provider: AiKeyProvider, context: AiCallContext) => AiProvider | undefined;
+  /** Where the demotion patterns and the ignored suggestions are kept; without it no suggestion is offered. */
+  storage?: KeyValueStore | undefined;
+  /** Called after a suggestion was accepted into the pattern list, so that the scores are calculated from the new list. */
+  onPatternsChanged?: () => void;
 }
 
 interface RejectionSummaryProps {
@@ -38,12 +46,15 @@ function messageOf(error: unknown): string {
  * would be sent (how many rejected postings and saved excerpts, to which provider and model) and the estimated cost
  * against the limit of the task; the call is made when the user then presses "Send and summarise". With fewer
  * rejections than the minimum the press explains instead and sends nothing. The result lists the themes with the
- * applications each rests on, links to them, and is not saved; no pattern is created from it.
+ * applications each rests on, links to them, and is not saved. A theme may carry an inactive suggested pattern that the user accepts into the pattern list or ignores for good.
  */
 export function RejectionSummary({ applications, messages, actions, onOpen }: RejectionSummaryProps) {
   const text = messages.rejectionSummary;
   const [shown, setShown] = useState<Shown | undefined>();
   const [result, setResult] = useState<Summary | undefined>();
+  // The suggestions the user ignored, and what happened to the ones of this result (kept by key, so that a theme keeps its line after the answer).
+  const [ignored, setIgnored] = useState<ReadonlySet<string>>(() => new Set(loadIgnoredSuggestions(actions.storage).keys));
+  const [outcome, setOutcome] = useState<ReadonlyMap<string, { kind: "accepted" | "ignored" | "failed"; message: string }>>(new Map());
   // Only the latest request counts; a slower earlier one, or one that finishes after the section went away, is dropped.
   const latest = useRef(0);
   useEffect(() => () => void (latest.current += 1), []);
@@ -55,6 +66,7 @@ export function RejectionSummary({ applications, messages, actions, onOpen }: Re
   const press = () => {
     latest.current += 1;
     setResult(undefined);
+    setOutcome(new Map());
     if (!scope.enough) {
       setShown({ name: "notice", message: text.tooFew(scope.rejections, MIN_REJECTIONS_FOR_SUMMARY) });
       return;
@@ -64,7 +76,7 @@ export function RejectionSummary({ applications, messages, actions, onOpen }: Re
       setShown({ name: "notice", message: plan.reason === "off" ? text.off : plan.reason === "not-set-up" ? text.notSetUp(providerName) : text.missingCapability(providerName) });
       return;
     }
-    if (!actions.providerFor(plan.provider)) {
+    if (!actions.providerFor(plan.provider, AI_CALLS.rejectionSummary)) {
       setShown({ name: "notice", message: text.noKey(providerName) });
       return;
     }
@@ -80,7 +92,7 @@ export function RejectionSummary({ applications, messages, actions, onOpen }: Re
   const send = () => {
     const { plan } = actions;
     if (!plan.ready || !scope.enough) return;
-    const provider = actions.providerFor(plan.provider);
+    const provider = actions.providerFor(plan.provider, AI_CALLS.rejectionSummary);
     if (!provider) {
       setShown({ name: "notice", message: text.noKey(providerName) });
       return;
@@ -91,6 +103,7 @@ export function RejectionSummary({ applications, messages, actions, onOpen }: Re
       (summary) => {
         if (mine !== latest.current) return;
         setResult(summary);
+        setOutcome(new Map());
         setShown(undefined);
       },
       (error: unknown) => {
@@ -100,11 +113,83 @@ export function RejectionSummary({ applications, messages, actions, onOpen }: Re
     );
   };
 
+  const record = (key: string, kind: "accepted" | "ignored" | "failed", message: string) => setOutcome((current) => new Map(current).set(key, { kind, message }));
+
+  /** Adds the suggestion to the list, switched on. Changes nothing when the stored list cannot be read or saved. */
+  const accept = (suggestion: PatternSuggestion, theme: RejectionTheme) => {
+    const stored = loadDemotionPatterns(actions.storage);
+    if (stored.problem !== undefined) return record(suggestion.key, "failed", text.suggestion.unreadable(stored.problem));
+    try {
+      saveDemotionPatterns(actions.storage, acceptSuggestion(stored.list ?? [], suggestion, theme.title));
+    } catch (error) {
+      return record(suggestion.key, "failed", text.suggestion.failed(messageOf(error)));
+    }
+    record(suggestion.key, "accepted", text.suggestion.accepted(suggestion.label || theme.title));
+    actions.onPatternsChanged?.();
+  };
+
+  const ignore = (suggestion: PatternSuggestion) => {
+    const keys = [...ignored, suggestion.key];
+    try {
+      saveIgnoredSuggestions(actions.storage, keys);
+    } catch (error) {
+      return record(suggestion.key, "failed", text.suggestion.failed(messageOf(error)));
+    }
+    setIgnored(new Set(keys));
+    record(suggestion.key, "ignored", text.suggestion.ignored);
+  };
+
   const estimate = (plan: Extract<Shown, { name: "confirm" }>["plan"]): string => {
     const { costUsd, model } = plan.estimate;
     if (costUsd === undefined) return text.confirm.unknown(model);
     if (local) return text.confirm.local;
     return plan.status === "within-limit" ? text.confirm.within(messages.usd(costUsd), messages.usd(plan.limitUsd)) : text.confirm.above(messages.usd(costUsd), messages.usd(plan.limitUsd));
+  };
+
+  // A suggestion that was ignored earlier, or whose patterns are already in the list, is not offered again; one decided in this result keeps its line.
+  const offered = new Set(
+    result ? pendingSuggestions(result.themes, ignored, loadDemotionPatterns(actions.storage).list ?? []).flatMap(({ suggestion }) => (suggestion ? [suggestion.key] : [])) : [],
+  );
+  const suggestionBlock = (theme: RejectionTheme, suggestion: PatternSuggestion) => {
+    const decided = outcome.get(suggestion.key);
+    if (!decided && !offered.has(suggestion.key)) return null;
+    return (
+      <div class="notice" data-part="suggestion" data-usable={suggestion.usable} data-state={decided?.kind ?? "inactive"}>
+        <h5>{text.suggestion.title}</h5>
+        <p>
+          <strong>{suggestion.label || theme.title}</strong>
+        </p>
+        <p class="detail-note">{text.suggestion.patterns}: <code>{suggestion.patterns.join(", ")}</code></p>
+        <p class="detail-note">{text.suggestion.evidence(theme.applicationIds.length)}</p>
+        {decided ? (
+          <p role={decided.kind === "failed" ? "alert" : "status"} class={decided.kind === "failed" ? "problem" : "detail-note"} data-part="suggestion-outcome">
+            {decided.message}
+          </p>
+        ) : (
+          <>
+            <p class="detail-note" data-part="suggestion-inactive">{text.suggestion.inactive}</p>
+            {suggestion.usable ? (
+              <p class="detail-note">{text.suggestion.weight(DEFAULT_DEMOTION_WEIGHT)}</p>
+            ) : (
+              <div class="problem" role="alert" data-part="suggestion-unusable">
+                <p>{text.suggestion.unusable}</p>
+                {suggestion.problems.map(({ pattern, code }) => (
+                  <p key={pattern}>{text.suggestion.unusableLine(pattern, text.suggestion.reasons[code])}</p>
+                ))}
+              </div>
+            )}
+            <div class="mail-paste-actions">
+              <button type="button" data-choice="accept-suggestion" disabled={!suggestion.usable} onClick={() => accept(suggestion, theme)}>
+                {text.suggestion.accept}
+              </button>
+              <button type="button" class="plain" data-choice="ignore-suggestion" onClick={() => ignore(suggestion)}>
+                {text.suggestion.ignore}
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    );
   };
 
   const busy = shown?.name === "running" || shown?.name === "confirm";
@@ -177,6 +262,7 @@ export function RejectionSummary({ applications, messages, actions, onOpen }: Re
                       </span>
                     ))}
                   </p>
+                  {theme.suggestion && actions.storage && suggestionBlock(theme, theme.suggestion)}
                 </li>
               ))}
             </ol>

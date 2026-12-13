@@ -269,6 +269,7 @@ export {
   type RejectionTheme,
   type SummarizeRejectionsOptions,
 } from "./rejection-summary.js";
+export { acceptSuggestion, MAX_SUGGESTED_PATTERNS, patternSetKey, patternSuggestionFrom, pendingSuggestions, type PatternSuggestion, type SuggestedPatternProblem } from "./pattern-suggestion.js";
 export { MAX_POSTING_CHARS, MAX_REJECTION_THEMES, REJECTION_SUMMARY_PROMPT_VERSION } from "./prompts/rejection-summary.js";
 export { PROFILE_DOCUMENT_ID, profileStoreOn, type ProfileStore } from "./profile-store.js";
 export { redactingStore, withoutSecrets } from "./secrets.js";
@@ -393,6 +394,23 @@ export {
   type ShortlistOptions,
   type ShortlistStore,
 } from "./shortlist.js";
+export {
+  COVERAGE_TOP,
+  coverageOfTop,
+  datasetHints,
+  DISAGREEMENT_LIMIT,
+  markedUnrated,
+  mergeSuggestions,
+  rankDisagreements,
+  topUnrated,
+  type Coverage,
+  type DatasetHints,
+  type DatasetHintsInput,
+  type MarkedAs,
+  type MarkedPosting,
+  type Suggestion,
+  type SuggestionReason,
+} from "./dataset-coverage.js";
 export { orderShortlistByTotal, shortlistCompanyKey, shortlistRiskSignals, type RankedShortlistEntry, type ShortlistPatterns, type ShortlistRiskOptions } from "./shortlist-order.js";
 export {
   DEFAULT_RERANK_BATCH_SIZE,
@@ -436,14 +454,33 @@ export {
   type StoredExplanation,
 } from "./explanation-cache.js";
 export { checkSimilarityThresholds, compareByEmbedding, DEFAULT_SIMILARITY_THRESHOLDS, similarityVerdict, type SimilarityThresholds, type SimilarityVerdict } from "./explanation-similarity.js";
+export { cohensKappa, JUDGE_CALIBRATIONS, JUDGE_KAPPA_THRESHOLD, judgeCalibrationFor, judgeVerdictsCounted, parseJudgeCalibrationRecords, type JudgeCalibrationRecord, type KappaResult } from "./judge-calibration.js";
 export { judgeSupport, JUDGE_PROMPT_VERSION, planJudge, type JudgeCalibration, type JudgedPair, type JudgeReport, type JudgeSkipReason } from "./explanation-judge.js";
+export { checkClaimSupport, checkFactIds, checkTermSupport, planJudgeBand, type ClaimSupport, type ClaimSupportOptions, type JudgeStage, type SimilarityStage, type SupportVerdict } from "./evidence-support.js";
+export {
+  applicationAnswerStoreOn,
+  APPLICATION_ANSWER_STORE_SCHEMA_VERSION,
+  parseApplicationAnswerDataset,
+  parseStoredApplicationAnswer,
+  type AnswerVersion,
+  type ApplicationAnswerDataset,
+  type ApplicationAnswerStore,
+  type NewApplicationAnswer,
+  type StoredApplicationAnswer,
+} from "./application-answer-store.js";
+export { answerApplicationQuestion, planApplicationAnswer, type AnswerApplicationQuestionOptions, type AnswerSentence, type ApplicationAnswer } from "./application-answer.js";
+export { applicationAnswerSchema, APPLICATION_ANSWER_PROMPT_VERSION, APPLICATION_ANSWER_SCHEMA_VERSION, MAX_ANSWER_SENTENCES, MAX_QUESTION_CHARS } from "./prompts/application-answer.js";
 export { explainFit, planExplanation, type EvidenceProblem, type ExplainedStatement, type ExplainFitOptions, type FitExplanation, type StatementStatus, type SuggestedSkill } from "./explain.js";
 export { confirmSuggestedSkill, type ConfirmedSkill } from "./confirm-skill.js";
-export { EXPLANATION_PROMPT_VERSION, EXPLANATION_ANSWER_SCHEMA_VERSION, explanationSchema, explanationTextCut, MAX_EXPLANATION_POSTING_CHARS, MAX_SUGGESTED_SKILLS } from "./prompts/explanation.js";
+export { EXPLANATION_PROMPT_VERSION, explanationFacts, EXPLANATION_ANSWER_SCHEMA_VERSION, explanationSchema, explanationTextCut, MAX_EXPLANATION_POSTING_CHARS, MAX_SUGGESTED_SKILLS } from "./prompts/explanation.js";
+export { generateCv, planCvGeneration, CV_HEADINGS, type CvLanguage, type CvLine, type CvSection, type GenerateCvOptions, type StructuredCv } from "./generate-cv.js";
+export { createApplicationWithCv, cvVersionOf, cvVersionStoreOn, CV_VERSION_SCHEMA_VERSION, linkCvVersion, parseCvVersion, parseCvVersionDataset, saveCvVersion, type CvLineRef, type CvVersion, type CvVersionDataset, type CvVersionStore, type CvVersionStoreOptions, type NewCvVersion } from "./cv-versions.js";
+export { checkCvEvidence, type CheckCvOptions, type CheckedCv, type CheckedCvLine, type CheckedCvSection, type CvLineAttention, type CvToCheck } from "./cv-evidence.js";
+export { CV_ANSWER_SCHEMA_VERSION, CV_PROMPT_VERSION, CV_SECTION_KINDS, cvSchema, MAX_CV_POSTING_CHARS, type CvSectionKind } from "./prompts/cv-generation.js";
 export { buildRerankingBatchPrompt, labelOfScore, MATCH_BANDS, MATCH_LABELS, RERANKING_PROMPT_VERSION, type MatchLabel } from "./prompts/reranking.js";
 export { checkChunking, chunkText, DEFAULT_CHUNKING, type ChunkingOptions } from "./chunking.js";
 export { planEmbedding } from "./embedding-plan.js";
-export { chunkVectorKey, DEFAULT_BEST_CHUNKS, providerEmbedder, queryVectorKey, scoreFromChunks, textHash, type ChunkKeyInput, type Embedder } from "./dense.js";
+export { chunkVectorKey, DEFAULT_BEST_CHUNKS, providerEmbedder, queryVectorKey, scoreFromChunks, textHash, type ChunkKeyInput, type Embedder, type EmbeddingCacheTelemetry } from "./dense.js";
 export { cosineSimilarity, memoryVectorStore, nearestVectors, type VectorEntry, type VectorHit, type VectorSearch, type VectorStore } from "./vector-store.js";
 export { checkFusionConstant, DEFAULT_FUSION_CONSTANT, fuseRanks, type FusedPosition } from "./fusion.js";
 export { bm25Scores, DEFAULT_BM25_B, DEFAULT_BM25_K1, type Bm25Parameters } from "./bm25.js";
@@ -466,7 +503,7 @@ export type {
 } from "./plugin.js";
 export { WORK_MODELS, type JobPosting, type JobSummary, type WorkModel } from "./posting.js";
 export { findRegion, genericRegionId, inRegion, parseRegionDefinitions, REGIONS, type RegionDefinition } from "./regions.js";
-export { parseSkillSynonyms, quoteSupportsClaim, SKILL_SYNONYMS, type SkillSynonymGroup } from "./skill-synonyms.js";
+export { parseSkillSynonyms, quoteSupportsClaim, SKILL_SYNONYMS, unnamedSkills, type SkillSynonymGroup } from "./skill-synonyms.js";
 export {
   DEFAULT_DEMOTION_WEIGHT,
   DEMOTION_WEIGHT_MAX,
@@ -534,3 +571,4 @@ export {
   type TransportResponse,
   type Validators,
 } from "./transport.js";
+export { atsKeywordCoverage, checkAtsLayout, type AtsKeywordCoverage, type AtsLayoutReport, type AtsRule, type AtsRuleResult } from "./ats-rules.js";

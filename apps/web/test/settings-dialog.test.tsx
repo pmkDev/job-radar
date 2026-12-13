@@ -230,7 +230,7 @@ describe("accessibility", () => {
     expect(sources.querySelector<HTMLInputElement>('[data-source="fakeboard"] [role="switch"]')?.checked).toBe(true);
 
     [...sources.querySelectorAll<HTMLButtonElement>("nav button")].find((item) => item.textContent === "Appearance")!.click();
-    await vi.waitFor(() => expect(sources.querySelectorAll('[role="radiogroup"] [role="radio"]')).toHaveLength(4));
+    await vi.waitFor(() => expect(sources.querySelectorAll('[role="radiogroup"] [role="radio"]')).toHaveLength(3));
   });
 });
 

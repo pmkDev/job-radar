@@ -2,12 +2,13 @@ import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { EXPLANATION_ANSWER_SCHEMA_VERSION, EXPLANATION_PROMPT_VERSION, JobRadarError, type AiCallRecord, type Transport, type TransportRequest } from "@job-radar/core";
+import { EXPLANATION_ANSWER_SCHEMA_VERSION, EXPLANATION_PROMPT_VERSION, fakeAiProvider, JobRadarError, JUDGE_KAPPA_THRESHOLD, JUDGE_PROMPT_VERSION, type AiCallRecord, type Embedder, type Transport, type TransportRequest } from "@job-radar/core";
 import { runEval } from "../src/eval.js";
 import { loadExplanationDataset, parseExplanationCasesText, type ExplanationCase, type ExplanationEvalDataset } from "../src/explanation-dataset.js";
 import { evaluateExplanations, FAKE_EXPLAINER_MODEL } from "../src/explanation-eval.js";
 import type { ExplanationRunRecord } from "../src/explanation-record.js";
 import { explanationThresholdFailures, parseExplanationThresholdsText } from "../src/explanation-thresholds.js";
+import { calibrateJudge, fakeJudgeProvider, FAKE_JUDGE_MODEL, parseLabelledStatementsText } from "../src/judge-calibration.js";
 import { GOLDEN_EXPLANATION_DATASET, GOLDEN_EXPLANATION_THRESHOLDS } from "../src/explanation-task.js";
 import { runResultsTable } from "../src/results-table.js";
 
@@ -38,7 +39,7 @@ describe("the explanation task on the invented explanation dataset", () => {
     expect(result.schemaValidity).toMatchObject({ valid: 14, repaired: 1, failed: 0 });
     expect(result.schemaValidity.rate).toBeCloseTo(14 / 15, 10);
     expect(result.statements).toMatchObject({ unsupported: 0, unsupportedRate: 0 });
-    expect(result.statements.total).toBe(result.statements.supported + result.statements.unchecked);
+    expect(result.statements.total).toBe(result.statements.supported + result.statements.similar + result.statements.unchecked);
     expect(result.scoreSpread).toEqual({ postings: 5, mean: 2.6, max: 5 });
     expect(explanationThresholdFailures(result, thresholds)).toEqual([]);
   });
@@ -118,7 +119,7 @@ describe("the explanation task on the invented explanation dataset", () => {
 
   it("says that a metric is undefined instead of passing it", () => {
     const failures = explanationThresholdFailures(
-      { providerId: "p", fake: true, transport: "fake", model: "m", promptVersion: "p", answerSchemaVersion: 1, runsPerPosting: 3, postings: 0, requests: 0, schemaValidity: { rate: undefined, valid: 0, repaired: 0, failed: 0 }, statements: { total: 0, supported: 0, unchecked: 0, unsupported: 0, unsupportedRate: undefined }, scoreSpread: undefined, ratingAgreement: { overall: { kind: "too-few-labels", labels: 0, needed: 3 }, variants: [] } },
+      { providerId: "p", fake: true, transport: "fake", model: "m", promptVersion: "p", answerSchemaVersion: 1, runsPerPosting: 3, postings: 0, requests: 0, schemaValidity: { rate: undefined, valid: 0, repaired: 0, failed: 0 }, statements: { total: 0, supported: 0, similar: 0, unchecked: 0, unsupported: 0, unsupportedRate: undefined }, scoreSpread: undefined, ratingAgreement: { overall: { kind: "too-few-labels", labels: 0, needed: 3 }, variants: [] }, judge: { state: "off", reason: "none" }, embeddingAgreement: undefined },
       thresholds,
     );
     expect(failures).toHaveLength(3);
@@ -197,6 +198,37 @@ describe("eval command: --task explanation", () => {
     expect(stdout).toContain("Thresholds: all met.");
   });
 
+  it("shows the judge's kappa and that its verdicts count, and how the embedding stage agrees with the labels", async () => {
+    const { stdout } = await run(["--no-record"]);
+    expect(stdout).toContain(`Judge calibration (model ${FAKE_JUDGE_MODEL}, prompt ${JUDGE_PROMPT_VERSION}): Cohen's kappa 0.750 over 16 labelled statements (observed agreement 0.875), threshold ${JUDGE_KAPPA_THRESHOLD}`);
+    expect(stdout).toContain("7 both supported, 7 both unsupported, 1 supported only by the judge, 1 supported only by the label");
+    expect(stdout).toContain("Judge verdicts: counted");
+    expect(stdout).toContain("Embedding stage against the labels (model fake-hashing-v1): 0.500 (8 of 16 decided statements agree; 0 borderline");
+  });
+
+  it("says that the judge is off with --no-judge, and with a dataset that has no labelled statements", async () => {
+    const off = await run(["--no-judge", "--no-record"]);
+    expect(off.exitCode).toBe(0);
+    expect(off.stdout).toContain("Judge: off (");
+    expect(off.stdout).not.toContain("Judge calibration");
+    const dataset = temporary();
+    writeFileSync(join(dataset, "cases.json"), readFileSync(join(GOLDEN_EXPLANATION_DATASET, "cases.json"), "utf8"));
+    writeFileSync(join(dataset, "profile.json"), readFileSync(join(GOLDEN_EXPLANATION_DATASET, "profile.json"), "utf8"));
+    const without = await run(["--dataset", dataset, "--no-record"]);
+    expect(without.stdout).toContain("Judge: off (no judge was given)");
+    expect(without.stdout).not.toContain("Embedding stage against the labels");
+  });
+
+  it("refuses the judge options of another task, half a real judge and a judge that is not pinned", async () => {
+    let stderr = "";
+    const io = { stdout: () => undefined, stderr: (text: string) => (stderr += text) };
+    expect(await runEval(["--no-judge"], io)).toBe(2);
+    expect(stderr).toContain("option of the explanation task");
+    expect((await run(["--judge-provider", "ollama", "--no-record"])).exitCode).toBe(2);
+    expect((await run(["--judge-provider", "ollama", "--judge-model", "judge-model", "--no-judge", "--no-record"])).exitCode).toBe(2);
+    expect((await run(["--judge-provider", "anthropic", "--judge-model", "claude-sonnet-latest", "--no-record"])).exitCode).toBe(2);
+  });
+
   it("writes a run record and telemetry with the metrics and the versions, and no posting, quote or statement", async () => {
     const { files, recordDirectory } = await run([]);
     expect(files).toEqual(["2026-12-12T08-30-00-000Z-explanation.json", "2026-12-12T08-30-00-000Z-explanation.telemetry.jsonl"]);
@@ -225,7 +257,10 @@ describe("eval command: --task explanation", () => {
     const telemetry = readFileSync(join(recordDirectory, files[1] ?? ""), "utf8");
     expect(telemetry.trim().split("\n")).toHaveLength(15);
     expect(telemetry).not.toContain("Kubernetes");
-    expect(record.schemaVersion).toBe(2);
+    expect(record.schemaVersion).toBe(3);
+    expect(record.judge).toMatchObject({ state: "measured", calibration: { model: FAKE_JUDGE_MODEL, promptVersion: JUDGE_PROMPT_VERSION, counted: true, kappa: { kind: "value", labels: 16, kappa: 0.75 }, record: { model: FAKE_JUDGE_MODEL, kappa: 0.75, labels: 16, date: "2026-12-12" } } });
+    expect(record.embeddingAgreement).toMatchObject({ model: "fake-hashing-v1", decided: 16, agreeing: 8, borderline: 0, rate: 0.5 });
+    for (const statement of golden.statements ?? []) expect(text).not.toContain(statement.quote);
     expect(record.ratingAgreement.overall.kind === "value" ? record.ratingAgreement.overall.coefficient : undefined).toBeCloseTo(0.9487, 4);
   });
 
@@ -318,5 +353,86 @@ describe("the explanation task with a real provider", () => {
     expect((await run(["--model", "claude-sonnet-5-5", "--no-record"], { transport })).exitCode).toBe(2);
     expect((await run(["--cost-ceiling", "1", "--no-record"], { transport })).exitCode).toBe(2);
     expect(requests).toHaveLength(0);
+  });
+});
+
+describe("the judge's calibration with Cohen's kappa", () => {
+  const statements = golden.statements ?? [];
+  const date = new Date("2026-12-14T08:00:00.000Z");
+  const answer = (verdicts: boolean[]) => JSON.stringify({ verdicts: verdicts.map((supported, index) => ({ id: index + 1, supported })) });
+
+  it("has invented labelled statements with placeholder ids", () => {
+    expect(statements).toHaveLength(16);
+    expect(statements.map((statement) => statement.id).slice(0, 2)).toEqual(["statement-01", "statement-02"]);
+    expect(statements.filter((statement) => statement.supported)).toHaveLength(8);
+  });
+
+  it("calibrates the scripted fake judge: 14 of 16 agree, so kappa is (0.875 - 0.5) / 0.5 = 0.75 and the verdicts count", async () => {
+    const result = await calibrateJudge(fakeJudgeProvider(statements), FAKE_JUDGE_MODEL, statements, date);
+    expect(result).toMatchObject({ counted: true, threshold: JUDGE_KAPPA_THRESHOLD, kappa: { kind: "value", labels: 16, kappa: 0.75 }, confusion: { bothSupported: 7, judgeOnly: 1, labelOnly: 1, bothUnsupported: 7 }, record: { model: FAKE_JUDGE_MODEL, promptVersion: JUDGE_PROMPT_VERSION, kappa: 0.75, labels: 16, date: "2026-12-14" } });
+  });
+
+  it("does not count a judge that agrees at chance level or worse, nor one whose kappa is not defined", async () => {
+    const chance = statements.map((_, index) => index % 2 === 0);
+    expect(await calibrateJudge(fakeAiProvider({ structured: [answer(chance)] }).provider, "judge-model", statements, date)).toMatchObject({ counted: false });
+    const always = await calibrateJudge(fakeAiProvider({ structured: [answer(statements.map(() => true))] }).provider, "judge-model", statements, date);
+    expect(always).toMatchObject({ counted: false, kappa: { kind: "value", kappa: 0 } });
+    const onlySupported = statements.filter((statement) => statement.supported);
+    const none = await calibrateJudge(fakeAiProvider({ structured: [answer(onlySupported.map(() => true))] }).provider, "judge-model", onlySupported, date);
+    expect(none).toMatchObject({ counted: false, kappa: { kind: "undefined", reason: "no-variation" } });
+  });
+
+  it("validates labelled statements", () => {
+    const text = (statement: object) => JSON.stringify({ schemaVersion: 1, statements: [{ id: "statement-01", claim: "A", quote: "B", supported: true, ...statement }] });
+    expect(parseLabelledStatementsText(text({}))).toHaveLength(1);
+    expect(() => parseLabelledStatementsText("x")).toThrow(/not valid JSON/);
+    expect(() => parseLabelledStatementsText(text({ supported: "yes" }))).toThrow(/supported/);
+    expect(() => parseLabelledStatementsText(text({ quote: "" }))).toThrow(/quote/);
+    expect(() => parseLabelledStatementsText(JSON.stringify({ schemaVersion: 1, statements: [] }))).toThrow(/non-empty/);
+  });
+
+  describe("in the explanation runs", () => {
+    // A borderline statement: the claim names no listed skill and is not in the quote, and the scripted embedder puts the two at cosine 0.83, between the thresholds.
+    const borderlineVerdict = verdict({ mustHavesMet: [{ requirement: "Collaboration", quote: "Strong Python and SQL", factId: "skill-python" }] });
+    const borderlineCase = singleCase([[borderlineVerdict], [borderlineVerdict], [borderlineVerdict]]);
+    const embedder: Embedder = { model: "scripted-embedder", embed: async (texts) => texts.map((_, index) => (index % 2 === 0 ? [1, 0] : [0.83, Math.sqrt(1 - 0.83 ** 2)])) };
+    const withStatements = borderlineCase;
+    const judgeNo = JSON.stringify({ verdicts: [{ id: 1, supported: false }] });
+
+    it("lets a calibrated judge decide borderline statements", async () => {
+      const fake = fakeAiProvider({ structured: [answer(statements.map((statement) => statement.supported)), judgeNo, judgeNo, judgeNo] });
+      const result = await evaluateExplanations(withStatements, { embedder, judge: { model: "judge-model", provider: () => fake.provider }, date });
+      expect(result.judge).toMatchObject({ state: "measured", calibration: { counted: true, kappa: { kappa: 1 } } });
+      expect(result.statements).toMatchObject({ total: 3, unsupported: 3, similar: 0 });
+      expect(fake.requests).toHaveLength(4);
+    });
+
+    it("below the threshold no metric depends on a judge verdict: no call is made and borderline statements stay similar", async () => {
+      const fake = fakeAiProvider({ structured: [answer(statements.map((statement) => !statement.supported)), judgeNo, judgeNo, judgeNo] });
+      const result = await evaluateExplanations(withStatements, { embedder, judge: { model: "judge-model", provider: () => fake.provider }, date });
+      expect(result.judge).toMatchObject({ state: "measured", calibration: { counted: false, kappa: { kappa: -1 } } });
+      expect(result.statements).toMatchObject({ total: 3, unsupported: 0, similar: 3, unsupportedRate: 0 });
+      // Only the calibration call was made.
+      expect(fake.requests).toHaveLength(1);
+    });
+
+    it("measures no judge without a judge or without labelled statements, and makes no call then", async () => {
+      expect((await evaluateExplanations(withStatements, { embedder })).judge).toEqual({ state: "off", reason: "no judge was given" });
+      const fake = fakeAiProvider({ structured: [] });
+      const { statements: _labels, ...withoutStatements } = borderlineCase;
+      const unlabelled = await evaluateExplanations(withoutStatements, { embedder, judge: { model: "judge-model", provider: () => fake.provider } });
+      expect(unlabelled.judge).toEqual({ state: "off", reason: "the dataset has no labelled statements" });
+      expect(unlabelled.embeddingAgreement).toBeUndefined();
+      expect(fake.requests).toHaveLength(0);
+    });
+
+    it("measures how often the embedding stage's statuses agree with the labels", async () => {
+      // Every pair has cosine 0.83 here: all borderline, none decided.
+      const borderline = (await evaluateExplanations(withStatements, { embedder })).embeddingAgreement;
+      expect(borderline).toEqual({ model: "scripted-embedder", decided: 0, agreeing: 0, borderline: 16, rate: undefined });
+      const supportedFirst: Embedder = { model: "scripted-embedder", embed: async (texts) => texts.map((_, index) => (index % 2 === 0 || index < 2 ? [1, 0] : [0, 1])) };
+      // The first pair is identical (similar, labelled supported: agrees); the other 15 are orthogonal (unsupported), and 8 of them are labelled unsupported.
+      expect((await evaluateExplanations(withStatements, { embedder: supportedFirst })).embeddingAgreement).toMatchObject({ decided: 16, agreeing: 1 + 8, borderline: 0, rate: 9 / 16 });
+    });
   });
 });

@@ -69,7 +69,7 @@ async function openScheme(root: HTMLElement, messages: Messages = en): Promise<H
 }
 
 const choices = (group: HTMLElement) => [...group.querySelectorAll<HTMLElement>('[role="radio"]')];
-const labelOf = (name: string) => ({ light: "Light", dark: "Dark", paper: "Paper", system: "System" })[name]!;
+const labelOf = (name: string) => ({ paper: "Paper", dark: "Dark", system: "System" })[name]!;
 const checked = (group: HTMLElement) => choices(group).find((radio) => radio.getAttribute("aria-checked") === "true")?.textContent;
 
 function choose(group: HTMLElement, name: string): void {
@@ -77,11 +77,11 @@ function choose(group: HTMLElement, name: string): void {
 }
 
 describe("the colour scheme", () => {
-  it("is System by default and draws light while the operating system is light", async () => {
+  it("is System by default and draws paper while the operating system is light", async () => {
     stubOperatingSystem(false);
     const { root } = mount();
 
-    expect(scheme()).toBe("light");
+    expect(scheme()).toBe("paper");
     expect(checked(await openScheme(root))).toBe("System");
   });
 
@@ -92,16 +92,16 @@ describe("the colour scheme", () => {
     expect(scheme()).toBe("dark");
   });
 
-  it("offers Light, Dark, Paper and System in the settings", async () => {
+  it("offers Paper, Dark and System in the settings", async () => {
     stubOperatingSystem(false);
     const { root } = mount();
 
     const group = await openScheme(root);
-    expect(choices(group).map((radio) => radio.textContent)).toEqual(["Light", "Dark", "Paper", "System"]);
+    expect(choices(group).map((radio) => radio.textContent)).toEqual(["Paper", "Dark", "System"]);
     expect(group.getAttribute("aria-labelledby")).not.toBeNull();
     expect(root.querySelector(`[id="${group.getAttribute("aria-labelledby")}"]`)?.textContent).toBe("Colour scheme");
     // Only the chosen one is in the tab order.
-    expect(choices(group).map((radio) => radio.getAttribute("tabindex"))).toEqual(["-1", "-1", "-1", "0"]);
+    expect(choices(group).map((radio) => radio.getAttribute("tabindex"))).toEqual(["-1", "-1", "0"]);
   });
 
   it("offers the choices in German", async () => {
@@ -110,11 +110,11 @@ describe("the colour scheme", () => {
 
     const group = await openScheme(root, de);
     expect(root.querySelector(`[id="${group.getAttribute("aria-labelledby")}"]`)?.textContent).toBe("Farbschema");
-    expect(choices(group).map((radio) => radio.textContent)).toEqual(["Hell", "Dunkel", "Papier", "System"]);
+    expect(choices(group).map((radio) => radio.textContent)).toEqual(["Papier", "Dunkel", "System"]);
   });
 
-  it.each(["light", "dark", "paper"])("draws %s when the user chooses it, whatever the operating system asks, and keeps the choice", async (choice) => {
-    stubOperatingSystem(choice === "light");
+  it.each(["paper", "dark"])("draws %s when the user chooses it, whatever the operating system asks, and keeps the choice", async (choice) => {
+    stubOperatingSystem(choice === "paper");
     const { root, storage } = mount();
     const group = await openScheme(root);
 
@@ -129,11 +129,11 @@ describe("the colour scheme", () => {
     const { root, storage } = mount();
     const group = await openScheme(root);
 
-    choices(group)[3]!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }));
+    choices(group)[2]!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }));
 
-    await vi.waitFor(() => expect(scheme()).toBe("paper"));
-    expect(storage.values.get(COLOR_SCHEME_STORAGE_KEY)).toBe("paper");
-    expect(choices(group).map((radio) => radio.getAttribute("tabindex"))).toEqual(["-1", "-1", "0", "-1"]);
+    await vi.waitFor(() => expect(scheme()).toBe("dark"));
+    expect(storage.values.get(COLOR_SCHEME_STORAGE_KEY)).toBe("dark");
+    expect(choices(group).map((radio) => radio.getAttribute("tabindex"))).toEqual(["-1", "0", "-1"]);
   });
 
   it("survives a reload", async () => {
@@ -151,6 +151,14 @@ describe("the colour scheme", () => {
     expect(checked(await openScheme(second.root))).toBe("Paper");
   });
 
+  it("reads a stored choice of the removed Light scheme as Paper", async () => {
+    stubOperatingSystem(true);
+    const { root } = mount({ [COLOR_SCHEME_STORAGE_KEY]: "light" });
+
+    expect(scheme()).toBe("paper");
+    expect(checked(await openScheme(root))).toBe("Paper");
+  });
+
   it("falls back to System for a stored value that is no choice", async () => {
     stubOperatingSystem(true);
     const { root } = mount({ [COLOR_SCHEME_STORAGE_KEY]: "neon" });
@@ -162,12 +170,12 @@ describe("the colour scheme", () => {
   it("follows the operating system live while System is chosen", () => {
     const switchSystem = stubOperatingSystem(false);
     mount();
-    expect(scheme()).toBe("light");
+    expect(scheme()).toBe("paper");
 
     switchSystem(true);
     return vi.waitFor(() => expect(scheme()).toBe("dark")).then(async () => {
       switchSystem(false);
-      await vi.waitFor(() => expect(scheme()).toBe("light"));
+      await vi.waitFor(() => expect(scheme()).toBe("paper"));
     });
   });
 
@@ -198,6 +206,6 @@ describe("the colour scheme", () => {
     vi.stubGlobal("matchMedia", undefined);
     mount();
 
-    expect(scheme()).toBe("light");
+    expect(scheme()).toBe("paper");
   });
 });

@@ -13,7 +13,7 @@ const TOKENS = [
   ...[20, 50, 100].map((step) => `orange-${step}`),
   ...[10, 50, 100].map((step) => `red-${step}`),
 ];
-const SCHEMES = { light: ':root[data-scheme="light"]', dark: ':root[data-scheme="dark"]', paper: ':root[data-scheme="paper"]' } as const;
+const SCHEMES = { paper: ':root[data-scheme="paper"]', dark: ':root[data-scheme="dark"]' } as const;
 
 /** The declarations of the block whose selector list contains `selector`, as custom property to raw value. */
 function declarationsOf(css: string, selector: string): Map<string, string> {
@@ -84,7 +84,7 @@ describe("the styles", () => {
   });
 
   it("uses only tokens that a scheme defines", () => {
-    const defined = new Set([...declarationsOf(read("color-schemes.css"), SCHEMES.light).keys()]);
+    const defined = new Set([...declarationsOf(read("color-schemes.css"), SCHEMES.paper).keys()]);
     const used = stylesheets.flatMap((name) => [...read(name).matchAll(/var\((--[\w-]+)\)/g)].map((match) => match[1]!));
     expect(used.filter((name) => !defined.has(name))).toEqual([]);
   });

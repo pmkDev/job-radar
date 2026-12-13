@@ -80,8 +80,9 @@ function statusError(status: number, text: string, model: string): JobRadarError
   if (errorStatus === "FAILED_PRECONDITION") {
     return new JobRadarError("UNAUTHORIZED", `Gemini answered with HTTP ${status}: the account cannot use this model yet (billing is not set up, or it is not available in this region)`);
   }
+  // The host is fixed, so a 404 cannot be a wrong endpoint: it is a model that does not exist or was retired.
   if (status === 404 || errorStatus === "NOT_FOUND" || reason === "MODEL_NOT_FOUND") {
-    return new JobRadarError("UNEXPECTED_RESPONSE", `Gemini answered with HTTP ${status}: the model "${model}" does not exist, is retired or is not available to this key`);
+    return new JobRadarError("MODEL_NOT_FOUND", `Gemini answered with HTTP ${status}: the model "${model}" does not exist, is retired or is not available to this key`);
   }
   if (status === 400) return new JobRadarError("UNEXPECTED_RESPONSE", "Gemini answered with HTTP 400: the request was not accepted (the key itself was not named as the cause)");
   if (status === 429) return new JobRadarError("RATE_LIMITED", "Gemini answered with HTTP 429: quota or rate limit reached, try again later");

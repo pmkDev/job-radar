@@ -149,6 +149,38 @@ describe("eval command: Claude through Claude Code with an OAuth token", () => {
     expect(stderr).toContain("JOB_RADAR_ANTHROPIC_API_KEY is not set, nor CLAUDE_CODE_OAUTH_TOKEN");
     expect(claude.calls).toHaveLength(0);
   });
+
+  it("calibrates a real judge through the CLI for --judge-provider anthropic when only the OAuth token is set", async () => {
+    // Says "supported" to every labelled statement: kappa 0, so its verdicts do not count and it makes no further call.
+    const claude = fakeClaude((input) => {
+      const count = (input.match(/^\d+\. Claim:/gm) ?? []).length;
+      return cliResult({ result: JSON.stringify({ verdicts: Array.from({ length: count }, (_, index) => ({ id: index + 1, supported: true })) }) });
+    });
+    const network = noNetwork();
+    const { exitCode, stdout, read, everything } = await run(["--task", "explanation", "--judge-provider", "anthropic", "--judge-model", "claude-haiku-5-5"], {
+      env: { CLAUDE_CODE_OAUTH_TOKEN: TOKEN },
+      transport: network.transport,
+      spawnClaude: claude.spawn,
+    });
+    expect(exitCode).toBe(0);
+    expect(network.requests).toHaveLength(0);
+    expect(claude.calls).toHaveLength(1);
+    expect(stdout).toContain("Judge calibration (model claude-haiku-5-5, transport claude-code");
+    expect(stdout).toContain("Judge verdicts: NOT counted");
+    expect(stdout).toContain("not comparable 1:1 with a run over the API");
+    expect(stdout).toContain(`Cost: about ${COST_PER_CALL.toFixed(4)} USD`);
+    const record = JSON.parse(read("2026-12-12T08-30-00-000Z-explanation.json")) as { schemaVersion: number; transport: string; judge: { state: string; transport?: string } };
+    expect(record).toMatchObject({ schemaVersion: 3, transport: "fake", judge: { state: "measured", transport: "claude-code" } });
+    expect(everything).not.toContain(TOKEN);
+  });
+
+  it("stops before anything runs when --judge-provider anthropic has neither the key nor the token", async () => {
+    const claude = fakeClaude(scoringAnswer);
+    const { exitCode, stderr } = await run(["--task", "explanation", "--judge-provider", "anthropic", "--judge-model", "claude-haiku-5-5", "--no-record"], { env: {}, transport: noNetwork().transport, spawnClaude: claude.spawn });
+    expect(exitCode).toBe(2);
+    expect(stderr).toContain("JOB_RADAR_ANTHROPIC_API_KEY is not set, nor CLAUDE_CODE_OAUTH_TOKEN");
+    expect(claude.calls).toHaveLength(0);
+  });
 });
 
 describe("the Claude Code adapter", () => {

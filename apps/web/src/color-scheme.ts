@@ -1,22 +1,25 @@
 import type { KeyValueStore } from "./view-settings.js";
 
 /** The colour schemes the styles define (color-schemes.css). */
-export const COLOR_SCHEMES = ["light", "dark", "paper"] as const;
+export const COLOR_SCHEMES = ["paper", "dark"] as const;
 export type ColorScheme = (typeof COLOR_SCHEMES)[number];
 
-/** What the user picked in the settings: a scheme, or "system" to follow the operating system's light or dark setting. */
+/** What the user picked in the settings: a scheme, or "system" to follow the operating system's light or dark setting
+    (light draws paper). */
 export type ColorSchemeChoice = ColorScheme | "system";
 
 /** The choices in the order the settings list them. */
-export const COLOR_SCHEME_CHOICES: readonly ColorSchemeChoice[] = ["light", "dark", "paper", "system"];
+export const COLOR_SCHEME_CHOICES: readonly ColorSchemeChoice[] = ["paper", "dark", "system"];
 
 export const COLOR_SCHEME_STORAGE_KEY = "job-radar.web.color-scheme";
 
 /** The query that tells whether the operating system asks for dark colours. */
 const SYSTEM_DARK_QUERY = "(prefers-color-scheme: dark)";
 
-/** The choice a settings control reports, or undefined for a value that is no choice. */
+/** The choice a settings control reports, or undefined for a value that is no choice. "light", a scheme that was
+    removed, reads as "paper", so a choice saved before keeps a light scheme. */
 export function parseColorSchemeChoice(value: string | null | undefined): ColorSchemeChoice | undefined {
+  if (value === "light") return "paper";
   return COLOR_SCHEME_CHOICES.find((choice) => choice === value);
 }
 
@@ -38,9 +41,9 @@ export function saveColorSchemeChoice(storage: KeyValueStore | undefined, choice
   }
 }
 
-/** The scheme to draw: the chosen one, or for "system" light or dark as the operating system asks. */
+/** The scheme to draw: the chosen one, or for "system" paper or dark as the operating system asks for light or dark. */
 export function resolveColorScheme(choice: ColorSchemeChoice, systemDark: boolean): ColorScheme {
-  if (choice === "system") return systemDark ? "dark" : "light";
+  if (choice === "system") return systemDark ? "dark" : "paper";
   return choice;
 }
 

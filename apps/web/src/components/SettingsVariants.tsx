@@ -6,6 +6,7 @@ import { estimatesFor, type ProfileSession } from "../profile-session.js";
 import { emptyVariantForm, formOfSuggestion, formOfVariant, profileWithoutVariant, referencableFacts, variantFromForm, type VariantForm, type VariantProblem } from "../variant-form.js";
 import { PrivacyLink } from "./PrivacyLink.js";
 import type { useSetup } from "./use-setup.js";
+import { AI_CALLS } from "../ai-calls.js";
 
 interface SettingsVariantsProps {
   messages: Messages;
@@ -172,7 +173,7 @@ export function SettingsVariants({ messages, store, tasks, active = true, sessio
   const askCost = costPlan?.status === "needs-confirmation" ? costPlan : undefined;
 
   const suggest = async () => {
-    const provider = plan.ready ? tasks.providerFor(plan.provider) : undefined;
+    const provider = plan.ready ? tasks.providerFor(plan.provider, AI_CALLS.variantSuggestions) : undefined;
     if (!plan.ready || !provider) return setSuggesting({ stage: "idle" }); // The button was off; only a key removed in between gets here.
     request.current += 1;
     const mine = request.current;
