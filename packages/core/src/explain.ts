@@ -5,27 +5,12 @@ import { JobRadarError } from "./errors.js";
 import { findQuote, type QuoteRange } from "./find-quote.js";
 import { LANGUAGE_CODE, languageName } from "./language.js";
 import { findSkillFact, MAX_SKILL_NAME_LENGTH, sameSkillName, type ProfileMaster, type ProfileVariant } from "./profile.js";
-import type { Embedder } from "./dense.js";
-import { judgeSupport, planJudge, type JudgeCalibration, type JudgeReport } from "./explanation-judge.js";
-import { checkSimilarityThresholds, compareByEmbedding, DEFAULT_SIMILARITY_THRESHOLDS, type SimilarityThresholds } from "./explanation-similarity.js";
-import { quoteSupportsClaim } from "./skill-synonyms.js";
+import { checkFactIds, checkTermSupport, compareUndecided, judgeBorderline, type EvidenceProblem, type JudgeStage, type SimilarityStage, type StatementStatus } from "./evidence-support.js";
+import type { JudgeReport } from "./explanation-judge.js";
+import { checkSimilarityThresholds } from "./explanation-similarity.js";
 import { buildExplanationPrompt, explanationFacts, explanationPostingText, explanationSchema, explanationTextCut, EXPLANATION_PROMPT_VERSION, MAX_SUGGESTED_SKILLS } from "./prompts/explanation.js";
 
-/** Why a statement is not backed by the posting or the profile. */
-export type EvidenceProblem = "quote-not-in-posting" | "fact-not-in-profile" | "quote-not-similar" | "quote-not-supporting";
-
-/**
- * What is known about a statement. `unsupported`: its quote is not in the posting, its fact id is not in the profile, or
- * (with an embedder) the quote and the claim are less similar than the lower threshold. `supported`: the quote and the
- * fact exist, and the skill and synonym list confirms that the quote names the claim (its wording or a listed synonym
- * occurs in it). `similar`: the list could not decide, and the embedding similarity of claim and quote is at or above
- * the upper threshold. `unchecked`: nothing contradicts it, but no stage decided it (the list could not, and there is no
- * embedder, or it failed), so it is neither called supported nor unsupported. A borderline statement (the similarity lies
- * between the thresholds) goes to the judge when that is on and calibrated: its answer makes it `supported`, or
- * `unsupported` with the problem `quote-not-supporting`. Otherwise (judge off, not calibrated, over its limit or failed) it
- * is `similar` with the note `not-fully-checked`; a judge never makes a statement `supported` except by its answer.
- */
-export type StatementStatus = "supported" | "similar" | "unsupported" | "unchecked";
+export type { EvidenceProblem, StatementStatus };
 
 /** A requirement the profile meets, with the posting's quote and the profile fact the model relies on. */
 export interface ExplainedStatement {
@@ -93,14 +78,14 @@ export interface ExplainFitOptions {
    * and the thresholds (`DEFAULT_SIMILARITY_THRESHOLDS` when left out). Without an embedder the stage does not run and no
    * call is made. An embedder that fails leaves those statements `unchecked`: the verdict is not lost.
    */
-  similarity?: { embedder: Embedder; thresholds?: SimilarityThresholds };
+  similarity?: SimilarityStage;
   /**
    * The judge stage for borderline statements: the provider and the setting of the judge task, and its calibration
    * state. The judge is asked only when its setting is enabled, `calibration` is `calibrated` and its estimate is within
    * the task's limit; otherwise no call is made. Without this option the judge is off. A failing judge never breaks the
    * explanation: the statements fall back to "similar" with the note.
    */
-  judge?: { provider: AiProvider; setting: AiTaskSetting; calibration: JudgeCalibration };
+  judge?: JudgeStage;
 }
 
 interface RawStatement {
@@ -128,72 +113,20 @@ interface RawVerdict {
 
 function checkStatement(statement: RawStatement, sent: string, facts: ReadonlyMap<string, string>): ExplainedStatement {
   const range = findQuote(sent, statement.quote);
-  const factText = facts.get(statement.factId);
-  const problems: EvidenceProblem[] = [...(range === null ? ["quote-not-in-posting" as const] : []), ...(factText === undefined ? ["fact-not-in-profile" as const] : [])];
+  const ids = checkFactIds([statement.factId], facts);
+  const factText = ids.texts[0];
+  const problems: EvidenceProblem[] = [...(range === null ? ["quote-not-in-posting" as const] : []), ...(ids.status === "unsupported" ? ["fact-not-in-profile" as const] : [])];
   return {
     ...statement,
     ...(factText === undefined ? {} : { factText }),
     ...(range === null ? {} : { quoteRange: range }),
-    status: problems.length > 0 ? "unsupported" : quoteSupportsClaim(statement.requirement, statement.quote) ? "supported" : "unchecked",
+    status: problems.length > 0 ? "unsupported" : checkTermSupport(statement.requirement, statement.quote),
     problems,
   };
 }
 
-/**
- * The embedding stage: statements still `unchecked` get the verdict of the cosine similarity of claim and quote
- * (`similar`, `unsupported` with the problem `quote-not-similar`, or borderline). One embedder call serves all of them;
- * none is made when the earlier stages decided every statement. A borderline statement is returned as `similar` with the
- * note, and listed in `borderline`, for the judge stage to decide.
- */
-async function compareUndecided(statements: readonly ExplainedStatement[], { embedder, thresholds = DEFAULT_SIMILARITY_THRESHOLDS }: NonNullable<ExplainFitOptions["similarity"]>): Promise<{ statements: ExplainedStatement[]; borderline: number[] }> {
-  const undecided = statements.filter((statement) => statement.status === "unchecked");
-  let verdicts;
-  try {
-    verdicts = await compareByEmbedding(embedder, undecided.map(({ requirement, quote }) => ({ claim: requirement, quote })), thresholds);
-  } catch {
-    return { statements: [...statements], borderline: [] };
-  }
-  const byStatement = new Map(undecided.map((statement, index) => [statement, verdicts[index]]));
-  const borderline: number[] = [];
-  const compared = statements.map((statement, index): ExplainedStatement => {
-    const verdict = byStatement.get(statement);
-    if (verdict === "similar") return { ...statement, status: "similar" };
-    if (verdict === "unsupported") return { ...statement, status: "unsupported", problems: ["quote-not-similar"] };
-    if (verdict === "borderline") {
-      borderline.push(index);
-      return { ...statement, status: "similar", note: "not-fully-checked" };
-    }
-    return statement;
-  });
-  return { statements: compared, borderline };
-}
-
-/**
- * The judge stage: the borderline statements (by index) go to the judge in one call when it is on, calibrated and within
- * its limit. Its answer makes a statement `supported` (no note) or `unsupported`; any other outcome leaves the statements
- * as they are, "similar" with the note.
- */
-async function judgeBorderline(statements: ExplainedStatement[], borderline: readonly number[], judge: ExplainFitOptions["judge"]): Promise<{ statements: ExplainedStatement[]; report: JudgeReport | undefined }> {
-  if (borderline.length === 0) return { statements, report: undefined };
-  const skipped = (reason: "off" | "not-calibrated" | "over-limit") => ({ statements, report: { outcome: "skipped", reason } as const });
-  if (!judge || !judge.setting.enabled) return skipped("off");
-  if (judge.calibration !== "calibrated") return skipped("not-calibrated");
-  const pairs = borderline.map((index) => ({ claim: (statements[index] as ExplainedStatement).requirement, quote: (statements[index] as ExplainedStatement).quote }));
-  if (planJudge(judge.setting, pairs).status !== "within-limit") return skipped("over-limit");
-  const model = judge.setting.model;
-  let answers: boolean[];
-  try {
-    answers = await judgeSupport(judge.provider, model, pairs);
-  } catch (error) {
-    return { statements, report: { outcome: "failed", model, code: error instanceof JobRadarError ? error.code : "UNEXPECTED_RESPONSE" } };
-  }
-  const judged = [...statements];
-  borderline.forEach((index, position) => {
-    const { note: _note, ...statement } = judged[index] as ExplainedStatement;
-    judged[index] = answers[position] === true ? { ...statement, status: "supported" } : { ...statement, status: "unsupported", problems: ["quote-not-supporting"] };
-  });
-  return { statements: judged, report: { outcome: "judged", model } };
-}
+/** The claim and the text that should name it, for the embedding and judge stages. */
+const pairOfStatement = ({ requirement, quote }: ExplainedStatement) => ({ claim: requirement, text: quote });
 
 /**
  * The suggestions to ask the user about: a skill the profile already lists is not offered, nor is one that an earlier
@@ -252,8 +185,8 @@ export async function explainFit(provider: AiProvider, options: ExplainFitOption
   const sent = explanationPostingText(posting.text);
   const facts = explanationFacts(master);
   const checked = [...verdict.mustHavesMet, ...verdict.niceToHavesMet].map((statement) => checkStatement(statement, sent, facts));
-  const embedded = options.similarity ? await compareUndecided(checked, options.similarity) : { statements: checked, borderline: [] };
-  const { statements: compared, report: judgeReport } = await judgeBorderline(embedded.statements, embedded.borderline, options.judge);
+  const embedded = options.similarity ? await compareUndecided(checked, pairOfStatement, options.similarity) : { items: checked, borderline: [] };
+  const { items: compared, report: judgeReport } = await judgeBorderline(embedded.items, embedded.borderline, pairOfStatement, options.judge);
   return {
     mustHavesMet: compared.slice(0, verdict.mustHavesMet.length),
     mustHavesMissing: verdict.mustHavesMissing,

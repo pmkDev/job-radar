@@ -224,7 +224,10 @@ export const deSetup: typeof enSetup = {
         network: "Der Anbieter war nicht erreichbar. Prüfe deine Verbindung.",
         "ollama-unreachable":
           "Ollama war nicht erreichbar, oder es hat diese Seite nicht zugelassen. Prüfe, ob Ollama läuft, ob der Origin dieser Seite erlaubt ist (siehe die Einrichtungshilfe unten) und Ollama danach neu gestartet wurde, und ob du den Zugriff auf das lokale Netzwerk erlaubt hast, als der Browser gefragt hat.",
-        "model-missing": "Der Anbieter kennt dieses Modell nicht. Installiere bei Ollama das in diesem Abschnitt genannte Modell (ollama pull) und versuche es erneut; prüfe bei OpenAI, ob dein Schlüssel Zugriff darauf hat.",
+        "ollama-refused":
+          "Ollama hat mit HTTP 403 geantwortet. Entweder ist der Origin dieser Seite nicht erlaubt (siehe die Einrichtungshilfe unten; starte Ollama danach neu), oder ein Proxy vor Ollama hat den eingegebenen Schlüssel nicht akzeptiert. Prüfe den Schlüssel, oder lass das Feld leer, wenn kein Proxy verwendet wird.",
+        "model-missing": "Der Anbieter kennt dieses Modell nicht. Installiere bei Ollama das in diesem Abschnitt genannte Modell (ollama pull) und versuche es erneut; prüfe bei OpenAI, ob dein Schlüssel Zugriff darauf hat; bei Gemini kann das Modell abgeschaltet worden sein.",
+        "endpoint-not-found": "Unter der Adresse des Endpunkts hat nichts geantwortet (HTTP 404), der Endpunkt ist also wahrscheinlich falsch. Prüfe die Adresse des Endpunkts samt Pfad (meist mit /v1 am Ende).",
         other: "Der Test ist fehlgeschlagen.",
       },
       noKeyToTest: "Gib zuerst einen Schlüssel ein.",

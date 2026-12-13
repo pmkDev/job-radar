@@ -55,6 +55,10 @@ function failed(status: number): TransportResponse {
   return { status, text: "", headers: {}, bytes: 0 };
 }
 
+function failedWith(status: number, text: string): TransportResponse {
+  return { status, text, headers: {}, bytes: text.length };
+}
+
 function bodyOf(request: TransportRequest | undefined): Record<string, unknown> {
   return JSON.parse(request?.body ?? "{}") as Record<string, unknown>;
 }
@@ -272,27 +276,42 @@ describe("error mapping", () => {
     await expect(ask("openai", failed(status))).rejects.toMatchObject({ code });
   });
 
-  it("maps a missing model to MODEL_NOT_FOUND and tells Ollama's user to pull it", async () => {
-    await expect(ask("ollama", failed(404), "qwen3:14b")).rejects.toMatchObject({ code: "MODEL_NOT_FOUND", message: expect.stringContaining("ollama pull qwen3:14b") });
-    await expect(ask("openai", failed(404), "gpt-invented")).rejects.toMatchObject({ code: "MODEL_NOT_FOUND" });
+  it("maps a 404 that names the model to MODEL_NOT_FOUND, and tells Ollama's user to pull it", async () => {
+    const ollamaBody = JSON.stringify({ error: 'model "qwen3:14b" not found, try pulling it first' });
+    await expect(ask("ollama", failedWith(404, ollamaBody), "qwen3:14b")).rejects.toMatchObject({ code: "MODEL_NOT_FOUND", message: expect.stringContaining("ollama pull qwen3:14b") });
+    const openAiBody = JSON.stringify({ error: { code: "model_not_found", message: "The model `gpt-invented` does not exist or you do not have access to it." } });
+    await expect(ask("openai", failedWith(404, openAiBody), "gpt-invented")).rejects.toMatchObject({ code: "MODEL_NOT_FOUND" });
   });
 
-  it("names both causes of Ollama's 403 when a key was sent, and only the origin when none was", async () => {
-    const send = async (apiKey?: string) =>
-      (await openAiCompatibleProvider({ transport: scripted(failed(403)).transport, flavor: "ollama", ...(apiKey ? { apiKey } : {}) })
-        .generateStructured?.({ model: "m", prompt: "p", schema: PERSON })
-        .catch((caught: unknown) => caught)) as Error;
-    expect((await send(KEY)).message).toMatch(/OLLAMA_ORIGINS.*proxy/);
-    const withoutKey = await send();
-    expect(withoutKey.message).toContain("OLLAMA_ORIGINS");
-    expect(withoutKey.message).not.toContain("proxy");
+  it("maps a 404 from a wrong path or host to ENDPOINT_NOT_FOUND, without a hint to pull a model", async () => {
+    for (const text of ["404 page not found", "", "<html>Not Found</html>", JSON.stringify({ error: { message: "Invalid URL (POST /v1/chat/completionz)" } })]) {
+      const error = (await ask("ollama", failedWith(404, text), "qwen3:14b").catch((caught: unknown) => caught)) as Error;
+      expect(error).toMatchObject({ code: "ENDPOINT_NOT_FOUND" });
+      expect(error.message).not.toContain("ollama pull");
+    }
+    await expect(ask("openai", failed(404))).rejects.toMatchObject({ code: "ENDPOINT_NOT_FOUND" });
   });
 
-  it("reports Ollama's 403 as a connection problem with the origin setting named", async () => {
-    const error = await ask("ollama", failed(403)).catch((caught: unknown) => caught);
-    expect(error).toBeInstanceOf(JobRadarError);
+  it("asks for the body of an error answer", async () => {
+    const recording = scripted(failed(404));
+    await openAiCompatibleProvider({ transport: recording.transport, flavor: "ollama" }).generateStructured?.({ model: "m", prompt: "p", schema: PERSON }).catch(() => undefined);
+    expect(recording.requests[0]?.errorBody).toBe(true);
+  });
+
+  it("reports Ollama's 403 to a request with a key as REQUEST_REFUSED, naming the origin and the proxy", async () => {
+    const error = (await ask("ollama", failed(403)).catch((caught: unknown) => caught)) as Error;
+    expect(error).toMatchObject({ code: "REQUEST_REFUSED" });
+    expect(error.message).toMatch(/OLLAMA_ORIGINS.*proxy/);
+    expect(error.message).not.toContain(KEY);
+  });
+
+  it("reports Ollama's 403 without a key as a connection problem that names only the origin", async () => {
+    const error = (await openAiCompatibleProvider({ transport: scripted(failed(403)).transport, flavor: "ollama" })
+      .generateStructured?.({ model: "m", prompt: "p", schema: PERSON })
+      .catch((caught: unknown) => caught)) as Error;
     expect(error).toMatchObject({ code: "NETWORK" });
-    expect((error as Error).message).toContain("OLLAMA_ORIGINS");
+    expect(error.message).toContain("OLLAMA_ORIGINS");
+    expect(error.message).not.toContain("proxy");
   });
 
   it("reports a failed connection to Ollama (what a CORS failure looks like in a browser) with the likely causes", async () => {

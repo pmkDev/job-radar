@@ -225,7 +225,10 @@ export const enSetup = {
         network: "The provider could not be reached. Check your connection.",
         "ollama-unreachable":
           "Ollama could not be reached, or it did not allow this page. Check that Ollama is running, that this page's origin is allowed (see the setup help below) and that Ollama was restarted afterwards, and that you allowed local network access when the browser asked.",
-        "model-missing": "The provider has no such model. For Ollama, install the model named in this section (ollama pull) and try again; for OpenAI, check that your key has access to it.",
+        "ollama-refused":
+          "Ollama answered with HTTP 403. Either this page's origin is not allowed (see the setup help below; restart Ollama afterwards), or a proxy in front of Ollama did not accept the key you entered. Check the key, or leave it empty if no proxy is used.",
+        "model-missing": "The provider has no such model. For Ollama, install the model named in this section (ollama pull) and try again; for OpenAI, check that your key has access to it; for Gemini, the model may have been retired.",
+        "endpoint-not-found": "Nothing answered at the endpoint's address (HTTP 404), so the endpoint is probably wrong. Check the endpoint address, including its path (usually ending in /v1).",
         other: "The test failed.",
       },
       noKeyToTest: "Enter a key first.",

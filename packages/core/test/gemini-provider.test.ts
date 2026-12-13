@@ -385,14 +385,14 @@ describe("errors", () => {
     expect((await failureFor(failed(429))).code).toBe("RATE_LIMITED");
     expect((await failureFor(failed(500))).code).toBe("NETWORK");
     expect((await failureFor(failed(503))).code).toBe("NETWORK");
-    expect((await failureFor(failed(404))).code).toBe("UNEXPECTED_RESPONSE");
+    expect((await failureFor(failed(404))).code).toBe("MODEL_NOT_FOUND");
   });
 
   it("tells an invalid key (HTTP 400, API_KEY_INVALID) from an unknown model and from other 400 answers", async () => {
     const invalidKey = await failureFor(INVALID_KEY);
     expect(invalidKey.code).toBe("UNAUTHORIZED");
     const unknownModel = await failureFor(UNKNOWN_MODEL);
-    expect(unknownModel.code).toBe("UNEXPECTED_RESPONSE");
+    expect(unknownModel.code).toBe("MODEL_NOT_FOUND");
     expect(unknownModel.message).toContain("model");
     expect(unknownModel.code).not.toBe(invalidKey.code);
     // A 400 about the request itself, or one whose body cannot be read, is not a key problem.
@@ -406,7 +406,7 @@ describe("errors", () => {
     const billing = await failureFor(failedWith(400, { message: "Billing is required for this model.", status: "FAILED_PRECONDITION" }));
     expect(billing.code).toBe("UNAUTHORIZED");
     const gone = await failureFor(failedWith(400, { message: "models/retired-model is not supported.", status: "INVALID_ARGUMENT", reason: "MODEL_NOT_FOUND" }));
-    expect(gone.code).toBe("UNEXPECTED_RESPONSE");
+    expect(gone.code).toBe("MODEL_NOT_FOUND");
     expect(gone.message).toContain("model");
   });
 
