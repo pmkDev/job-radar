@@ -1,6 +1,6 @@
 import type { BrowserModel } from "../browser-embedder.js";
 import type { PersistentStorage } from "../persistent-storage.js";
-import { cachedResearch, companyIdentity, confirmSuggestedSkill, findRegion, namesCompany, openPositionsKey, parseRiskWeights, rememberResearch, researchFreshness, today, type Label, type ApplicationStore, type ExplanationStore, type LabelStore, type OpenPositionStore, type Rating, type ProfileMaster, type ProfileStore, type ProfileVariant, type RerankCache, type ResearchStore, type RiskWeightRow, type ShortlistStore, type VectorStore, type FindResult, type FoundBoard, type RegionDefinition, type SourcePlugin, type TelemetryStore } from "@job-radar/core";
+import { cachedResearch, companyIdentity, confirmSuggestedSkill, findRegion, memoryDocumentStore, namesCompany, openPositionsKey, parseRiskWeights, rememberResearch, researchFreshness, researchStoreOn, today, type Label, type ApplicationStore, type ExplanationStore, type LabelStore, type OpenPositionStore, type Rating, type ProfileMaster, type ProfileStore, type ProfileVariant, type RerankCache, type ResearchStore, type RiskWeightRow, type ShortlistStore, type VectorStore, type FindResult, type FoundBoard, type RegionDefinition, type SourcePlugin, type TelemetryStore } from "@job-radar/core";
 import type { CompanyEntry } from "@job-radar/sources";
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
@@ -532,6 +532,9 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   // The employer research of this visit, by company: the panel makes it, and the risk breakdown of every posting of the company uses it.
   // A company that is not named (empty, a legal form only, "Confidential") has no key and cannot be researched.
   const researched = useEmployerResearchResults();
+  // Where the shortlist reads research from: the kept store, or, without one, what this visit researched.
+  const visitResearch = useMemo(() => researchStoreOn(memoryDocumentStore()), []);
+  const shortlistResearch = researchStore ?? visitResearch;
   const researchKey = detail && namesCompany(detail.row.company) ? companyIdentity({ id: detail.row.id, source: detail.row.sourceId, company: detail.row.company }) : undefined;
   const research = researchKey === undefined ? undefined : researched.byCompany[researchKey];
   // A result found earlier (this browser keeps it for 30 days) is shown for every posting of the company without a request.
@@ -708,7 +711,8 @@ export function App({ load, messages, language, storage, markStore, starterCompa
           onResult: async (assessment) => {
             if (researchKey === undefined) return true;
             researched.put(researchKey, assessment);
-            return researchStore ? rememberResearch(researchStore, researchKey, assessment) : true;
+            const kept = await rememberResearch(shortlistResearch, researchKey, assessment);
+            return researchStore ? kept : true;
           },
         }
       : undefined;
@@ -864,7 +868,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
                 size={shortlistSize}
                 onSize={changeShortlistSize}
                 onOrder={setShortlistOrder}
-                actions={{ jobs: rankable, postings: postingsById, onOpen: openDetail, master, profileVersion, settings: setup.aiTasks.settings, configured: setup.aiTasks.configured, providerFor: setup.aiTasks.providerFor, browserModel, loadText, store: shortlistStore, vectors: vectorStore, rerankCache, refine: refineShortlist, marking, rating: rating && listVariant ? rating : undefined }}
+                actions={{ jobs: rankable, postings: postingsById, onOpen: openDetail, master, profileVersion, settings: setup.aiTasks.settings, configured: setup.aiTasks.configured, providerFor: setup.aiTasks.providerFor, browserModel, loadText, store: shortlistStore, vectors: vectorStore, rerankCache, refine: refineShortlist, marking, rating: rating && listVariant ? rating : undefined, research: shortlistResearch, openPositions: openPositionStore, riskWeights: riskWeights.table, now }}
               />
             ) : (
               <p class="empty" data-part="choose-variant">{messages.shortlist.chooseVariant}</p>

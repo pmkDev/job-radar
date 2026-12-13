@@ -9,12 +9,15 @@ import {
   type AiTaskSettings,
   type BulkOperationPlan,
   type JobSummary,
+  type OpenPositionStore,
   type ProfileMaster,
   type ProfileVariant,
+  type RankedShortlistEntry,
   type RankStage,
   type RerankCache,
+  type ResearchStore,
+  type RiskWeightRow,
   type Shortlist,
-  type ShortlistEntry,
   type ShortlistStore,
   type VectorStore,
 } from "@job-radar/core";
@@ -32,12 +35,12 @@ import { BrowserModelPanel } from "./BrowserModelPanel.js";
 import { MarkControls, type MarkActions } from "./MarkControls.js";
 import { RatingControl, type RatingActions } from "./RatingControl.js";
 import { RerankCostConfirmation } from "./RerankCostConfirmation.js";
+import { useShortlistRisk } from "./use-shortlist-risk.js";
 
 /** One listed posting: the entry of the shortlist and, while the posting is loaded or marked, the posting itself. */
-export interface ShortlistRow {
-  /** The place in the shortlist, from 1, whatever the list and the filters leave on screen. */
+export interface ShortlistRow extends RankedShortlistEntry {
+  /** The place in the shortlist (ordered by total), from 1, whatever the list and the filters leave on screen. */
   rank: number;
-  entry: ShortlistEntry;
   posting: Posting | undefined;
 }
 
@@ -75,6 +78,13 @@ export interface ShortlistActions {
   marking?: MarkActions | undefined;
   /** The ratings of a posting for the shortlist's variant; without them the rows have none. */
   rating?: RatingActions | undefined;
+  /** The employer research kept per company and the history of open positions: the list is ordered by the total score from them. They are only read, so viewing the list never researches; without a research store every posting counts as not researched. */
+  research?: ResearchStore | undefined;
+  openPositions?: OpenPositionStore | undefined;
+  /** The user's weight table of the employer risk; the defaults without one. */
+  riskWeights?: readonly RiskWeightRow[] | undefined;
+  /** The clock in milliseconds, for the age of a research result. */
+  now?: (() => number) | undefined;
 }
 
 interface ShortlistViewProps {
@@ -270,8 +280,10 @@ export function ShortlistView({ variant, messages, actions, size = DEFAULT_SHORT
   // The page's model panel, shown where the run needs the user to start the download or while it goes on.
   const modelPanel = plan === "browser" && actions.browserModel && (run.name === "needs-model" || (progress?.dense.status === "running" && actions.browserModel.state().status !== "ready"));
 
-  // The list is the best `size` of the kept entries; the app's list and filters then narrow it to the rows on screen.
-  const listedRows = useMemo(() => (shortlist?.entries ?? []).slice(0, size).map((entry, index): ShortlistRow => ({ rank: index + 1, entry, posting: actions.postings.get(entry.postingId) })), [shortlist, size, actions.postings]);
+  // The list is the best `size` of the kept entries, ordered by the total score; the app's list and filters then narrow it to the rows on screen.
+  const entries = useMemo(() => shortlist?.entries ?? [], [shortlist]);
+  const { ready: riskRead, rows: ranked } = useShortlistRisk(entries, actions, size);
+  const listedRows = useMemo(() => ranked.map((row, index): ShortlistRow => ({ rank: index + 1, ...row, posting: actions.postings.get(row.entry.postingId) })), [ranked, actions.postings]);
   const rows = actions.refine ? actions.refine(listedRows) : listedRows;
   const order = rows.flatMap(({ posting }) => (posting ? [posting.row.id] : [])).join("\n");
   const listed = listedRows.length;
@@ -379,7 +391,7 @@ export function ShortlistView({ variant, messages, actions, size = DEFAULT_SHORT
       )}
       {reading && <p class="detail-note">{t.loading}</p>}
       {shortlist === undefined && !reading && run.name === "idle" && <p class="empty" data-part="empty">{t.empty}</p>}
-      {shortlist && (
+      {shortlist && riskRead && (
         <>
           <p class="detail-note" data-part="computed">
             {t.computed(when, shortlist.considered, shortlist.passedFilters)}
@@ -400,6 +412,7 @@ export function ShortlistView({ variant, messages, actions, size = DEFAULT_SHORT
                   <th scope="col">{t.columns.rank}</th>
                   <th scope="col">{t.columns.score}</th>
                   <th scope="col">{t.columns.label}</th>
+                  <th scope="col">{t.columns.total}</th>
                   <th scope="col">{t.columns.posting}</th>
                   <th scope="col">{t.columns.link}</th>
                   {withControls && (
@@ -410,7 +423,7 @@ export function ShortlistView({ variant, messages, actions, size = DEFAULT_SHORT
                 </tr>
               </thead>
               <tbody>
-                {rows.map(({ rank, entry, posting }) => {
+                {rows.map(({ rank, entry, penalty, total, researched, posting }) => {
                   return (
                     <tr
                       key={entry.postingId}
@@ -434,6 +447,17 @@ export function ShortlistView({ variant, messages, actions, size = DEFAULT_SHORT
                         <span class="flag" data-label={entry.label}>
                           {t.labels[entry.label]}
                         </span>
+                      </td>
+                      <td class="total" data-part="total" data-researched={researched}>
+                        {researched ? (
+                          <>
+                            <strong>{total}</strong> <span class="detail-note">{t.fitLess(entry.score, penalty)}</span>
+                          </>
+                        ) : (
+                          <>
+                            <strong>{total}</strong> <span class="flag" data-part="not-researched" title={t.notResearchedHint}>{t.notResearched}</span>
+                          </>
+                        )}
                       </td>
                       <td class="title">
                         {posting ? (

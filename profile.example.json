@@ -61,7 +61,7 @@
         { "skill": "API design", "weight": 3 }
       ],
       "conditions": {
-        "regions": ["eu"],
+        "regions": ["europe"],
         "workModels": ["remote", "hybrid"],
         "minimumSalary": { "amount": 90000, "currency": "EUR", "period": "year" },
         "employmentTypes": ["full-time"],

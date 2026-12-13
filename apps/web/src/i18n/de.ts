@@ -413,7 +413,7 @@ export const de: Messages = {
     title: "Shortlist",
     heading: (variant: string) => `Shortlist: ${variant}`,
     intro: (size: number) =>
-      `Führt das ganze Matching für diese Rollenvariante auf den jetzt geladenen Anzeigen aus: harte Filter, Volltexte, Stichwortsuche, Embeddings, Fusion und Neubewertung. Gezeigt werden die besten ${formats.number(size)} mit einem Wert von 0 bis 100 und einem Label, ohne Erklärung. Nichts läuft, bis du den Knopf drückst, und ein späterer Lauf berechnet nur neue oder geänderte Anzeigen.`,
+      `Führt das ganze Matching für diese Rollenvariante auf den jetzt geladenen Anzeigen aus: harte Filter, Volltexte, Stichwortsuche, Embeddings, Fusion und Neubewertung. Gezeigt werden die besten ${formats.number(size)} mit einer Passung von 0 bis 100 und einem Label, ohne Erklärung. Wo zur Firma eine Arbeitgeber-Recherche gespeichert ist, ordnet die Liste nach der Gesamtwertung (Passung abzüglich Risikoabschlag, höchstens 30 %); eine Anzeige ohne Recherche ist als "nicht recherchiert" markiert und zählt mit ihrer Passung. Die Liste recherchiert nie von selbst. Nichts läuft, bis du den Knopf drückst, und ein späterer Lauf berechnet nur neue oder geänderte Anzeigen.`,
     sizeLabel: "Länge der Liste",
     sizeHint: (max: number) => `Wie viele der bewerteten Anzeigen gezeigt werden, von 1 bis ${formats.number(max)}. Ein Lauf behält die besten ${formats.number(max)}, eine Änderung gilt daher sofort und ohne neuen Lauf.`,
     sizeProblems: {
@@ -465,7 +465,10 @@ export const de: Messages = {
       declined: "Du hast die Kostenschätzung abgelehnt.",
     },
     failedBatches: (count: number) => `${counted(count, { one: "Anfrage zur Neubewertung ist", other: "Anfragen zur Neubewertung sind" })} fehlgeschlagen. Ihre Anzeigen tragen einen Wert aus der Rangfolge, nicht vom Modell.`,
-    columns: { rank: "Rang", score: "Wert", label: "Label", posting: "Anzeige", link: "Link", mark: "Markieren und bewerten" },
+    columns: { rank: "Rang", score: "Passung", label: "Label", total: "Gesamt", posting: "Anzeige", link: "Link", mark: "Markieren und bewerten" },
+    fitLess: (fit: number, penalty: number) => `Passung ${formats.number(fit)} abzüglich ${formats.number(penalty)} % Risiko`,
+    notResearched: "nicht recherchiert",
+    notResearchedHint: "Zu dieser Firma ist keine Arbeitgeber-Recherche gespeichert, daher ist die Gesamtwertung die Passung. Öffne die Anzeige und drücke \"Arbeitgeber recherchieren\", um das Risiko einzubeziehen; die Shortlist recherchiert nie von selbst.",
     tableLabel: "Shortlist",
     labels: { strong: "stark", partial: "teilweise", weak: "schwach" },
     scoreOf: (score: number) => `${formats.number(score)} von 100`,
