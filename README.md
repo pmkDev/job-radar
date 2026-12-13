@@ -198,6 +198,8 @@ The same web app runs as a private [claude.ai](https://claude.ai) artifact. A Cl
 3. Open the artifact in the Claude desktop app and choose "Install as app" in its menu. Click "Allow live queries" once; the app then loads every source, Bundesagentur and Himalayas included, through `curl`.
 4. To update it, build again and have the session republish to the same artifact URL.
 
+The artifact has no application log: "applied" is a mark with a date there, as before, and no application, mail classification, statistics or demotion patterns exist in it.
+
 What you see depends on where you open it:
 
 - **Installed as an app with full access**: the table, live.
@@ -213,7 +215,7 @@ This is for the Bundesagentur in the Pages app or in a web build you serve from 
 
 Only the web app uses an AI model today; the CLI and the MCP server do not. Everything here is optional: the job table works without a key for any AI provider.
 
-**Data and privacy.** There is no job-radar server. Open "Settings > Data and privacy" in the web app (English and German) for what stays in the browser, what is sent to which service and when, where keys live and what an export holds. It is also linked from the notice that appears before a CV is sent. Reference: [apps/web/README.md](apps/web/README.md#data-and-privacy).
+**Data and privacy.** There is no job-radar server. Open "Settings > Data and privacy" in the web app (English and German) for what stays in the browser, what is sent to which service and when, where keys live and what an export holds. It also says that applications (frozen posting, events, notes and, for a mail, only its class, day and a chosen excerpt) stay in the browser and in the backup, and that mail classification and the rejection summary send only redacted text, or, for the summary, aliased posting texts, to the provider you chose, or nothing when that provider is Ollama on your computer. It is also linked from the notice that appears before a CV is sent. Reference: [apps/web/README.md](apps/web/README.md#data-and-privacy).
 
 **Providers.** The web app can call Anthropic, Gemini, OpenAI and Ollama. You pay the provider yourself.
 

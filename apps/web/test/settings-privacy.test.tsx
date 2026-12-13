@@ -96,7 +96,7 @@ describe("the Data and privacy page", () => {
     expect(text).toContain("the facts of your profile without contact details");
     expect(text).toContain("nothing is sent until you confirm it");
     expect(text).toContain("straight to the provider you chose");
-    expect(text).toContain("No mark or filter is sent to an AI provider");
+    expect(text).toContain("No mark, filter, note or pattern is sent to an AI provider");
   });
 
   it("says that the text of one posting and the facts of a variant go to the provider when you press Explain fit", async () => {
@@ -145,6 +145,25 @@ describe("the Data and privacy page", () => {
     expect(text).toContain('not before you press "Send and summarise"');
   });
 
+  it("says that applications stay on the device with only class, day and excerpt of a mail, and that the artifact has no application log", async () => {
+    const root = await mount();
+    const dialog = await openSettings(root, "privacy");
+    const text = dialog.querySelector(".privacy-page")?.textContent ?? "";
+
+    expect(text).toContain("Your applications, in the same IndexedDB database");
+    expect(text).toContain("only the class, the day and the short excerpt you picked, never the whole mail");
+    expect(text).toContain("The claude.ai artifact has no application log");
+    expect(text).toContain("there \"applied\" is only a mark, as before");
+    expect(text).toContain("Your demotion patterns, and the suggested patterns you chose to ignore, in the browser's localStorage");
+    expect(text).toContain("A whole mail is never sent or stored");
+    expect(text).toContain("With Ollama as the provider of the task, the text stays on this device.");
+
+    const german = de.setup.dialog.privacy;
+    expect(german.browser.items.some((item) => item.includes("Deine Bewerbungen") && item.includes("nur die Klasse, der Tag und der kurze Auszug") && item.includes("kein Bewerbungsprotokoll"))).toBe(true);
+    expect(german.browser.items.some((item) => item.includes("Abwertungsmuster"))).toBe(true);
+    expect(german.sent.nothingElse).toContain("Eine ganze Mail wird nie gesendet oder gespeichert");
+  });
+
   it("says that fit explanations stay in the browser and go into the export", async () => {
     const root = await mount();
     const dialog = await openSettings(root, "privacy");
@@ -152,7 +171,7 @@ describe("the Data and privacy page", () => {
 
     expect(text).toContain("The fit explanations you asked for, in the same database");
     expect(text).toContain("shown again without a new request until the posting's text, your profile, the role variant, the prompt or the model changes");
-    expect(text).toContain("your profile and role variants, fit explanations, the records of your AI calls, marks");
+    expect(text).toContain("your profile and role variants, fit explanations, applications (with their events, excerpts and notes), demotion patterns and ignored suggestions, the records of your AI calls, marks");
   });
 
   it("says that the embedding step stays on the device and names the model download from Hugging Face", async () => {
