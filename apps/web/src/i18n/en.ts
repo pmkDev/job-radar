@@ -676,6 +676,7 @@ export const en = {
       /** Said until the history holds enough observations over a long enough time. */
       notEnough: "Not enough data yet: the radar has not recorded this company's open positions often enough or for long enough.",
       failed: (message: string) => `The history of open positions could not be read: ${message}`,
+      recordFailed: (message: string) => `The open positions of this load could not be fully recorded: ${message}`,
       /** The latest count and the earlier one, "12 open positions, 4 weeks ago 7", then the direction. */
       trend: ({ kind, open, earlier, daysEarlier }: Exclude<OpenPositionTrend, { kind: "not-enough-data" }>) => {
         const weeks = Math.max(1, Math.round(daysEarlier / 7));

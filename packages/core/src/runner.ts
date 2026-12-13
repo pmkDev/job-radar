@@ -15,14 +15,16 @@ import {
   type CacheStore,
 } from "./cache.js";
 import { dataQuality, type DataQuality } from "./data-quality.js";
+import { companyIdentity } from "./company-identity.js";
 import { dedupeJobs } from "./dedupe.js";
 import { JobRadarError, type JobRadarErrorCode } from "./errors.js";
 import { credentialValues, redactingStore, withoutSecrets } from "./secrets.js";
-import type { SourceConfig, SourcePlugin, SourceRequest, SourceSettings } from "./plugin.js";
+import type { CompanyRef, SourceConfig, SourcePlugin, SourceRequest, SourceSettings } from "./plugin.js";
 import type { JobSummary } from "./posting.js";
 import { inRegion, type RegionDefinition } from "./regions.js";
 import { matchesRole, ROLE_PRESETS, type RolePreset } from "./roles.js";
 import { earliestDate, resolveSettings } from "./settings.js";
+import { foldText } from "./text.js";
 import type { Transport, TransportResponse, Validators } from "./transport.js";
 
 /** No request chain follows more pages than this, whatever the source says. */
@@ -91,6 +93,11 @@ export interface SourceStatus {
   errors: SourceError[];
   /** Why the source was skipped, or that a request chain hit the page limit. */
   note?: string;
+  /**
+   * Board sources only: the jobs each company has open as the source listed them, before the age, region and role filters (which
+   * shape the view, not the board), counted per `companyIdentity`. A configured company with no listed job counts zero. See `openPositionCounts`.
+   */
+  openPositions?: { company: string; open: number }[];
   /** Shares of the source's jobs without location, date and text; left out when the source has no jobs. */
   quality?: DataQuality;
 }
@@ -576,6 +583,7 @@ async function runSource(
     if (notes.length > 0) status.note = notes.join("; ");
     return { jobs: [], listings: [], status };
   }
+  if (plugin.kind === "board") status.openPositions = listedPositions(plugin.id, config.companies ?? [], jobs);
   const filtered: NonNullable<SourceStatus["filtered"]> = {};
   const { region, roles } = filters;
   if (maxAgeDays !== undefined) {
@@ -599,6 +607,27 @@ async function runSource(
   if (status.errors.length > 0) status.state = pages.length > 0 ? "partial" : "error";
   if (notes.length > 0) status.note = notes.join("; ");
   return { jobs, status, listings: pages.filter(({ origin }) => origin === "loaded") };
+}
+
+/**
+ * What a board source listed per company, before the view filters. A configured company none of the jobs belongs to (by board)
+ * counts zero, under the identity of its configured name or, without one, of its slug.
+ */
+function listedPositions(source: string, companies: readonly CompanyRef[], jobs: readonly JobSummary[]): { company: string; open: number }[] {
+  const counts = new Map<string, number>();
+  const boards = new Set<string>();
+  for (const job of jobs) {
+    const identity = companyIdentity(job);
+    if (identity.startsWith("posting:")) continue;
+    counts.set(identity, (counts.get(identity) ?? 0) + 1);
+    boards.add(foldText(job.board ?? "").trim());
+  }
+  for (const { slug, name } of companies) {
+    if (boards.has(foldText(slug).trim())) continue;
+    const identity = companyIdentity({ id: slug, source, company: name ?? slug, board: slug });
+    if (!identity.startsWith("posting:") && !counts.has(identity)) counts.set(identity, 0);
+  }
+  return [...counts].map(([company, open]) => ({ company, open }));
 }
 
 /**

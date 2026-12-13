@@ -419,6 +419,8 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   const requests = useRef(0);
   // How many runs recorded their open positions; the detail page reads the history again after each.
   const [recorded, setRecorded] = useState(0);
+  // Why the last recording left a company out (its stored history cannot be read); the rest of the run was recorded.
+  const [historyProblem, setHistoryProblem] = useState<string | undefined>();
   const refresh = useCallback(() => {
     const request = ++requests.current;
     const isCurrent = () => request === requests.current;
@@ -432,7 +434,10 @@ export function App({ load, messages, language, storage, markStore, starterCompa
           // The page reads the history again either way.
           openPositionStore
             .record(view.openPositions, today(now()))
-            .catch(() => undefined)
+            .then(
+              () => isCurrent() && setHistoryProblem(undefined),
+              (error: unknown) => isCurrent() && setHistoryProblem(error instanceof Error ? error.message : String(error)),
+            )
             .then(() => isCurrent() && setRecorded((count) => count + 1));
         }
         setDataFrom(view.fetchedAt ?? now() - Math.max(0, ...view.sources.map(({ cacheAgeMs }) => cacheAgeMs ?? 0)));
@@ -739,6 +744,11 @@ export function App({ load, messages, language, storage, markStore, starterCompa
         {settingsClosed && backup.notice?.kind === "problem" && (
           <p class="problem" role="alert">
             {backup.notice.text(messages.setup.backup)}
+          </p>
+        )}
+        {historyProblem !== undefined && (
+          <p class="problem" role="alert">
+            {messages.detail.openPositions.recordFailed(historyProblem)}
           </p>
         )}
         {labelsUnreadable !== undefined && (

@@ -616,6 +616,7 @@ export const de: Messages = {
       loading: "Der Verlauf wird gelesen …",
       notEnough: "Noch zu wenig Daten: Das Radar hat die offenen Stellen dieser Firma noch nicht oft genug oder nicht lange genug erfasst.",
       failed: (message: string) => `Der Verlauf der offenen Stellen konnte nicht gelesen werden: ${message}`,
+      recordFailed: (message: string) => `Die offenen Stellen dieses Ladevorgangs konnten nicht vollständig aufgezeichnet werden: ${message}`,
       trend: ({ kind, open, earlier, daysEarlier }: Exclude<OpenPositionTrend, { kind: "not-enough-data" }>) => {
         const weeks = Math.max(1, Math.round(daysEarlier / 7));
         const positions = counted(open, { one: "offene Stelle", other: "offene Stellen" });
