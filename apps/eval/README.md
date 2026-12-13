@@ -198,3 +198,7 @@ A row holds the stage (a fused or reranked run gives one row per ranking it meas
 ## Thresholds
 
 `thresholds/bm25-golden.json` holds the minimum of each metric per variant for BM25 on the golden dataset, picked from the first measurement (the measured value rounded down to two decimals, minus 0.02). `thresholds/dense-golden.json` does the same for the dense stage with the fake hashing model and the default settings (chunks of 120 words overlapping by 20, best 2 chunks). `thresholds/fused-golden.json` does the same for the fused stage (constant 60, both stages with their defaults) and checks the fused metrics. `thresholds/reranked-golden.json` does the same for the reranked stage with the fake reranker (`npm test` checks it in CI, through `golden-thresholds.test.ts` and `eval.test.ts`). A test fails when a metric drops below it.
+
+## Changing a pinned model
+
+Open a pull request first, run the evals against the committed baseline, and commit the new baseline (`apps/eval/baselines/`) or `RESULTS.md` in the same PR. The `pin-guard` job of the `ci` workflow compares the pinned model ids of the base commit with those of the PR and fails when a pin changed without such a file; a line `manual merge: <reason>` in the PR description lets it pass for a change that needs a human decision (editing the description reruns the check). Run it locally with `npm run pin:guard`.

@@ -2,6 +2,8 @@ name: ci
 
 on:
   pull_request:
+    # edited: the pin guard reads the PR description ("manual merge: <reason>"), so editing it must rerun the check.
+    types: [opened, synchronize, reopened, edited]
   push:
     branches: [main]
 
@@ -74,12 +76,45 @@ jobs:
       - run: npx tsc
       - run: npx vitest run --project repository
 
+  # A pinned model may change only with new eval results (or "manual merge: <reason>" in the PR description).
+  # Compares the pins of the base commit with the pins of the PR head; see scripts/pin-guard.ts. Runs on pushes
+  # too, with no steps, so the ci job below can require it.
+  pin-guard:
+    name: pin-guard
+    runs-on: ubuntu-latest
+    steps:
+      - if: ${{ github.event_name == 'pull_request' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - if: ${{ github.event_name == 'pull_request' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+      - if: ${{ github.event_name == 'pull_request' }}
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - if: ${{ github.event_name == 'pull_request' }}
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          npm ci
+          (cd base && npm ci && cp ../scripts/pin-guard.ts scripts/pin-guard.ts)
+          (cd base && node --conditions=job-radar-source --import tsx scripts/pin-guard.ts pins) > "$RUNNER_TEMP/base-pins.json"
+          git diff --name-only "$BASE_SHA" HEAD > "$RUNNER_TEMP/changed-paths.txt"
+          printf '%s' "$PR_BODY" > "$RUNNER_TEMP/description.md"
+          npm run pin:guard -- check --base-pins "$RUNNER_TEMP/base-pins.json" --changed-paths "$RUNNER_TEMP/changed-paths.txt" --description "$RUNNER_TEMP/description.md"
+
   # The one check the ruleset requires. Always runs; fails unless every job above succeeded
   # (a failed, cancelled or skipped job fails it).
   ci:
     name: ci
     if: ${{ always() }}
-    needs: [plan, workspace, repository]
+    needs: [plan, workspace, repository, pin-guard]
     runs-on: ubuntu-latest
     steps:
       - env:

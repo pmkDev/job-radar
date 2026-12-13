@@ -62,6 +62,9 @@ export interface AiTaskDefinition {
   defaults: AiTaskSetting;
 }
 
+// Changing a pinned model id below: open a PR first, run the evals against the baseline (apps/eval/README.md), and commit
+// the new baseline or results table in the same PR. The `pin-guard` job of the ci workflow fails a PR that changes a pin
+// without them, unless the PR description has a line "manual merge: <reason>".
 const SONNET = "claude-sonnet-5-5";
 const HAIKU = "claude-haiku-5-5";
 /** Cheap models only: where a newer model of the same price class exists, it is pinned. No Pro model in the presets. */
