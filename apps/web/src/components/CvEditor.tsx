@@ -41,6 +41,8 @@ export interface CvEditorProps {
   ats?: CvEditorAts | undefined;
   /** Whether `cv` (with `confirmedLines`) is a version in storage; only a CV that is can be exported. False where nothing is stored or the save failed. */
   stored?: boolean | undefined;
+  /** Called after a file of the saved version was downloaded; rejects with the reason when the version could not be linked to the application. */
+  onExported?: (() => Promise<void>) | undefined;
 }
 
 function draftOf(cv: StructuredCv, confirmedLines: CvLineRef[]): DraftSection[] {
@@ -73,7 +75,7 @@ function moved<T>(items: T[], from: number, by: -1 | 1): T[] {
  * confirmation back, and a confirmation is only kept for a line that is still unsupported when it is saved. Saving makes
  * a new version; the earlier ones stay.
  */
-export function CvEditor({ cv, confirmedLines, master, messages, onSave, onCancel, ats, stored = true }: CvEditorProps) {
+export function CvEditor({ cv, confirmedLines, master, messages, onSave, onCancel, ats, stored = true, onExported }: CvEditorProps) {
   const t = messages.tailorCv.edit;
   const status = messages.tailorCv;
   const facts = useMemo(() => explanationFacts(master), [master]);
@@ -129,7 +131,14 @@ export function CvEditor({ cv, confirmedLines, master, messages, onSave, onCance
     render(asCv(draft)).then(
       (bytes) => {
         downloadFile(name, bytes, mimeType);
-        setExporting(false);
+        // The file is out; the application then points at this version, so the log shows what was sent.
+        (onExported?.() ?? Promise.resolve()).then(
+          () => setExporting(false),
+          (error: unknown) => {
+            setExporting(false);
+            setExportProblem(t.linkFailed(error instanceof Error ? error.message : String(error)));
+          },
+        );
       },
       (error: unknown) => {
         setExporting(false);

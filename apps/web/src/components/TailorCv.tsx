@@ -5,6 +5,7 @@ import {
   generateCv,
   MAX_CV_POSTING_CHARS,
   planCvGeneration,
+  linkCvVersion,
   saveCvVersion,
   storedExplanation,
   type AiProvider,
@@ -372,6 +373,13 @@ export function TailorCv({ posting, text, messages, actions }: TailorCvProps) {
     setHeld(next);
   };
 
+  // Exporting a saved version is the user's choice of the CV that is sent: the application for the posting then links that version (replacing an earlier link). Without an application there is nothing to link.
+  const linkExported = async () => {
+    const versionId = held?.versionId;
+    if (!store || !applications || versionId === undefined) return;
+    await linkCvVersion(applications, store, postingId, versionId);
+  };
+
   // The must-have terms for the ATS check: read from the stored explanation of this posting and variant at the moment of the check.
   const ats = useMemo(
     () =>
@@ -483,7 +491,7 @@ export function TailorCv({ posting, text, messages, actions }: TailorCvProps) {
           {t.failed(shown.message)}
         </p>
       )}
-      {held && variant && editing && <CvEditor cv={held.cv} confirmedLines={held.confirmedLines} master={master} messages={messages} onSave={saveEdit} onCancel={() => setEditing(false)} ats={ats} stored={held.versionId !== undefined} />}
+      {held && variant && editing && <CvEditor cv={held.cv} confirmedLines={held.confirmedLines} master={master} messages={messages} onSave={saveEdit} onCancel={() => setEditing(false)} ats={ats} stored={held.versionId !== undefined} onExported={linkExported} />}
       {held && variant && !editing && (
         <CvView
           held={held}
