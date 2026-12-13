@@ -34,6 +34,8 @@ export interface ExplanationRunRecord {
   model: string;
   /** False when the explainer is the fake one: the numbers then say nothing about a model. */
   measuresModel: boolean;
+  /** How the model was reached: `api`, `claude-code` (Claude Code headless with a subscription token; not comparable 1:1 with an API run) or `fake`. */
+  transport: string;
   promptVersion: string;
   runsPerPosting: number;
   requests: number;
@@ -57,6 +59,7 @@ export function buildExplanationRecord({ result, date, versions, profile, datase
     provider: result.providerId,
     model: result.model,
     measuresModel: !result.fake,
+    transport: result.transport,
     promptVersion: result.promptVersion,
     runsPerPosting: result.runsPerPosting,
     requests: result.requests,

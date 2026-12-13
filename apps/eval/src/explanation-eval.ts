@@ -1,3 +1,4 @@
+import type { ModelTransport } from "./eval-provider.js";
 import {
   EXPLANATION_ANSWER_SCHEMA_VERSION,
   EXPLANATION_PROMPT_VERSION,
@@ -45,13 +46,15 @@ export interface ExplanationModel {
   model: string;
   /** True for the fake explainer: its numbers guard the checks, they do not measure a model. */
   fake: boolean;
+  /** How the model is reached: `api`, `claude-code` (not comparable 1:1 with an API run) or `fake`. */
+  transport: ModelTransport;
   /** The provider for one request: the fake one gives the scripted answers of the run, a real one is shared. */
   providerFor(answers: readonly ScriptedAnswer[]): AiProvider;
 }
 
 /** The fake explainer: gives the scripted answers of every run. */
 export function fakeExplanationModel(): ExplanationModel {
-  return { providerId: "fake-explainer", model: FAKE_EXPLAINER_MODEL, fake: true, providerFor: fakeExplainerProvider };
+  return { providerId: "fake-explainer", model: FAKE_EXPLAINER_MODEL, fake: true, transport: "fake", providerFor: fakeExplainerProvider };
 }
 
 export interface ExplanationEvalOptions {
@@ -67,6 +70,8 @@ export interface ExplanationEvalResult {
   model: string;
   /** True when the fake explainer answered: the numbers then measure no model. */
   fake: boolean;
+  /** How the model is reached: `api`, `claude-code` (not comparable 1:1 with an API run) or `fake`. */
+  transport: ModelTransport;
   promptVersion: string;
   /** The version of the model's answer schema. */
   answerSchemaVersion: number;
@@ -132,6 +137,7 @@ export async function evaluateExplanations({ cases, profile }: ExplanationEvalDa
     providerId: explainer.providerId,
     model: explainer.model,
     fake: explainer.fake,
+    transport: explainer.transport,
     promptVersion: EXPLANATION_PROMPT_VERSION,
     answerSchemaVersion: EXPLANATION_ANSWER_SCHEMA_VERSION,
     runsPerPosting: EXPLANATION_RUNS,

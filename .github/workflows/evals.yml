@@ -5,6 +5,9 @@ name: evals
 # Not a required check: it costs money, so a failure here never blocks a merge.
 # The maintainer adds the repository secret JOB_RADAR_ANTHROPIC_API_KEY (a key with a spending limit) before
 # the first live run; without it the three runs use their fake models and say so in their reports.
+# Second way to reach Claude: without the API key but with the secret CLAUDE_CODE_OAUTH_TOKEN (a subscription token made
+# with `claude setup-token`), the runs ask Claude through Claude Code headless (`claude -p`). That consumes the subscription's
+# quota, not USD, and its numbers are not comparable 1:1 with an API run; the reports say so. The API key wins when both are set.
 # Fork pull requests never run (no secrets, and the job is skipped); the privileged pull-request trigger is not used.
 on:
   schedule:
@@ -68,20 +71,35 @@ jobs:
           cache: npm
       - run: npm ci
 
+      - name: Install Claude Code
+        # Only when the runs will use it: no API key, but the OAuth token. The step sees whether each secret is set, never its value.
+        env:
+          HAS_API_KEY: ${{ secrets.JOB_RADAR_ANTHROPIC_API_KEY != '' }}
+          HAS_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
+          CLAUDE_CODE_VERSION: 2.1.346
+        run: |
+          if [ "$HAS_API_KEY" != "true" ] && [ "$HAS_OAUTH_TOKEN" = "true" ]; then
+            npm install --global "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION"
+            claude --version
+          else
+            echo "Claude Code is not needed: the API key is set, or the OAuth token is not."
+          fi
+
       - name: Run the eval
-        # The only step that reads the secret.
+        # The only step that reads the values of the secrets. The eval hands the OAuth token to the Claude Code CLI only, never to the API.
         env:
           JOB_RADAR_ANTHROPIC_API_KEY: ${{ secrets.JOB_RADAR_ANTHROPIC_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           JOB_RADAR_EVAL_RERANK_PROVIDER: anthropic
           JOB_RADAR_EVAL_EMBEDDING_PROVIDER: browser
         run: |
           set +e
           npm run eval -- --stage reranked --cost-ceiling "$EVAL_COST_CEILING_USD" --no-record > eval-report.txt 2>&1
           code=$?
-          # The explanation and the mail runs ask a real model only when the key is there; without it they run their fake models and say so.
+          # The explanation and the mail runs ask a real model only when the key or the OAuth token is there; without both they run their fake models and say so.
           real_explanation=()
           real_mail=()
-          if [ -n "$JOB_RADAR_ANTHROPIC_API_KEY" ]; then
+          if [ -n "$JOB_RADAR_ANTHROPIC_API_KEY" ] || [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ]; then
             real_explanation=(--provider anthropic --model "$EVAL_EXPLANATION_MODEL" --cost-ceiling "$EVAL_EXPLANATION_COST_CEILING_USD")
             real_mail=(--provider anthropic --model "$EVAL_MAIL_MODEL" --cost-ceiling "$EVAL_MAIL_COST_CEILING_USD")
           fi
@@ -110,7 +128,7 @@ jobs:
             echo "$marker"
             echo "### evals"
             echo
-            echo "Metrics of the matching stages per variant, of the explanation task (schema validity, unsupported statements, score spread, agreement with the labels) and of the mail classification task, the models used and the estimated cost (counted against the ceilings of ${EVAL_COST_CEILING_USD}, ${EVAL_EXPLANATION_COST_CEILING_USD} and ${EVAL_MAIL_COST_CEILING_USD} USD). Worst exit code of the runs: ${code} (0 ok, 1 a threshold is not met, 2 invalid input, 3 a cost ceiling stopped a run)."
+            echo "Metrics of the matching stages per variant, of the explanation task (schema validity, unsupported statements, score spread, agreement with the labels) and of the mail classification task, the models used and how they were reached (transport api or claude-code), and the estimated cost (counted against the ceilings of ${EVAL_COST_CEILING_USD}, ${EVAL_EXPLANATION_COST_CEILING_USD} and ${EVAL_MAIL_COST_CEILING_USD} USD). Worst exit code of the runs: ${code} (0 ok, 1 a threshold is not met, 2 invalid input, 3 a cost ceiling stopped a run)."
             echo
             echo '```text'
             head -c 60000 eval-report.txt

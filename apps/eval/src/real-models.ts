@@ -17,7 +17,8 @@ import {
 } from "@job-radar/core";
 import { nodeTransport } from "@job-radar/core/node";
 import { costCeiling, type CostCeiling, type PriceOf } from "./cost-ceiling.js";
-import { evalAdapter, KEY_VARIABLES, keyFromEnvironment, needsKey, type EvalProvider } from "./eval-provider.js";
+import type { SpawnClaude } from "./claude-code-provider.js";
+import { CLAUDE_CODE_CAVEAT, missingCredential, evalAccess, type EvalProvider } from "./eval-provider.js";
 import { nodeEmbedder, type CreateExtractor } from "./node-embedder.js";
 
 /** The environment variables that choose the models of a run; the keys are `JOB_RADAR_<PROVIDER>_API_KEY` (see `KEY_VARIABLES`). */
@@ -40,7 +41,7 @@ const MAX_TOKENS = 4096;
 
 export interface RealModels {
   /** Set when a real reranker was chosen and its key is there; the provider is guarded and instrumented. */
-  reranker?: { provider: AiProvider; model: string; providerId: string };
+  reranker?: { provider: AiProvider; model: string; providerId: string; transport: "api" | "claude-code" };
   /** Set when a real embedding model was chosen and is usable. */
   embedder?: Embedder & { providerId: string };
   ceiling: CostCeiling;
@@ -57,6 +58,8 @@ export interface RealModelOptions {
   createExtractor?: CreateExtractor | undefined;
   /** The most the run may cost, in USD. */
   costLimitUsd: number;
+  /** Replaces the Claude Code CLI (tests). */
+  spawnClaude?: SpawnClaude | undefined;
   /** Replaces the price table (tests). */
   priceOf?: PriceOf;
   telemetry?: AiTelemetrySink | undefined;
@@ -82,7 +85,9 @@ function pinnedModel(variable: string, provider: AiProviderId, task: "reranking"
  * The real models of a run, chosen from the environment only: `JOB_RADAR_EVAL_RERANK_PROVIDER` (anthropic, gemini or
  * ollama) and `JOB_RADAR_EVAL_RERANK_MODEL` for the reranker, `JOB_RADAR_EVAL_EMBEDDING_PROVIDER` (browser, gemini or
  * ollama) and `JOB_RADAR_EVAL_EMBEDDING_MODEL` for the embeddings; the models default to the task registry's pins. A
- * hosted provider needs its key in `JOB_RADAR_<PROVIDER>_API_KEY`; the key goes to the adapter only. A stage that is not
+ * hosted provider needs its key in `JOB_RADAR_<PROVIDER>_API_KEY`; the key goes to the adapter only. An Anthropic reranker
+ * without a key but with `CLAUDE_CODE_OAUTH_TOKEN` runs through Claude Code headless, and `notes` says that its numbers are
+ * not comparable 1:1 with an API run. A stage that is not
  * chosen stays on the fake model; so does one whose key is missing, and `notes` says so. Every request of a real model counts
  * against one cost ceiling. Throws `INVALID_CONFIG` for a choice that cannot be used (an unknown provider, a model that is not pinned).
  */
@@ -96,11 +101,14 @@ export function chooseRealModels(options: RealModelOptions): RealModels {
   const rerankProvider = chosen(MODEL_VARIABLES.rerankProvider, RERANK_PROVIDERS, env);
   if (rerankProvider !== undefined) {
     const model = pinnedModel(MODEL_VARIABLES.rerankModel, rerankProvider, "reranking", env);
-    const key = keyFromEnvironment(rerankProvider, env);
-    if (needsKey(rerankProvider) && key === "") notes.push(`reranking: fake model (${KEY_VARIABLES[rerankProvider]} is not set)`);
+    const access = evalAccess(rerankProvider, env, transport, MAX_TOKENS, options.spawnClaude);
+    if (access === undefined) notes.push(`reranking: fake model (${missingCredential(rerankProvider)})`);
     else {
-      const adapter = instrumentAiProvider(evalAdapter(rerankProvider, key, transport, MAX_TOKENS), options.telemetry, { task: "reranking", promptVersion: RERANKING_PROMPT_VERSION });
-      result.reranker = { provider: ceiling.guard(adapter, { local: AI_PROVIDERS[rerankProvider].local }), model, providerId: rerankProvider };
+      // The ceiling guards the adapter itself, so it sees every answer with the cost the adapter measured, a repair included.
+      const guarded = ceiling.guard(access.adapter, { local: AI_PROVIDERS[rerankProvider].local });
+      const provider = instrumentAiProvider(guarded, options.telemetry, { task: "reranking", promptVersion: RERANKING_PROMPT_VERSION });
+      result.reranker = { provider, model, providerId: rerankProvider, transport: access.transport };
+      if (access.transport === "claude-code") notes.push(`reranking: ${CLAUDE_CODE_CAVEAT}`);
     }
   }
 
@@ -110,11 +118,12 @@ export function chooseRealModels(options: RealModelOptions): RealModels {
     result.embedder = { ...nodeEmbedder(browserModelCandidate(BROWSER_MODEL.id), BROWSER_MODEL.revision, options.createExtractor), providerId: "browser" };
   } else if (embeddingProvider !== undefined) {
     const model = pinnedModel(MODEL_VARIABLES.embeddingModel, embeddingProvider, "embedding", env);
-    const key = keyFromEnvironment(embeddingProvider, env);
-    if (needsKey(embeddingProvider) && key === "") notes.push(`embeddings: fake model (${KEY_VARIABLES[embeddingProvider]} is not set)`);
+    const access = evalAccess(embeddingProvider, env, transport, MAX_TOKENS);
+    if (access === undefined) notes.push(`embeddings: fake model (${missingCredential(embeddingProvider)})`);
     else {
-      const adapter = instrumentAiProvider(evalAdapter(embeddingProvider, key, transport, MAX_TOKENS), options.telemetry, { task: "embedding" });
-      result.embedder = { ...providerEmbedder(ceiling.guard(adapter, { local: AI_PROVIDERS[embeddingProvider].local }), model), providerId: embeddingProvider };
+      const guarded = ceiling.guard(access.adapter, { local: AI_PROVIDERS[embeddingProvider].local });
+      const adapter = instrumentAiProvider(guarded, options.telemetry, { task: "embedding" });
+      result.embedder = { ...providerEmbedder(adapter, model), providerId: embeddingProvider };
     }
   }
   return result;

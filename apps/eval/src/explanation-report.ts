@@ -1,3 +1,4 @@
+import { CLAUDE_CODE_CAVEAT } from "./eval-provider.js";
 import type { ExplanationEvalResult } from "./explanation-eval.js";
 import type { RankAgreement } from "./explanation-metrics.js";
 
@@ -19,6 +20,7 @@ export function formatExplanationReport(result: ExplanationEvalResult, threshold
   const { schemaValidity, statements, scoreSpread, ratingAgreement } = result;
   const lines = [
     `task: explanation (${result.fake ? "fake" : "real"} provider ${result.providerId}, model ${result.model}, prompt ${result.promptVersion}, answer schema version ${result.answerSchemaVersion})`,
+    `transport: ${result.transport}`,
     `${result.postings} postings, each explained ${result.runsPerPosting} times: ${result.requests} requests`,
     "",
     `Schema validity: ${share(schemaValidity.rate)} (${schemaValidity.valid} valid, ${schemaValidity.repaired} repaired, ${schemaValidity.failed} failed of ${result.requests} requests; only a first answer that follows the schema counts as valid)`,
@@ -31,6 +33,7 @@ export function formatExplanationReport(result: ExplanationEvalResult, threshold
     result.fake
       ? "The answers are scripted and the model is fake: the numbers guard the schema check, the evidence check and the metrics, not the quality of a real model."
       : "A real model answered. The invented postings are few, so the numbers are a rough guide, not a benchmark; they hold for this model, this prompt version and this dataset only. The judge's agreement (Cohen's kappa) is not measured.",
+    ...(result.transport === "claude-code" ? [CLAUDE_CODE_CAVEAT] : []),
   ];
   if (thresholdProblems !== undefined) lines.push(thresholdProblems.length === 0 ? "Thresholds: all met." : `Thresholds: NOT met\n${thresholdProblems.map((problem) => `  ${problem}`).join("\n")}`);
   return `${lines.join("\n")}\n`;

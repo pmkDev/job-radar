@@ -23,6 +23,7 @@ import {
   type RankableJob,
   type RankOptions,
 } from "@job-radar/core";
+import type { ModelTransport } from "./eval-provider.js";
 import { fakeHashingEmbedder } from "./fake-embedder.js";
 import { FAKE_RERANKER_MODEL, fakeRerankerProvider } from "./fake-reranker.js";
 import { clearlyFittingMissing, isClearlyFitting, isInteresting, meanOf, ndcgAtK, precisionAtK, recallAtK, reciprocalRank, type Judgments } from "./metrics.js";
@@ -73,6 +74,8 @@ export interface StageModel {
   provider: string;
   /** The model's pinned id; for a browser model its id and the first 12 digits of its commit. */
   model: string;
+  /** How the stage reached the model: over the API, through Claude Code, locally, or the fake model. */
+  transport: ModelTransport;
 }
 
 /** The settings of the dense stage that a run can vary. */
@@ -100,7 +103,7 @@ export interface EvalOptions {
    * The reranker of the reranked stages; the runner's fake reranker, which reads the ratings, when left out. The
    * provider is used as given: the caller wraps it for telemetry and the cost ceiling.
    */
-  reranker?: { provider: AiProvider; model: string; providerId: string };
+  reranker?: { provider: AiProvider; model: string; providerId: string; transport?: "api" | "claude-code" };
   /** Called after each variant is ranked; it throws to stop the run (the cost ceiling does, because a stage swallows a refused request). */
   abortCheck?: () => void;
   /** Receives one record per AI call of the run (the fake reranker's requests); nothing is recorded when left out. */
@@ -268,11 +271,11 @@ function rerankerOf(real: EvalOptions["reranker"], labels: LabelDataset["labels"
 function denseModelOf(embedder: Embedder, options: EvalOptions): StageModel {
   const kind = options.embedderKind ?? (embedder.model.startsWith("fake-") ? "fake" : "real");
   const provider = options.embedderProvider ?? (kind === "fake" ? "fake" : embedder.model.startsWith("browser/") ? "browser" : "unknown");
-  return { stage: "dense", kind, provider, model: embedder.model };
+  return { stage: "dense", kind, provider, model: embedder.model, transport: kind === "fake" ? "fake" : provider === "browser" ? "local" : "api" };
 }
 
 function rerankerModelOf(real: EvalOptions["reranker"]): StageModel {
-  return real === undefined ? { stage: "reranking", kind: "fake", provider: "fake", model: FAKE_RERANKER_MODEL } : { stage: "reranking", kind: "real", provider: real.providerId, model: real.model };
+  return real === undefined ? { stage: "reranking", kind: "fake", provider: "fake", model: FAKE_RERANKER_MODEL, transport: "fake" } : { stage: "reranking", kind: "real", provider: real.providerId, model: real.model, transport: real.transport ?? "api" };
 }
 
 /** The reranking of the whole run: the prompt version and model, and the counts of all variants added. A failed or repaired batch shows in the counts. */

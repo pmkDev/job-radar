@@ -38,13 +38,29 @@ describe("the evals workflow", () => {
     expect(workflow).not.toMatch(/write-all|id-token|actions: write|contents: write/);
   });
 
-  it("reads the secret only in one step and only through the secrets context", () => {
-    const uses = workflow.match(/secrets\.[A-Z_]+/g) ?? [];
-    expect(uses).toEqual(["secrets.JOB_RADAR_ANTHROPIC_API_KEY"]);
-    const stepWithSecret = workflow.split("\n      - ").filter((step) => step.includes("secrets."));
-    expect(stepWithSecret).toHaveLength(1);
-    expect(stepWithSecret[0]).toContain("name: Run the eval");
+  it("reads the values of the secrets only in the step that runs the evals, and only through the secrets context", () => {
+    const steps = workflow.split("\n      - ");
+    const valueUses = workflow.match(/\$\{\{ secrets\.[A-Z_]+ \}\}/g) ?? [];
+    expect(valueUses).toEqual(["${{ secrets.JOB_RADAR_ANTHROPIC_API_KEY }}", "${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}"]);
+    const stepsWithValues = steps.filter((step) => /\$\{\{ secrets\.[A-Z_]+ \}\}/.test(step));
+    expect(stepsWithValues).toHaveLength(1);
+    expect(stepsWithValues[0]).toContain("name: Run the eval");
+    // Any other step may only learn whether a secret is set.
+    const otherUses = steps.filter((step) => !step.includes("name: Run the eval")).flatMap((step) => step.match(/\$\{\{[^}]*secrets\.[^}]*\}\}/g) ?? []);
+    for (const use of otherUses) expect(use).toMatch(/^\$\{\{ secrets\.[A-Z_]+ != '' \}\}$/);
     expect(workflow).not.toMatch(/JOB_RADAR_\w*_API_KEY[:=] *["']?[A-Za-z0-9]/);
+    expect(workflow).not.toMatch(/CLAUDE_CODE_OAUTH_TOKEN[:=] *["']?[A-Za-z0-9]/);
+  });
+
+  it("installs a pinned Claude Code only when the API key is missing and the OAuth token is set, in a step without secret values", () => {
+    const install = workflow.split("\n      - ").find((step) => step.includes("name: Install Claude Code"));
+    expect(install).toBeDefined();
+    expect(install).toContain("HAS_API_KEY: ${{ secrets.JOB_RADAR_ANTHROPIC_API_KEY != '' }}");
+    expect(install).toContain("HAS_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}");
+    expect(install).toContain('if [ "$HAS_API_KEY" != "true" ] && [ "$HAS_OAUTH_TOKEN" = "true" ]; then');
+    expect(install).toMatch(/CLAUDE_CODE_VERSION: \d+\.\d+\.\d+\n/);
+    expect(install).toContain('npm install --global "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION"');
+    expect(workflow.indexOf("name: Install Claude Code")).toBeLessThan(workflow.indexOf("name: Run the eval"));
   });
 
   it("pins every action by commit and sets a cost ceiling and a timeout", () => {
@@ -56,10 +72,10 @@ describe("the evals workflow", () => {
     expect(workflow).toMatch(/timeout-minutes: \d+/);
   });
 
-  it("also runs the explanation and the mail classification evals, with the key only when it is set and a ceiling for each", () => {
+  it("also runs the explanation and the mail classification evals, with a real model only when the key or the OAuth token is set and a ceiling for each", () => {
     expect(workflow).toMatch(/npm run eval -- --task explanation "\$\{real_explanation\[@\]\}" --no-record/);
     expect(workflow).toMatch(/npm run eval -- --task mail-classification "\$\{real_mail\[@\]\}" --no-record/);
-    expect(workflow).toContain('if [ -n "$JOB_RADAR_ANTHROPIC_API_KEY" ]; then');
+    expect(workflow).toContain('if [ -n "$JOB_RADAR_ANTHROPIC_API_KEY" ] || [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ]; then');
     expect(workflow).toMatch(/--provider anthropic --model "\$EVAL_EXPLANATION_MODEL" --cost-ceiling "\$EVAL_EXPLANATION_COST_CEILING_USD"/);
     expect(workflow).toMatch(/--provider anthropic --model "\$EVAL_MAIL_MODEL" --cost-ceiling "\$EVAL_MAIL_COST_CEILING_USD"/);
     const ceilings = [...workflow.matchAll(/EVAL_(?:EXPLANATION_|MAIL_)?COST_CEILING_USD: "(\d+(?:\.\d+)?)"/g)].map((match) => Number(match[1]));

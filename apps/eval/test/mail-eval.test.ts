@@ -23,6 +23,7 @@ const scripted = (answersFor: (mailId: string) => string[]): MailClassifier => (
   providerId: "fake-mail-classifier",
   model: FAKE_MAIL_CLASSIFIER_MODEL,
   fake: true,
+  transport: "fake",
   providerFor: (mail) => fakeMailClassifierProvider(answersFor(mail.id)),
 });
 

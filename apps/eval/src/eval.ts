@@ -8,6 +8,7 @@ import { buildBaseline } from "./baseline.js";
 import { COMPARISON_STAGES, runCompareModels } from "./compare-models-task.js";
 import type { FetchJson } from "./model-revision.js";
 import type { CreateExtractor } from "./node-embedder.js";
+import type { SpawnClaude } from "./claude-code-provider.js";
 import { loadApplications, loadDataset, loadOutcomes, localDatasetPath, OUTCOMES_FILE_NAME } from "./dataset-files.js";
 import { DEFAULT_KS, EVAL_STAGES, evaluateDataset, isDenseStage, isFusedStage, isRerankedStage, type EvalKs, type EvalStage } from "./evaluate.js";
 import { evaluateOutcomes } from "./outcomes.js";
@@ -64,6 +65,8 @@ export interface EvalIo {
   env?: Readonly<Record<string, string | undefined>>;
   /** Replaces the network of a real mail run. */
   transport?: Transport;
+  /** Replaces the Claude Code CLI of a run that reaches Claude with an OAuth token. */
+  spawnClaude?: SpawnClaude;
 }
 
 const USAGE = `usage: eval [--task ${EVAL_TASKS.join("|")}] [--dataset <folder or file> | --local <name>] [--profile <file>] [--stage ${EVAL_STAGES.join("|")}]
@@ -92,7 +95,9 @@ const USAGE = `usage: eval [--task ${EVAL_TASKS.join("|")}] [--dataset <folder o
   The reranked stages rerank the fused top 100 with a fake reranker (it scores each posting from its rating; no network, no cost) and add the reranked metrics to that table.
   The dense and fused stages embed with a fake hashing model (no network, no cost) unless the environment chooses a real one.
   Real models (matching task): ${MODEL_VARIABLES.rerankProvider} (anthropic, gemini or ollama) and ${MODEL_VARIABLES.rerankModel} choose the reranker, ${MODEL_VARIABLES.embeddingProvider} (browser, gemini or ollama)
-  and ${MODEL_VARIABLES.embeddingModel} the embeddings; the key is read from JOB_RADAR_<PROVIDER>_API_KEY (Ollama and the browser model need none) and is never written anywhere. A stage without a choice or without its
+  and ${MODEL_VARIABLES.embeddingModel} the embeddings; the key is read from JOB_RADAR_<PROVIDER>_API_KEY (Ollama and the browser model need none) and is never written anywhere. Anthropic without
+  a key but with CLAUDE_CODE_OAUTH_TOKEN (a subscription token) runs through Claude Code headless (claude -p), here and for --provider anthropic; the report and the record then say
+  transport claude-code, whose numbers are not comparable 1:1 with an API run (no temperature setting, Claude Code's own context, subscription quota instead of USD). A stage without a choice or without its
   key runs the fake model, and the report and the record say which stages are real. --cost-ceiling <usd> (default ${DEFAULT_COST_CEILING_USD}) is a hard limit: a request whose estimate would pass it is not sent, and the run stops without a report (exit code 3).
   A real run takes no --search and no --update-baseline, and the committed thresholds are not checked for it.
   --search splits the ratings by a fixed rule, picks the stage's parameters (BM25 k1 and b, or the dense chunk size, overlap and best chunks, and the query builder) on the training part only, and prints the chosen
@@ -210,7 +215,7 @@ async function run(args: readonly string[], io: EvalIo): Promise<number> {
     },
   };
   // Models from the environment: a stage without a choice or its key keeps the fake model, and the report says so.
-  const models = chooseRealModels({ costLimitUsd, telemetry, ...(io.env === undefined ? {} : { env: io.env }), ...(io.transport === undefined ? {} : { transport: io.transport }), ...(io.models?.createExtractor === undefined ? {} : { createExtractor: io.models.createExtractor }) });
+  const models = chooseRealModels({ costLimitUsd, telemetry, ...(io.env === undefined ? {} : { env: io.env }), ...(io.transport === undefined ? {} : { transport: io.transport }), spawnClaude: io.spawnClaude, ...(io.models?.createExtractor === undefined ? {} : { createExtractor: io.models.createExtractor }) });
   const real = ((isDenseStage(stage) || isFusedStage(stage)) && models.embedder !== undefined) || (isRerankedStage(stage) && models.reranker !== undefined);
   if (real && search) throw new JobRadarError("INVALID_OPTION", "--search runs the stage many times and would multiply the cost of real models; run it with fake models, or drop --search");
   if (real && baselineFile !== undefined) throw new JobRadarError("INVALID_OPTION", "--update-baseline keeps a measurement with fake models only; unset the real model variables for it");
@@ -247,7 +252,7 @@ async function run(args: readonly string[], io: EvalIo): Promise<number> {
   }
   const problems = thresholds === undefined ? undefined : applies ? thresholdFailures(result, thresholds) : "not applicable";
   io.stdout(searchRun === undefined ? formatReport(result, problems, models.notes) : formatSearchReport(searchRun));
-  if (usesReal) io.stdout(`Cost: about ${models.ceiling.spentUsd.toFixed(4)} USD of the ceiling of ${models.ceiling.limitUsd.toFixed(2)} USD (reported tokens at the price table of the core; a provider that reports none is counted at its estimate).\n`);
+  if (usesReal) io.stdout(`Cost: about ${models.ceiling.spentUsd.toFixed(4)} USD of the ceiling of ${models.ceiling.limitUsd.toFixed(2)} USD (the cost Claude Code reports where it ran, else reported tokens at the price table of the core; a provider that reports none is counted at its estimate).\n`);
 
   if (writeRecord || baselineFile !== undefined) {
     const record = buildRunRecord({
@@ -390,7 +395,7 @@ async function runExplanation(values: Record<string, string | boolean | string[]
   const explainer =
     provider === undefined || model === undefined
       ? undefined
-      : realExplanationModel({ provider: oneOf("provider", provider, MAIL_EVAL_PROVIDERS, "anthropic"), model, ceiling, ...(io.env === undefined ? {} : { env: io.env }), ...(io.transport === undefined ? {} : { transport: io.transport }) });
+      : realExplanationModel({ provider: oneOf("provider", provider, MAIL_EVAL_PROVIDERS, "anthropic"), model, ceiling, ...(io.env === undefined ? {} : { env: io.env }), ...(io.transport === undefined ? {} : { transport: io.transport }), spawnClaude: io.spawnClaude });
   const code = await runExplanationTask(
     {
       ...(explainer === undefined ? {} : { explainer }),
@@ -410,7 +415,7 @@ async function runExplanation(values: Record<string, string | boolean | string[]
 
 /** What a real run cost, against its ceiling. */
 function costLine(ceiling: { spentUsd: number; limitUsd: number }): string {
-  return `Cost: about ${ceiling.spentUsd.toFixed(4)} USD of the ceiling of ${ceiling.limitUsd.toFixed(2)} USD (reported tokens at the price table of the core; a model without a price is not sent).\n`;
+  return `Cost: about ${ceiling.spentUsd.toFixed(4)} USD of the ceiling of ${ceiling.limitUsd.toFixed(2)} USD (the cost Claude Code reports where it ran, else reported tokens at the price table of the core; a model without a price is not sent).\n`;
 }
 
 async function runMail(values: Record<string, string | boolean | string[] | undefined>, io: EvalIo): Promise<number> {
@@ -426,7 +431,7 @@ async function runMail(values: Record<string, string | boolean | string[] | unde
   const classifier =
     provider === undefined || model === undefined
       ? fakeMailClassifier()
-      : realMailClassifier({ provider: oneOf("provider", provider, MAIL_EVAL_PROVIDERS, "anthropic"), model, ceiling, ...(io.env === undefined ? {} : { env: io.env }), ...(io.transport === undefined ? {} : { transport: io.transport }) });
+      : realMailClassifier({ provider: oneOf("provider", provider, MAIL_EVAL_PROVIDERS, "anthropic"), model, ceiling, ...(io.env === undefined ? {} : { env: io.env }), ...(io.transport === undefined ? {} : { transport: io.transport }), spawnClaude: io.spawnClaude });
   const code = await runMailTask(
     {
       ...(dataset === undefined ? {} : { dataset }),
