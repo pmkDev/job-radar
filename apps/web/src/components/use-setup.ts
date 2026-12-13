@@ -1,6 +1,5 @@
-import { AI_PROVIDERS, applyAiPreset, type AiPresetId, type AiPresetResult, type AiSetupProviderSpec, type SourcePlugin } from "@job-radar/core";
+import { AI_PROVIDERS, applyAiPreset, checkAiEndpoint, type AiEndpointCheck, type AiTaskId, type AiTaskSetting, type AiTaskSettings, type AiPresetId, type AiPresetResult, type AiSetupProviderSpec, type SourcePlugin } from "@job-radar/core";
 import { useMemo, useRef, useState } from "preact/hooks";
-import { checkAiEndpoint, type AiEndpointCheck, type AiTaskId, type AiTaskSetting, type AiTaskSettings } from "@job-radar/core";
 import { aiCapabilitiesOf, AI_KEY_PROVIDERS, hasEndpoint, isKeyOptional, splitStoredKeys, storedKeysOf, withRemembered, type AiEndpointProvider, type AiKeys, type AiKeyProvider, type AiKeyTester, type AiKeyTestResult, type AiProviderFactory } from "../ai-keys.js";
 import { DEFAULT_AI_ENDPOINTS, endpointOf, loadAiEndpoints, saveAiEndpoints, type AiEndpoints } from "../ai-endpoints.js";
 import { aiAvailability, aiTasksChanged, configuredAiProviders, loadAiTaskSettings, saveAiTaskSettings } from "../ai-task-settings.js";

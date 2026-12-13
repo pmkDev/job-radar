@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AI_PRICE_TABLE_VERSION, AI_PRICES, estimateAiCost } from "@job-radar/core";
+import { AI_PRICE_TABLE_VERSION, AI_PRICES, estimateAiCost, OPENAI_PINNED_MODEL } from "@job-radar/core";
 
 describe("estimateAiCost", () => {
   it("estimates tokens from text lengths and prices them from the table", () => {
@@ -31,6 +31,11 @@ describe("estimateAiCost", () => {
 
   it("lists local Ollama models with price 0, as priced and not unknown", () => {
     expect(estimateAiCost({ model: "qwen3:14b", inputChars: 3_500, outputChars: 350 })).toMatchObject({ status: "priced", costUsd: 0 });
+  });
+
+  it("prices the pinned OpenAI model, which is a dated snapshot and not an alias", () => {
+    expect(OPENAI_PINNED_MODEL).toMatch(/-\d{4}-\d{2}-\d{2}$/);
+    expect(estimateAiCost({ model: OPENAI_PINNED_MODEL, inputChars: 3_500, outputChars: 350 }).status).toBe("priced");
   });
 
   it("does not mistake inherited object keys for models", () => {

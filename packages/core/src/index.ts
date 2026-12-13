@@ -85,6 +85,7 @@ export {
   BROWSER_CAPABILITIES,
   defaultAiTaskSettings,
   modelFamily,
+  OPENAI_PINNED_MODEL,
   sameFamilyWarning,
   suggestedAiModel,
   unpinnedModelProblem,
@@ -102,13 +103,14 @@ export {
 export { planBulkOperation, type BulkCostEstimate, type BulkOperation, type BulkOperationPlan } from "./ai-cost-guard.js";
 export { anthropicProvider, ANTHROPIC_DEFAULT_TIMEOUTS_MS, ANTHROPIC_VERSION, type AnthropicProviderOptions } from "./anthropic-provider.js";
 export { geminiProvider, type GeminiProviderOptions } from "./gemini-provider.js";
-export { openAiCompatibleProvider, type OpenAiCompatibleFlavor, type OpenAiCompatibleProviderOptions } from "./openai-compatible-provider.js";
+export { openAiCompatibleProvider, OLLAMA_REQUEST_TIMEOUT_MS, type OpenAiCompatibleFlavor, type OpenAiCompatibleProviderOptions } from "./openai-compatible-provider.js";
 export {
   ANTHROPIC_MESSAGES_URL,
   checkAiEndpoint,
   FIXED_AI_ENDPOINTS,
   FIXED_AI_ORIGINS,
   GEMINI_API_BASE,
+  isThisMachine,
   OLLAMA_ENDPOINT,
   OPENAI_ENDPOINT,
   type AiEndpointCheck,

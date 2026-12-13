@@ -17,13 +17,15 @@ interface EndpointFieldProps {
   messages: Messages;
   provider: AiEndpointProvider;
   ai: ReturnType<typeof useSetup>["ai"];
+  /** Called when the endpoint in use changed, so that a key test result for the old endpoint can be dropped. */
+  onChanged: () => void;
 }
 
 /**
  * The endpoint of OpenAI or Ollama. In the local web app it can be changed and is checked before it is kept; on
  * the published page it is fixed, and the section says why.
  */
-function EndpointField({ messages, provider, ai }: EndpointFieldProps) {
+function EndpointField({ messages, provider, ai, onChanged }: EndpointFieldProps) {
   const text = messages.setup.dialog.ai;
   const name = text.providers[provider];
   const current = ai.endpoint(provider);
@@ -32,6 +34,7 @@ function EndpointField({ messages, provider, ai }: EndpointFieldProps) {
   const apply = (value: string) => {
     const check = ai.setEndpoint(provider, value);
     if (check.ok) {
+      if (check.endpoint !== current) onChanged();
       setDraft(undefined);
       setState({ name: "saved" });
     } else {
@@ -127,11 +130,12 @@ export function SettingsAi({ messages, ai }: SettingsAiProps) {
   const [tests, setTests] = useState<Partial<Record<AiKeyProvider, TestState>>>({});
   // Counts the keys each provider has had in this visit, so that the result of a test that outlives its key is dropped.
   const keyGeneration = useRef<Partial<Record<AiKeyProvider, number>>>({});
-  const newKey = (provider: AiKeyProvider) => {
+  const resetTest = (provider: AiKeyProvider) => {
     keyGeneration.current[provider] = (keyGeneration.current[provider] ?? 0) + 1;
-    // A result belongs to the key it tested.
+    // A result belongs to the key and the endpoint it tested.
     setTests((current) => ({ ...current, [provider]: { name: "idle" } }));
   };
+  const newKey = resetTest;
 
   return (
     <>
@@ -167,7 +171,7 @@ export function SettingsAi({ messages, ai }: SettingsAiProps) {
               <p>{text.riskNotice}</p>
               <p>{keyOptional ? text.ollamaKey : text.dedicatedKey(name)}</p>
             </div>
-            {hasEndpoint(provider) && <EndpointField messages={messages} provider={provider} ai={ai} />}
+            {hasEndpoint(provider) && <EndpointField messages={messages} provider={provider} ai={ai} onChanged={() => resetTest(provider)} />}
             <form
               class="key-row"
               onSubmit={(event) => {

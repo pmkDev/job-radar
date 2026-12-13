@@ -1,5 +1,6 @@
 import { defaultPlugins, starterCompanies } from "@job-radar/sources";
 import { render } from "preact";
+import { isThisMachine } from "@job-radar/core";
 import { RuntimeApp } from "./components/RuntimeApp.js";
 import { applyColorScheme, loadColorSchemeChoice, resolveColorScheme, systemPrefersDark } from "./color-scheme.js";
 import { indexedDbCacheStore } from "./indexeddb-cache-store.js";
@@ -38,8 +39,7 @@ function browserStorage() {
  */
 function isLocalPage(): boolean {
   const { hostname } = window.location;
-  const local = hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]";
-  return local && document.querySelector('meta[http-equiv="Content-Security-Policy" i]') === null;
+  return isThisMachine(hostname) && document.querySelector('meta[http-equiv="Content-Security-Policy" i]') === null;
 }
 
 /** The languages the browser prefers, most preferred first. */

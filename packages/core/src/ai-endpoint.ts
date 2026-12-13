@@ -64,8 +64,17 @@ function rejected(problem: AiEndpointProblem): AiEndpointCheck {
   return { ok: false, problem, message: MESSAGES[problem] };
 }
 
-function isThisMachine(hostname: string): boolean {
-  return hostname === "localhost" || hostname.endsWith(".localhost") || hostname === "127.0.0.1" || hostname === "[::1]";
+/**
+ * Whether a host name (as `URL.hostname` or `location.hostname` gives it) is this machine: `localhost`, any
+ * `*.localhost` name, the IPv4 loopback range 127.0.0.0/8 and the IPv6 loopback address. The one definition the
+ * endpoint check and the web app's "local page" check share.
+ */
+export function isThisMachine(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/\.$/, "");
+  if (host === "localhost" || host.endsWith(".localhost")) return true;
+  if (host === "[::1]" || host === "::1") return true;
+  const octets = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  return octets !== null && octets[1] === "127" && octets.slice(1).every((octet) => Number(octet) <= 255);
 }
 
 /**

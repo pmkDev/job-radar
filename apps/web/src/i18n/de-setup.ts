@@ -223,6 +223,7 @@ export const deSetup: typeof enSetup = {
         network: "Der Anbieter war nicht erreichbar. Prüfe deine Verbindung.",
         "ollama-unreachable":
           "Ollama war nicht erreichbar, oder es hat diese Seite nicht zugelassen. Prüfe, ob Ollama läuft, ob der Origin dieser Seite erlaubt ist (siehe die Einrichtungshilfe unten) und Ollama danach neu gestartet wurde, und ob du den Zugriff auf das lokale Netzwerk erlaubt hast, als der Browser gefragt hat.",
+        "model-missing": "Der Anbieter kennt dieses Modell nicht. Installiere bei Ollama das in diesem Abschnitt genannte Modell (ollama pull) und versuche es erneut; prüfe bei OpenAI, ob dein Schlüssel Zugriff darauf hat.",
         other: "Der Test ist fehlgeschlagen.",
       },
       noKeyToTest: "Gib zuerst einen Schlüssel ein.",

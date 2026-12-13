@@ -4,6 +4,7 @@ import {
   instrumentAiProvider,
   JobRadarError,
   noopTelemetrySink,
+  OPENAI_PINNED_MODEL,
   openAiCompatibleProvider,
   suggestedAiModel,
   type AiCapabilities,
@@ -84,7 +85,7 @@ export function withRemembered(remembered: ReadonlySet<AiKeyProvider>, provider:
 }
 
 /** Why a key test failed, in words that never hold the key. */
-export type AiKeyFailure = "rejected" | "rate-limited" | "network" | "ollama-unreachable" | "other";
+export type AiKeyFailure = "rejected" | "rate-limited" | "network" | "ollama-unreachable" | "model-missing" | "other";
 
 export type AiKeyTestResult = { result: "working" } | { result: "failed"; reason: AiKeyFailure };
 
@@ -122,12 +123,6 @@ function rerankingModelOf(provider: "anthropic" | "gemini" | "ollama"): string {
   return model;
 }
 
-/**
- * The model of the OpenAI key test. OpenAI is not in the task registry yet, so its pinned id is named here; it is a
- * small non-reasoning model, so the few tokens of the test are enough. Not tried against the live API.
- */
-const OPENAI_TEST_MODEL = "gpt-4.1-nano-2025-04-14";
-
 /** The adapter of each provider that takes a key. */
 const PROVIDERS: Record<AiKeyProvider, KeyedProvider> = {
   anthropic: {
@@ -141,7 +136,7 @@ const PROVIDERS: Record<AiKeyProvider, KeyedProvider> = {
   openai: {
     adapter: (transport, apiKey, { endpoint, customEndpoint }) =>
       openAiCompatibleProvider({ transport, flavor: "openai", apiKey, customEndpoint, maxTokens: KEY_TEST_THINKING_MAX_TOKENS, ...(endpoint ? { endpoint } : {}) }),
-    testModel: OPENAI_TEST_MODEL,
+    testModel: OPENAI_PINNED_MODEL,
   },
   ollama: {
     // The model the preset assigns thinks before it answers, and the thinking counts against the limit.
@@ -157,6 +152,7 @@ function failureOf(provider: AiKeyProvider, error: unknown): AiKeyFailure {
   if (!(error instanceof JobRadarError)) return "other";
   if (error.code === "UNAUTHORIZED") return "rejected";
   if (error.code === "RATE_LIMITED") return "rate-limited";
+  if (error.code === "MODEL_NOT_FOUND") return "model-missing";
   // A failed connection to Ollama most often means that its origin setting does not allow this page.
   if (error.code === "NETWORK") return provider === "ollama" ? "ollama-unreachable" : "network";
   return "other";

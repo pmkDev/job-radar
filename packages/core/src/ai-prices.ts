@@ -43,6 +43,8 @@ export const AI_PRICES: Readonly<Record<string, ModelPrice>> = {
   "gemini-2.5-flash-lite": { inputPerMillion: 0.1, outputPerMillion: 0.4 },
   "gemini-embedding-2": { inputPerMillion: 0.2, outputPerMillion: 0 },
   "gemini-embedding-001": { inputPerMillion: 0.15, outputPerMillion: 0 },
+  // OpenAI's cheapest chat class; list price from the provider's pricing page, not re-checked on AI_PRICE_TABLE_VERSION's date.
+  "gpt-4.1-nano-2025-04-14": { inputPerMillion: 0.1, outputPerMillion: 0.4 },
   "qwen3:14b": { inputPerMillion: 0, outputPerMillion: 0 },
   "nomic-embed-text:v1.5": { inputPerMillion: 0, outputPerMillion: 0 },
 };

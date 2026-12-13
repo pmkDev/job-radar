@@ -1,6 +1,6 @@
-import { JobRadarError, type AiCallRecord, type Transport, type TransportRequest } from "@job-radar/core";
+import { JobRadarError, OLLAMA_REQUEST_TIMEOUT_MS, OPENAI_PINNED_MODEL, type AiCallRecord, type Transport, type TransportRequest } from "@job-radar/core";
 import { describe, expect, it } from "vitest";
-import { aiCapabilitiesOf, aiKeyTester, AI_KEY_VARS, splitStoredKeys, storedKeysOf } from "../src/ai-keys.js";
+import { aiCapabilitiesOf, aiKeyTester, aiTestModelOf, AI_KEY_VARS, splitStoredKeys, storedKeysOf } from "../src/ai-keys.js";
 
 const AI_KEY = "placeholder-ai-key";
 const SOURCE_KEY = "placeholder-source-key";
@@ -189,6 +189,24 @@ describe("AI key test for OpenAI and Ollama", () => {
     expect(await aiKeyTester(refused)("ollama", "")).toEqual({ result: "failed", reason: "ollama-unreachable" });
     expect(await aiKeyTester(answering(403).transport)("ollama", "")).toEqual({ result: "failed", reason: "ollama-unreachable" });
     expect(await aiKeyTester(refused)("openai", AI_KEY)).toEqual({ result: "failed", reason: "network" });
+  });
+
+  it("reports a missing model as its own reason, for Ollama and for OpenAI", async () => {
+    expect(await aiKeyTester(answering(404).transport)("ollama", "")).toEqual({ result: "failed", reason: "model-missing" });
+    expect(await aiKeyTester(answering(404).transport)("openai", AI_KEY)).toEqual({ result: "failed", reason: "model-missing" });
+  });
+
+  it("tests OpenAI with the pinned model", async () => {
+    const { transport, requests } = answering(200, CHAT_BODY);
+    await aiKeyTester(transport)("openai", AI_KEY);
+    expect(JSON.parse(requests[0]?.body ?? "{}").model).toBe(OPENAI_PINNED_MODEL);
+    expect(aiTestModelOf("openai")).toBe(OPENAI_PINNED_MODEL);
+  });
+
+  it("gives the Ollama key test a timeout that fits a cold start, and a fake transport sees it", async () => {
+    const { transport, requests } = answering(200, CHAT_BODY);
+    await aiKeyTester(transport)("ollama", "");
+    expect(requests[0]?.timeoutMs).toBe(OLLAMA_REQUEST_TIMEOUT_MS);
   });
 
   it("uses a custom endpoint only where it is allowed", async () => {

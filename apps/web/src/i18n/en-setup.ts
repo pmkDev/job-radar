@@ -224,6 +224,7 @@ export const enSetup = {
         network: "The provider could not be reached. Check your connection.",
         "ollama-unreachable":
           "Ollama could not be reached, or it did not allow this page. Check that Ollama is running, that this page's origin is allowed (see the setup help below) and that Ollama was restarted afterwards, and that you allowed local network access when the browser asked.",
+        "model-missing": "The provider has no such model. For Ollama, install the model named in this section (ollama pull) and try again; for OpenAI, check that your key has access to it.",
         other: "The test failed.",
       },
       noKeyToTest: "Enter a key first.",

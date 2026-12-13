@@ -4,6 +4,11 @@ import { JobRadarError } from "./errors.js";
 import type { Transport, TransportResponse } from "./transport.js";
 
 const DEFAULT_MAX_TOKENS = 8192;
+/**
+ * Ollama's first request loads the model into memory, which can take well over the transport's 15 s; a cold start
+ * of a 14b model on a laptop needs a minute or more. OpenAI keeps the transport's own timeout.
+ */
+export const OLLAMA_REQUEST_TIMEOUT_MS = 180_000;
 /** The most texts one embeddings request carries (OpenAI accepts up to 2048). */
 const EMBED_BATCH_SIZE = 100;
 
@@ -25,6 +30,8 @@ export interface OpenAiCompatibleProviderOptions {
   customEndpoint?: boolean;
   /** Upper limit for the answer's tokens per request, reasoning included. Defaults to 8192. */
   maxTokens?: number;
+  /** Timeout per request in milliseconds. Defaults to `OLLAMA_REQUEST_TIMEOUT_MS` for Ollama and to the transport's own for OpenAI. */
+  timeoutMs?: number;
 }
 
 /** No PDF input and no web search: the chat completions API takes neither in a form both services share. */
@@ -53,6 +60,7 @@ export function openAiCompatibleProvider(options: OpenAiCompatibleProviderOption
   const apiKey = options.apiKey ?? "";
   const maxTokens = options.maxTokens ?? DEFAULT_MAX_TOKENS;
   const name = NAMES[flavor];
+  const timeoutMs = options.timeoutMs ?? (flavor === "ollama" ? OLLAMA_REQUEST_TIMEOUT_MS : undefined);
   const checked = checkAiEndpoint(options.endpoint ?? (flavor === "openai" ? OPENAI_ENDPOINT : OLLAMA_ENDPOINT), { custom: options.customEndpoint === true });
   if (!checked.ok) throw new JobRadarError("INVALID_CONFIG", `The ${name} endpoint is not usable: ${checked.message}`);
   const { endpoint } = checked;
@@ -78,13 +86,20 @@ export function openAiCompatibleProvider(options: OpenAiCompatibleProviderOption
 
   function statusError(status: number, model: string): JobRadarError {
     // Ollama answers a request from an origin it does not allow with 403; a browser shows it as a failed connection.
-    if (flavor === "ollama" && status === 403) return unreachable("Ollama answered with HTTP 403: this page's origin is not allowed (OLLAMA_ORIGINS).");
+    if (flavor === "ollama" && status === 403) {
+      // A key was sent: a proxy in front of Ollama may have refused it, which is as likely as the origin setting.
+      return unreachable(
+        apiKey
+          ? "Ollama answered with HTTP 403: either this page's origin is not allowed (OLLAMA_ORIGINS) or the key was not accepted by a proxy in front of Ollama."
+          : "Ollama answered with HTTP 403: this page's origin is not allowed (OLLAMA_ORIGINS).",
+      );
+    }
     if (status === 401 || status === 402 || status === 403) {
       return new JobRadarError("UNAUTHORIZED", `${name} answered with HTTP ${status}: the API key is missing, not accepted or has no credit`);
     }
     if (status === 404) {
       const hint = flavor === "ollama" ? `is not installed (run "ollama pull ${model}") or the endpoint is wrong` : "does not exist or the key has no access to it";
-      return new JobRadarError("UNEXPECTED_RESPONSE", `${name} answered with HTTP 404: the model "${model}" ${hint}`);
+      return new JobRadarError("MODEL_NOT_FOUND", `${name} answered with HTTP 404: the model "${model}" ${hint}`);
     }
     if (status === 429) return new JobRadarError("RATE_LIMITED", `${name} answered with HTTP 429: rate limit or quota reached, try again later`);
     if (status >= 500) return new JobRadarError("NETWORK", `${name} answered with HTTP ${status}: the service is unavailable or overloaded`);
@@ -100,6 +115,7 @@ export function openAiCompatibleProvider(options: OpenAiCompatibleProviderOption
         method: "POST",
         headers: { "content-type": "application/json", ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) },
         body: JSON.stringify(body),
+        ...(timeoutMs === undefined ? {} : { timeoutMs }),
       });
     } catch (error) {
       // A failure of another kind (a response that is too large) keeps its code and gets no connection advice.

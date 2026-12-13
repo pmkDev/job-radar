@@ -67,6 +67,13 @@ const HAIKU = "claude-haiku-5-5";
 /** Cheap models only: where a newer model of the same price class exists, it is pinned. No Pro model in the presets. */
 const GEMINI_FLASH = "gemini-3.5-flash";
 const GEMINI_EMBEDDING = "gemini-embedding-2";
+/**
+ * The pinned OpenAI model: the cheapest chat class (nano), a small non-reasoning model. OpenAI is not in the task
+ * registry or the presets yet, so only the key test uses it. The id is a dated snapshot of a model that was current
+ * when the OpenAI adapter landed; it was not re-checked against OpenAI's model list when it was moved here (no
+ * network access), so check it, and the price entry, before adopting a newer one.
+ */
+export const OPENAI_PINNED_MODEL = "gpt-4.1-nano-2025-04-14";
 const OLLAMA_CHAT = "qwen3:14b";
 const OLLAMA_EMBEDDING = "nomic-embed-text:v1.5";
 const BROWSER_EMBEDDING = BROWSER_EMBEDDING_MODEL_ID;

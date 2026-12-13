@@ -571,6 +571,20 @@ describe("the OpenAI and Ollama providers", () => {
       await vi.waitFor(() => expect(testAiKey).toHaveBeenCalledWith("ollama", "", "http://localhost:1234/v1"));
     });
 
+    it("drops a key test result when the endpoint changes, but not when it is saved unchanged", async () => {
+      const testAiKey = vi.fn<AiKeyTester>(async () => ({ result: "working" }));
+      const dialog = await aiSection(await mount({ storage: storage(), testAiKey, customEndpoints: true }));
+      buttonOf(providerBox(dialog, "ollama"), en.setup.dialog.ai.test).click();
+      await vi.waitFor(() => expect(testText(dialog, "ollama")).toBe(en.setup.dialog.ai.testWorking));
+
+      await useEndpoint(dialog, "ollama", "http://localhost:11434/v1");
+      await vi.waitFor(() => expect(endpointStatus(dialog, "ollama")?.textContent).toBe(en.setup.dialog.ai.endpoint.saved));
+      expect(testText(dialog, "ollama")).toBe(en.setup.dialog.ai.testWorking);
+
+      await useEndpoint(dialog, "ollama", "http://localhost:1234");
+      await vi.waitFor(() => expect(testText(dialog, "ollama") ?? "").not.toBe(en.setup.dialog.ai.testWorking));
+    });
+
     it("goes back to the standard endpoint and stores nothing for it", async () => {
       const store = storage({ [AI_ENDPOINTS_STORAGE_KEY]: JSON.stringify({ ollama: "http://localhost:1234/v1" }) });
       const dialog = await aiSection(await mount({ storage: store, customEndpoints: true }));
@@ -619,6 +633,14 @@ describe("the OpenAI and Ollama providers", () => {
     it("is shown with the endpoint field in the local web app too", async () => {
       const dialog = await aiSection(await mount({ storage: storage(), customEndpoints: true }));
       expect(providerBox(dialog, "ollama").querySelector(".ai-ollama-help")).not.toBeNull();
+    });
+
+    it("answers a missing model with its own text", async () => {
+      const dialog = await aiSection(await mount({ storage: storage(), testAiKey: async () => ({ result: "failed", reason: "model-missing" }) }));
+
+      buttonOf(providerBox(dialog, "ollama"), en.setup.dialog.ai.test).click();
+
+      await vi.waitFor(() => expect(testText(dialog, "ollama")).toBe(en.setup.dialog.ai.testFailed["model-missing"]));
     });
 
     it("answers a failed connection to Ollama with the origin and permission hint", async () => {

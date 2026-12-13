@@ -4,8 +4,10 @@ import {
   embed,
   generateStructured,
   instrumentAiProvider,
+  isThisMachine,
   JobRadarError,
   OLLAMA_ENDPOINT,
+  OLLAMA_REQUEST_TIMEOUT_MS,
   openAiCompatibleProvider,
   OPENAI_ENDPOINT,
   searchWeb,
@@ -235,6 +237,26 @@ describe("embeddings", () => {
   });
 });
 
+describe("request timeout", () => {
+  const request = async (flavor: "openai" | "ollama", timeoutMs?: number) => {
+    const { transport, requests } = scripted(ok({ choices: [{ message: { content: "{}" }, finish_reason: "stop" }] }));
+    await openAiCompatibleProvider({ transport, flavor, apiKey: KEY, ...(timeoutMs === undefined ? {} : { timeoutMs }) }).generateStructured?.({ model: "m", prompt: "p", schema: PERSON });
+    return requests[0];
+  };
+
+  it("gives Ollama a timeout that fits loading the model on the first call, longer than the transport's 15 s", async () => {
+    const sent = await request("ollama");
+    expect(sent?.timeoutMs).toBe(OLLAMA_REQUEST_TIMEOUT_MS);
+    expect(OLLAMA_REQUEST_TIMEOUT_MS).toBeGreaterThanOrEqual(120_000);
+  });
+
+  it("leaves OpenAI on the transport's own timeout, and lets the caller set one", async () => {
+    expect((await request("openai"))?.timeoutMs).toBeUndefined();
+    expect((await request("openai", 5000))?.timeoutMs).toBe(5000);
+    expect((await request("ollama", 5000))?.timeoutMs).toBe(5000);
+  });
+});
+
 describe("error mapping", () => {
   const ask = async (flavor: "openai" | "ollama", response: TransportResponse | JobRadarError | TypeError, model = "m") =>
     openAiCompatibleProvider({ transport: scripted(response).transport, flavor, apiKey: KEY }).generateStructured?.({ model, prompt: "p", schema: PERSON });
@@ -250,9 +272,20 @@ describe("error mapping", () => {
     await expect(ask("openai", failed(status))).rejects.toMatchObject({ code });
   });
 
-  it("maps a missing model to UNEXPECTED_RESPONSE and tells Ollama's user to pull it", async () => {
-    await expect(ask("ollama", failed(404), "qwen3:14b")).rejects.toThrow(/ollama pull qwen3:14b/);
-    await expect(ask("openai", failed(404), "gpt-invented")).rejects.toMatchObject({ code: "UNEXPECTED_RESPONSE" });
+  it("maps a missing model to MODEL_NOT_FOUND and tells Ollama's user to pull it", async () => {
+    await expect(ask("ollama", failed(404), "qwen3:14b")).rejects.toMatchObject({ code: "MODEL_NOT_FOUND", message: expect.stringContaining("ollama pull qwen3:14b") });
+    await expect(ask("openai", failed(404), "gpt-invented")).rejects.toMatchObject({ code: "MODEL_NOT_FOUND" });
+  });
+
+  it("names both causes of Ollama's 403 when a key was sent, and only the origin when none was", async () => {
+    const send = async (apiKey?: string) =>
+      (await openAiCompatibleProvider({ transport: scripted(failed(403)).transport, flavor: "ollama", ...(apiKey ? { apiKey } : {}) })
+        .generateStructured?.({ model: "m", prompt: "p", schema: PERSON })
+        .catch((caught: unknown) => caught)) as Error;
+    expect((await send(KEY)).message).toMatch(/OLLAMA_ORIGINS.*proxy/);
+    const withoutKey = await send();
+    expect(withoutKey.message).toContain("OLLAMA_ORIGINS");
+    expect(withoutKey.message).not.toContain("proxy");
   });
 
   it("reports Ollama's 403 as a connection problem with the origin setting named", async () => {
@@ -375,5 +408,21 @@ describe("checking an endpoint", () => {
   it("never repeats a password from the address in the message", () => {
     const check = checkAiEndpoint("https://user:hunter2@llm.example.test/v1", custom);
     expect(JSON.stringify(check)).not.toContain("hunter2");
+  });
+});
+
+describe("isThisMachine", () => {
+  it.each(["localhost", "LOCALHOST", "app.localhost", "127.0.0.1", "127.1.2.3", "127.255.255.255", "[::1]", "localhost."])("accepts %s", (host) => {
+    expect(isThisMachine(host)).toBe(true);
+  });
+
+  it.each(["example.com", "notlocalhost", "localhost.example.com", "128.0.0.1", "10.0.0.1", "127.0.0.256", "127.0.0", "127.0.0.1.example.com", "[::2]", ""])("rejects %s", (host) => {
+    expect(isThisMachine(host)).toBe(false);
+  });
+
+  it("decides the endpoint check for plain http", () => {
+    expect(checkAiEndpoint("http://127.0.0.5:8080", { custom: true })).toEqual({ ok: true, endpoint: "http://127.0.0.5:8080/v1" });
+    expect(checkAiEndpoint("http://dev.localhost:8080", { custom: true })).toMatchObject({ ok: true });
+    expect(checkAiEndpoint("http://128.0.0.5:8080", { custom: true })).toMatchObject({ ok: false, problem: "insecure" });
   });
 });
