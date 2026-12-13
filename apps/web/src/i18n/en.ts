@@ -21,6 +21,8 @@ const markActions = {
 export const en = {
   /** The BCP 47 tag of the language, for `Intl` and the `lang` attribute. */
   locale: "en",
+  /** The link under every notice that says what a press sends to an AI provider; it opens "Data and privacy". */
+  privacyLink: "Data and privacy",
   appTitle: "job-radar",
   refresh: "Refresh",
   loading: "Loading jobs …",

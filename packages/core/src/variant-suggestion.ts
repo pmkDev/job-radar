@@ -1,3 +1,5 @@
+import { planBulkOperation, type BulkOperationPlan } from "./ai-cost-guard.js";
+import type { AiTaskSetting } from "./ai-tasks.js";
 import { generateStructured, type AiProvider } from "./ai-provider.js";
 import { JobRadarError } from "./errors.js";
 import { languageName, LANGUAGE_CODE } from "./language.js";
@@ -57,6 +59,28 @@ function strings(value: unknown): string[] {
 function distinct(values: readonly string[]): string[] {
   const seen = new Set<string>();
   return values.filter((value) => !seen.has(value.toLowerCase()) && !!seen.add(value.toLowerCase()));
+}
+
+/**
+ * Plans the one call of `suggestVariants` for the cost guard, priced with the model of the setting; it runs under the
+ * CV extraction task. The caller asks the user when the plan needs confirmation and does not call `suggestVariants`
+ * when the task is switched off. Fails with `INVALID_OPTION` for the same input as `suggestVariants`.
+ */
+export function planVariantSuggestions(setting: AiTaskSetting, options: Omit<SuggestVariantsOptions, "model">): BulkOperationPlan {
+  const { master, uiLanguage, estimates } = options;
+  const existing = options.existing ?? [];
+  const count = MAX_PROFILE_VARIANTS - existing.length;
+  if (count < 1) throw new JobRadarError("INVALID_OPTION", `A profile holds at most ${MAX_PROFILE_VARIANTS} variants; there is no room for a suggestion`);
+  if (suggestionFactIds(master).size === 0) throw new JobRadarError("INVALID_OPTION", "The profile has no facts to suggest variants from");
+  if (!LANGUAGE_CODE.test(uiLanguage)) throw new JobRadarError("INVALID_OPTION", "The UI language must be a language code such as en or de");
+  const uiLanguageName = languageName(uiLanguage);
+  const prompt = buildVariantSuggestionsPrompt({ master, existing, count, ...(estimates ? { estimates } : {}), uiLanguage, ...(uiLanguageName ? { uiLanguageName } : {}) });
+  return planBulkOperation(setting, {
+    task: "cv-extraction",
+    calls: 1,
+    inputCharsPerCall: prompt.length + JSON.stringify(variantSuggestionsSchema(count)).length,
+    outputCharsPerCall: 600 * count,
+  });
 }
 
 /**

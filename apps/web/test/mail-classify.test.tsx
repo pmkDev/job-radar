@@ -235,3 +235,22 @@ describe("classifying a pasted mail", () => {
     expect(part(root, "classification")?.textContent).toContain("Noch wird nichts gespeichert");
   });
 });
+
+describe("the link to the privacy page", () => {
+  it("is under the send notice, opens the settings on the page and gives focus back to the link when they close", async () => {
+    const { root, fake } = await openLog();
+    await preview(root);
+    const link = root.querySelector<HTMLButtonElement>('[data-part="sends"] ~ p [data-action="privacy"], [role="dialog"] [data-action="privacy"]')!;
+    expect(link.textContent).toBe(en.privacyLink);
+
+    await act(() => link.click());
+    await vi.waitFor(() => expect(root.querySelector('.settings-dialog [data-section="privacy"]')).not.toBeNull());
+    // The pasted mail is still there and nothing was sent.
+    expect(field(root)?.value).toContain("Hello Jordan");
+    expect(fake.requests).toHaveLength(0);
+
+    await act(() => root.querySelector<HTMLButtonElement>('.settings-dialog button[aria-label="Close settings"]')?.click());
+    await vi.waitFor(() => expect(root.querySelector(".settings-dialog")).toBeNull());
+    expect(document.activeElement).toBe(link);
+  });
+});

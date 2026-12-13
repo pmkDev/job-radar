@@ -39,6 +39,7 @@ import { ExplainFit, type ExplainActions } from "./ExplainFit.js";
 import { ExportReminder } from "./ExportReminder.js";
 import { newProfileSession } from "../profile-session.js";
 import { ShortlistView } from "./ShortlistView.js";
+import { PrivacyProvider } from "./PrivacyLink.js";
 import { SettingsDialog, type SettingsSection } from "./SettingsDialog.js";
 import { SetupPanels } from "./SetupPanels.js";
 import { Sidebar } from "./Sidebar.js";
@@ -691,6 +692,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
       : undefined;
   const menu = <MenuButton messages={messages} open={drawer.open} controls={sidebarId} onToggle={drawer.toggle} />;
   return (
+    <PrivacyProvider value={() => openSettings("privacy")}>
     <div class="shell">
       <Sidebar
         messages={messages}
@@ -901,5 +903,6 @@ export function App({ load, messages, language, storage, markStore, starterCompa
         </SidePanel>
       )}
     </div>
+    </PrivacyProvider>
   );
 }
