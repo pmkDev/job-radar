@@ -1,6 +1,9 @@
 import { JobRadarError } from "@job-radar/core";
 import { METRIC_NAMES, EVAL_STAGES, type StageModel } from "./evaluate.js";
+import type { ModelTransport } from "./eval-provider.js";
 import type { ComparableRun, RecordedMetrics } from "./baseline.js";
+
+const MODEL_TRANSPORTS: readonly ModelTransport[] = ["api", "claude-code", "local", "fake"];
 
 /** What the drift check reads of a run record file: the metrics to compare and the models and versions to name. */
 export interface DriftRun extends ComparableRun {
@@ -51,7 +54,12 @@ function stageModelAt(where: string, value: unknown): StageModel {
   const stage = fields["stage"] === "dense" || fields["stage"] === "reranking" ? fields["stage"] : undefined;
   const kind = fields["kind"] === "real" || fields["kind"] === "fake" ? fields["kind"] : undefined;
   if (stage === undefined || kind === undefined) throw invalid(where, "expected a stage (dense or reranking) and a kind (real or fake)");
-  return { stage, kind, provider: textAt(`${where}.provider`, fields["provider"]), model: textAt(`${where}.model`, fields["model"]) };
+  const provider = textAt(`${where}.provider`, fields["provider"]);
+  const transport = MODEL_TRANSPORTS.find((candidate) => candidate === fields["transport"]);
+  if (fields["transport"] !== undefined && transport === undefined) throw invalid(`${where}.transport`, `expected one of ${MODEL_TRANSPORTS.join(", ")}`);
+  // A record written before the transport was recorded: the fake model, a local model, or the API.
+  const inferred: ModelTransport = kind === "fake" ? "fake" : provider === "browser" || provider === "ollama" ? "local" : "api";
+  return { stage, kind, provider, model: textAt(`${where}.model`, fields["model"]), transport: transport ?? inferred };
 }
 
 /** The run of a record file's text. Throws `INVALID_CONFIG` naming the field at fault. */

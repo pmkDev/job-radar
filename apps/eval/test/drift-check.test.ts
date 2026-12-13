@@ -22,7 +22,7 @@ beforeAll(async () => {
   cleanRecord = join(recordDirectory, name ?? "");
   const record = JSON.parse(readFileSync(cleanRecord, "utf8")) as { variants: { metrics: { precision: number } }[]; stageModels: unknown[]; models: string[]; promptVersion: string | null };
   record.variants[0]!.metrics.precision -= 0.2;
-  record.stageModels = [{ stage: "reranking", kind: "real", provider: "example-provider", model: "example-model-2026-01" }];
+  record.stageModels = [{ stage: "reranking", kind: "real", provider: "example-provider", model: "example-model-2026-01", transport: "api" }];
   record.promptVersion = "rerank-v9";
   deviatingRecord = join(folder, "deviating.json");
   writeFileSync(deviatingRecord, JSON.stringify(record));
@@ -55,6 +55,28 @@ describe("drift-check compare", () => {
     expect(issue.body).toContain("reranking: example-provider / example-model-2026-01 (real)");
     expect(issue.body).toContain("reranking prompt version: rerank-v9");
     for (const shape of SECRET_SHAPES) expect(issue.body).not.toMatch(shape);
+  });
+
+  it("names a run through Claude Code in the issue and still reads a record written before the transport was recorded", async () => {
+    const record = JSON.parse(readFileSync(deviatingRecord, "utf8")) as { stageModels: Record<string, unknown>[] };
+    record.stageModels = [{ stage: "reranking", kind: "real", provider: "anthropic", model: "example-model-2026-01", transport: "claude-code" }];
+    const viaClaudeCode = join(folder, "via-claude-code.json");
+    writeFileSync(viaClaudeCode, JSON.stringify(record));
+    const issueFile = join(folder, "via-claude-code-issue.json");
+    expect((await run(["compare", "--record", viaClaudeCode, "--run-url", RUN_URL, "--issue-file", issueFile])).code).toBe(1);
+    expect((JSON.parse(readFileSync(issueFile, "utf8")) as { body: string }).body).toContain("reranking: anthropic / example-model-2026-01 (real, through Claude Code)");
+
+    delete record.stageModels[0]!["transport"];
+    const older = join(folder, "older.json");
+    writeFileSync(older, JSON.stringify(record));
+    expect((await run(["compare", "--record", older, "--run-url", RUN_URL, "--issue-file", join(folder, "older-issue.json")])).code).toBe(1);
+
+    record.stageModels[0]!["transport"] = "carrier-pigeon";
+    const unknown = join(folder, "unknown-transport.json");
+    writeFileSync(unknown, JSON.stringify(record));
+    const refused = await run(["compare", "--record", unknown, "--run-url", RUN_URL]);
+    expect(refused.code).toBe(2);
+    expect(refused.err).toContain("transport");
   });
 
   it("says so and exits with 0 when the stage has no baseline", async () => {
