@@ -193,8 +193,11 @@ export const de: Messages = {
       "quote-not-in-posting": "Das Zitat steht nicht in der Stelle.",
       "fact-not-in-profile": "Der Fakt steht nicht in deinem Profil.",
       "quote-not-similar": "Das Zitat hat wenig mit der Anforderung gemeinsam: Das Embedding-Modell hält beide für nicht ähnlich.",
+      "quote-not-supporting": "Das Prüfmodell, das aus einer anderen Modellfamilie stammt, fand, dass das Zitat nicht zeigt, dass die Anforderung erfüllt ist.",
     },
-    unchecked: "Aussagen ohne Markierung wurden nicht als falsch erkannt, sind aber nicht bestätigt: Weder die Liste der Fähigkeiten und Synonyme noch, wenn die Embedding-Aufgabe an und ihr Modell bereit ist, die Ähnlichkeit von Zitat und Anforderung konnte entscheiden, ob das Zitat sie stützt, und eine weitere Prüfung gibt es noch nicht.",
+    notFullyChecked: "nicht vollständig geprüft",
+    notFullyCheckedReason: "Die Embedding-Ähnlichkeit von Zitat und Anforderung liegt zwischen den beiden Schwellen. Das Prüfmodell, das solche Aussagen entscheiden würde, ist aus, noch nicht kalibriert, über seinem Kostenlimit oder fehlgeschlagen; deshalb gilt diese Aussage als ähnlich und wird nicht weiter geprüft.",
+    unchecked: "Aussagen ohne Markierung wurden nicht als falsch erkannt, sind aber nicht bestätigt: Weder die Liste der Fähigkeiten und Synonyme noch, wenn die Embedding-Aufgabe an und ihr Modell bereit ist, die Ähnlichkeit von Zitat und Anforderung konnte entscheiden, ob das Zitat sie stützt.",
     skills: {
       heading: "Fähigkeiten, die du vielleicht hast",
       intro: "Die Stelle verlangt diese Fähigkeiten, und dein Profil führt sie nicht auf. Bestätige nur die, die du wirklich hast.",

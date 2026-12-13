@@ -63,7 +63,8 @@ describe("explainFit with the embedding stage", () => {
 
     const explanation = await explainFit(provider, { ...options, similarity: { embedder, thresholds } });
 
-    expect(explanation.mustHavesMet.map(({ status }) => status)).toEqual(["similar", "unchecked", "unsupported"]);
+    expect(explanation.mustHavesMet.map(({ status }) => status)).toEqual(["similar", "similar", "unsupported"]);
+    expect(explanation.mustHavesMet.map(({ note }) => note)).toEqual([undefined, "not-fully-checked", undefined]);
     expect(explanation.mustHavesMet[0]?.problems).toEqual([]);
     expect(explanation.mustHavesMet[2]?.problems).toEqual(["quote-not-similar"]);
     expect(embedder.calls).toHaveLength(1);
@@ -74,7 +75,8 @@ describe("explainFit with the embedding stage", () => {
     const embedder = fixedEmbedder({ "A": [1, 0], "You plan the roadmap": [4, 3], "B": [1, 0], "You mentor juniors": [3, 4] });
     const { provider } = fakeAiProvider({ structured: [verdictOf([statement("A", "You plan the roadmap"), statement("B", "You mentor juniors")])] });
     const explanation = await explainFit(provider, { ...options, similarity: { embedder, thresholds: { version: 1, upper: 0.8, lower: 0.6 } } });
-    expect(explanation.mustHavesMet.map(({ status }) => status)).toEqual(["similar", "unchecked"]);
+    expect(explanation.mustHavesMet.map(({ status }) => status)).toEqual(["similar", "similar"]);
+    expect(explanation.mustHavesMet.map(({ note }) => note)).toEqual([undefined, "not-fully-checked"]);
   });
 
   it("makes no embedding call for statements an earlier stage decided", async () => {

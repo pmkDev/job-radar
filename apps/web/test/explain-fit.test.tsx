@@ -87,6 +87,8 @@ interface Options {
   labelStore?: LabelStore;
   /** Scripted embedding results and the embedding task that uses them (Ollama, so that its key is set up too). */
   embeddings?: readonly { vectors: number[][] }[];
+  /** A setting of the judge task, to show that a switched-on judge is still not asked while it is not calibrated. */
+  judgeTask?: object;
 }
 
 async function mount(options: Options = {}) {
@@ -104,7 +106,7 @@ async function mount(options: Options = {}) {
     [VIEW_STORAGE_KEY]: JSON.stringify({ sort: { key: "title", direction: "asc" }, filters: { region: "" } }),
     [SETTINGS_STORAGE_KEY]: JSON.stringify({ setupDone: true }),
     ...(withKey || withOllama || options.embeddings ? { [KEYS_STORAGE_KEY]: JSON.stringify({ ...(withKey ? { [AI_KEY_VARS.anthropic]: PLACEHOLDER } : {}), ...(withOllama || options.embeddings ? { [AI_KEY_VARS.ollama]: PLACEHOLDER } : {}) }) } : {}),
-    ...(task || options.embeddings ? { [AI_TASKS_STORAGE_KEY]: JSON.stringify({ ...(task ? { explanation: task } : {}), ...(options.embeddings ? { embedding: { provider: "ollama", model: "fake-embed", enabled: true, costLimitUsd: 0 } } : {}) }) } : {}),
+    ...(task || options.embeddings || options.judgeTask ? { [AI_TASKS_STORAGE_KEY]: JSON.stringify({ ...(task ? { explanation: task } : {}), ...(options.judgeTask ? { judge: options.judgeTask } : {}), ...(options.embeddings ? { embedding: { provider: "ollama", model: "fake-embed", enabled: true, costLimitUsd: 0 } } : {}) }) } : {}),
   });
   const profileStore: ProfileStore = options.profileStore ?? profileStoreOn(memoryDocumentStore());
   if (!noProfile && !options.profileStore) await profileStore.save(profile(variants));
@@ -158,7 +160,7 @@ describe("explaining the fit of a posting", () => {
     expect(fake.requests).toHaveLength(1);
   });
 
-  it("marks an undecided statement as similar with the embedding task's model, and leaves a borderline one unmarked", async () => {
+  it("marks an undecided statement as similar with the embedding task's model, and shows a borderline one as similar with the note not fully checked", async () => {
     const answers = [verdict({ mustHavesMet: [statement("Roadmap planning", "You plan the roadmap", "pos-lead"), statement("Mentoring", "You mentor juniors", "pos-lead")], niceToHavesMet: [] })];
     // The vectors of claim and quote of each statement: cosines 1 and 0.8, against the default thresholds 0.88 and 0.78, so similar, then borderline.
     const embeddings = [{ vectors: [[1, 0], [1, 0], [1, 0], [4, 3]] }];
@@ -171,9 +173,27 @@ describe("explaining the fit of a posting", () => {
     const [similar, borderline] = [...root.querySelectorAll<HTMLElement>("li.statement")];
     expect(similar?.getAttribute("data-status")).toBe("similar");
     expect(similar?.querySelector(".flag.similar")?.textContent).toBe("Similar");
-    expect(borderline?.getAttribute("data-status")).toBe("unchecked");
-    expect(borderline?.querySelector(".flag")).toBeNull();
+    expect(similar?.querySelector("[data-part=note]")).toBeNull();
+    expect(borderline?.getAttribute("data-status")).toBe("similar");
+    expect(borderline?.querySelector("[data-part=note]")?.textContent).toBe("not fully checked");
     expect(fake.requests.filter((request) => "texts" in request)).toHaveLength(1);
+  });
+
+  it("makes no judge call while the judge is not calibrated, also with the judge task on, and says so in German", async () => {
+    const answers = [verdict({ mustHavesMet: [statement("Mentoring", "You mentor juniors", "pos-lead")], niceToHavesMet: [] })];
+    const embeddings = [{ vectors: [[1, 0], [4, 3]] }];
+    const judge = { provider: "ollama", model: "judge-model:1b", enabled: true, costLimitUsd: 0.5 };
+    const { root, fake } = await mount({ answers, embeddings, messages: de, judgeTask: judge, loadText: async () => "You mentor juniors." });
+    await openDetail(root, "Fleet Tools Lead");
+    await waitForText(root);
+    act(() => explainButtons(root)[0]!.click());
+    await vi.waitFor(() => expect(root.querySelector(".explanation-result")).not.toBeNull());
+
+    const borderline = root.querySelector<HTMLElement>("li.statement");
+    expect(borderline?.getAttribute("data-status")).toBe("similar");
+    expect(borderline?.querySelector("[data-part=note]")?.textContent).toBe("nicht vollständig geprüft");
+    // Only the explanation's own request: the judge was never asked.
+    expect(fake.requests.filter((request) => "prompt" in request)).toHaveLength(1);
   });
 
   it("shows a synonym as supported in German, and drops the note when every statement is decided", async () => {

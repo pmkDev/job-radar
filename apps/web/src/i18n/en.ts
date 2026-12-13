@@ -201,9 +201,13 @@ export const en = {
       "quote-not-in-posting": "The quote is not in the posting.",
       "fact-not-in-profile": "The fact is not in your profile.",
       "quote-not-similar": "The quote has little in common with the requirement: the embedding model rates them as not similar.",
+      "quote-not-supporting": "The judge model, which is of another model family, found that the quote does not show that the requirement holds.",
     },
+    /** Shown next to a borderline statement that no judge decided: it is "similar", but the judge stage did not run (off, not calibrated yet, over its cost limit) or failed. */
+    notFullyChecked: "not fully checked",
+    notFullyCheckedReason: "The embedding similarity of the quote and the requirement is between the two thresholds. The judge model, which would decide such statements, is off, not calibrated yet, over its cost limit or failed, so this statement is marked similar and not checked further.",
     /** Said under the verdict when some statement has no flag: the list could not decide it. */
-    unchecked: "Statements without a flag were not found to be wrong, but they are not confirmed: neither the list of skills and synonyms nor, where the embedding task is on and its model is ready, the similarity of the quote to the requirement could tell whether the quote supports them, and no further check exists yet.",
+    unchecked: "Statements without a flag were not found to be wrong, but they are not confirmed: neither the list of skills and synonyms nor, where the embedding task is on and its model is ready, the similarity of the quote to the requirement could tell whether the quote supports them.",
     /** Skills the posting asks for that the profile does not list: asked as questions, added to the profile on a click. */
     skills: {
       heading: "Skills you may have",

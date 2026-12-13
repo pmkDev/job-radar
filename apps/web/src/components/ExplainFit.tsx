@@ -18,6 +18,7 @@ import {
   type ExplainedStatement,
   type ExplanationStore,
   type FitExplanation,
+  type JudgeCalibration,
   type ProfileMaster,
   type ProfileVariant,
   type RiskWeightRow,
@@ -34,6 +35,13 @@ import { SuggestedSkills } from "./SuggestedSkills.js";
 import type { TextState } from "./use-full-text.js";
 import type { OpenPositionsState } from "./use-open-positions.js";
 import { PrivacyLink } from "./PrivacyLink.js";
+
+/** What `explainFit` needs for the judge stage. */
+export interface JudgeStage {
+  provider: AiProvider;
+  setting: AiTaskSetting;
+  calibration: JudgeCalibration;
+}
 
 /** What the explanation needs from the app: the profile and the explanation task as the user set it up. */
 export interface ExplainActions {
@@ -63,6 +71,12 @@ export interface ExplainActions {
    * the synonym list cannot decide are then compared by similarity; without it they stay unmarked.
    */
   embedder?: (() => Embedder | undefined) | undefined;
+  /**
+   * The judge stage for borderline statements, asked at the moment of a press: the judge task's provider and setting and
+   * the calibration state, or undefined when the task is off or its provider is not set up. While the judge is not
+   * calibrated no call is made, and borderline statements are "similar" with a note.
+   */
+  judge?: (() => JudgeStage | undefined) | undefined;
 }
 
 interface ExplainFitProps {
@@ -123,6 +137,11 @@ function Statement({ statement, messages }: { statement: ExplainedStatement; mes
         {statement.status === "similar" && (
           <span class="flag similar" title={text.similarReason}>
             {text.similar}
+          </span>
+        )}
+        {statement.note === "not-fully-checked" && (
+          <span class="flag not-fully-checked" data-part="note" title={text.notFullyCheckedReason}>
+            {text.notFullyChecked}
           </span>
         )}
         {statement.status === "unsupported" && (
@@ -276,7 +295,7 @@ function CostQuestion({ messages, plan, onConfirm, onDecline }: { messages: Mess
  */
 export function ExplainFit({ posting, text, messages, actions, openPositions, research, weights }: ExplainFitProps) {
   const t = messages.explanation;
-  const { variants, master, setting, plan, providerFor, store, profileVersion, rating, confirmSkill, embedder } = actions;
+  const { variants, master, setting, plan, providerFor, store, profileVersion, rating, confirmSkill, embedder, judge } = actions;
   const [shown, setShown] = useState<Shown | undefined>();
   // The skill the user confirmed last: the verdict it was suggested in is out of date from then on, and this says why.
   const [added, setAdded] = useState<{ skill: string; version: number; listed: boolean } | undefined>();
@@ -338,7 +357,8 @@ export function ExplainFit({ posting, text, messages, actions, openPositions, re
     setAdded(undefined);
     setShown({ name: "running" });
     const similarEmbedder = embedder?.();
-    const options = { model, variant, master, posting: { title: posting.row.title, company: posting.row.company, text: sentText }, uiLanguage: messages.locale, ...(similarEmbedder ? { similarity: { embedder: similarEmbedder } } : {}) };
+    const judgeStage = judge?.();
+    const options = { model, variant, master, posting: { title: posting.row.title, company: posting.row.company, text: sentText }, uiLanguage: messages.locale, ...(similarEmbedder ? { similarity: { embedder: similarEmbedder } } : {}), ...(judgeStage ? { judge: judgeStage } : {}) };
     const made = cache ? explainFitCached(provider, options, cache) : explainFit(provider, options).then((explanation) => ({ explanation, cached: false, cacheFailed: undefined }));
     made.then(
       ({ explanation, cached, cacheFailed }) => {
