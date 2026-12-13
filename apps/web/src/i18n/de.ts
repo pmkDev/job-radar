@@ -410,6 +410,20 @@ export const de: Messages = {
     decline: "Fusionierte Rangfolge nutzen",
     declineHint: "Ohne Neubewertung folgen die Werte dem Platz jeder Anzeige in der fusionierten Rangfolge, nicht ihrer Passung.",
   },
+  embeddingConfirmation: {
+    title: "Mit dem KI-Modell einbetten?",
+    reasons: {
+      "above-limit": "Die geschätzten Kosten liegen über dem Limit der Embedding-Aufgabe.",
+      "price-unknown": "Der Preis des Embedding-Modells ist nicht bekannt, die Kosten lassen sich nicht schätzen.",
+    },
+    estimate: (cost: string) => `Geschätzte Kosten: bis zu ${cost}`,
+    estimateUnknown: "Geschätzte Kosten: unbekannt",
+    limit: (limit: string) => `Limit dieser Aufgabe: ${limit}`,
+    scope: (texts: number, calls: number) => `${counted(texts, { one: "Text", other: "Texte" })} einzubetten in ${counted(calls, { one: "Anfrage", other: "Anfragen" })}`,
+    confirm: "Trotzdem einbetten",
+    decline: "Ohne Embeddings ordnen",
+    declineHint: "Ohne Embeddings kommt die Reihenfolge allein aus der Stichwortsuche. Ans Embedding-Modell wird nichts gesendet.",
+  },
   shortlist: {
     title: "Shortlist",
     heading: (variant: string) => `Shortlist: ${variant}`,
@@ -465,6 +479,7 @@ export const de: Messages = {
       "unsupported-provider": "Der Anbieter der Aufgabe Neubewertung kann nicht in einem festen Format antworten.",
       declined: "Du hast die Kostenschätzung abgelehnt.",
     },
+    embeddingDeclined: "Du hast die Kostenschätzung der Embeddings abgelehnt: Diese Liste wurde ohne sie geordnet, allein nach der Stichwortsuche.",
     failedBatches: (count: number) => `${counted(count, { one: "Anfrage zur Neubewertung ist", other: "Anfragen zur Neubewertung sind" })} fehlgeschlagen. Ihre Anzeigen tragen einen Wert aus der Rangfolge, nicht vom Modell.`,
     columns: { rank: "Rang", score: "Passung", label: "Label", total: "Gesamt", posting: "Anzeige", link: "Link", mark: "Markieren und bewerten" },
     fitLess: (fit: number, penalty: number) => `Passung ${formats.number(fit)} abzüglich ${formats.number(penalty)} % Risiko`,

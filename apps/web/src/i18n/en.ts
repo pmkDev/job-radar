@@ -440,6 +440,20 @@ export const en = {
     decline: "Use the fused ranking",
     declineHint: "Without reranking, the scores follow each posting's place in the fused ranking, not how well it fits.",
   },
+  embeddingConfirmation: {
+    title: "Embed with the AI model?",
+    reasons: {
+      "above-limit": "The estimated cost is above the limit of the embedding task.",
+      "price-unknown": "The price of the embedding model is not known, so the cost cannot be estimated.",
+    },
+    estimate: (cost: string) => `Estimated cost: up to ${cost}`,
+    estimateUnknown: "Estimated cost: unknown",
+    limit: (limit: string) => `Limit of this task: ${limit}`,
+    scope: (texts: number, calls: number) => `${counted(texts, { one: "text", other: "texts" })} to embed in ${counted(calls, { one: "request", other: "requests" })}`,
+    confirm: "Embed anyway",
+    decline: "Rank without embeddings",
+    declineHint: "Without embeddings, the order comes from the keyword search alone. Nothing is sent to the embedding model.",
+  },
   /** The shortlist of one role variant: the whole matching pipeline, started by a button. */
   shortlist: {
     /** The sidebar entry and the heading of the view. */
@@ -503,6 +517,8 @@ export const en = {
       "unsupported-provider": "The provider of the reranking task cannot answer in a fixed format.",
       declined: "You declined the cost estimate.",
     },
+    /** The list was ranked without embeddings because the user declined their cost estimate. */
+    embeddingDeclined: "You declined the cost estimate of the embeddings: this list was ranked without them, by keyword search alone.",
     failedBatches: (count: number) => `${formats.counted(count, { one: "reranking request", other: "reranking requests" })} failed. Their postings carry a score from the ranking, not from the model.`,
     columns: { rank: "Rank", score: "Fit", label: "Label", total: "Total", posting: "Posting", link: "Link", mark: "Mark and rate" },
     /** The total of a posting with employer research: the fit less the risk penalty. */

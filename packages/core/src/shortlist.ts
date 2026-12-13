@@ -45,6 +45,8 @@ export interface Shortlist {
   reranker: boolean;
   /** Why no reranker ran; set when `reranker` is false. */
   noRerankerReason?: NoRerankerReason;
+  /** Set when the user declined the cost estimate of the embeddings: the dense stage did not run, and the order comes from the other stages. */
+  embeddingDeclined?: true;
   /** How many reranking requests failed; the postings of a failed request carry a rank score. */
   failedBatches: number;
   /** The top of the ranking, best score first. */
@@ -107,6 +109,7 @@ export async function computeShortlist(jobs: readonly RankableJob[], variant: Pr
     passedFilters: hardFilters?.kept ?? jobs.length,
     reranker: reranking?.reranker ?? false,
     ...(reranking?.reranker === false && reranking.reason !== undefined ? { noRerankerReason: reranking.reason } : {}),
+    ...(result.stages.some(({ stage, declined }) => stage === "dense" && declined === true) ? { embeddingDeclined: true as const } : {}),
     failedBatches: reranking?.failedBatches ?? 0,
     entries,
   };
@@ -152,13 +155,14 @@ function parseEntry(where: string, value: unknown): ShortlistEntry {
 /** A shortlist from untrusted data (a stored entry). Throws `INVALID_CONFIG` with a message that names the field at fault. */
 export function parseShortlist(value: unknown): Shortlist {
   const where = "shortlist";
-  const fields = objectAt(where, value, ["schemaVersion", "variantId", "computedAt", "profileVersion", "considered", "passedFilters", "reranker", "noRerankerReason", "failedBatches", "entries"]);
+  const fields = objectAt(where, value, ["schemaVersion", "variantId", "computedAt", "profileVersion", "considered", "passedFilters", "reranker", "noRerankerReason", "embeddingDeclined", "failedBatches", "entries"]);
   schemaVersionAt(where, fields, SHORTLIST_SCHEMA_VERSION);
   const computedAt = textAt(where, fields, "computedAt");
   if (Number.isNaN(Date.parse(computedAt))) throw invalid(`${where}.computedAt`, "expected a timestamp");
   if (typeof fields["reranker"] !== "boolean") throw invalid(`${where}.reranker`, "expected true or false");
   const reason = fields["noRerankerReason"] === undefined ? undefined : NO_RERANKER.find((allowed) => allowed === fields["noRerankerReason"]);
   if (fields["noRerankerReason"] !== undefined && reason === undefined) throw invalid(`${where}.noRerankerReason`, `expected one of ${NO_RERANKER.join(", ")}`);
+  if (fields["embeddingDeclined"] !== undefined && fields["embeddingDeclined"] !== true) throw invalid(`${where}.embeddingDeclined`, "expected true");
   const entries = fields["entries"];
   if (!Array.isArray(entries)) throw invalid(`${where}.entries`, "expected a list");
   return {
@@ -170,6 +174,7 @@ export function parseShortlist(value: unknown): Shortlist {
     passedFilters: wholeNumberAt(where, fields, "passedFilters"),
     reranker: fields["reranker"],
     ...(reason === undefined ? {} : { noRerankerReason: reason }),
+    ...(fields["embeddingDeclined"] === true ? { embeddingDeclined: true as const } : {}),
     failedBatches: wholeNumberAt(where, fields, "failedBatches"),
     entries: entries.map((entry, index) => parseEntry(`${where}.entries[${index}]`, entry)),
   };

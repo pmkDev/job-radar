@@ -99,6 +99,17 @@ describe("computeShortlist", () => {
     expect(shortlist).toMatchObject({ variantId: "backend", profileVersion: 3, considered: 3, passedFilters: 3, reranker: true, failedBatches: 0, computedAt: "2026-12-13T09:30:00.000Z" });
   });
 
+  it("records that the embeddings were declined and keeps it through the store", async () => {
+    const embedder: Embedder = { model: "fake-model", embed: async () => { throw new Error("must not be called"); } };
+    const shortlist = await computeShortlist(jobs, variant, { profileVersion: 1, now, bm25: { master }, dense: { embedder, master, approve: async () => false }, fusion: {} });
+    expect(shortlist.embeddingDeclined).toBe(true);
+    const store = shortlistStoreOn(memoryDocumentStore());
+    await store.put(shortlist);
+    expect((await store.get(variant.id))?.embeddingDeclined).toBe(true);
+    const plain = await computeShortlist(jobs, variant, { profileVersion: 1, now, bm25: { master } });
+    expect(plain.embeddingDeclined).toBeUndefined();
+  });
+
   it("scores from the rank and says so when no reranker is given", async () => {
     const shortlist = await computeShortlist(jobs, variant, { profileVersion: 1, now, bm25: { master } });
     expect(shortlist.reranker).toBe(false);

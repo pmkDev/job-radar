@@ -2,6 +2,7 @@ import {
   DEFAULT_SHORTLIST_SIZE,
   JobRadarError,
   computeShortlist,
+  planEmbedding,
   planReranking,
   RANK_STAGES,
   type AiProvider,
@@ -34,6 +35,7 @@ import { MAX_SHORTLIST_SIZE, parseShortlistSize, type ShortlistSizeProblem } fro
 import { BrowserModelPanel } from "./BrowserModelPanel.js";
 import { MarkControls, type MarkActions } from "./MarkControls.js";
 import { RatingControl, type RatingActions } from "./RatingControl.js";
+import { EmbeddingCostConfirmation } from "./EmbeddingCostConfirmation.js";
 import { RerankCostConfirmation } from "./RerankCostConfirmation.js";
 import { useShortlistRisk } from "./use-shortlist-risk.js";
 
@@ -101,10 +103,15 @@ interface ShortlistViewProps {
 
 type StageProgress = { status: "waiting" } | { status: "running" } | { status: "skipped" } | { status: "done"; kept: number };
 
+type NeedsConfirmation = Extract<BulkOperationPlan, { status: "needs-confirmation" }>;
+
+/** The cost question a run waits on: the reranking step or the embedding step. */
+type CostQuestion = { kind: "rerank"; plan: NeedsConfirmation; uncached: number } | { kind: "embedding"; plan: NeedsConfirmation; texts: number };
+
 type Run =
   | { name: "idle" }
   | { name: "running"; stages: Record<RankStage, StageProgress> }
-  | { name: "confirm"; stages: Record<RankStage, StageProgress>; plan: Extract<BulkOperationPlan, { status: "needs-confirmation" }>; uncached: number }
+  | ({ name: "confirm"; stages: Record<RankStage, StageProgress> } & CostQuestion)
   | { name: "needs-model" }
   | { name: "cancelled" }
   | { name: "failed"; stage: RankStage | undefined; message: string; code: string };
@@ -210,19 +217,29 @@ export function ShortlistView({ variant, messages, actions, size = DEFAULT_SHORT
       if (alive.current && controller.current === abort) setRun({ name: "running", stages });
     };
     show({});
-    // Asked before the first reranking request, with the postings that need one; a plan above the task's limit waits for the user.
-    const approve = async (needed: readonly unknown[]): Promise<boolean> => {
-      const estimate = planReranking(settings.reranking, needed.length, variant, { master });
-      if (estimate.status === "disabled") return false;
-      if (estimate.status === "within-limit") return true;
-      return new Promise<boolean>((resolve, reject) => {
+    // A plan above the task's limit, or without a price, waits for the user; the run goes on or stops that step by the answer.
+    const ask = (question: CostQuestion): Promise<boolean> =>
+      new Promise<boolean>((resolve, reject) => {
         decision.current = resolve;
         abort.signal.addEventListener("abort", () => reject(cancelled()), { once: true });
-        if (alive.current) setRun({ name: "confirm", stages, plan: estimate, uncached: needed.length });
+        if (alive.current) setRun({ name: "confirm", stages, ...question });
       }).finally(() => {
         decision.current = undefined;
         show({});
       });
+    // Asked before the first embedding request of a provider, with the texts the vector store lacks (the browser model and Ollama cost nothing).
+    const approveEmbedding = async (texts: readonly string[]): Promise<boolean> => {
+      const estimate = planEmbedding(settings.embedding, texts);
+      if (estimate.status === "disabled") return false;
+      if (estimate.status === "within-limit") return true;
+      return ask({ kind: "embedding", plan: estimate, texts: texts.length });
+    };
+    // Asked before the first reranking request, with the postings that need one.
+    const approve = async (needed: readonly unknown[]): Promise<boolean> => {
+      const estimate = planReranking(settings.reranking, needed.length, variant, { master });
+      if (estimate.status === "disabled") return false;
+      if (estimate.status === "within-limit") return true;
+      return ask({ kind: "rerank", plan: estimate, uncached: needed.length });
     };
     try {
       const result = await computeShortlist(jobs, variant, {
@@ -231,7 +248,7 @@ export function ShortlistView({ variant, messages, actions, size = DEFAULT_SHORT
         size: MAX_SHORTLIST_SIZE,
         signal: abort.signal,
         bm25: { master },
-        ...(embedder ? { dense: { embedder, master, ...(actions.vectors ? { store: actions.vectors } : {}) } } : {}),
+        ...(embedder ? { dense: { embedder, master, ...(plan === "provider" ? { approve: approveEmbedding } : {}), ...(actions.vectors ? { store: actions.vectors } : {}) } } : {}),
         fusion: {},
         ...(loadText ? { fullText: { load: (job: { id: string }) => loadText(job.id) } } : {}),
         rerank: {
@@ -364,8 +381,11 @@ export function ShortlistView({ variant, messages, actions, size = DEFAULT_SHORT
           })}
         </ol>
       )}
-      {run.name === "confirm" && (
+      {run.name === "confirm" && run.kind === "rerank" && (
         <RerankCostConfirmation messages={messages} plan={run.plan} uncached={run.uncached} cached={0} onConfirm={() => decision.current?.(true)} onDecline={() => decision.current?.(false)} />
+      )}
+      {run.name === "confirm" && run.kind === "embedding" && (
+        <EmbeddingCostConfirmation messages={messages} plan={run.plan} texts={run.texts} onConfirm={() => decision.current?.(true)} onDecline={() => decision.current?.(false)} />
       )}
       {run.name === "needs-model" && (
         <section class="notice shortlist-needs-model" data-part="needs-model" role="status">
@@ -401,6 +421,7 @@ export function ShortlistView({ variant, messages, actions, size = DEFAULT_SHORT
               {t.rankOnly} {shortlist.noRerankerReason && t.rankOnlyReasons[shortlist.noRerankerReason]}
             </p>
           )}
+          {shortlist.embeddingDeclined && <p class="notice" data-part="embedding-declined">{t.embeddingDeclined}</p>}
           {shortlist.failedBatches > 0 && <p class="notice" data-part="failed-batches">{t.failedBatches(shortlist.failedBatches)}</p>}
           {notStored && <p class="notice" data-part="not-stored">{t.notStored}</p>}
           {rows.length === 0 && listed > 0 && <p class="empty" data-part="no-rows-match">{t.noRowsMatch}</p>}
