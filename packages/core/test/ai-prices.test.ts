@@ -33,8 +33,9 @@ describe("estimateAiCost", () => {
     expect(estimateAiCost({ model: "qwen3:14b", inputChars: 3_500, outputChars: 350 })).toMatchObject({ status: "priced", costUsd: 0 });
   });
 
-  it("prices the pinned OpenAI model, which is a dated snapshot and not an alias", () => {
-    expect(OPENAI_PINNED_MODEL).toMatch(/-\d{4}-\d{2}-\d{2}$/);
+  it("prices the pinned OpenAI model", () => {
+    expect(OPENAI_PINNED_MODEL).toBe("gpt-6-luna");
+    expect(AI_PRICES[OPENAI_PINNED_MODEL]).toEqual({ inputPerMillion: 0.1, outputPerMillion: 0.5 });
     expect(estimateAiCost({ model: OPENAI_PINNED_MODEL, inputChars: 3_500, outputChars: 350 }).status).toBe("priced");
   });
 

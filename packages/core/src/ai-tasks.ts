@@ -68,12 +68,12 @@ const HAIKU = "claude-haiku-5-5";
 const GEMINI_FLASH = "gemini-3.5-flash";
 const GEMINI_EMBEDDING = "gemini-embedding-2";
 /**
- * The pinned OpenAI model: the cheapest chat class (nano), a small non-reasoning model. OpenAI is not in the task
- * registry or the presets yet, so only the key test uses it. The id is a dated snapshot of a model that was current
- * when the OpenAI adapter landed; it was not re-checked against OpenAI's model list when it was moved here (no
- * network access), so check it, and the price entry, before adopting a newer one.
+ * The pinned OpenAI model: the cheapest current text model. OpenAI is not in the task registry or the presets yet,
+ * so only the key test uses it. Id and price (0.10 / 0.50 USD per million tokens, checked 2026-12-12) come from the
+ * price aggregator benchlm.ai/openai/api-pricing, because openai.com is blocked where this was written: confirm both
+ * against OpenAI's own model list and pricing page.
  */
-export const OPENAI_PINNED_MODEL = "gpt-4.1-nano-2025-04-14";
+export const OPENAI_PINNED_MODEL = "gpt-6-luna";
 const OLLAMA_CHAT = "qwen3:14b";
 const OLLAMA_EMBEDDING = "nomic-embed-text:v1.5";
 const BROWSER_EMBEDDING = BROWSER_EMBEDDING_MODEL_ID;

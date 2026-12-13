@@ -135,7 +135,6 @@ export function SettingsAi({ messages, ai }: SettingsAiProps) {
     // A result belongs to the key and the endpoint it tested.
     setTests((current) => ({ ...current, [provider]: { name: "idle" } }));
   };
-  const newKey = resetTest;
 
   return (
     <>
@@ -151,7 +150,7 @@ export function SettingsAi({ messages, ai }: SettingsAiProps) {
           const value = draft.trim();
           if (value === "") return;
           setDrafts((current) => ({ ...current, [provider]: "" }));
-          newKey(provider);
+          resetTest(provider);
           ai.saveKey(provider, value);
         };
         const runTest = async () => {
@@ -210,7 +209,7 @@ export function SettingsAi({ messages, ai }: SettingsAiProps) {
                     class="plain"
                     aria-label={`${text.remove}: ${name}`}
                     onClick={() => {
-                      newKey(provider);
+                      resetTest(provider);
                       ai.removeKey(provider);
                     }}
                   >

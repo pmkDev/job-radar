@@ -5,7 +5,7 @@
  */
 
 /** The date the prices were last checked against the providers' pricing pages. */
-export const AI_PRICE_TABLE_VERSION = "2026-12-13";
+export const AI_PRICE_TABLE_VERSION = "2026-12-13.2";
 
 export interface ModelPrice {
   /** USD per million input tokens. */
@@ -43,16 +43,17 @@ export const AI_PRICES: Readonly<Record<string, ModelPrice>> = {
   "gemini-2.5-flash-lite": { inputPerMillion: 0.1, outputPerMillion: 0.4 },
   "gemini-embedding-2": { inputPerMillion: 0.2, outputPerMillion: 0 },
   "gemini-embedding-001": { inputPerMillion: 0.15, outputPerMillion: 0 },
-  // OpenAI's cheapest chat class; list price from the provider's pricing page, not re-checked on AI_PRICE_TABLE_VERSION's date.
-  "gpt-4.1-nano-2025-04-14": { inputPerMillion: 0.1, outputPerMillion: 0.4 },
+  // OpenAI's cheapest current text model. Checked 2026-12-12 against the price aggregator benchlm.ai/openai/api-pricing,
+  // not against openai.com (blocked where this was written): Philipp to confirm the id and the price.
+  "gpt-6-luna": { inputPerMillion: 0.1, outputPerMillion: 0.5 },
   "qwen3:14b": { inputPerMillion: 0, outputPerMillion: 0 },
   "nomic-embed-text:v1.5": { inputPerMillion: 0, outputPerMillion: 0 },
 };
 
 /**
  * USD per web search a provider charges on top of the tokens, by provider id. Anthropic: 10 USD per 1,000 searches.
- * Gemini: 14 USD per 1,000 search queries of Google Search grounding, the price of the Gemini 3 models the presets
- * pin (Gemini 2.5 models bill 35 USD per 1,000 grounded prompts instead, which this per-search figure bounds from
+ * Gemini: 14 USD per 1,000 search queries of Google Search grounding after 5,000 free per month, the price of the
+ * Gemini 3+ models the presets pin (source: ai.google.dev/gemini-api/docs/google-search, checked 2026-12-13) (Gemini 2.5 models bill 35 USD per 1,000 grounded prompts instead, which this per-search figure bounds from
  * above for the five searches of a call). A provider that is not here has no known search price.
  */
 export const WEB_SEARCH_PRICES: Readonly<Record<string, number>> = { anthropic: 0.01, gemini: 0.014 };
