@@ -1925,6 +1925,21 @@ button.rate[aria-pressed="true"] {
 .shortlist-progress [data-status="skipped"] {
   color: var(--muted, inherit);
 }
+.dataset-hints {
+  display: grid;
+  gap: 0.5rem;
+}
+.hint-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding-left: 1.25rem;
+}
+.hint-reasons {
+  margin: 0;
+  padding-left: 1.25rem;
+  color: var(--muted, inherit);
+}
 .shortlist-table td.score {
   font-variant-numeric: tabular-nums;
   font-weight: 600;

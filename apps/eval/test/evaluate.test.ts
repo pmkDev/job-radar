@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { JobRadarError, type Embedder, type Label, type LabelDataset, type Profile, type Rating } from "@job-radar/core";
 import { loadDataset } from "../src/dataset-files.js";
 import { evaluateDataset } from "../src/evaluate.js";
+import { formatReport } from "../src/report.js";
 import { goldenFolder } from "./support.js";
 
 const golden = loadDataset(goldenFolder);
@@ -37,6 +38,19 @@ describe("evaluateDataset", () => {
     expect(variant?.metrics).toMatchObject({ recall: 1, precision: 0.5, mrr: 1 });
     expect(variant?.metrics.ndcg).toBeCloseTo(3 / (3 + 1 / Math.log2(3)), 12);
     expect(result.unratedVariants).toEqual(golden.profile.variants.slice(1).map((other) => other.id));
+  });
+
+  it("reports how many of the top 20 places hold a rated posting, per variant, in the report", async () => {
+    const labels = Array.from({ length: 25 }, (_, index) => labelOf(variantId, `y${index}`, `Role ${index}`, `Invented text ${index}.`, 1));
+    const few: LabelDataset = { schemaVersion: 1, labels: labels.slice(0, 3) };
+    const many: LabelDataset = { schemaVersion: 1, labels };
+    const small = await evaluateDataset(few, golden.profile, { stage: "bm25" });
+    const large = await evaluateDataset(many, golden.profile, { stage: "bm25" });
+    expect(small.variants[0]?.coverage).toEqual({ rated: 3, of: 20 });
+    expect(large.variants[0]?.coverage).toEqual({ rated: 20, of: 20 });
+    expect(formatReport(small)).toContain(`  ${variantId}: 3 of 20 rated`);
+    expect(formatReport(large)).toContain(`  ${variantId}: 20 of 20 rated`);
+    expect(formatReport(small)).toContain("Coverage per variant");
   });
 
   it("refuses a dataset that rates a variant the profile does not have", async () => {

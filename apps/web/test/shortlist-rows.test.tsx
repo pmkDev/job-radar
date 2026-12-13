@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { defaultAiTaskSettings, jobSummary, labelStoreOn, memoryDocumentStore, memoryRerankCache, memoryVectorStore, parseProfile, PROFILE_SCHEMA_VERSION, type LabelStore, type Profile, type ProfileVariant, type RunResult } from "@job-radar/core";
+import { defaultAiTaskSettings, jobSummary, labelOfScore, labelStoreOn, memoryDocumentStore, memoryRerankCache, memoryVectorStore, parseProfile, PROFILE_SCHEMA_VERSION, SHORTLIST_SCHEMA_VERSION, type LabelStore, type Profile, type ProfileVariant, type RunResult, type Shortlist } from "@job-radar/core";
 import { IDBFactory } from "fake-indexeddb";
 import { render } from "preact";
 import { act } from "preact/test-utils";
@@ -308,5 +308,82 @@ describe("marks, filters and the detail view on shortlist rows", () => {
     click(nav(root));
     await vi.waitFor(() => expect(root.querySelector(".shortlist")).toBeNull());
     expect([...root.querySelectorAll("tbody tr .title .name")].map((name) => name.textContent)).toEqual(["Backend Engineer", "Backend Engineer Rust", "Line Cook"]);
+  });
+});
+
+describe("dataset hints under the shortlist", () => {
+  const entryOf = (postingId: string, title: string, company: string, score: number, ranks: { lexicalRank: number; denseRank: number }): Shortlist["entries"][number] => ({
+    postingId,
+    company,
+    title,
+    locations: [],
+    url: `https://fakeboard.invalid/${postingId.split(":")[1]}`,
+    score,
+    label: labelOfScore(score),
+    source: "fallback-rule",
+    ...ranks,
+  });
+  /** A stored shortlist of the cook variant with ranks that disagree: the cook is first in BM25 but last in the dense ranking. */
+  const stored: Shortlist = {
+    schemaVersion: SHORTLIST_SCHEMA_VERSION,
+    variantId: "cook",
+    computedAt: "2026-12-13T09:00:00.000Z",
+    profileVersion: 1,
+    considered: 3,
+    passedFilters: 3,
+    reranker: false,
+    failedBatches: 0,
+    entries: [
+      entryOf("fakeboard:b1", "Line Cook", "Marblefield Example AG", 40, { lexicalRank: 1, denseRank: 3 }),
+      entryOf("fakeboard:a1", "Backend Engineer", "Quillfeather Example GmbH", 30, { lexicalRank: 2, denseRank: 2 }),
+      entryOf("fakeboard:c1", "Backend Engineer Rust", "Quillfeather Example GmbH", 20, { lexicalRank: 3, denseRank: 1 }),
+    ],
+  };
+  const hints = (root: HTMLElement) => root.querySelector<HTMLElement>('[data-part="hints"]')!;
+  const suggested = (root: HTMLElement) => [...hints(root).querySelectorAll<HTMLElement>(".hint-list > li")].map((item) => item.getAttribute("data-posting"));
+
+  async function openStored(messages: Messages = en): Promise<Mounted> {
+    const factory = new IDBFactory();
+    await indexedDbShortlistStore(factory).put(stored);
+    return shortlistOf(factory, "cook", { messages });
+  }
+
+  it.each([
+    ["English", en],
+    ["German", de],
+  ] as const)("shows the coverage figure and the suggestions with their reasons in %s, and updates them after a rating", async (_language, messages) => {
+    const { root, labelStore } = await openStored(messages);
+    const t = messages.shortlist.hints;
+    expect(hints(root).querySelector('[data-part="coverage"]')?.textContent).toBe(t.coverage(0, 3));
+    // Top place for all three; the two with differing ranks also qualify for a disagreement, listed once with both reasons.
+    expect(suggested(root)).toEqual(["fakeboard:b1", "fakeboard:a1", "fakeboard:c1"]);
+    const cook = hints(root).querySelector('li[data-posting="fakeboard:b1"]')!;
+    expect([...cook.querySelectorAll("[data-reason]")].map((item) => item.textContent)).toEqual([t.reasons.top(1), t.reasons.disagreement(1, 3)]);
+    expect([...hints(root).querySelectorAll('li[data-posting="fakeboard:a1"] [data-reason]')].map((item) => item.getAttribute("data-reason"))).toEqual(["top"]);
+
+    // Rating a suggested posting in place saves the label and moves the figure and the list.
+    click(cook.querySelector<HTMLButtonElement>('.rating[data-variant="cook"] button[data-rating="3"]')!);
+    await vi.waitFor(async () => expect(await labelStore.list()).toEqual([expect.objectContaining({ variantId: "cook", rating: 3, snapshot: expect.objectContaining({ id: "fakeboard:b1" }) })]));
+    await vi.waitFor(() => expect(hints(root).querySelector('[data-part="coverage"]')?.textContent).toBe(t.coverage(1, 3)));
+    expect(suggested(root)).toEqual(["fakeboard:a1", "fakeboard:c1"]);
+    expect([...hints(root).querySelectorAll('li[data-posting="fakeboard:c1"] [data-reason]')].map((item) => item.getAttribute("data-reason"))).toEqual(["top", "disagreement"]);
+
+    click(hints(root).querySelector<HTMLButtonElement>('li[data-posting="fakeboard:a1"] button[data-rating="1"]')!);
+    click(hints(root).querySelector<HTMLButtonElement>('li[data-posting="fakeboard:c1"] button[data-rating="0"]')!);
+    await vi.waitFor(() => expect(hints(root).querySelector('[data-part="hints-none"]')?.textContent).toBe(t.none));
+    expect(hints(root).querySelector('[data-part="coverage"]')?.textContent).toBe(t.coverage(3, 3));
+    expect(hints(root).querySelector(".hint-list")).toBeNull();
+  });
+
+  it("suggests a marked posting that is not rated, with the mark as its reason, and not after it is rated", async () => {
+    const { root } = await openStored();
+    click(rowOf(root, "Line Cook").querySelector<HTMLButtonElement>('.mark[data-kind="interesting"]')!);
+    await vi.waitFor(() => expect(hints(root).querySelector('li[data-posting="fakeboard:b1"] [data-reason="marked"]')?.textContent).toBe(en.shortlist.hints.reasons.marked.interesting));
+    // One entry for the posting, with the mark first.
+    expect(suggested(root).filter((id) => id === "fakeboard:b1")).toHaveLength(1);
+    expect([...hints(root).querySelectorAll('li[data-posting="fakeboard:b1"] [data-reason]')].map((item) => item.getAttribute("data-reason"))).toEqual(["marked", "top", "disagreement"]);
+
+    click(rowOf(root, "Line Cook").querySelector<HTMLButtonElement>('.rating button[data-rating="2"]')!);
+    await vi.waitFor(() => expect(hints(root).querySelector('li[data-posting="fakeboard:b1"]')).toBeNull());
   });
 });
