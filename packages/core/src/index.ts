@@ -118,10 +118,13 @@ export {
 export {
   BROWSER_EMBEDDING_MODEL_ID,
   BROWSER_MODEL,
+  BROWSER_MODEL_CANDIDATES,
   BROWSER_MODEL_ORIGINS,
+  browserModelCandidate,
   browserModelFileUrl,
   isBrowserModelPinned,
   isCommitRevision,
+  type BrowserModelCandidate,
   type BrowserModelFile,
   type BrowserModelPin,
 } from "./browser-model.js";
