@@ -5,6 +5,8 @@ import type { EmbeddingWorkerRequest, EmbeddingWorkerResponse } from "./browser-
 /** The model, started: embeds texts, which is where the weights are used. */
 export interface EmbeddingRuntime {
   embed(texts: readonly string[]): Promise<number[][]>;
+  /** Calls the listener once when the runtime stops for good after it was started (a crashed worker); the model then shows a failure. */
+  onStop?(listener: (error: JobRadarError) => void): void;
 }
 
 /** Starts the runtime from the verified model files. */
@@ -24,7 +26,11 @@ export interface BrowserModel {
   subscribe(listener: () => void): () => void;
   /** Downloads the weights once and starts the model. Joins a load that is running, does nothing when ready and tries again after a failure. */
   load(): Promise<void>;
-  /** The embedder of the dense stage; it loads the model first when that has not happened. A failed load fails every embed with the same error, never a switch to another provider. */
+  /**
+   * The embedder of the dense stage. It never starts the download: while the model is idle (the user has not started it)
+   * `embed` fails with INVALID_CONFIG. While the user's download or start is running it waits for it. A failed load fails
+   * every embed with the same error, never a switch to another provider; "Try again" in the settings loads again.
+   */
   embedder(): Embedder;
 }
 
@@ -60,23 +66,33 @@ export function browserModel({ download, createRuntime, pin = BROWSER_MODEL }: B
       setState({ status: "downloading", loadedBytes: 0, totalBytes: 0 });
       const files = await download((progress) => setState({ status: "downloading", ...progress }));
       setState({ status: "starting" });
-      runtime = await createRuntime(files).catch((error: unknown) => {
+      const started = await createRuntime(files).catch((error: unknown) => {
         throw asJobRadarError(error, "This browser could not start the embedding model");
+      });
+      runtime = started;
+      started.onStop?.((error) => {
+        if (runtime !== started) return;
+        runtime = undefined;
+        setState({ status: "failed", error });
       });
       setState({ status: "ready" });
     } catch (error) {
       const failure = asJobRadarError(error, "The browser model could not be loaded");
       setState({ status: "failed", error: failure });
       throw failure;
-    } finally {
-      loading = undefined;
     }
   };
 
   const load = (): Promise<void> => {
     if (state.status === "ready") return Promise.resolve();
-    loading ??= start();
-    return loading;
+    if (loading) return loading;
+    // Built in a local variable: a failure of `start` before its first await still settles this promise, and `loading` is
+    // cleared only after it was assigned, so "Try again" starts a new load instead of getting the old rejection.
+    const attempt = start().finally(() => {
+      if (loading === attempt) loading = undefined;
+    });
+    loading = attempt;
+    return attempt;
   };
 
   return {
@@ -89,6 +105,10 @@ export function browserModel({ download, createRuntime, pin = BROWSER_MODEL }: B
     embedder: () => ({
       model: `browser/${pin.id}@${pin.revision.slice(0, 12)}`,
       async embed(texts) {
+        if (state.status === "idle") {
+          throw new JobRadarError("INVALID_CONFIG", "The browser model is not downloaded; start the download under Settings > AI tasks");
+        }
+        if (state.status === "failed") throw state.error;
         await load();
         if (!runtime) throw new JobRadarError("INVALID_CONFIG", "The browser model is not loaded");
         return runtime.embed(texts.map((text) => `${E5_PREFIX}${text}`));
@@ -116,6 +136,8 @@ export function workerRuntime(createWorker: () => EmbeddingWorkerHandle): Runtim
       const pending = new Map<number, { resolve: (vectors: number[][]) => void; reject: (error: unknown) => void }>();
       let nextId = 0;
       let started = false;
+      let stopped: JobRadarError | undefined;
+      const stopListeners: ((error: JobRadarError) => void)[] = [];
       const failAll = (error: JobRadarError) => {
         for (const entry of pending.values()) entry.reject(error);
         pending.clear();
@@ -124,8 +146,10 @@ export function workerRuntime(createWorker: () => EmbeddingWorkerHandle): Runtim
         if (data.type === "ready") {
           started = true;
           resolve({
+            onStop: (listener) => void stopListeners.push(listener),
             embed: (texts) =>
               new Promise((done, fail) => {
+                if (stopped) return fail(stopped);
                 const id = nextId++;
                 pending.set(id, { resolve: done, reject: fail });
                 worker.postMessage({ type: "embed", id, texts: [...texts] });
@@ -144,11 +168,21 @@ export function workerRuntime(createWorker: () => EmbeddingWorkerHandle): Runtim
       });
       worker.addEventListener("error", ({ message }) => {
         const error = new JobRadarError("UNSUPPORTED_CAPABILITY", `The embedding worker stopped${message ? `: ${message}` : ""}`);
-        if (started) failAll(error);
-        else reject(error);
+        worker.terminate();
+        if (started) {
+          stopped = error;
+          failAll(error);
+          for (const listener of stopListeners) listener(error);
+        } else reject(error);
       });
+      // Only a view that owns its whole ArrayBuffer is handed over; any other (a slice of a larger buffer, shared memory) is copied first.
       const transferred: Record<string, Uint8Array> = {};
-      for (const [path, bytes] of files) transferred[path] = bytes;
-      worker.postMessage({ type: "init", files: transferred }, [...files.values()].map((bytes) => bytes.buffer));
+      const buffers: ArrayBuffer[] = [];
+      for (const [path, bytes] of files) {
+        const own = bytes.buffer instanceof ArrayBuffer && bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength ? bytes : new Uint8Array(bytes);
+        transferred[path] = own;
+        buffers.push(own.buffer as ArrayBuffer);
+      }
+      worker.postMessage({ type: "init", files: transferred }, buffers);
     });
 }

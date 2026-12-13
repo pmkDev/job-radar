@@ -2,8 +2,9 @@
  * The pinned weights of the browser embedding model: the commit of the model repository and, per file, its size and
  * SHA-256. This file is written by `npm run pin:browser-model` (scripts/pin-browser-model.ts); do not edit it by hand.
  *
- * Until the script has run, the revision and the hashes are all zeros: `isBrowserModelPinned` is false and the app
- * refuses to download the model instead of fetching unverified weights.
+ * Each run pins one commit of the model repository, so the app downloads only weights it can check: a file whose size
+ * or hash differs from this list is never used. `isBrowserModelPinned` is false only for a pin with an empty or
+ * all-zero revision or hash, and then the app refuses to download instead of fetching unverified weights.
  */
 export const BROWSER_MODEL_REVISION = "761b726dd34fb83930e26aab4e9ac3899aa1fa78";
 

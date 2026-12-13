@@ -123,6 +123,9 @@ describe("browserModel", () => {
     expect(model.state()).toMatchObject({ status: "failed", error: { code: "NETWORK", message: expect.stringContaining("huggingface.co") } });
     await expect(model.embedder().embed(["cook"])).rejects.toMatchObject({ code: "NETWORK" });
     fail = false;
+    // Only the user's "Try again" loads again; embed alone does not start a download.
+    await expect(model.embedder().embed(["cook"])).rejects.toMatchObject({ code: "NETWORK" });
+    await model.load();
     await expect(model.embedder().embed(["cook"])).resolves.toEqual([[0, 0, 1, 0]]);
     expect(model.state()).toEqual({ status: "ready" });
   });
@@ -133,18 +136,98 @@ describe("browserModel", () => {
     expect(model.state().status).toBe("failed");
   });
 
-  it("has an embedder that loads the model on first use, prefixes the texts the way E5 expects and names the model and revision in its cache model", async () => {
-    const { model, texts, downloads } = controlled();
+  it("has an embedder that prefixes the texts the way E5 expects and names the model and revision in its cache model", async () => {
+    const { model, texts } = controlled();
     const embedder = model.embedder();
     expect(embedder.model).toMatch(/^browser\/Xenova\/multilingual-e5-small@[0-9a-f]{12}$/);
-    expect(downloads()).toBe(0);
+    await model.load();
     expect(await embedder.embed(["Backend Engineer", "Soup cook"])).toEqual([[1, 1, 0, 0], [0, 0, 1, 1]]);
     expect(texts).toEqual([["query: Backend Engineer", "query: Soup cook"]]);
+  });
+
+  it("does not start the download by itself: while idle, embed fails with a typed error that names the settings", async () => {
+    const { model, downloads, states } = controlled();
+    await expect(model.embedder().embed(["cook"])).rejects.toMatchObject({
+      code: "INVALID_CONFIG",
+      message: expect.stringContaining("start the download under Settings > AI tasks"),
+    });
+    expect(downloads()).toBe(0);
+    expect(states).toEqual([]);
+    expect(model.state()).toEqual({ status: "idle" });
+  });
+
+  it("waits for a download the user started instead of failing or starting another", async () => {
+    const { model, downloads } = controlled();
+    const loading = model.load();
+    const embedded = model.embedder().embed(["cook"]);
+    await loading;
+    await expect(embedded).resolves.toEqual([[0, 0, 1, 0]]);
     expect(downloads()).toBe(1);
+  });
+
+  it("lets Try again start a new load after a failure that happens before anything is awaited", async () => {
+    let broken = true;
+    const model = browserModel({
+      download: () => {
+        if (broken) throw new JobRadarError("NETWORK", "offline");
+        return Promise.resolve(FILES);
+      },
+      createRuntime: async () => ({ embed: async (batch) => batch.map(vectorOf) }),
+    });
+    await expect(model.load()).rejects.toMatchObject({ code: "NETWORK" });
+    broken = false;
+    await expect(model.load()).resolves.toBeUndefined();
+    expect(model.state()).toEqual({ status: "ready" });
+  });
+
+  it("moves to failed when the worker crashes after the start, and a retry starts a new worker", async () => {
+    const errorListeners: ((event: { message?: string }) => void)[][] = [];
+    const workers: ReturnType<typeof fakeWorker>[] = [];
+    const model = browserModel({
+      download: async () => FILES,
+      createRuntime: workerRuntime(() => {
+        const worker = fakeWorker(fakeModel);
+        const listeners: ((event: { message?: string }) => void)[] = [];
+        errorListeners.push(listeners);
+        workers.push(worker);
+        const add = worker.addEventListener.bind(worker) as (type: string, listener: unknown) => void;
+        worker.addEventListener = ((type: string, listener: unknown) => {
+          if (type === "error") listeners.push(listener as (event: { message?: string }) => void);
+          else add(type, listener);
+        }) as typeof worker.addEventListener;
+        return worker;
+      }),
+    });
+    await model.load();
+    expect(model.state()).toEqual({ status: "ready" });
+    errorListeners[0]?.forEach((listener) => listener({ message: "out of memory" }));
+    expect(workers[0]?.terminated).toBe(true);
+    expect(model.state()).toMatchObject({ status: "failed", error: { code: "UNSUPPORTED_CAPABILITY", message: expect.stringContaining("out of memory") } });
+    await expect(model.embedder().embed(["cook"])).rejects.toMatchObject({ code: "UNSUPPORTED_CAPABILITY" });
+    await model.load();
+    expect(model.state()).toEqual({ status: "ready" });
+    expect(workers).toHaveLength(2);
+    await expect(model.embedder().embed(["cook"])).resolves.toEqual([[0, 0, 1, 0]]);
+  });
+
+  it("stops the worker when it fails to start through an error event", async () => {
+    let fire: ((event: { message?: string }) => void) | undefined;
+    const worker = fakeWorker(fakeModel);
+    const original = worker.addEventListener.bind(worker) as (type: string, listener: unknown) => void;
+    worker.addEventListener = ((type: string, listener: unknown) => {
+      if (type === "error") fire = listener as (event: { message?: string }) => void;
+      else original(type, listener);
+    }) as typeof worker.addEventListener;
+    worker.postMessage = () => {};
+    const starting = workerRuntime(() => worker)(FILES);
+    fire?.({ message: "bad script" });
+    await expect(starting).rejects.toMatchObject({ code: "UNSUPPORTED_CAPABILITY" });
+    expect(worker.terminated).toBe(true);
   });
 
   it("serves the dense stage: postings are ranked by the fake model and the vectors are kept", async () => {
     const { model } = controlled();
+    await model.load();
     const master: ProfileMaster = { positions: [], skills: [], languages: [], education: [], certifications: [], contact: [] };
     const variant: ProfileVariant = { id: "v", label: "Test", targetRole: "Backend Engineer", rolePresets: [], skillWeights: [], conditions: {}, factIds: [] };
     const job = (id: string, title: string): RankableJob => ({ id, source: "fakeboard", company: "Quillfeather Example GmbH", title, locations: ["Berlin"], workModel: "remote", remote: true, url: `https://fakeboard.invalid/${id}` });
