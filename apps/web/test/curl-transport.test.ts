@@ -120,6 +120,19 @@ describe("curl transport through the desktop app", () => {
     });
   });
 
+  it("lets a request's own timeout win over the transport's, for curl and for the error message", async () => {
+    const curl = fakeCurl(() => ({ status: 200, body: "ok" }));
+    await curlTransport(curl, { timeoutMs: 1000 })({ url: "https://api.example.invalid/", method: "GET", headers: {}, timeoutMs: 180000 });
+    await curlTransport(curl, { timeoutMs: 1000 })({ url: "https://api.example.invalid/", method: "GET", headers: {} });
+    expect(option(curl.calls[0] as CurlCall, "max-time")).toBe("180");
+    expect(option(curl.calls[1] as CurlCall, "max-time")).toBe("1");
+
+    const timedOut = fakeCurl(() => ({ exitCode: 28, stderr: "curl: (28) Operation timed out" }));
+    await expect(curlTransport(timedOut, { timeoutMs: 1000 })({ url: "https://slow.example.invalid/", method: "GET", headers: {}, timeoutMs: 5000 })).rejects.toMatchObject({
+      message: "Request to slow.example.invalid timed out after 5000 ms",
+    });
+  });
+
   it("fails with RESPONSE_TOO_LARGE above the size limit", async () => {
     const curlLimit = fakeCurl(() => ({ exitCode: 63, stderr: "curl: (63) Maximum file size exceeded" }));
     await expect(curlTransport(curlLimit, { maxBytes: 10 })({ url: "https://big.example.invalid/", method: "GET", headers: {} })).rejects.toMatchObject({

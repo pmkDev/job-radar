@@ -164,13 +164,14 @@ function responseOf(run: CurlRun, maxBytes: number, timeoutMs: number, host: str
 /**
  * A transport over curl, run as a process of the artifact installed as a desktop app. Not bound by CORS, so it reaches
  * every source; it asks for a compressed transfer, sends a revalidation with `If-*` headers (the source may answer 304)
- * and reports the bytes curl received. The timeout and size limit of every transport apply. Response headers need
+ * and reports the bytes curl received. The timeout (a request's own `timeoutMs` wins over the transport's) and size limit of every transport apply. Response headers need
  * curl 7.83 or newer; with an older curl the headers stay empty and revalidation falls back to full loads.
  */
 export function curlTransport(processes: DesktopChildProcesses, options: CurlTransportOptions = {}): Transport {
   const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
-  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const defaultTimeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const send: Transport = async (request) => {
+    const timeoutMs = request.timeoutMs ?? defaultTimeoutMs;
     const host = hostOf(request.url);
     const run = await runCurl(processes, curlConfig(request, maxBytes, timeoutMs), maxBytes, timeoutMs, host);
     return responseOf(run, maxBytes, timeoutMs, host);
