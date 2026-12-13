@@ -186,12 +186,15 @@ export const de: Messages = {
     factUnknown: "Nicht in deinem Profil",
     supported: "Belegt",
     supportedReason: "Das Zitat nennt die Anforderung, mit denselben Worten oder mit einem Synonym aus einer Liste von Fähigkeiten.",
+    similar: "Ähnlich",
+    similarReason: "Das Zitat ist der Anforderung inhaltlich nah: Das Embedding-Modell hält beide für ähnlich, auch wenn das Zitat sie nicht mit denselben Worten nennt.",
     unsupported: "Nicht belegt",
     unsupportedReasons: {
       "quote-not-in-posting": "Das Zitat steht nicht in der Stelle.",
       "fact-not-in-profile": "Der Fakt steht nicht in deinem Profil.",
+      "quote-not-similar": "Das Zitat hat wenig mit der Anforderung gemeinsam: Das Embedding-Modell hält beide für nicht ähnlich.",
     },
-    unchecked: "Aussagen ohne Markierung wurden nicht als falsch erkannt, sind aber nicht bestätigt: Die Liste der Fähigkeiten und Synonyme konnte nicht entscheiden, ob das Zitat sie stützt, und eine weitere Prüfung gibt es noch nicht.",
+    unchecked: "Aussagen ohne Markierung wurden nicht als falsch erkannt, sind aber nicht bestätigt: Weder die Liste der Fähigkeiten und Synonyme noch, wenn die Embedding-Aufgabe an und ihr Modell bereit ist, die Ähnlichkeit von Zitat und Anforderung konnte entscheiden, ob das Zitat sie stützt, und eine weitere Prüfung gibt es noch nicht.",
     skills: {
       heading: "Fähigkeiten, die du vielleicht hast",
       intro: "Die Stelle verlangt diese Fähigkeiten, und dein Profil führt sie nicht auf. Bestätige nur die, die du wirklich hast.",

@@ -79,8 +79,8 @@ function textListAt(where: string, fields: Fields, name: string): string[] {
   });
 }
 
-const STATUSES: readonly StatementStatus[] = ["supported", "unsupported", "unchecked"];
-const PROBLEMS: readonly EvidenceProblem[] = ["quote-not-in-posting", "fact-not-in-profile"];
+const STATUSES: readonly StatementStatus[] = ["supported", "similar", "unsupported", "unchecked"];
+const PROBLEMS: readonly EvidenceProblem[] = ["quote-not-in-posting", "fact-not-in-profile", "quote-not-similar"];
 
 function parseStatement(where: string, value: unknown): ExplainedStatement {
   const fields = objectAt(where, value, ["requirement", "quote", "factId", "factText", "quoteRange", "status", "problems"]);

@@ -194,13 +194,16 @@ export const en = {
     factUnknown: "Not in your profile",
     supported: "Supported",
     supportedReason: "The quote names the requirement, by its own words or by a synonym from a list of skills.",
+    similar: "Similar",
+    similarReason: "The quote is close in meaning to the requirement: the embedding model rates them as similar, though the quote does not name it in so many words.",
     unsupported: "Unsupported",
     unsupportedReasons: {
       "quote-not-in-posting": "The quote is not in the posting.",
       "fact-not-in-profile": "The fact is not in your profile.",
+      "quote-not-similar": "The quote has little in common with the requirement: the embedding model rates them as not similar.",
     },
     /** Said under the verdict when some statement has no flag: the list could not decide it. */
-    unchecked: "Statements without a flag were not found to be wrong, but they are not confirmed: the list of skills and synonyms could not tell whether the quote supports them, and no further check exists yet.",
+    unchecked: "Statements without a flag were not found to be wrong, but they are not confirmed: neither the list of skills and synonyms nor, where the embedding task is on and its model is ready, the similarity of the quote to the requirement could tell whether the quote supports them, and no further check exists yet.",
     /** Skills the posting asks for that the profile does not list: asked as questions, added to the profile on a click. */
     skills: {
       heading: "Skills you may have",

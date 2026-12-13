@@ -24,7 +24,7 @@ A dataset folder holds `labels.json` and `profile.json`; for a single file the p
 Every posting is explained three times, and the report prints:
 
 - **Schema validity**: the share of requests whose first answer follows the schema. An answer that needs the repair attempt is counted as `repaired` and does not count as valid; a request whose answers never follow the schema is `failed` and adds no statements and no score.
-- **Unsupported statements**: the share of the met must-haves and nice-to-haves (every run) whose quote is not in the posting or whose fact id is not in the profile; the target is zero. A statement the skill and synonym list cannot decide stays `unchecked` and is reported apart, not counted as unsupported.
+- **Unsupported statements**: the share of the met must-haves and nice-to-haves (every run) whose quote is not in the posting or whose fact id is not in the profile; the target is zero. A statement the skill and synonym list cannot decide stays `unchecked` and is reported apart, not counted as unsupported. The eval runs without an embedder, so the embedding stage (`similar`) does not take part in it.
 - **Score spread**: per posting the highest minus the lowest score over its three runs (0 to 100), then the mean and the maximum over postings.
 
 The report and the run record (`<date>-explanation.json` in `.job-radar/eval-runs/`, with the AI calls of the run beside it as `.telemetry.jsonl`) name the model, the prompt version (`EXPLANATION_PROMPT_VERSION`) and the version of the answer schema (`EXPLANATION_ANSWER_SCHEMA_VERSION`, raised with every change to the schema), and hold counts and numbers only, no posting, quote or statement. The results table skips these records.

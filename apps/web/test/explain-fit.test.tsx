@@ -85,13 +85,15 @@ interface Options {
   withoutStore?: boolean;
   /** Where ratings are kept; without it the page cannot rate. */
   labelStore?: LabelStore;
+  /** Scripted embedding results and the embedding task that uses them (Ollama, so that its key is set up too). */
+  embeddings?: readonly { vectors: number[][] }[];
 }
 
 async function mount(options: Options = {}) {
   const { answers = [verdict()], variants = [lead], task, withKey = true, withOllama = false, messages = en, noProfile = false, withoutStore = false } = options;
   const explanationStore = options.explanationStore ?? explanationStoreOn(memoryDocumentStore());
   const loadText = "loadText" in options ? options.loadText : async (id: string) => texts[id] ?? "";
-  const fake = fakeAiProvider({ structured: answers });
+  const fake = fakeAiProvider({ structured: answers, ...(options.embeddings ? { embeddings: options.embeddings } : {}) });
   const factory = vi.fn<AiProviderFactory>((): AiProvider => fake.provider);
   window.history.replaceState(null, "", "/");
   if (container) render(null, container);
@@ -101,8 +103,8 @@ async function mount(options: Options = {}) {
   const storage = memoryStorage({
     [VIEW_STORAGE_KEY]: JSON.stringify({ sort: { key: "title", direction: "asc" }, filters: { region: "" } }),
     [SETTINGS_STORAGE_KEY]: JSON.stringify({ setupDone: true }),
-    ...(withKey || withOllama ? { [KEYS_STORAGE_KEY]: JSON.stringify({ ...(withKey ? { [AI_KEY_VARS.anthropic]: PLACEHOLDER } : {}), ...(withOllama ? { [AI_KEY_VARS.ollama]: PLACEHOLDER } : {}) }) } : {}),
-    ...(task ? { [AI_TASKS_STORAGE_KEY]: JSON.stringify({ explanation: task }) } : {}),
+    ...(withKey || withOllama || options.embeddings ? { [KEYS_STORAGE_KEY]: JSON.stringify({ ...(withKey ? { [AI_KEY_VARS.anthropic]: PLACEHOLDER } : {}), ...(withOllama || options.embeddings ? { [AI_KEY_VARS.ollama]: PLACEHOLDER } : {}) }) } : {}),
+    ...(task || options.embeddings ? { [AI_TASKS_STORAGE_KEY]: JSON.stringify({ ...(task ? { explanation: task } : {}), ...(options.embeddings ? { embedding: { provider: "ollama", model: "fake-embed", enabled: true, costLimitUsd: 0 } } : {}) }) } : {}),
   });
   const profileStore: ProfileStore = options.profileStore ?? profileStoreOn(memoryDocumentStore());
   if (!noProfile && !options.profileStore) await profileStore.save(profile(variants));
@@ -154,6 +156,24 @@ describe("explaining the fit of a posting", () => {
     expect(supported[0]?.querySelector(".flag.supported")?.textContent).toBe("Supported");
     expect(text).toContain("Statements without a flag");
     expect(fake.requests).toHaveLength(1);
+  });
+
+  it("marks an undecided statement as similar with the embedding task's model, and leaves a borderline one unmarked", async () => {
+    const answers = [verdict({ mustHavesMet: [statement("Roadmap planning", "You plan the roadmap", "pos-lead"), statement("Mentoring", "You mentor juniors", "pos-lead")], niceToHavesMet: [] })];
+    // The vectors of claim and quote of each statement: cosines 1 and 0.8, against the default thresholds 0.88 and 0.78, so similar, then borderline.
+    const embeddings = [{ vectors: [[1, 0], [1, 0], [1, 0], [4, 3]] }];
+    const { root, fake } = await mount({ answers, embeddings, loadText: async () => "You plan the roadmap. You mentor juniors." });
+    await openDetail(root, "Fleet Tools Lead");
+    await waitForText(root);
+    act(() => explainButtons(root)[0]!.click());
+    await vi.waitFor(() => expect(root.querySelector(".explanation-result")).not.toBeNull());
+
+    const [similar, borderline] = [...root.querySelectorAll<HTMLElement>("li.statement")];
+    expect(similar?.getAttribute("data-status")).toBe("similar");
+    expect(similar?.querySelector(".flag.similar")?.textContent).toBe("Similar");
+    expect(borderline?.getAttribute("data-status")).toBe("unchecked");
+    expect(borderline?.querySelector(".flag")).toBeNull();
+    expect(fake.requests.filter((request) => "texts" in request)).toHaveLength(1);
   });
 
   it("shows a synonym as supported in German, and drops the note when every statement is decided", async () => {

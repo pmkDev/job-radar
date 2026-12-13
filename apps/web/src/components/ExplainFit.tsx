@@ -13,6 +13,7 @@ import {
   type AiTaskSetting,
   type BulkOperationPlan,
   type EmployerAssessment,
+  type Embedder,
   type ConfirmedSkill,
   type ExplainedStatement,
   type ExplanationStore,
@@ -56,6 +57,12 @@ export interface ExplainActions {
    * suggested skills are then not shown, as they could not be confirmed.
    */
   confirmSkill?: ((skill: string) => Promise<ConfirmedSkill>) | undefined;
+  /**
+   * The embedder of the embedding task, asked at the moment of a press: the model of the same setting that matching uses,
+   * or undefined when that task is off, not set up or its page model is not ready (a press never starts a download). Statements
+   * the synonym list cannot decide are then compared by similarity; without it they stay unmarked.
+   */
+  embedder?: (() => Embedder | undefined) | undefined;
 }
 
 interface ExplainFitProps {
@@ -111,6 +118,11 @@ function Statement({ statement, messages }: { statement: ExplainedStatement; mes
         {statement.status === "supported" && (
           <span class="flag supported" title={text.supportedReason}>
             {text.supported}
+          </span>
+        )}
+        {statement.status === "similar" && (
+          <span class="flag similar" title={text.similarReason}>
+            {text.similar}
           </span>
         )}
         {statement.status === "unsupported" && (
@@ -264,7 +276,7 @@ function CostQuestion({ messages, plan, onConfirm, onDecline }: { messages: Mess
  */
 export function ExplainFit({ posting, text, messages, actions, openPositions, research, weights }: ExplainFitProps) {
   const t = messages.explanation;
-  const { variants, master, setting, plan, providerFor, store, profileVersion, rating, confirmSkill } = actions;
+  const { variants, master, setting, plan, providerFor, store, profileVersion, rating, confirmSkill, embedder } = actions;
   const [shown, setShown] = useState<Shown | undefined>();
   // The skill the user confirmed last: the verdict it was suggested in is out of date from then on, and this says why.
   const [added, setAdded] = useState<{ skill: string; version: number; listed: boolean } | undefined>();
@@ -325,7 +337,8 @@ export function ExplainFit({ posting, text, messages, actions, openPositions, re
     const mine = (latest.current += 1);
     setAdded(undefined);
     setShown({ name: "running" });
-    const options = { model, variant, master, posting: { title: posting.row.title, company: posting.row.company, text: sentText }, uiLanguage: messages.locale };
+    const similarEmbedder = embedder?.();
+    const options = { model, variant, master, posting: { title: posting.row.title, company: posting.row.company, text: sentText }, uiLanguage: messages.locale, ...(similarEmbedder ? { similarity: { embedder: similarEmbedder } } : {}) };
     const made = cache ? explainFitCached(provider, options, cache) : explainFit(provider, options).then((explanation) => ({ explanation, cached: false, cacheFailed: undefined }));
     made.then(
       ({ explanation, cached, cacheFailed }) => {

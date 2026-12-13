@@ -1585,6 +1585,7 @@ button.rate[aria-pressed="true"] {
 }
 
 .flag.supported,
+.flag.similar,
 .flag.unsupported {
   margin-inline-start: 8px;
   padding: 1px 6px;

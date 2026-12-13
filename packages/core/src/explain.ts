@@ -5,19 +5,24 @@ import { JobRadarError } from "./errors.js";
 import { findQuote, type QuoteRange } from "./find-quote.js";
 import { LANGUAGE_CODE, languageName } from "./language.js";
 import { findSkillFact, MAX_SKILL_NAME_LENGTH, sameSkillName, type ProfileMaster, type ProfileVariant } from "./profile.js";
+import type { Embedder } from "./dense.js";
+import { checkSimilarityThresholds, compareByEmbedding, DEFAULT_SIMILARITY_THRESHOLDS, type SimilarityThresholds } from "./explanation-similarity.js";
 import { quoteSupportsClaim } from "./skill-synonyms.js";
 import { buildExplanationPrompt, explanationFacts, explanationPostingText, explanationSchema, explanationTextCut, EXPLANATION_PROMPT_VERSION, MAX_SUGGESTED_SKILLS } from "./prompts/explanation.js";
 
 /** Why a statement is not backed by the posting or the profile. */
-export type EvidenceProblem = "quote-not-in-posting" | "fact-not-in-profile";
+export type EvidenceProblem = "quote-not-in-posting" | "fact-not-in-profile" | "quote-not-similar";
 
 /**
- * What is known about a statement. `unsupported`: its quote is not in the posting or its fact id is not in the profile.
- * `supported`: the quote and the fact exist, and the skill and synonym list confirms that the quote names the claim
- * (its wording or a listed synonym occurs in it). `unchecked`: nothing contradicts it, but the list cannot decide it, and
- * no later check exists yet, so it is neither called supported nor unsupported.
+ * What is known about a statement. `unsupported`: its quote is not in the posting, its fact id is not in the profile, or
+ * (with an embedder) the quote and the claim are less similar than the lower threshold. `supported`: the quote and the
+ * fact exist, and the skill and synonym list confirms that the quote names the claim (its wording or a listed synonym
+ * occurs in it). `similar`: the list could not decide, and the embedding similarity of claim and quote is at or above
+ * the upper threshold. `unchecked`: nothing contradicts it, but no stage decided it (the list could not, and there is no
+ * embedder or the similarity lies between the thresholds), so it is neither called supported nor unsupported; a later
+ * stage (the judge) decides the borderline ones.
  */
-export type StatementStatus = "supported" | "unsupported" | "unchecked";
+export type StatementStatus = "supported" | "similar" | "unsupported" | "unchecked";
 
 /** A requirement the profile meets, with the posting's quote and the profile fact the model relies on. */
 export interface ExplainedStatement {
@@ -76,6 +81,12 @@ export interface ExplainFitOptions {
   posting: { title: string; company: string; text: string };
   /** The language of the UI as a code such as `en` or `de`; what the model composes itself is in this language, quotes stay in the posting's. */
   uiLanguage: string;
+  /**
+   * The embedding stage for statements the synonym list could not decide: the embedder (the model of the embedding task)
+   * and the thresholds (`DEFAULT_SIMILARITY_THRESHOLDS` when left out). Without an embedder the stage does not run and no
+   * call is made. An embedder that fails leaves those statements `unchecked`: the verdict is not lost.
+   */
+  similarity?: { embedder: Embedder; thresholds?: SimilarityThresholds };
 }
 
 interface RawStatement {
@@ -112,6 +123,28 @@ function checkStatement(statement: RawStatement, sent: string, facts: ReadonlyMa
     status: problems.length > 0 ? "unsupported" : quoteSupportsClaim(statement.requirement, statement.quote) ? "supported" : "unchecked",
     problems,
   };
+}
+
+/**
+ * The embedding stage: statements still `unchecked` get the verdict of the cosine similarity of claim and quote
+ * (`similar`, `unsupported` with the problem `quote-not-similar`, or they stay `unchecked` in the borderline zone). One
+ * embedder call serves all of them; none is made when the earlier stages decided every statement.
+ */
+async function compareUndecided(statements: readonly ExplainedStatement[], { embedder, thresholds = DEFAULT_SIMILARITY_THRESHOLDS }: NonNullable<ExplainFitOptions["similarity"]>): Promise<ExplainedStatement[]> {
+  const undecided = statements.filter((statement) => statement.status === "unchecked");
+  let verdicts;
+  try {
+    verdicts = await compareByEmbedding(embedder, undecided.map(({ requirement, quote }) => ({ claim: requirement, quote })), thresholds);
+  } catch {
+    return [...statements];
+  }
+  const byStatement = new Map(undecided.map((statement, index) => [statement, verdicts[index]]));
+  return statements.map((statement) => {
+    const verdict = byStatement.get(statement);
+    if (verdict === "similar") return { ...statement, status: "similar" };
+    if (verdict === "unsupported") return { ...statement, status: "unsupported", problems: ["quote-not-similar"] };
+    return statement;
+  });
 }
 
 /**
@@ -152,7 +185,8 @@ export function planExplanation(setting: AiTaskSetting, options: Omit<ExplainFit
 /**
  * Asks the provider why the posting fits the variant, and checks the evidence of every statement: a quote that is not
  * in the posting, or a fact id that is not in the profile, makes the statement `unsupported`; otherwise the skill and
- * synonym list marks it `supported` when the quote names the claim, and leaves it `unchecked` when the list cannot tell. The answer is validated
+ * synonym list marks it `supported` when the quote names the claim; what the list cannot tell goes to the embedding
+ * stage when `similarity` is given (`similar`, `unsupported` or, between the thresholds, still `unchecked`). The answer is validated
  * against the schema; an invalid answer gets one repair attempt, and a second one fails with `INVALID_MODEL_OUTPUT`.
  * Fails with `UNSUPPORTED_CAPABILITY` when the provider cannot do structured output and with `INVALID_OPTION` for an
  * UI language that is no code. Nothing of the posting or the profile appears in an error.
@@ -160,6 +194,8 @@ export function planExplanation(setting: AiTaskSetting, options: Omit<ExplainFit
 export async function explainFit(provider: AiProvider, options: ExplainFitOptions): Promise<FitExplanation> {
   const { model, master, posting } = options;
   const prompt = promptFor(options);
+  // Checked before the call, so that wrong thresholds never cost a request.
+  if (options.similarity?.thresholds) checkSimilarityThresholds(options.similarity.thresholds);
   let usage: AiUsage | undefined;
   const { value } = await generateStructuredObserved(provider, { model, prompt, schema: explanationSchema() }, ({ answer }) => {
     if (answer.usage) usage = { inputTokens: (usage?.inputTokens ?? 0) + answer.usage.inputTokens, outputTokens: (usage?.outputTokens ?? 0) + answer.usage.outputTokens };
@@ -167,10 +203,12 @@ export async function explainFit(provider: AiProvider, options: ExplainFitOption
   const verdict = value as RawVerdict;
   const sent = explanationPostingText(posting.text);
   const facts = explanationFacts(master);
+  const checked = [...verdict.mustHavesMet, ...verdict.niceToHavesMet].map((statement) => checkStatement(statement, sent, facts));
+  const compared = options.similarity ? await compareUndecided(checked, options.similarity) : checked;
   return {
-    mustHavesMet: verdict.mustHavesMet.map((statement) => checkStatement(statement, sent, facts)),
+    mustHavesMet: compared.slice(0, verdict.mustHavesMet.length),
     mustHavesMissing: verdict.mustHavesMissing,
-    niceToHavesMet: verdict.niceToHavesMet.map((statement) => checkStatement(statement, sent, facts)),
+    niceToHavesMet: compared.slice(verdict.mustHavesMet.length),
     niceToHavesMissing: verdict.niceToHavesMissing,
     suggestedSkills: checkSuggestions(verdict.suggestedSkills ?? [], sent, master),
     impression: verdict.impression,
