@@ -33,6 +33,13 @@ const recorded = [
   answer("50-250", [source("headcount", "Fernwood Analytics employs about 180 people at two sites.")]),
   answer("strained", [source("funding", "The company missed its last bridge round.")]),
   answer("unknown", []),
+  // The employer rating: cited, so a known signal.
+  answer("low", [source("ratings-page", "Fernwood Analytics: overall rating 2.4 out of 5 on the rating page.")]),
+  // The four searches for legal disputes (customers, employees, competitors, authorities).
+  answer("dispute", [source("customer-suit", "Fernwood Analytics is a defendant in a suit brought by a group of customers.")]),
+  answer("unknown", []),
+  answer("none", [source("competitors", "No proceedings between Fernwood Analytics and competitors are known.")]),
+  answer("dispute", [source("regulator", "A data-protection authority opened a proceeding against Fernwood Analytics.")]),
 ];
 
 /** A research result made on the day `daysAgo` before `NOW`, with the growth signal of a shrinking board. */
@@ -166,9 +173,11 @@ describe("the stored research", () => {
     const [id] = await documents.ids();
     expect(Object.keys((await documents.get(id!)) as object).sort()).toEqual(["companyKey", "record", "schemaVersion"]);
     const restored = assessmentOf((await store.dataset()).research[0]!.record);
-    expect(restored.riskSignals.map((signal) => signal.id)).toEqual(["size", "funding"]);
-    // 50 to 250 employees: funding.strained 12.
-    expect(restored.penalty).toBe(12);
+    expect(restored.riskSignals.map((signal) => signal.id)).toEqual(["size", "funding", "rating", "legal", "legal"]);
+    expect(restored.signals.find((signal) => signal.id === "rating")).toMatchObject({ state: "known", finding: "low", citation: { url: "https://news.example.invalid/ratings-page" } });
+    expect(restored.disputes.map((dispute) => [dispute.kind, dispute.state === "known" ? dispute.finding : "unknown"])).toEqual([["customers", "dispute"], ["employees", "unknown"], ["competitors", "none"], ["authorities", "dispute"]]);
+    // 50 to 250 employees: funding.strained 12 + rating.low 5 + legal.customers 8 + legal.authorities 10 = 35, capped at 30.
+    expect(restored.penalty).toBe(30);
   });
 
   it("rejects what is not a research result, and stores nothing", async () => {
@@ -194,6 +203,48 @@ describe("the stored research", () => {
   });
 });
 
+describe("a result kept for the first prompt version", () => {
+  it("is still read back from a backup, has no disputes and is never offered", async () => {
+    const store = researchStoreOn(memoryDocumentStore());
+    const { disputes: _disputes, ...older } = recordOf(await researched());
+    const file = { schemaVersion: RESEARCH_SCHEMA_VERSION, research: [{ companyKey: KEY, record: { ...older, promptVersion: "employer-research@1" } }] };
+
+    await store.replaceDataset(parseResearchDataset(file));
+
+    const [stored] = (await store.dataset()).research;
+    expect(stored?.record.disputes).toEqual([]);
+    await expect(cachedResearch(store, KEY, NOW)).resolves.toBeUndefined();
+  });
+
+  it("is not offered when it claims the current prompt version but holds no disputes", async () => {
+    const store = researchStoreOn(memoryDocumentStore());
+    await store.put({ companyKey: KEY, record: { ...recordOf(await researched()), disputes: [] } });
+    await expect(cachedResearch(store, KEY, NOW)).resolves.toBeUndefined();
+  });
+});
+
+describe("a result kept for the prompt version before the employer rating", () => {
+  /** What `employer-research@2` kept: three signals and the disputes, no rating. */
+  const withoutRating = async () => {
+    const record = recordOf(await researched());
+    return { ...record, signals: record.signals.slice(0, 3), promptVersion: "employer-research@2" };
+  };
+
+  it("is still read back from a backup and never offered", async () => {
+    const store = researchStoreOn(memoryDocumentStore());
+    await store.replaceDataset(parseResearchDataset({ schemaVersion: RESEARCH_SCHEMA_VERSION, research: [{ companyKey: KEY, record: await withoutRating() }] }));
+
+    expect((await store.dataset()).research[0]?.record.signals).toHaveLength(3);
+    await expect(cachedResearch(store, KEY, NOW)).resolves.toBeUndefined();
+  });
+
+  it("is not offered when it claims the current prompt version but holds no rating", async () => {
+    const store = researchStoreOn(memoryDocumentStore());
+    await store.put({ companyKey: KEY, record: { ...(await withoutRating()), promptVersion: EMPLOYER_RESEARCH_PROMPT_VERSION } });
+    await expect(cachedResearch(store, KEY, NOW)).resolves.toBeUndefined();
+  });
+});
+
 describe("parseResearchDataset", () => {
   const entry = async () => (await researchStoreOnWith(await researched())).research[0]!;
   async function researchStoreOnWith(assessment: EmployerAssessment) {
@@ -207,6 +258,28 @@ describe("parseResearchDataset", () => {
   it("accepts an empty dataset and a stored one", async () => {
     expect(parseResearchDataset(dataset())).toEqual({ schemaVersion: 1, research: [] });
     expect(parseResearchDataset(dataset(await clone())).research).toHaveLength(1);
+  });
+
+  it("rejects a dispute without a source, in the wrong order, or with a finding it cannot have", async () => {
+    const withoutSource = await clone();
+    delete withoutSource.record["disputes"][0].citation;
+    expect(() => parseResearchDataset(dataset(withoutSource))).toThrow(/disputes\[0\]\.citation/);
+
+    const swapped = await clone();
+    swapped.record["disputes"].reverse();
+    expect(() => parseResearchDataset(dataset(swapped))).toThrow(/disputes\[0\]\.kind/);
+
+    const invented = await clone();
+    invented.record["disputes"][0].finding = "settled";
+    expect(() => parseResearchDataset(dataset(invented))).toThrow(/disputes\[0\]\.finding/);
+
+    const short = await clone();
+    short.record["disputes"].pop();
+    expect(() => parseResearchDataset(dataset(short))).toThrow(/expected 4 disputes/);
+
+    const unknownWithFinding = await clone();
+    unknownWithFinding.record["disputes"][1].finding = "dispute";
+    expect(() => parseResearchDataset(dataset(unknownWithFinding))).toThrow(/unknown dispute has no finding/);
   });
 
   it("rejects a file of a newer format with the advice to update", () => {
@@ -225,7 +298,7 @@ describe("parseResearchDataset", () => {
     ["a source without quoted text", (item) => void (item.record["signals"][0].citation.quote = ""), /quote/],
     ["a finding the signal cannot have", (item) => void (item.record["signals"][0].finding = "strained"), /finding/],
     ["signals in another order", (item) => void item.record["signals"].reverse(), /signals\[0\]\.id/],
-    ["too few signals", (item) => void item.record["signals"].pop(), /3 signals/],
+    ["too few signals", (item) => void item.record["signals"].splice(2), /4 signals/],
     ["an unknown signal with a finding", (item) => void Object.assign(item.record["signals"][2], { finding: "none" }), /no finding/],
     ["an unknown signal without a reason", (item) => void delete item.record["signals"][2].reason, /reason/],
     ["a research day that is no day", (item) => void (item.record["researchedOn"] = "yesterday"), /researchedOn/],

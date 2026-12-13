@@ -70,8 +70,8 @@ const choice = (root: HTMLElement, name: string) => root.querySelector<HTMLButto
 
 /** An application the user has already worked on: an acknowledgement came in. */
 const withProgress = (): Application => {
-  const fresh = applicationFor({ snapshot: { id: backend.id, sourceId: "fakeboard", source: "Fake Board", company: "Acme Widgets", title: "Backend Engineer", locations: ["Berlin"], workModel: "hybrid", remote: false }, text: "Frozen text", variantId: "platform", appliedOn: "2026-12-01" });
-  return { ...fresh, events: [...fresh.events, { kind: "acknowledged", on: "2026-12-03" }] };
+  const fresh = applicationFor({ snapshot: { id: backend.id, sourceId: "fakeboard", source: "Fake Board", company: "Acme Widgets", title: "Backend Engineer", locations: ["Berlin"], workModel: "hybrid", remote: false }, text: "Frozen text", variantId: "platform", appliedOn: "2026-12-06" });
+  return { ...fresh, events: [...fresh.events, { kind: "acknowledged", on: "2026-12-07" }] };
 };
 
 describe("marking a posting applied", () => {
@@ -221,6 +221,36 @@ describe("unmarking an applied posting", () => {
       click(choice(root, "cancel"));
       expect(root.querySelector('[role="alertdialog"]')).toBeNull();
       expect(appliedButton(root, "Backend Engineer").getAttribute("aria-pressed")).toBe("true");
+      expect(await applicationStore.get(backend.id)).toEqual(withProgress());
+    });
+
+    it("moves the kept application to the new day when the posting is marked applied again", async () => {
+      const applicationStore = applicationStoreOn(memoryDocumentStore());
+      await applicationStore.create({ ...withProgress(), appliedOn: "2026-12-01", events: withProgress().events.map((event) => (event.kind === "applied" ? { ...event, on: "2026-12-01" } : event)) });
+      const root = await mount({ applicationStore });
+      click(appliedButton(root, "Backend Engineer"));
+      await vi.waitFor(async () => expect((await applicationStore.get(backend.id))?.appliedOn).toBe("2026-12-06"));
+      expect(await applicationStore.get(backend.id)).toEqual(withProgress());
+    });
+
+    it("queues a second question behind the first instead of replacing it", async () => {
+      const { applicationStore, root } = await mountApplied();
+      await applicationStore.create({ ...withProgress(), id: analyst.id, snapshot: { ...withProgress().snapshot, id: analyst.id, title: "Data Analyst", company: "Globex" } });
+      click(appliedButton(root, "Data Analyst", "Globex"));
+      await vi.waitFor(() => expect(appliedButton(root, "Data Analyst", "Globex").getAttribute("aria-pressed")).toBe("true"));
+      click(appliedButton(root, "Backend Engineer"));
+      await vi.waitFor(() => expect(choice(root, "keep")).not.toBeNull());
+      click(appliedButton(root, "Data Analyst", "Globex"));
+      // Let the second check run; the first question stays on screen.
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(root.querySelector('[role="alertdialog"]')?.textContent).toContain("Backend Engineer at Acme Widgets");
+      click(choice(root, "keep"));
+      await vi.waitFor(() => expect(root.querySelector('[role="alertdialog"]')?.textContent).toContain("Data Analyst at Globex"));
+      expect(appliedButton(root, "Backend Engineer").getAttribute("aria-pressed")).toBe("false");
+      expect(appliedButton(root, "Data Analyst", "Globex").getAttribute("aria-pressed")).toBe("true");
+      click(choice(root, "discard"));
+      await vi.waitFor(() => expect(appliedButton(root, "Data Analyst", "Globex").getAttribute("aria-pressed")).toBe("false"));
+      expect(await applicationStore.get(analyst.id)).toBeUndefined();
       expect(await applicationStore.get(backend.id)).toEqual(withProgress());
     });
 

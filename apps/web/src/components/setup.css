@@ -681,3 +681,37 @@ input.switch:checked::after {
   border-radius: 2px;
   outline: 1px solid var(--accent);
 }
+
+.risk-weights {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.risk-weights-table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.risk-weights-table th,
+.risk-weights-table td {
+  padding: 0.35rem 0.5rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.risk-weight-input {
+  width: 4rem;
+}
+
+.risk-weight-default {
+  display: block;
+  margin: 0;
+}
+
+.risk-weights-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}

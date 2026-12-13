@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  jobSummary,
   memoryDocumentStore,
   MIN_TREND_OBSERVATIONS,
   MIN_TREND_SPAN_DAYS,
@@ -10,15 +9,11 @@ import {
   parseOpenPositionDataset,
   recordOpenPositions,
   TREND_MAX_AGE_DAYS,
-  type JobFields,
   type OpenPositionEntry,
   type SourceStatus,
 } from "@job-radar/core";
 
-/** Invented postings and run results. */
-const job = (fields: Partial<JobFields> = {}) =>
-  jobSummary({ source: "acmeboard", nativeId: "1", company: "Northwind Robotics", title: "Backend Engineer", url: "https://example.test/1", board: "northwind", ...fields });
-
+/** Invented run results. */
 const status = (fields: Partial<SourceStatus> = {}): SourceStatus => ({
   source: "acmeboard",
   label: "Acme Board",
@@ -33,42 +28,53 @@ const status = (fields: Partial<SourceStatus> = {}): SourceStatus => ({
   ...fields,
 });
 
-const northwind = (count: number, source = "acmeboard") => Array.from({ length: count }, (_, index) => job({ source, nativeId: String(index) }));
 
 describe("openPositionCounts", () => {
-  it("counts the jobs of each company of a complete board source, whatever the spelling of the name", () => {
-    const jobs = [...northwind(2), job({ nativeId: "x", company: "NORTHWIND ROBOTICS GmbH" }), job({ nativeId: "y", company: "Globex Labs", board: "globex" })];
-    expect(openPositionCounts({ sources: [status()], jobs })).toEqual([
-      { company: "name:northwindrobotics", open: 3 },
-      { company: "name:globexlabs", open: 1 },
-    ]);
+  const north = { company: "name:northwindrobotics", open: 3 };
+  const globex = { company: "name:globexlabs", open: 1 };
+
+  it("takes the counts of a complete board source", () => {
+    expect(openPositionCounts({ sources: [status({ openPositions: [north, globex] })] })).toEqual([north, globex]);
   });
 
-  it("records nothing for a failed, partial, limited or filtered source, and never a zero", () => {
-    const jobs = northwind(2);
+  it("still records for a board whose jobs the region, age or role filter left out of the view", () => {
+    const filtered = status({ openPositions: [north], filtered: { age: 1, region: 40, role: 2, duplicates: 1 } });
+    expect(openPositionCounts({ sources: [filtered] })).toEqual([north]);
+  });
+
+  it("records nothing for a failed, partial, limited or lossy source", () => {
     for (const broken of [
       status({ state: "error" }),
       status({ state: "partial" }),
+      status({ state: "skipped" }),
       status({ note: "Stopped at the page limit" }),
       status({ dropped: 1 }),
-      status({ filtered: { age: 1 } }),
-      status({ filtered: { region: 3 } }),
-      status({ filtered: { role: 2 } }),
     ]) {
-      expect(openPositionCounts({ sources: [broken], jobs })).toEqual([]);
+      expect(openPositionCounts({ sources: [{ ...broken, openPositions: [north, { company: "name:gone", open: 0 }] }] })).toEqual([]);
     }
-    expect(openPositionCounts({ sources: [status()], jobs: [] })).toEqual([]);
+    expect(openPositionCounts({ sources: [status()] })).toEqual([]);
   });
 
-  it("leaves duplicates removed inside a source as counted, and an aggregator out", () => {
-    const jobs = [...northwind(1), ...northwind(3, "searchsite")];
-    const sources = [status({ filtered: { duplicates: 4 } }), status({ source: "searchsite", kind: "aggregator" })];
-    expect(openPositionCounts({ sources, jobs })).toEqual([{ company: "name:northwindrobotics", open: 1 }]);
+  it("records a company that vanished from a complete source as zero", () => {
+    const vanished = { company: "name:goneworks", open: 0 };
+    expect(openPositionCounts({ sources: [status({ openPositions: [north, vanished] })] })).toEqual([north, vanished]);
   });
 
-  it("adds up the jobs of one company on two complete sources and skips a posting without company and board", () => {
-    const jobs = [...northwind(2), ...northwind(1, "otherboard"), job({ nativeId: "z", company: "Confidential", board: undefined })];
-    expect(openPositionCounts({ sources: [status(), status({ source: "otherboard" })], jobs })).toEqual([{ company: "name:northwindrobotics", open: 3 }]);
+  it("does not record that zero while a source that did not answer fully listed the company", () => {
+    const sources = [
+      status({ openPositions: [{ company: north.company, open: 0 }] }),
+      status({ source: "otherboard", state: "partial", openPositions: [north] }),
+    ];
+    expect(openPositionCounts({ sources })).toEqual([]);
+  });
+
+  it("leaves an aggregator out and adds up one company on two complete sources", () => {
+    const sources = [
+      status({ openPositions: [{ company: north.company, open: 2 }] }),
+      status({ source: "otherboard", openPositions: [{ company: north.company, open: 1 }] }),
+      status({ source: "searchsite", kind: "aggregator", openPositions: [{ company: "name:other", open: 9 }] }),
+    ];
+    expect(openPositionCounts({ sources })).toEqual([north]);
   });
 });
 
@@ -178,9 +184,21 @@ describe("openPositionStoreOn", () => {
     const documents = memoryDocumentStore();
     await documents.put(encodeURIComponent(globex), { nonsense: true });
     const store = openPositionStoreOn(documents);
-    await expect(store.record([{ company: north, open: 3 }], "2026-12-01")).rejects.toMatchObject({ code: "INVALID_HISTORY" });
+    await expect(store.record([{ company: north, open: 3 }], "2026-12-01")).rejects.toMatchObject({ code: "INVALID_HISTORY", message: expect.stringContaining(globex) });
     expect(await store.entries(north)).toEqual([{ day: "2026-12-01", open: 3 }]);
     expect(await documents.get(encodeURIComponent(globex))).toEqual({ nonsense: true });
+  });
+
+  it("names only the companies whose history cannot be read, and records every other", async () => {
+    const documents = memoryDocumentStore();
+    await documents.put(encodeURIComponent(globex), { nonsense: true });
+    await documents.put(encodeURIComponent("name:initech"), { schemaVersion: 1, entries: [{ day: "2026-11-01", open: 2 }] });
+    const store = openPositionStoreOn(documents);
+    const failure = await store.record([{ company: north, open: 3 }, { company: "name:initech", open: 0 }], "2026-12-01").catch((error: Error) => error);
+    expect(failure).toMatchObject({ code: "INVALID_HISTORY", message: expect.stringContaining(globex) });
+    expect((failure as Error).message).not.toContain(north);
+    expect((failure as Error).message).not.toContain("initech");
+    expect(await store.entries("name:initech")).toEqual([{ day: "2026-11-01", open: 2 }, { day: "2026-12-01", open: 0 }]);
   });
 
   it("refuses a count that is no whole number and a day that is no day", async () => {

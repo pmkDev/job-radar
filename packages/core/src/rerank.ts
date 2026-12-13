@@ -34,7 +34,9 @@ export interface MatchScore {
   source: MatchSource;
   /**
    * Set when the posting went to the reranker but its batch failed: the error code of the failure. Score and label
-   * then come from the fallback rule, so they say where the posting stood in the fused ranking, not how it fits.
+   * then come from the fallback rule, so they say where the posting stood in the fused ranking, not how it fits. When
+   * other postings of the run have reranker scores, the score is capped at the lowest of them (`capFailedScores`), so
+   * that a failed posting never shows a higher score than a posting the reranker scored.
    */
   rerankFailed?: JobRadarErrorCode;
 }
@@ -46,10 +48,44 @@ export interface MatchScore {
  * down to 0 from rank 51 on; the label follows the score with the bands of the prompt (70 and above strong, 40 to 69
  * partial, below 40 weak). So ranks 1 to 16 are strong, 17 to 31 partial and all others weak. A rank says where a
  * posting stands among the others, not how well it fits, so a result with this rule says so (`RerankRun.reranker`).
+ *
+ * The scale differs from the reranker's, so a failed batch's postings (flagged `rerankFailed`) are capped by
+ * `capFailedScores` when others of the run have reranker scores.
  */
 export function fallbackMatch(rank: number): MatchScore {
   const score = Math.max(0, 100 - 2 * (rank - 1));
   return { score, label: labelOfScore(score), source: "fallback-rule" };
+}
+
+/**
+ * The rule for a failed batch among reranker scores. A rank score is on another scale than a reranker score, so a
+ * failed posting could outrank postings the reranker scored. Every failed posting of the top is therefore capped at
+ * the lowest reranker score of the top (its label follows the capped score), and `compareReranked` orders it after
+ * every reranker-scored posting, the failed ones among themselves by their fused rank. Without any reranker score
+ * (every batch failed) the rank scores stay: they are on one scale and order the postings as the fused ranking does.
+ * Postings below the top are not part of this; they follow the top unchanged.
+ */
+function capFailedScores(matches: MatchScore[], window: number): void {
+  let lowest: number | undefined;
+  for (let index = 0; index < window; index++) {
+    const match = matches[index] as MatchScore;
+    if (match.source === "reranker" && (lowest === undefined || match.score < lowest)) lowest = match.score;
+  }
+  if (lowest === undefined) return;
+  for (let index = 0; index < window; index++) {
+    const match = matches[index] as MatchScore;
+    if (match.rerankFailed !== undefined && match.score > lowest) matches[index] = { ...match, score: lowest, label: labelOfScore(lowest) };
+  }
+}
+
+/**
+ * Orders two postings of the reranked top: reranker-scored postings first by score, then the postings of failed
+ * batches by their (capped) score, which keeps the fused order among them; equal scores keep the order they came in
+ * (the caller sorts stably by index as the last key).
+ */
+export function compareReranked(a: MatchScore, z: MatchScore): number {
+  const failed = (match: MatchScore): number => (match.rerankFailed === undefined ? 0 : 1);
+  return failed(a) - failed(z) || z.score - a.score;
 }
 
 /** The reranker: a provider that can do structured output and the pinned model of the reranking task. */
@@ -145,7 +181,7 @@ function batchSizes(count: number, batchSize: number): number[] {
 
 /**
  * Scores the first `top` jobs with the reranker in batches of about `batchSize`, and every other job (and every job of
- * a failed batch) with the fallback rule. `ranks[i]` is the rank of job `i` that the fallback rule reads. A batch is
+ * a failed batch) with the fallback rule; the scores of a failed batch are capped below the reranker's (`capFailedScores`). `ranks[i]` is the rank of job `i` that the fallback rule reads. A batch is
  * sent as one structured request: the instructions and the profile are the cacheable prefix, the postings the prompt.
  * An invalid answer gets one repair attempt; a batch that still fails, or fails for another reason of the provider,
  * keeps its fallback scores and is flagged with the error code (`rerankFailed`), and the run goes on. The batches are
@@ -226,6 +262,7 @@ export async function rerankJobs(jobs: readonly RankableJob[], ranks: readonly n
       fail(error.code);
     }
   }
+  capFailedScores(matches, window);
   return {
     matches,
     run: {
@@ -274,6 +311,12 @@ const ANSWER_CHARS_PER_POSTING = 50;
  * Plans the reranking of `postings` postings for the cost guard: how many requests, and an upper bound of what each
  * sends (the profile prefix and a full batch of postings at their longest) and receives. The caller asks the user
  * when the plan needs confirmation, and does not call `rerankJobs` when the task is switched off.
+ *
+ * Prompt caching is not counted: every request is priced with the full profile prefix. That is the safe bound, and
+ * it is exact when the prefix is not cached. Anthropic caches a prefix only from a minimum length on (1,024 tokens
+ * and more, depending on the model); a shorter prefix is sent in full every time without any error, and the profile
+ * prefix of one variant (the instructions, the goals and a few facts) can stay below that. Where the prefix is cached,
+ * the real cost of requests two and on is lower than the estimate.
  */
 export function planReranking(setting: AiTaskSetting, postings: number, variant: ProfileVariant, options: Pick<RerankOptions, "master" | "top" | "batchSize"> = {}): BulkOperationPlan {
   checkRerankOptions(options);

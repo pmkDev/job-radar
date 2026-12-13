@@ -218,10 +218,14 @@ export const de: Messages = {
       sizeKnown: (sizeClass: string) => `Gewichte für eine Firma mit ${sizeClass}.`,
       costs: (points: number) => `kostet ${points === 1 ? "1 Punkt" : `${points} Punkte`}`,
       noPenalty: "kein Abschlag",
+      disputeKinds: { customers: "Kunden", employees: "Beschäftigten", competitors: "Wettbewerbern", authorities: "Behörden" },
+      dispute: (kind: string) => `Streit mit ${kind}`,
+      disputeCalculation: (sizeClass: string) => `Die gefundenen Rechtsstreitigkeiten kosten bei einer Firma mit ${sizeClass} diese Punkte, jeweils mit Art und Quelle:`,
+      noDispute: "Kein Rechtsstreit gefunden",
       capped: (cap: number) => `Die Signale ergeben mehr als ${cap} %, daher ist der Abschlag auf ${cap} % begrenzt.`,
       calculation: "So wird gerechnet",
       calculationText: (cap: number) =>
-        `Gesamtwert = Passungswert × (1 − Risikoabschlag). Der Abschlag ist die Summe der Punkte aller bekannten Signale, die auf ein Risiko hinweisen, aus einer Gewichtstabelle nach Firmengröße (unter 50, 50 bis 250, 250 bis 1000, über 1000 Beschäftigte; 50 bis 250, solange die Größe unbekannt ist) und nie mehr als ${cap} %, sodass Risiko eine Stelle nur nach unten schiebt und nie ausblendet. Ein unbekanntes Signal kostet nichts, wird aber mitgezählt: Unbekannt heißt nicht sicher. Nichts ist geraten: Die Entwicklung kommt aus der Aufzeichnung der offenen Stellen, die job-radar führt, Größe, Finanzierung und Entlassungen nur aus der Arbeitgeber-Recherche, jeweils mit Quelle (Link, zitierter Text, Datum); ohne Quelle ist das Signal unbekannt. Nur ein Klick auf „Arbeitgeber recherchieren“ löst einen KI-Aufruf aus.`,
+        `Gesamtwert = Passungswert × (1 − Risikoabschlag). Der Abschlag ist die Summe der Punkte aller bekannten Signale, die auf ein Risiko hinweisen, aus einer Gewichtstabelle nach Firmengröße (unter 50, 50 bis 250, 250 bis 1000, über 1000 Beschäftigte; 50 bis 250, solange die Größe unbekannt ist) und nie mehr als ${cap} %, sodass Risiko eine Stelle nur nach unten schiebt und nie ausblendet. Ein unbekanntes Signal kostet nichts, wird aber mitgezählt: Unbekannt heißt nicht sicher. Rechtsstreitigkeiten werden nach Art (mit Kunden, Beschäftigten, Wettbewerbern oder Behörden) und nach Größe gewichtet: Derselbe Streit kostet bei einer größeren Firma weniger Punkte. Nichts ist geraten: Die Entwicklung kommt aus der Aufzeichnung der offenen Stellen, die job-radar führt, Größe, Finanzierung, Entlassungen, Arbeitgeberbewertungen und Rechtsstreitigkeiten nur aus der Arbeitgeber-Recherche, jeweils mit Quelle (Link, zitierter Text, Datum); eine Bewertung oder ein Rechtsstreit ohne Quelle ist unbekannt und kostet nichts. Nur ein Klick auf „Arbeitgeber recherchieren“ löst einen KI-Aufruf aus.`,
     },
   },
   companies: {
@@ -408,16 +412,17 @@ export const de: Messages = {
   research: {
     heading: "Recherche zum Arbeitgeber",
     intro: (company: string) =>
-      `Sucht im Web nach öffentlichen Quellen zu ${company}, und zwar nur zur Firma: Größe, Finanzierung und Finanzlage sowie Entlassungen in den letzten 24 Monaten. Ergebnisse können falsch oder veraltet sein, öffne also die Quellen und prüfe sie. Ein Signal braucht eine Quelle mit zitiertem Text; ohne sie bleibt es unbekannt.`,
+      `Sucht im Web nach öffentlichen Quellen zu ${company}, und zwar nur zur Firma: Größe, Finanzierung und Finanzlage, Entlassungen in den letzten 24 Monaten, die Gesamtbewertung als Arbeitgeber, wo eine öffentliche Bewertungsseite sie zeigt, sowie Rechtsstreitigkeiten der Firma mit Kunden, Beschäftigten, Wettbewerbern oder Behörden. job-radar öffnet selbst keine Bewertungsseite: Eine Bewertung zählt nur, wenn die Suche die Seite nennt, die sie zeigt. Ein Signal braucht eine Quelle mit zitiertem Text; ohne sie bleibt es unbekannt.`,
+    notice: "Ergebnisse können falsch oder veraltet sein, öffne also die Quellen und prüfe sie. Es werden nur öffentliche Quellen über die Firma genutzt, nie über einzelne Personen.",
     button: "Arbeitgeber recherchieren",
     again: "Erneut recherchieren",
     running: "Recherchiere …",
     noCompany: "Diese Stelle nennt keine Firma, daher gibt es nichts zu recherchieren.",
-    off: 'Die Arbeitgeber-Recherche ist ausgeschaltet. Sie braucht einen Anbieter mit Websuche (Anthropic oder Gemini); schalte sie unter „KI-Aufgaben“ in den Einstellungen ein.',
-    notSetUp: (provider: string) => `${provider} ist nicht eingerichtet. Trage den Schlüssel unter „KI-Anbieter“ in den Einstellungen ein.`,
-    noKey: (provider: string) => `${provider} hat in diesem Besuch keinen Schlüssel. Gib ihn unter „KI-Anbieter“ in den Einstellungen erneut ein.`,
-    missingCapability: (provider: string) => `${provider} hat keine Websuche, die die Arbeitgeber-Recherche braucht. Wähle dafür unter „KI-Aufgaben“ Anthropic oder Gemini.`,
-    sends: (provider: string, model: string, company: string) => `Ein Klick sendet den Namen „${company}“ in drei Websuchen, eine je Signal, an ${provider} (${model}). Sonst wird nichts gesendet. Recherchiert wird nur diese eine Firma.`,
+    off: 'Die Arbeitgeber-Recherche ist nicht verfügbar: Sie ist ausgeschaltet. Sie braucht einen Anbieter mit Websuche (Anthropic oder Gemini); schalte sie unter „KI-Aufgaben“ in den Einstellungen ein.',
+    notSetUp: (provider: string) => `Die Arbeitgeber-Recherche ist nicht verfügbar: ${provider} ist nicht eingerichtet. Trage den Schlüssel unter „KI-Anbieter“ in den Einstellungen ein.`,
+    noKey: (provider: string) => `Die Arbeitgeber-Recherche ist nicht verfügbar: ${provider} hat in diesem Besuch keinen Schlüssel. Gib ihn unter „KI-Anbieter“ in den Einstellungen erneut ein.`,
+    missingCapability: (provider: string) => `Die Arbeitgeber-Recherche ist mit ${provider} nicht verfügbar: Es hat keine Websuche, die sie braucht. Wähle dafür unter „KI-Aufgaben“ Anthropic oder Gemini.`,
+    sends: (provider: string, model: string, company: string) => `Ein Klick sendet den Namen „${company}“ in acht Websuchen, eine je Signal (Größe, Finanzierung, Entlassungen, Arbeitgeberbewertung) und eine je Art von Rechtsstreit, an ${provider} (${model}). Sonst wird nichts gesendet. Recherchiert wird nur diese eine Firma.`,
     cost: {
       title: "Diesen Arbeitgeber recherchieren?",
       titleAgain: "Diesen Arbeitgeber erneut recherchieren?",
@@ -445,6 +450,14 @@ export const de: Messages = {
     source: "Quelle",
     quote: "Zitierter Text",
     signalsUnknown: (unknown: number, all: number) => `${unknown} von ${all} recherchierten Signalen unbekannt`,
+    disputes: {
+      heading: "Rechtsstreitigkeiten",
+      kinds: { customers: "Mit Kunden", employees: "Mit Beschäftigten", competitors: "Mit Wettbewerbern", authorities: "Mit Behörden" },
+      found: "Rechtsstreit gemeldet",
+      none: "Kein Rechtsstreit gemeldet",
+      note: "Ein Rechtsstreit zählt nur mit Quelle und zitiertem Text. Ohne beides bleibt er unbekannt und kostet nichts. Recherchiert wird nur die Firma, nie Einzelpersonen.",
+      unknown: (unknown: number, all: number) => `${unknown} von ${all} Arten von Rechtsstreit unbekannt`,
+    },
     findings: {
       "under-50": "Unter 50 Beschäftigte",
       "50-250": "50 bis 250 Beschäftigte",
@@ -454,6 +467,8 @@ export const de: Messages = {
       sound: "Finanziell solide",
       recent: "Entlassungen gemeldet",
       none: "Keine Entlassungen gemeldet",
+      low: "Niedrige Arbeitgeberbewertung (unter 3 von 5)",
+      fine: "Arbeitgeberbewertung von 3 von 5 oder besser",
     },
     unknownReasons: {
       "not-found": "Keine Quelle gefunden.",
@@ -601,6 +616,7 @@ export const de: Messages = {
       loading: "Der Verlauf wird gelesen …",
       notEnough: "Noch zu wenig Daten: Das Radar hat die offenen Stellen dieser Firma noch nicht oft genug oder nicht lange genug erfasst.",
       failed: (message: string) => `Der Verlauf der offenen Stellen konnte nicht gelesen werden: ${message}`,
+      recordFailed: (message: string) => `Die offenen Stellen dieses Ladevorgangs konnten nicht vollständig aufgezeichnet werden: ${message}`,
       trend: ({ kind, open, earlier, daysEarlier }: Exclude<OpenPositionTrend, { kind: "not-enough-data" }>) => {
         const weeks = Math.max(1, Math.round(daysEarlier / 7));
         const positions = counted(open, { one: "offene Stelle", other: "offene Stellen" });

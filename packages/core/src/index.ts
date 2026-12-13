@@ -67,7 +67,8 @@ export {
   costOfTokens,
   DEFAULT_SEARCHES_PER_CALL,
   estimateAiCost,
-  WEB_SEARCH_USD_PER_SEARCH,
+  WEB_SEARCH_PRICES,
+  webSearchUsdPerSearch,
   type CostEstimate,
   type CostEstimateRequest,
   type ModelPrice,
@@ -223,6 +224,21 @@ export {
   type ApplicationDisplayStatus,
 } from "./application-timeline.js";
 export {
+  applicationOutcome,
+  exportOutcomes,
+  OUTCOME_CLASSES,
+  OUTCOME_SCHEMA_VERSION,
+  parseOutcomeDataset,
+  parseOutcomeDatasetText,
+  POSITIVE_OUTCOMES,
+  serializeOutcomeDataset,
+  type ApplicationOutcome,
+  type OutcomeClass,
+  type OutcomeDataset,
+  type OutcomeEntry,
+  type OutcomeExclusions,
+} from "./application-outcomes.js";
+export {
   applicationStatistics,
   THIN_GROUP_SIZE,
   type ApplicationStatistics,
@@ -277,12 +293,15 @@ export {
   growthSignal,
   parseRiskWeights,
   RISK_FINDINGS,
+  LEGAL_DISPUTE_KINDS,
   RISK_PENALTY_CAP,
   RISK_PENALTY_KEYS,
   RISK_SIGNAL_IDS,
   RISK_WEIGHTS,
   SIZE_CLASSES,
+  type LegalDisputeKind,
   type RiskAssessment,
+  type RiskDisputeLine,
   type ResearchCitation,
   type RiskPenaltyKey,
   type RiskSignal,
@@ -298,6 +317,7 @@ export {
   planEmployerResearch,
   researchRiskSignals,
   type AssessEmployerOptions,
+  type DisputeSignal,
   type EmployerAssessment,
   type EmployerResearchOptions,
   type EmployerSignal,
@@ -320,7 +340,7 @@ export {
   type ResearchStore,
   type StoredResearch,
 } from "./research-cache.js";
-export { EMPLOYER_RESEARCH_PROMPT_VERSION, RESEARCHED_SIGNAL_IDS, type ResearchedSignalId } from "./prompts/employer-research.js";
+export { DISPUTE_FINDINGS, EMPLOYER_RESEARCH_PROMPT_VERSION, RESEARCHED_SIGNAL_IDS, type DisputeFinding, type ResearchedSignalId } from "./prompts/employer-research.js";
 export { dedupeJobs } from "./dedupe.js";
 export { loadDescriptionWith, type DescriptionOptions } from "./descriptions.js";
 export { JOB_RADAR_ERROR_CODES, JobRadarError, type JobRadarErrorCode } from "./errors.js";
@@ -479,6 +499,7 @@ export { parseXml, xmlChild, xmlChildren, xmlText, type XmlElement } from "./xml
 export {
   DEFAULT_MAX_BYTES,
   DEFAULT_TIMEOUT_MS,
+  ERROR_BODY_MAX_BYTES,
   conditionalHeaders,
   fetchTransport,
   type FetchTransportOptions,

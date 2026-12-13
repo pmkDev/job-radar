@@ -8,6 +8,7 @@ import {
   JobRadarError,
   noopTelemetrySink,
   searchWeb,
+  webSearchUsdPerSearch,
   type AiCallRecord,
   type AiProvider,
   type JsonSchema,
@@ -93,6 +94,23 @@ describe("instrumentAiProvider", () => {
     await expect(generateStructured(provider, { model: "m-1", prompt: "Extract", schema: PERSON })).rejects.toBeInstanceOf(JobRadarError);
 
     expect(records[0]).toMatchObject({ failure: "UNEXPECTED_RESPONSE", schemaFailures: 1, retries: 1 });
+  });
+
+  it("adds the per-search charge of the provider to the cost of a web search call", async () => {
+    const run = async (id: string, model: string, searches: number | undefined) => {
+      const fake = fakeAiProvider({ searches: [{ text: "Answer", citations: [], usage: { inputTokens: 1_000_000, outputTokens: 0 }, ...(searches === undefined ? {} : { searches }) }] });
+      const { records, sink } = collector();
+      await searchWeb(instrumentAiProvider({ ...fake.provider, id }, sink), { model, query: "q" });
+      return records[0]?.cost;
+    };
+    // Tokens: 1,000,000 input tokens of the model; searches on top at the provider's price.
+    expect(await run("anthropic", "claude-sonnet-5-5", 3)).toEqual({ status: "estimated", usd: 2 + 3 * (webSearchUsdPerSearch("anthropic") ?? Number.NaN) });
+    expect(await run("gemini", "gemini-3.5-flash", 2)).toEqual({ status: "estimated", usd: 1.5 + 2 * (webSearchUsdPerSearch("gemini") ?? Number.NaN) });
+    expect(await run("gemini", "gemini-3.5-flash", 0)).toEqual({ status: "estimated", usd: 1.5 });
+    // A provider that reports no count is charged for its tokens only.
+    expect(await run("gemini", "gemini-3.5-flash", undefined)).toEqual({ status: "estimated", usd: 1.5 });
+    // Searches of a provider with no search price cannot be priced.
+    expect(await run("someone-else", "claude-sonnet-5-5", 1)).toEqual({ status: "unknown" });
   });
 
   it("reports embedding and search calls", async () => {

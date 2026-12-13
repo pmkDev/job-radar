@@ -1,4 +1,4 @@
-import { AI_PRICE_TABLE_VERSION, DEFAULT_SEARCHES_PER_CALL, estimateAiCost, WEB_SEARCH_USD_PER_SEARCH, type TokenEstimate } from "./ai-prices.js";
+import { AI_PRICE_TABLE_VERSION, DEFAULT_SEARCHES_PER_CALL, estimateAiCost, webSearchUsdPerSearch, type TokenEstimate } from "./ai-prices.js";
 import { AI_PROVIDERS, AI_TASKS, type AiTaskId, type AiTaskSetting } from "./ai-tasks.js";
 
 /** Slack for float rounding: an estimate equal to the limit up to rounding is within it. */
@@ -16,7 +16,7 @@ export interface BulkOperation {
   /** Characters one call sends (prompt, schema, text) and expects back. */
   inputCharsPerCall: number;
   outputCharsPerCall: number;
-  /** Searches one call may run at most, for tasks that use web search. Defaults to the adapter's limit of 5. */
+  /** Searches one call may run at most, for tasks that use web search. Defaults to the adapter's limit of 5, also for a value that is not a finite number. */
   searchesPerCall?: number;
 }
 
@@ -40,7 +40,7 @@ export interface BulkCostEstimate {
   tokens: TokenEstimate;
   /** Upper bound of web searches, which are charged per search on top of the tokens; 0 for tasks without web search. */
   searches: number;
-  /** Undefined when the model has no price in the table: unknown, not free. 0 for a local model. */
+  /** Undefined when the model has no price in the table, or its searches have none: unknown, not free. 0 for a local model. */
   costUsd?: number;
   priceTableVersion: string;
 }
@@ -54,18 +54,24 @@ function estimateBulk(setting: AiTaskSetting, operation: BulkOperation): BulkCos
   const calls = Math.max(0, Math.floor(operation.calls));
   const definition = AI_TASKS[operation.task];
   const attempts = definition.requires.includes("structuredOutput") ? 2 : 1;
-  const searchesPerCall = definition.requires.includes("webSearch") ? Math.max(0, Math.floor(operation.searchesPerCall ?? DEFAULT_SEARCHES_PER_CALL)) : 0;
+  const requested = operation.searchesPerCall !== undefined && Number.isFinite(operation.searchesPerCall) ? operation.searchesPerCall : DEFAULT_SEARCHES_PER_CALL;
+  const searchesPerCall = definition.requires.includes("webSearch") ? Math.max(0, Math.floor(requested)) : 0;
   const searches = searchesPerCall * calls;
   const one = estimateAiCost({ model: setting.model, inputChars: operation.inputCharsPerCall, outputChars: operation.outputCharsPerCall });
   const tokens = { inputTokens: one.tokens.inputTokens * calls * attempts, outputTokens: one.tokens.outputTokens * calls * attempts };
   const base = { model: setting.model, calls, tokens, searches, priceTableVersion: AI_PRICE_TABLE_VERSION };
   if (AI_PROVIDERS[setting.provider].local) return { ...base, searches: 0, costUsd: 0 };
-  return one.status === "priced" ? { ...base, costUsd: one.costUsd * calls * attempts + searches * WEB_SEARCH_USD_PER_SEARCH } : base;
+  if (one.status !== "priced") return base;
+  // The charge per search is the provider's: Gemini's grounding is not Anthropic's price. Searches without a price leave the cost unknown.
+  const perSearch = searches === 0 ? 0 : webSearchUsdPerSearch(setting.provider);
+  if (perSearch === undefined) return base;
+  return { ...base, costUsd: one.costUsd * calls * attempts + searches * perSearch };
 }
 
 /**
  * Plans a bulk operation of one task. A task switched off cannot run. Otherwise the cost is estimated from the
- * price table; an estimate above the task's limit, or a cost that cannot be priced, needs confirmation.
+ * price table; an estimate above the task's limit, or a cost that cannot be priced, needs confirmation, and so
+ * does a limit that is not a finite number (a NaN would otherwise never be exceeded).
  * An estimate equal to the limit, up to a tiny epsilon for float rounding, does not.
  */
 export function planBulkOperation(setting: AiTaskSetting, operation: BulkOperation): BulkOperationPlan {
@@ -77,6 +83,9 @@ export function planBulkOperation(setting: AiTaskSetting, operation: BulkOperati
     return { ...base, status: "needs-confirmation", estimate: { ...estimateBulk(setting, { ...operation, calls: 0 }) }, reason: "The number of calls is not a finite number" };
   }
   const estimate = estimateBulk(setting, operation);
+  if (!Number.isFinite(setting.costLimitUsd)) {
+    return { ...base, status: "needs-confirmation", estimate, reason: "The cost limit of this task is not a valid number" };
+  }
   if (estimate.costUsd === undefined) {
     return { ...base, status: "needs-confirmation", estimate, reason: `The price of "${setting.model}" is unknown` };
   }

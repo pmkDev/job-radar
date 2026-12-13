@@ -8,7 +8,7 @@ export type CapabilityReasons = Record<"anthropic" | "gemini" | "openai" | "olla
 
 /** The name of a local data store in the text of an import. */
 function enStoreName(id: string): string {
-  const names: Record<string, string> = { labels: "ratings and criteria", profile: "profile and variants", marks: "marks", view: "filters and sort order", settings: "source settings", "ai-tasks": "AI task settings", "ai-endpoints": "AI endpoints", companies: "company list" };
+  const names: Record<string, string> = { labels: "ratings and criteria", profile: "profile and variants", marks: "marks", view: "filters and sort order", settings: "source settings", "ai-tasks": "AI task settings", "ai-endpoints": "AI endpoints", companies: "company list", "risk-weights": "risk weights" };
   return names[id] ?? id;
 }
 
@@ -187,7 +187,7 @@ export const enSetup = {
     /** The accessible name of the list of sections. */
     sectionsLabel: "Settings sections",
     noMatch: "No settings match.",
-    sections: { appearance: "Appearance", sources: "Sources", keys: "API keys", ai: "AI providers", aiTasks: "AI tasks", telemetry: "Telemetry", profile: "Profile", variants: "Role variants", applications: "Applications", patterns: "Demotion patterns", companies: "Companies", data: "Data & setup", privacy: "Data and privacy" },
+    sections: { appearance: "Appearance", sources: "Sources", keys: "API keys", ai: "AI providers", aiTasks: "AI tasks", telemetry: "Telemetry", profile: "Profile", variants: "Role variants", applications: "Applications", patterns: "Demotion patterns", riskWeights: "Risk weights", companies: "Companies", data: "Data & setup", privacy: "Data and privacy" },
     /** Words the search also finds a section by, besides its name and the names inside it. */
     keywords: {
       appearance: "colour color theme scheme light dark paper system language",
@@ -200,6 +200,7 @@ export const enSetup = {
       variants: "role variants variant target role presets skill weights conditions region work model salary hours part-time employment languages seniority wish limit",
       applications: "applications application log no answer overdue silence period days reply response",
       patterns: "demotion patterns penalty requirements demote regular expression regex pattern list weight test highlight people management founder head of years",
+      riskWeights: "risk weights employer risk penalty cap size class company size weight points dispute customers employees competitors authorities layoffs funding rating growth shrinking default reset edit",
       companies: "company companies list find add remove import export",
       data: "data setup assistant settings file export import backup profile restore persistent storage reminder",
       privacy: "data privacy server browser storage localstorage indexeddb key keys sent provider cv export content security policy csp tracking analytics model embeddings huggingface download weights",
@@ -319,10 +320,13 @@ export const enSetup = {
           "Job sources you switch on: the requests that list their jobs, which carry the companies of your list or search terms from the roles you chose (depending on the source), and the key of a source that needs one. The Bundesagentur's requests go through the proxy of the build when it names one; the proxy keeps nothing (no cache, no logs, no keys).",
           "Your AI provider, when you start an AI action and confirm its notice: your CV as pasted text or as a PDF file (Profile, import a CV), text you write about yourself (Profile, add facts), or the facts of your profile without contact details (Role variants, suggestions), together with the instructions job-radar adds. The notice names the provider and the model first, and nothing is sent until you confirm it.",
           "Your AI provider, when you press \"Explain fit\" on a posting: the text of that one posting (its first 12,000 characters) and the facts of the role variant you chose, without contact details, together with the instructions job-radar adds. The page and the button name the provider and the model of the explanation task first. Nothing is sent before you press the button, and the list never sends a posting. When the estimated cost is above the limit of the task, or the model has no known price, the page asks before it sends. The page says so when a longer text is cut.",
+          "Your AI provider, when you press \"Research employer\" on a posting: the name of that one company and the research request (eight web searches, one each for size, funding, layoffs and the employer rating, and one for each of four kinds of legal dispute), and nothing else: no posting text, no profile, no personal data. The provider searches the web itself and returns public sources about the company with quoted text; they are shown with a link and kept in this browser for 30 days. The page names the provider and the model of the research task first and shows the estimated cost; above the limit of the task, or for a model without a known price, it asks before it sends. Where research cannot run (the task is off, the provider has no web search as with Ollama, or no key is in memory) the page says so and sends nothing.",
+          "Your AI provider, when you press \"Classify mail\" in the dialog \"Paste a mail\" on the Applications page: the text of the mail exactly as the preview shows it, after the local redaction of email addresses, phone numbers, the signature and, best effort, postal addresses, and nothing else of the mail (at most its first 8,000 characters), together with the instructions job-radar adds. Names in the text are not recognised and stay, so check the preview. The dialog names the provider and the model of the task \"Mail classification\" first; with Ollama the text stays on this device. Nothing is sent when you paste, redact or edit the mail, only when you press the button; where the task is off or its provider is not set up, the dialog says so and sends nothing, and above the cost limit of the task it asks first.",
+          "Your AI provider, when you press \"Send and summarise\" under \"Rejection patterns\" on the Applications page: the titles and the frozen posting texts (each cut at 3,000 characters) of your rejected applications, at most the newest 30, and the excerpts you saved from mails (redacted once more), each under an alias instead of the company, together with the instructions job-radar adds. Your notes, company names, links and dates are not sent. The page first shows what would be sent (how many postings and excerpts), the provider and the model of the task \"Rejection summary\" and the estimated cost. Nothing is sent when the page loads, and not before you press \"Send and summarise\", which is also the confirmation when the estimate is above the cost limit or the model has no known price; with fewer than 3 rejected applications nothing is sent.",
           "Your AI provider also receives the test request of a key test: a few tokens, with no personal data.",
         ],
         direct: "What goes to an AI provider goes from this browser straight to the provider you chose (to Ollama at its standard address, that is to your own computer). The provider's terms apply to it, and you pay the provider yourself. job-radar sees none of it.",
-        nothingElse: "No mark or filter is sent to an AI provider, and no posting text other than the one you explain. No other feature calls one yet. The AI tasks page also lists tasks for later features (such as reranking and the judge); they are not built yet.",
+        nothingElse: "No mark or filter is sent to an AI provider, and no posting text other than the one you explain. The research request names only the company, never a person. The AI tasks page also lists tasks for later features (such as reranking and the judge); they are not built yet.",
       },
       model: {
         title: "The model in your browser",
@@ -351,7 +355,7 @@ export const enSetup = {
       },
       providers: {
         title: "AI providers",
-        hint: "Today four features call an AI provider: importing a CV, adding facts and suggesting role variants use the provider and model of the task \"CV extraction\"; \"Explain fit\" on a posting uses those of the task \"Explanation\". They need structured output; a CV file also needs PDF input. The last column is what each adapter can do, not what a feature uses.",
+        hint: "Among the features that call an AI provider, importing a CV, adding facts and suggesting role variants use the provider and model of the task \"CV extraction\", \"Explain fit\" on a posting those of the task \"Explanation\" and \"Research employer\" those of the task \"Employer research\". The first two tasks need structured output (a CV file also needs PDF input); research needs web search, which Ollama and OpenAI-compatible endpoints do not have. The last column is what each adapter can do, not what a feature uses.",
         columns: { provider: "Provider", address: "Requests go to", key: "Key", capabilities: "Can do" },
         keyRequired: "required",
         keyOptional: "optional",
@@ -498,6 +502,37 @@ export const enSetup = {
         found: (count: number) => `${formats.counted(count, { one: "match", other: "matches" })}.`,
         skipped: (patterns: readonly string[]) => `Too slow on this text, so not used: ${patterns.map((pattern) => `"${pattern}"`).join(", ")}. The other patterns still apply.`,
         truncated: (limit: number) => `The text is longer than ${limit} characters; only the start was searched.`,
+      },
+    },
+    riskWeights: {
+      intro: "The employer risk takes points off a posting's fit, by the size of the company and by the kind of finding. Each cell is the points one finding costs at that size; the default is shown beside it. A change applies at once to every posting and every stored research result, without a new research and without a request to a provider. While the company size is unknown, the column 50 to 250 employees applies. The penalty never exceeds the cap, however the weights are set.",
+      cap: (cap: number) => `Cap: ${cap} %. A weight is a whole number of points from 0 to ${cap}; the cap cannot be raised.`,
+      tableLabel: "Risk weights by company size",
+      finding: "Finding",
+      findings: {
+        "growth.shrinking": "Open positions shrinking",
+        "funding.strained": "Funding strained",
+        "legal.customers": "Legal dispute with customers",
+        "legal.employees": "Legal dispute with employees",
+        "legal.competitors": "Legal dispute with competitors",
+        "legal.authorities": "Legal dispute with authorities",
+        "layoffs.recent": "Recent layoffs",
+        "rating.low": "Low employer rating",
+      },
+      cellLabel: (finding: string, sizeClass: string) => `${finding}, ${sizeClass}`,
+      defaultValue: (points: number) => `default ${points}`,
+      saved: "Weight saved.",
+      reset: "Reset to defaults",
+      resetDone: "The weights are back at their defaults.",
+      isDefault: "The table shows the defaults.",
+      saveFailed: (message: string) => `The weight was not saved: ${message}`,
+      resetFailed: (message: string) => `The weights were not reset: ${message}`,
+      unreadable: (message: string) => `The saved weights cannot be read: ${message} The defaults apply. Changing a weight or resetting replaces the saved text.`,
+      problems: {
+        "not-a-number": "That is not a number. Enter a whole number of points.",
+        negative: "A weight cannot be negative.",
+        fraction: "A weight is a whole number of points.",
+        "too-large": (cap: number) => `A weight cannot be more than ${cap}, the cap of the penalty.`,
       },
     },
     variants: {

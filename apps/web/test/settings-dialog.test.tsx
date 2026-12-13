@@ -129,7 +129,7 @@ describe("the sections", () => {
     const root = await mount();
     const dialog = await openSettings(root, "sources");
 
-    expect(sectionNames(root)).toEqual(["Appearance", "Sources", "API keys", "AI providers", "AI tasks", "Companies", "Data & setup", "Data and privacy"]);
+    expect(sectionNames(root)).toEqual(["Appearance", "Sources", "API keys", "AI providers", "AI tasks", "Risk weights", "Companies", "Data & setup", "Data and privacy"]);
     expect(dialog.querySelectorAll("section.settings-section")).toHaveLength(1);
     expect(dialog.querySelector("h3")?.textContent).toBe("Sources");
     expect(dialog.querySelector('nav [aria-current="true"]')?.textContent).toBe("Sources");
@@ -158,7 +158,7 @@ describe("the sections", () => {
     expect(sectionNames(root)).toEqual([]);
 
     await search(root, "");
-    await vi.waitFor(() => expect(sectionNames(root)).toHaveLength(8));
+    await vi.waitFor(() => expect(sectionNames(root)).toHaveLength(9));
   });
 
   it("searches in German, with and without umlauts", async () => {

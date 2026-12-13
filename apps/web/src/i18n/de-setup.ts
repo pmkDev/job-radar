@@ -6,7 +6,7 @@ const formats = formatsFor("de");
 
 /** Der Name eines lokalen Datenspeichers im Text eines Imports. */
 function deStoreName(id: string): string {
-  const names: Record<string, string> = { labels: "Bewertungen und Kriterien", profile: "Profil und Varianten", marks: "Markierungen", view: "Filter und Sortierung", settings: "Quelleneinstellungen", "ai-tasks": "KI-Aufgabeneinstellungen", "ai-endpoints": "KI-Endpunkte", companies: "Firmenliste" };
+  const names: Record<string, string> = { labels: "Bewertungen und Kriterien", profile: "Profil und Varianten", marks: "Markierungen", view: "Filter und Sortierung", settings: "Quelleneinstellungen", "ai-tasks": "KI-Aufgabeneinstellungen", "ai-endpoints": "KI-Endpunkte", companies: "Firmenliste", "risk-weights": "Risiko-Gewichte" };
   return names[id] ?? id;
 }
 
@@ -187,7 +187,7 @@ export const deSetup: typeof enSetup = {
     searchPlaceholder: "Einstellungen durchsuchen",
     sectionsLabel: "Bereiche der Einstellungen",
     noMatch: "Keine Einstellung passt.",
-    sections: { appearance: "Darstellung", sources: "Quellen", keys: "API-Schlüssel", ai: "KI-Anbieter", aiTasks: "KI-Aufgaben", telemetry: "Telemetrie", profile: "Profil", variants: "Rollenvarianten", applications: "Bewerbungen", patterns: "Abwertungsmuster", companies: "Firmen", data: "Daten & Einrichtung", privacy: "Daten und Datenschutz" },
+    sections: { appearance: "Darstellung", sources: "Quellen", keys: "API-Schlüssel", ai: "KI-Anbieter", aiTasks: "KI-Aufgaben", telemetry: "Telemetrie", profile: "Profil", variants: "Rollenvarianten", applications: "Bewerbungen", patterns: "Abwertungsmuster", riskWeights: "Risiko-Gewichte", companies: "Firmen", data: "Daten & Einrichtung", privacy: "Daten und Datenschutz" },
     keywords: {
       appearance: "farbe farbschema design thema hell dunkel papier system sprache",
       sources: "jobbörsen jobseiten stellenbörsen schalter an aus aktualität neu laden höchstalter seitenlimit",
@@ -199,6 +199,7 @@ export const deSetup: typeof enSetup = {
       variants: "rollenvarianten variante zielrolle rollenvorlagen kenntnisse gewichtung bedingungen region arbeitsmodell gehalt mindestgehalt stunden teilzeit beschäftigung sprachen seniorität wunsch grenze",
       applications: "bewerbungen bewerbung protokoll keine antwort überfällig schweigen frist zeitraum tage rückmeldung",
       patterns: "abwertungsmuster abwerten muster anforderungen strafe regulärer ausdruck regex liste gewicht test hervorheben personalverantwortung gründer head of jahre",
+      riskWeights: "risiko gewichte arbeitgeberrisiko abzug obergrenze firmengröße größe gewicht punkte rechtsstreit kunden beschäftigte wettbewerber behörden entlassungen finanzierung bewertung wachstum schrumpfen standard zurücksetzen bearbeiten",
       companies: "firma firmen unternehmen liste suchen hinzufügen entfernen import export",
       data: "daten einrichtung assistent einstellungen datei export import sicherung backup profil wiederherstellen dauerhaft speicher erinnerung",
       privacy: "daten datenschutz privatsphäre server browser speicher localstorage indexeddb schlüssel gesendet anbieter lebenslauf export content security policy csp tracking analyse modell embeddings huggingface download gewichte",
@@ -315,10 +316,13 @@ export const deSetup: typeof enSetup = {
           "Jobquellen, die du einschaltest: die Anfragen, die ihre Jobs auflisten. Sie enthalten je nach Quelle die Firmen deiner Liste oder Suchbegriffe aus den gewählten Rollen und den Schlüssel einer Quelle, die einen braucht. Die Anfragen an die Bundesagentur laufen über den Proxy des Builds, wenn er einen nennt; der Proxy behält nichts (kein Cache, keine Logs, keine Schlüssel).",
           "Dein KI-Anbieter, wenn du eine KI-Aktion startest und ihren Hinweis bestätigst: dein Lebenslauf als eingefügter Text oder als PDF-Datei (Profil, Lebenslauf importieren), Text, den du über dich schreibst (Profil, Fakten ergänzen), oder die Fakten deines Profils ohne Kontaktdaten (Rollenvarianten, Vorschläge), zusammen mit den Anweisungen, die job-radar hinzufügt. Der Hinweis nennt zuerst Anbieter und Modell, und gesendet wird erst, wenn du ihn bestätigst.",
           "Dein KI-Anbieter, wenn du bei einer Stelle auf „Passung erklären“ drückst: der Text dieser einen Stelle (die ersten 12.000 Zeichen) und die Fakten der gewählten Rollenvariante ohne Kontaktdaten, zusammen mit den Anweisungen, die job-radar hinzufügt. Die Seite und der Knopf nennen zuerst Anbieter und Modell der Aufgabe „Erklärung“. Vor dem Druck auf den Knopf wird nichts gesendet, und die Liste sendet nie eine Stelle. Liegen die geschätzten Kosten über dem Limit der Aufgabe oder ist der Preis des Modells nicht bekannt, fragt die Seite vor dem Senden nach. Die Seite sagt es, wenn ein längerer Text gekürzt wird.",
+          "Dein KI-Anbieter, wenn du bei einer Stelle auf „Arbeitgeber recherchieren“ drückst: der Name dieser einen Firma und die Rechercheanfrage (acht Websuchen, je eine zu Größe, Finanzierung, Entlassungen und Arbeitgeberbewertung sowie eine je Art von Rechtsstreit), sonst nichts: kein Stellentext, kein Profil, keine personenbezogenen Daten. Der Anbieter sucht selbst im Web und liefert öffentliche Quellen zur Firma mit zitiertem Text; sie werden mit Link gezeigt und 30 Tage in diesem Browser gespeichert. Die Seite nennt zuerst Anbieter und Modell der Aufgabe „Arbeitgeber-Recherche“ und zeigt die geschätzten Kosten; liegen sie über dem Limit der Aufgabe oder ist der Preis des Modells nicht bekannt, fragt die Seite vor dem Senden nach. Wo die Recherche nicht laufen kann (die Aufgabe ist aus, der Anbieter hat keine Websuche wie Ollama, oder im Speicher liegt kein Schlüssel), sagt die Seite das und sendet nichts.",
+          "Dein KI-Anbieter, wenn du im Dialog „Mail einfügen“ auf der Seite „Bewerbungen“ auf „Mail einordnen“ drückst: der Text der Mail genau so, wie ihn die Vorschau zeigt, nach der lokalen Schwärzung von E-Mail-Adressen, Telefonnummern, Signatur und, so gut es geht, Postadressen, und sonst nichts von der Mail (höchstens die ersten 8.000 Zeichen), zusammen mit den Anweisungen, die job-radar hinzufügt. Namen im Text werden nicht erkannt und bleiben stehen, prüfe also die Vorschau. Der Dialog nennt zuerst Anbieter und Modell der Aufgabe „Mails einordnen“; bei Ollama bleibt der Text auf diesem Gerät. Gesendet wird nichts, wenn du die Mail einfügst, schwärzt oder bearbeitest, nur beim Druck auf den Knopf; ist die Aufgabe aus oder ihr Anbieter nicht eingerichtet, sagt der Dialog das und sendet nichts, und über dem Kostenlimit der Aufgabe fragt er vorher nach.",
+          "Dein KI-Anbieter, wenn du unter „Absagen-Muster“ auf der Seite „Bewerbungen“ auf „Senden und zusammenfassen“ drückst: die Titel und die eingefrorenen Stellentexte (je auf 3.000 Zeichen gekürzt) deiner abgelehnten Bewerbungen, höchstens der neuesten 30, und die Auszüge, die du aus Mails gespeichert hast (noch einmal geschwärzt), jeweils unter einem Alias statt der Firma, zusammen mit den Anweisungen, die job-radar hinzufügt. Deine Notizen, Firmennamen, Links und Daten werden nicht gesendet. Die Seite zeigt zuerst, was gesendet würde (wie viele Stellen und Auszüge), Anbieter und Modell der Aufgabe „Absagen zusammenfassen“ und die geschätzten Kosten. Beim Laden der Seite wird nichts gesendet und auch sonst erst nach dem Druck auf „Senden und zusammenfassen“, der zugleich die Bestätigung ist, wenn die Schätzung über dem Kostenlimit liegt oder der Preis des Modells nicht bekannt ist; bei weniger als 3 abgelehnten Bewerbungen wird nichts gesendet.",
           "Dein KI-Anbieter erhält außerdem die Testanfrage eines Schlüsseltests: wenige Token, ohne personenbezogene Daten.",
         ],
         direct: "Was an einen KI-Anbieter geht, geht von diesem Browser direkt an den Anbieter, den du gewählt hast (bei Ollama unter seiner Standardadresse, also an deinen eigenen Rechner). Es gelten die Bedingungen des Anbieters, und du bezahlst den Anbieter selbst. job-radar sieht nichts davon.",
-        nothingElse: "Keine Markierung und kein Filter geht an einen KI-Anbieter, und kein anderer Stellentext als der, den du erklären lässt. Keine andere Funktion ruft bisher einen auf. Die Seite „KI-Aufgaben“ listet auch Aufgaben für spätere Funktionen (etwa Reranking und den Richter); sie sind noch nicht gebaut.",
+        nothingElse: "Keine Markierung und kein Filter geht an einen KI-Anbieter, und kein anderer Stellentext als der, den du erklären lässt. Die Rechercheanfrage nennt nur die Firma, nie eine Person. Die Seite „KI-Aufgaben“ listet auch Aufgaben für spätere Funktionen (etwa Reranking und den Richter); sie sind noch nicht gebaut.",
       },
       model: {
         title: "Das Modell in deinem Browser",
@@ -347,7 +351,7 @@ export const deSetup: typeof enSetup = {
       },
       providers: {
         title: "KI-Anbieter",
-        hint: "Heute rufen vier Funktionen einen KI-Anbieter auf: Den Lebenslauf importieren, Fakten ergänzen und Rollenvarianten vorschlagen nutzen Anbieter und Modell der Aufgabe „Lebenslauf auslesen“; „Passung erklären“ bei einer Stelle nutzt Anbieter und Modell der Aufgabe „Erklärung“. Alle brauchen strukturierte Ausgabe; eine Lebenslauf-Datei braucht außerdem PDF-Eingabe. Die letzte Spalte zeigt, was der jeweilige Adapter kann, nicht was eine Funktion nutzt.",
+        hint: "Unter den Funktionen, die einen KI-Anbieter aufrufen, nutzen der Lebenslauf-Import, das Ergänzen von Fakten und das Vorschlagen von Rollenvarianten Anbieter und Modell der Aufgabe „Lebenslauf auslesen“, „Passung erklären“ bei einer Stelle die der Aufgabe „Erklärung“ und „Arbeitgeber recherchieren“ die der Aufgabe „Arbeitgeber-Recherche“. Die ersten beiden Aufgaben brauchen strukturierte Ausgabe (eine Lebenslauf-Datei außerdem PDF-Eingabe); die Recherche braucht Websuche, die Ollama und OpenAI-kompatible Endpunkte nicht haben. Die letzte Spalte zeigt, was der jeweilige Adapter kann, nicht was eine Funktion nutzt.",
         columns: { provider: "Anbieter", address: "Anfragen gehen an", key: "Schlüssel", capabilities: "Kann" },
         keyRequired: "nötig",
         keyOptional: "optional",
@@ -494,6 +498,37 @@ export const deSetup: typeof enSetup = {
         found: (count: number) => `${formats.counted(count, { one: "Treffer", other: "Treffer" })}.`,
         skipped: (patterns: readonly string[]) => `Zu langsam bei diesem Text, daher nicht verwendet: ${patterns.map((pattern) => `„${pattern}“`).join(", ")}. Die anderen Muster gelten weiter.`,
         truncated: (limit: number) => `Der Text ist länger als ${limit} Zeichen; nur der Anfang wurde durchsucht.`,
+      },
+    },
+    riskWeights: {
+      intro: "Das Arbeitgeberrisiko zieht Punkte von der Passung einer Stelle ab, je nach Größe der Firma und Art des Befunds. Jede Zelle nennt die Punkte, die ein Befund bei dieser Größe kostet; daneben steht der Standardwert. Eine Änderung gilt sofort für jede Stelle und jedes gespeicherte Recherche-Ergebnis, ohne neue Recherche und ohne Anfrage an einen Anbieter. Solange die Firmengröße unbekannt ist, gilt die Spalte 50 bis 250 Beschäftigte. Der Abzug übersteigt die Obergrenze nie, egal wie die Gewichte stehen.",
+      cap: (cap: number) => `Obergrenze: ${cap} %. Ein Gewicht ist eine ganze Zahl von Punkten von 0 bis ${cap}; die Obergrenze lässt sich nicht erhöhen.`,
+      tableLabel: "Risiko-Gewichte nach Firmengröße",
+      finding: "Befund",
+      findings: {
+        "growth.shrinking": "Offene Stellen schrumpfen",
+        "funding.strained": "Finanzierung angespannt",
+        "legal.customers": "Rechtsstreit mit Kunden",
+        "legal.employees": "Rechtsstreit mit Beschäftigten",
+        "legal.competitors": "Rechtsstreit mit Wettbewerbern",
+        "legal.authorities": "Rechtsstreit mit Behörden",
+        "layoffs.recent": "Kürzliche Entlassungen",
+        "rating.low": "Niedrige Arbeitgeberbewertung",
+      },
+      cellLabel: (finding: string, sizeClass: string) => `${finding}, ${sizeClass}`,
+      defaultValue: (points: number) => `Standard ${points}`,
+      saved: "Gewicht gespeichert.",
+      reset: "Auf Standard zurücksetzen",
+      resetDone: "Die Gewichte stehen wieder auf ihren Standardwerten.",
+      isDefault: "Die Tabelle zeigt die Standardwerte.",
+      saveFailed: (message: string) => `Das Gewicht wurde nicht gespeichert: ${message}`,
+      resetFailed: (message: string) => `Die Gewichte wurden nicht zurückgesetzt: ${message}`,
+      unreadable: (message: string) => `Die gespeicherten Gewichte sind nicht lesbar: ${message} Es gelten die Standardwerte. Eine Änderung oder das Zurücksetzen ersetzt den gespeicherten Text.`,
+      problems: {
+        "not-a-number": "Das ist keine Zahl. Geben Sie eine ganze Zahl von Punkten ein.",
+        negative: "Ein Gewicht darf nicht negativ sein.",
+        fraction: "Ein Gewicht ist eine ganze Zahl von Punkten.",
+        "too-large": (cap: number) => `Ein Gewicht darf höchstens ${cap} sein, die Obergrenze des Abzugs.`,
       },
     },
     variants: {

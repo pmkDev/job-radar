@@ -11,6 +11,7 @@ import {
   findJobDataIssues,
   findLocalDataPathIssues,
   findSecretIssues,
+  isApplicationHistoryText,
   isLabelDatasetText,
   sampleDataPaths,
   scanForPrivacyIssues,
@@ -89,13 +90,19 @@ describe("repository privacy", () => {
     expect(execFileSync("git", ["ls-files", "datasets/local"], { cwd: root, encoding: "utf8" })).toBe("");
   });
 
+  it("keeps real application exports and outcomes in the ignored local folder", () => {
+    expect(() => git("check-ignore", "--no-index", "-q", "datasets/local/history/outcomes.json")).not.toThrow();
+    expect(() => git("check-ignore", "--no-index", "-q", "datasets/local/history/applications.json")).not.toThrow();
+  });
+
   it("tracks no dataset file in the local folder and none outside the invented fixtures", () => {
     expect(findDatasetIssues(trackedFiles(), (path) => readFileSync(join(root, path), "utf8"))).toEqual([]);
   });
 
   it("has no email, token or key value in the dataset files of the tracked fixtures", () => {
-    const fixtureDatasets = trackedFiles().filter((path) => path.endsWith(".json") && /(?:^|\/)test\/fixtures\//.test(path) && isLabelDatasetText(readFileSync(join(root, path), "utf8")));
+    const fixtureDatasets = trackedFiles().filter((path) => path.endsWith(".json") && /(?:^|\/)test\/fixtures\//.test(path) && (isLabelDatasetText(readFileSync(join(root, path), "utf8")) || isApplicationHistoryText(readFileSync(join(root, path), "utf8"))));
     expect(fixtureDatasets.length).toBeGreaterThan(0);
+    expect(fixtureDatasets).toContain("packages/core/test/fixtures/application-history.json");
     expect(scanForPrivacyIssues(root, fixtureDatasets)).toEqual([]);
     expect(scanForSecretIssues(root, fixtureDatasets)).toEqual([]);
   });
