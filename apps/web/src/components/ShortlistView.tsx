@@ -525,6 +525,11 @@ export function ShortlistView({ variant, messages, actions, size = DEFAULT_SHORT
                             {t.textMissing}
                           </span>
                         )}
+                        {entry.unknownConditions && entry.unknownConditions.length > 0 && (
+                          <span class="flag" data-part="unknown-conditions" title={t.unknownConditionsHint}>
+                            {t.unknownConditions(entry.unknownConditions.map((condition) => t.conditionNames[condition]))}
+                          </span>
+                        )}
                         {!posting && <span class="detail-note"> ({t.gone})</span>}
                       </td>
                       <td class="link">

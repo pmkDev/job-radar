@@ -719,6 +719,18 @@ export const en = {
       "load-failed": "The full text could not be loaded. The posting is ranked by its listing alone.",
       replaced: "The posting left the list while the run was loading texts. It is ranked by its listing alone.",
     },
+    /** The hard conditions a posting could not be judged on: kept in the list, marked with what was not checked. */
+    unknownConditions: (names: readonly string[]) => `unknown: ${names.join(", ")}`,
+    unknownConditionsHint: "The posting does not state these conditions, or they cannot be read, so they were not checked. The posting is kept; check them yourself.",
+    conditionNames: {
+      region: "region",
+      "work-model": "work model",
+      "minimum-salary": "salary",
+      hours: "hours",
+      "language-of-work": "language",
+      seniority: "seniority",
+      "employment-type": "employment type",
+    },
     gone: "not in the current list",
     openPosting: "Open posting",
   },
