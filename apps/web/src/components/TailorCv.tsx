@@ -5,6 +5,7 @@ import {
   generateCv,
   MAX_CV_POSTING_CHARS,
   planCvGeneration,
+  planJudgeBand,
   linkCvVersion,
   saveCvVersion,
   storedExplanation,
@@ -25,6 +26,8 @@ import {
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { AiKeyProvider } from "../ai-keys.js";
 import type { AiTaskPlan } from "../ai-task-settings.js";
+import { JudgeEstimate } from "./JudgeEstimate.js";
+import { stageKey, stageOptions, type EvidenceStages } from "../evidence-stages.js";
 import { mustHaveTermsOf } from "../ats-check.js";
 import type { Messages } from "../i18n/en.js";
 import type { Posting } from "../mark-views.js";
@@ -54,6 +57,11 @@ export interface TailorCvActions {
    * fit" for the selected variant. Without it the ATS check has no terms.
    */
   explanations?: { store: ExplanationStore; model: string; profileVersion: number; onExplain?: (() => void) | undefined } | undefined;
+  /**
+   * The embedding and judge stages of the evidence check, the same as "Explain fit" uses (see `EvidenceStages`): the CV and
+   * its edits are checked with them when they can run, and a term outside the skill list stays unchecked without them.
+   */
+  stages?: EvidenceStages | undefined;
 }
 
 interface TailorCvProps {
@@ -86,6 +94,9 @@ interface Held {
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
+
+/** The most lines of a CV the judge estimate assumes to be borderline: an upper bound, not a forecast. */
+const CV_LINE_BOUND = 40;
 
 function estimateOf(setting: AiTaskSetting, options: Parameters<typeof planCvGeneration>[1]): BulkOperationPlan | undefined {
   try {
@@ -227,6 +238,11 @@ function CvView({ held, checked, variant, master, messages, onEdit, versions, on
                           {text.status[status]}
                         </span>
                       )}
+                      {result?.note !== undefined && (
+                        <span class="flag not-fully-checked" data-part="note" title={messages.explanation.notFullyCheckedReason}>
+                          {messages.explanation.notFullyChecked}
+                        </span>
+                      )}
                       {isConfirmed && (
                         <span class="flag confirmed" data-part="confirmed">
                           {text.edit.confirmedFlag}
@@ -271,7 +287,7 @@ function CvView({ held, checked, variant, master, messages, onEdit, versions, on
  */
 export function TailorCv({ posting, text, messages, actions }: TailorCvProps) {
   const t = messages.tailorCv;
-  const { variant, master, setting, plan, providerFor, store, applications, explanations } = actions;
+  const { variant, master, setting, plan, providerFor, store, applications, explanations, stages } = actions;
   const [shown, setShown] = useState<Shown | undefined>();
   const [held, setHeld] = useState<Held | undefined>();
   const [checked, setChecked] = useState<CheckedCv | undefined>();
@@ -312,20 +328,23 @@ export function TailorCv({ posting, text, messages, actions }: TailorCvProps) {
       return;
     }
     let current = true;
-    checkCvEvidence(held.cv, master).then(
+    checkCvEvidence(held.cv, master, stageOptions(stages)).then(
       (result) => current && setChecked(result),
       () => current && setChecked(undefined),
     );
     return () => {
       current = false;
     };
-  }, [held, master]);
+  }, [held, master, stageKey(stages)]);
 
   const posted = { title: posting.row.title, company: posting.row.company, text: postingText ?? "" };
   const estimate = useMemo(() => {
     if (!plan.ready || !master || !variant || postingText === undefined) return undefined;
     return estimateOf(setting, { variant, master, posting: { title: posting.row.title, company: posting.row.company, text: postingText } });
   }, [plan.ready, master, variant, postingText, setting, posting.row.title, posting.row.company]);
+
+  // The judge stage's call for borderline lines, when it can be made: planned here, so that it is part of the estimate shown before generation.
+  const judgePlan = useMemo(() => planJudgeBand(stages?.judge?.(), CV_LINE_BOUND), [stageKey(stages), CV_LINE_BOUND]);
 
   const run = (provider: AiProvider) => {
     if (!master || !variant || postingText === undefined) return;
@@ -468,6 +487,7 @@ export function TailorCv({ posting, text, messages, actions }: TailorCvProps) {
         </p>
       )}
       {reason === undefined && !local && estimate && <CostEstimate messages={messages} plan={estimate} />}
+      {reason === undefined && judgePlan && <JudgeEstimate plan={judgePlan} text={t.cost} messages={messages} />}
       {store && reason === undefined && <p class="detail-note">{t.keeps}</p>}
       {postingText !== undefined && postingText.length > MAX_CV_POSTING_CHARS && <p class="detail-note">{t.textLong(MAX_CV_POSTING_CHARS)}</p>}
       {readProblem !== undefined && (
@@ -491,7 +511,7 @@ export function TailorCv({ posting, text, messages, actions }: TailorCvProps) {
           {t.failed(shown.message)}
         </p>
       )}
-      {held && variant && editing && <CvEditor cv={held.cv} confirmedLines={held.confirmedLines} master={master} messages={messages} onSave={saveEdit} onCancel={() => setEditing(false)} ats={ats} stored={held.versionId !== undefined} onExported={linkExported} />}
+      {held && variant && editing && <CvEditor cv={held.cv} confirmedLines={held.confirmedLines} master={master} stages={stages} messages={messages} onSave={saveEdit} onCancel={() => setEditing(false)} ats={ats} stored={held.versionId !== undefined} onExported={linkExported} />}
       {held && variant && !editing && (
         <CvView
           held={held}

@@ -455,7 +455,7 @@ export {
 } from "./explanation-cache.js";
 export { checkSimilarityThresholds, compareByEmbedding, DEFAULT_SIMILARITY_THRESHOLDS, similarityVerdict, type SimilarityThresholds, type SimilarityVerdict } from "./explanation-similarity.js";
 export { judgeSupport, JUDGE_PROMPT_VERSION, planJudge, type JudgeCalibration, type JudgedPair, type JudgeReport, type JudgeSkipReason } from "./explanation-judge.js";
-export { checkClaimSupport, checkFactIds, checkTermSupport, type ClaimSupport, type ClaimSupportOptions, type JudgeStage, type SimilarityStage, type SupportVerdict } from "./evidence-support.js";
+export { checkClaimSupport, checkFactIds, checkTermSupport, planJudgeBand, type ClaimSupport, type ClaimSupportOptions, type JudgeStage, type SimilarityStage, type SupportVerdict } from "./evidence-support.js";
 export {
   applicationAnswerStoreOn,
   APPLICATION_ANSWER_STORE_SCHEMA_VERSION,

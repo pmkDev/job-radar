@@ -142,7 +142,7 @@ export const en = {
     missingCapability: (provider: string) => `${provider} cannot do structured output, which the CV needs. Choose another provider under "AI tasks".`,
     /** Said before the first result: what is sent where. */
     sends: (provider: string, model: string, variant: string) => `Pressing the button sends this posting's text and the facts of the role variant "${variant}" to ${provider} (${model}). Your name and contact details are not sent.`,
-    keeps: "The CV is saved as a version in this browser and shown again without a new request. Every line shows the profile facts it rests on and whether the check on this device found them to support it.",
+    keeps: "The CV is saved as a version in this browser and shown again without a new request. Every line shows the profile facts it rests on and whether the check found them to support it. The check runs on this device; where the embedding task is on, lines the skill list cannot decide are also compared with their facts by embedding, which sends those texts to its provider.",
     saved: (savedAt: string) => `Saved version from ${savedAt}: shown from storage, no request was made.`,
     savedNew: "Saved as a new version in this browser.",
     notSaved: (message: string) => `The CV could not be saved, so it is shown only now: ${message}`,
@@ -157,6 +157,10 @@ export const en = {
       beforeWithin: (cost: string, limit: string) => `Estimated cost: up to ${cost}, within the limit of this task (${limit}).`,
       beforeAbove: (cost: string, limit: string) => `Estimated cost: up to ${cost}, above the limit of this task (${limit}): you are asked to confirm before anything is sent.`,
       beforeUnknown: (model: string) => `Estimated cost: unknown, as the price of ${model} is not known: you are asked to confirm before anything is sent.`,
+      /** Said next to the estimate when the judge stage can be asked about borderline lines (judge task on and calibrated). */
+      judgeWithin: (model: string, cost: string, limit: string) => `Borderline lines may also go to the judge model (${model}) in one more call: up to ${cost}, within the limit of the judge task (${limit}).`,
+      judgeAbove: (model: string, cost: string, limit: string) => `Borderline lines may also go to the judge model (${model}) in one more call: up to ${cost}, above the limit of the judge task (${limit}), so that call is skipped and they stay marked "not fully checked".`,
+      judgeUnknown: (model: string) => `Borderline lines may also go to the judge model (${model}) in one more call: its price is not known, so that call is skipped and they stay marked "not fully checked".`,
       local: (provider: string, model: string) => `${model} runs locally with ${provider}: it costs nothing here, and the quality of the CV depends on that model, so check every line.`,
       estimate: (cost: string) => `Estimated cost: up to ${cost}`,
       estimateUnknown: "Estimated cost: unknown",
@@ -195,7 +199,7 @@ export const en = {
     edit: {
       button: "Edit CV",
       heading: "Edit the CV",
-      intro: "Change, remove, move or add lines. Every change is checked again on this device, with no request to a provider. Saving makes a new version; the earlier ones stay.",
+      intro: "Change, remove, move or add lines. Every change is checked again on this device, with no request to the AI model. Where the embedding task is on and its model is available, only lines the skill list cannot decide are also compared with their facts by embedding, which sends those texts to the embedding task's provider (nothing leaves the page with the browser model). Saving makes a new version; the earlier ones stay.",
       lineText: "Text of the line",
       up: "Up",
       down: "Down",
@@ -1093,6 +1097,10 @@ export const en = {
       beforeWithin: (cost: string, limit: string) => `Estimated cost: up to ${cost}, within the limit of this task (${limit}).`,
       beforeAbove: (cost: string, limit: string) => `Estimated cost: up to ${cost}, above the limit of this task (${limit}): you are asked to confirm before anything is sent.`,
       beforeUnknown: (model: string) => `Estimated cost: unknown, as the price of ${model} is not known: you are asked to confirm before anything is sent.`,
+      /** Said next to the estimate when the judge stage can be asked about borderline lines (judge task on and calibrated). */
+      judgeWithin: (model: string, cost: string, limit: string) => `Borderline lines may also go to the judge model (${model}) in one more call: up to ${cost}, within the limit of the judge task (${limit}).`,
+      judgeAbove: (model: string, cost: string, limit: string) => `Borderline lines may also go to the judge model (${model}) in one more call: up to ${cost}, above the limit of the judge task (${limit}), so that call is skipped and they stay marked "not fully checked".`,
+      judgeUnknown: (model: string) => `Borderline lines may also go to the judge model (${model}) in one more call: its price is not known, so that call is skipped and they stay marked "not fully checked".`,
       local: (provider: string, model: string) => `${model} runs locally with ${provider}: it costs nothing here, and the quality of the answer depends on that model, so check every sentence.`,
       estimate: (cost: string) => `Estimated cost: up to ${cost}`,
       estimateUnknown: "Estimated cost: unknown",

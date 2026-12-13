@@ -61,6 +61,8 @@ interface Options {
   task?: object;
   noProfile?: boolean;
   messages?: Messages;
+  /** Scripted embedding results; with them the embedding task is on (Ollama, so that its key is set up too). */
+  embeddings?: readonly { vectors: number[][] }[];
   cvVersionStore?: CvVersionStore;
   applicationStore?: ApplicationStore;
   profileStore?: ProfileStore;
@@ -71,7 +73,7 @@ interface Options {
 async function mount(options: Options = {}) {
   const { answers = [cvAnswer()], task, noProfile = false, messages = en } = options;
   const cvVersionStore = options.cvVersionStore ?? cvVersionStoreOn(memoryDocumentStore());
-  const fake = fakeAiProvider({ structured: answers });
+  const fake = fakeAiProvider({ structured: answers, ...(options.embeddings ? { embeddings: options.embeddings } : {}) });
   const factory = vi.fn<AiProviderFactory>((): AiProvider => fake.provider);
   window.history.replaceState(null, "", "/");
   if (container) render(null, container);
@@ -81,8 +83,8 @@ async function mount(options: Options = {}) {
   const storage = memoryStorage({
     [VIEW_STORAGE_KEY]: JSON.stringify({ sort: { key: "title", direction: "asc" }, filters: { region: "" } }),
     [SETTINGS_STORAGE_KEY]: JSON.stringify({ setupDone: true }),
-    [KEYS_STORAGE_KEY]: JSON.stringify({ [AI_KEY_VARS.anthropic]: PLACEHOLDER }),
-    ...(task ? { [AI_TASKS_STORAGE_KEY]: JSON.stringify({ "cv-generation": task }) } : {}),
+    [KEYS_STORAGE_KEY]: JSON.stringify({ [AI_KEY_VARS.anthropic]: PLACEHOLDER, ...(options.embeddings ? { [AI_KEY_VARS.ollama]: PLACEHOLDER } : {}) }),
+    ...(task || options.embeddings ? { [AI_TASKS_STORAGE_KEY]: JSON.stringify({ ...(task ? { "cv-generation": task } : {}), ...(options.embeddings ? { embedding: { provider: "ollama", model: "fake-embed", enabled: true, costLimitUsd: 0 } } : {}) }) } : {}),
   });
   const profileStore = options.profileStore ?? profileStoreOn(memoryDocumentStore());
   if (!noProfile && !options.profileStore) await profileStore.save(profile());
@@ -428,5 +430,25 @@ describe("exporting the edited CV", () => {
     press(editor(root), "[data-action=export-pdf]");
     await vi.waitFor(() => expect(editor(root).querySelector("[data-part=export] .problem")?.textContent).toContain("could not be exported"));
     expect(saved).toHaveLength(0);
+  });
+});
+
+describe("the embedding stage in the CV editor", () => {
+  it("checks an edited line outside the skill list by similarity", async () => {
+    const outside = JSON.stringify({ sections: [{ kind: "experience", lines: [{ text: "Mentored junior engineers.", factIds: ["pos-lead"] }] }] });
+    // The vectors of a line and its fact: the same direction in the two checks before the edit (the CV, then the editor), orthogonal after it.
+    const same = { vectors: [[1, 0], [1, 0]] };
+    const apart = { vectors: [[1, 0], [0, 1]] };
+    const { root } = await mount({ answers: [outside], embeddings: [same, same, apart, apart, apart, apart, apart, apart] });
+    await openDetail(root);
+    await ready(root);
+    await generated(root);
+    await settled(root);
+    await openEditor(root);
+    await vi.waitFor(() => expect(lineItems(root)[0]?.getAttribute("data-status")).toBe("similar"));
+
+    await type(lineItems(root)[0]!.querySelector("textarea")!, "Organised quarterly planning.");
+    await vi.waitFor(() => expect(lineItems(root)[0]?.getAttribute("data-status")).toBe("unsupported"));
+    expect(lineItems(root)[0]?.textContent).toContain("little in common with its facts");
   });
 });

@@ -2,6 +2,7 @@ import type { AiProvider } from "./ai-provider.js";
 import type { AiTaskSetting } from "./ai-tasks.js";
 import type { Embedder } from "./dense.js";
 import { JobRadarError } from "./errors.js";
+import type { BulkOperationPlan } from "./ai-cost-guard.js";
 import { judgeSupport, planJudge, type JudgeCalibration, type JudgeReport } from "./explanation-judge.js";
 import { checkSimilarityThresholds, compareByEmbedding, DEFAULT_SIMILARITY_THRESHOLDS, type SimilarityThresholds } from "./explanation-similarity.js";
 import { quoteSupportsClaim } from "./skill-synonyms.js";
@@ -123,6 +124,22 @@ export async function judgeBorderline<T extends SupportVerdict>(items: T[], bord
     judged[index] = (answers[position] === true ? { ...item, status: "supported" } : { ...item, status: "unsupported", problems: ["quote-not-supporting"] }) as T;
   });
   return { items: judged, report: { outcome: "judged", model } };
+}
+
+/** Characters assumed for one claim and for the facts text it is compared with, when the judge's cost is estimated before the claims exist. */
+const ASSUMED_CLAIM_CHARS = 300;
+const ASSUMED_FACT_CHARS = 600;
+
+/**
+ * Plans the one call the judge makes when every one of `claims` claims turns out borderline, an upper bound for the cost
+ * estimate shown before a CV or an answer is generated, with the judge task's own setting and limit. Undefined when no call
+ * can be made: the judge is off or not calibrated (the stage then makes no call), or there are no claims. A plan that is
+ * above the limit means the stage skips its call (`over-limit`); it never asks the user.
+ */
+export function planJudgeBand(judge: JudgeStage | undefined, claims: number): BulkOperationPlan | undefined {
+  if (!judge || !judge.setting.enabled || judge.calibration !== "calibrated" || claims < 1) return undefined;
+  const pair = { claim: "c".repeat(ASSUMED_CLAIM_CHARS), quote: "f".repeat(ASSUMED_FACT_CHARS) };
+  return planJudge(judge.setting, Array.from({ length: Math.floor(claims) }, () => pair));
 }
 
 export interface ClaimSupportOptions {

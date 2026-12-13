@@ -1,3 +1,4 @@
+import { stageKey, stageOptions, type EvidenceStages } from "../evidence-stages.js";
 import { checkCvEvidence, explanationFacts, type CheckedCv, type CvLineRef, type CvSectionKind, type ProfileMaster, type StructuredCv } from "@job-radar/core";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { runAtsCheck, type AtsCheckResult } from "../ats-check.js";
@@ -37,6 +38,8 @@ export interface CvEditorProps {
   /** Saves the edited CV as a new version; rejects with the reason when it cannot be saved. */
   onSave: (cv: StructuredCv, confirmedLines: CvLineRef[]) => Promise<void>;
   onCancel: () => void;
+  /** The embedding and judge stages of the evidence check, as "Explain fit" uses them; without them the check is the weaker one. */
+  stages?: EvidenceStages | undefined;
   /** The ATS check panel's link to the posting; without it the panel is not shown. */
   ats?: CvEditorAts | undefined;
   /** Whether `cv` (with `confirmedLines`) is a version in storage; only a CV that is can be exported. False where nothing is stored or the save failed. */
@@ -75,7 +78,7 @@ function moved<T>(items: T[], from: number, by: -1 | 1): T[] {
  * confirmation back, and a confirmation is only kept for a line that is still unsupported when it is saved. Saving makes
  * a new version; the earlier ones stay.
  */
-export function CvEditor({ cv, confirmedLines, master, messages, onSave, onCancel, ats, stored = true, onExported }: CvEditorProps) {
+export function CvEditor({ cv, confirmedLines, master, stages, messages, onSave, onCancel, ats, stored = true, onExported }: CvEditorProps) {
   const t = messages.tailorCv.edit;
   const status = messages.tailorCv;
   const facts = useMemo(() => explanationFacts(master), [master]);
@@ -98,14 +101,14 @@ export function CvEditor({ cv, confirmedLines, master, messages, onSave, onCance
 
   useEffect(() => {
     let current = true;
-    checkCvEvidence(asCv(draft), master).then(
+    checkCvEvidence(asCv(draft), master, stageOptions(stages)).then(
       (result) => current && setChecked({ for: draft, result }),
       () => current && setChecked(undefined),
     );
     return () => {
       current = false;
     };
-  }, [draft, master]);
+  }, [draft, master, stageKey(stages)]);
 
   const result = checked?.for === draft ? checked.result : undefined;
   const change = (update: (sections: DraftSection[]) => DraftSection[]) => setDraft((now) => update(now));
@@ -233,6 +236,11 @@ export function CvEditor({ cv, confirmedLines, master, messages, onSave, onCance
                     }}
                   />
                   {lineStatus !== undefined && <span class={`flag ${lineStatus}`}>{status.status[lineStatus]}</span>}
+                  {line_?.note !== undefined && (
+                    <span class="flag not-fully-checked" data-part="note" title={messages.explanation.notFullyCheckedReason}>
+                      {messages.explanation.notFullyChecked}
+                    </span>
+                  )}
                   {unsupported && line.confirmed && <span class="flag confirmed" data-part="confirmed">{t.confirmedFlag}</span>}
                   <ul class="cv-facts" aria-label={status.facts}>
                     {line.factIds.map((id) => (

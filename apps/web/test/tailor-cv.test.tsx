@@ -60,6 +60,8 @@ interface Options {
   task?: object;
   noProfile?: boolean;
   messages?: Messages;
+  /** Scripted embedding results; with them the embedding task is on (Ollama, so that its key is set up too). */
+  embeddings?: readonly { vectors: number[][] }[];
   cvVersionStore?: CvVersionStore;
   profileStore?: ProfileStore;
 }
@@ -67,7 +69,7 @@ interface Options {
 async function mount(options: Options = {}) {
   const { answers = [cvAnswer()], task, noProfile = false, messages = en } = options;
   const cvVersionStore = options.cvVersionStore ?? cvVersionStoreOn(memoryDocumentStore());
-  const fake = fakeAiProvider({ structured: answers });
+  const fake = fakeAiProvider({ structured: answers, ...(options.embeddings ? { embeddings: options.embeddings } : {}) });
   const factory = vi.fn<AiProviderFactory>((): AiProvider => fake.provider);
   window.history.replaceState(null, "", "/");
   if (container) render(null, container);
@@ -77,8 +79,8 @@ async function mount(options: Options = {}) {
   const storage = memoryStorage({
     [VIEW_STORAGE_KEY]: JSON.stringify({ sort: { key: "title", direction: "asc" }, filters: { region: "" } }),
     [SETTINGS_STORAGE_KEY]: JSON.stringify({ setupDone: true }),
-    [KEYS_STORAGE_KEY]: JSON.stringify({ [AI_KEY_VARS.anthropic]: PLACEHOLDER }),
-    ...(task ? { [AI_TASKS_STORAGE_KEY]: JSON.stringify({ "cv-generation": task }) } : {}),
+    [KEYS_STORAGE_KEY]: JSON.stringify({ [AI_KEY_VARS.anthropic]: PLACEHOLDER, ...(options.embeddings ? { [AI_KEY_VARS.ollama]: PLACEHOLDER } : {}) }),
+    ...(task || options.embeddings ? { [AI_TASKS_STORAGE_KEY]: JSON.stringify({ ...(task ? { "cv-generation": task } : {}), ...(options.embeddings ? { embedding: { provider: "ollama", model: "fake-embed", enabled: true, costLimitUsd: 0 } } : {}) }) } : {}),
   });
   const profileStore = options.profileStore ?? profileStoreOn(memoryDocumentStore());
   if (!noProfile && !options.profileStore) await profileStore.save(profile());
@@ -224,5 +226,31 @@ describe("tailoring a CV for a posting", () => {
     await vi.waitFor(() => expect(root.querySelector(".tailor-cv .problem")?.textContent).toContain("The CV could not be written"));
     expect(root.querySelector(".cv-result")).toBeNull();
     expect(fake.requests).toHaveLength(2);
+  });
+});
+
+describe("the embedding stage in a tailored CV", () => {
+  /** Two lines outside the skill list: the first has the same vector as its fact (cosine 1), the second one orthogonal to it (cosine 0). */
+  const outside = JSON.stringify({ sections: [{ kind: "experience", lines: [{ text: "Mentored junior engineers.", factIds: ["pos-lead"] }, { text: "Organised quarterly planning.", factIds: ["pos-lead"] }] }] });
+  const scripted = Array.from({ length: 6 }, () => ({ vectors: [[1, 0], [1, 0], [1, 0], [0, 1]] }));
+
+  it("leaves a term outside the skill list unchecked without the embedding task", async () => {
+    const { root } = await mount({ answers: [outside] });
+    await openDetail(root);
+    await ready(root);
+    await generated(root);
+    await vi.waitFor(() => expect(root.querySelectorAll("li.cv-line[data-status='pending']")).toHaveLength(0));
+    expect([...root.querySelectorAll("li.cv-line")].map((line) => line.getAttribute("data-status"))).toEqual(["unchecked", "unchecked"]);
+  });
+
+  it("marks such lines similar or unsupported with the embedding task on, and plans no judge call while the judge is off", async () => {
+    const { root, fake } = await mount({ answers: [outside], embeddings: scripted });
+    await openDetail(root);
+    await ready(root);
+    await generated(root);
+    await vi.waitFor(() => expect([...root.querySelectorAll("li.cv-line")].map((line) => line.getAttribute("data-status"))).toEqual(["similar", "unsupported"]));
+    expect(root.querySelector("li.cv-line[data-status=unsupported]")?.textContent).toContain("little in common with its facts");
+    expect(fake.requests.filter((request) => "prompt" in request)).toHaveLength(1);
+    expect(root.querySelector("[data-part=judge-estimate]")).toBeNull();
   });
 });

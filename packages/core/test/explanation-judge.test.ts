@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { explainFit, fakeAiProvider, parseFitExplanation, planJudge, type AiTaskSetting, type Embedder, type JudgeCalibration, type ProfileMaster, type ProfileVariant } from "@job-radar/core";
+import { explainFit, fakeAiProvider, parseFitExplanation, planJudge, planJudgeBand, type AiTaskSetting, type Embedder, type JudgeCalibration, type ProfileMaster, type ProfileVariant } from "@job-radar/core";
 
 /** Invented data only. */
 const master: ProfileMaster = {
@@ -106,5 +106,23 @@ describe("the judge stage", () => {
     expect(parseFitExplanation(JSON.parse(JSON.stringify(explanation)))).toEqual(explanation);
     const judged = (await run({ answers: [judgeAnswer(true, false)], calibration: "calibrated" })).explanation;
     expect(parseFitExplanation(JSON.parse(JSON.stringify(judged)))).toEqual(judged);
+  });
+});
+
+describe("planning the judge band of a CV or an answer", () => {
+  const stage = (calibration: JudgeCalibration, setting: AiTaskSetting = judgeSetting) => ({ provider: fakeAiProvider().provider, setting, calibration });
+
+  it("plans one call of the judge task for the worst case, and none while the judge cannot be asked", () => {
+    const plan = planJudgeBand(stage("calibrated"), 10);
+    expect(plan).toMatchObject({ task: "judge", status: "within-limit" });
+    expect(plan && plan.status !== "disabled" ? plan.estimate.calls : 0).toBe(1);
+    expect(planJudgeBand(stage("not-calibrated"), 10)).toBeUndefined();
+    expect(planJudgeBand(stage("calibrated", { ...judgeSetting, enabled: false }), 10)).toBeUndefined();
+    expect(planJudgeBand(undefined, 10)).toBeUndefined();
+    expect(planJudgeBand(stage("calibrated"), 0)).toBeUndefined();
+  });
+
+  it("is above the limit of the judge task when that is tiny, which makes the stage skip, not ask", () => {
+    expect(planJudgeBand(stage("calibrated", { ...judgeSetting, costLimitUsd: 0 }), 40)?.status).toBe("needs-confirmation");
   });
 });
