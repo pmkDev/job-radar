@@ -44,7 +44,7 @@ export const AI_PRICES: Readonly<Record<string, ModelPrice>> = {
   "gemini-embedding-2": { inputPerMillion: 0.2, outputPerMillion: 0 },
   "gemini-embedding-001": { inputPerMillion: 0.15, outputPerMillion: 0 },
   // OpenAI's cheapest current text model. Checked 2026-12-12 against the price aggregator benchlm.ai/openai/api-pricing,
-  // not against openai.com (blocked where this was written): Philipp to confirm the id and the price.
+  // not against openai.com (blocked where this was written): the owner to confirm the id and the price.
   "gpt-6-luna": { inputPerMillion: 0.1, outputPerMillion: 0.5 },
   "qwen3:14b": { inputPerMillion: 0, outputPerMillion: 0 },
   "nomic-embed-text:v1.5": { inputPerMillion: 0, outputPerMillion: 0 },
