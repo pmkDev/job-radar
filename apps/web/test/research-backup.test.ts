@@ -27,7 +27,7 @@ const source = (slug: string, quote: string): Citation => ({ url: `https://news.
 const answer = (label: string, citations: Citation[]): WebSearchResult => ({ text: `Finding: ${label}\nA report says so.`, citations, usage: { inputTokens: 900, outputTokens: 90 } });
 async function researched(company = "Fernwood Analytics GmbH"): Promise<EmployerAssessment> {
   const { provider } = fakeAiProvider({
-    searches: [answer("50-250", [source("headcount", `${company} employs about 180 people.`)]), answer("strained", [source("funding", "The company is looking for new investors.")]), answer("unknown", [])],
+    searches: [answer("50-250", [source("headcount", `${company} employs about 180 people.`)]), answer("strained", [source("funding", "The company is looking for new investors.")]), answer("unknown", []), answer("unknown", []), answer("unknown", []), answer("unknown", []), answer("unknown", [])],
   });
   return assessEmployer(provider, { model: "claude-sonnet-5-5", company, history: [], now: () => NOW });
 }
@@ -93,7 +93,7 @@ describe("the employer research in the backup", () => {
     expect(text).not.toContain(PLACEHOLDER_KEY);
     const [entry] = JSON.parse(text).stores["employer-research"].research;
     expect(Object.keys(entry).sort()).toEqual(["companyKey", "record"]);
-    expect(Object.keys(entry.record).sort()).toEqual(["company", "model", "promptVersion", "researchedOn", "signals", "usage"]);
+    expect(Object.keys(entry.record).sort()).toEqual(["company", "disputes", "model", "promptVersion", "researchedOn", "signals", "usage"]);
   });
 
   it("replaces what the target held", async () => {

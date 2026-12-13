@@ -32,11 +32,12 @@ describe("the form of a demotion pattern", () => {
   });
 
   it("names the reason for every pattern it refuses", () => {
-    const result = patternFromForm(form({ patterns: "(oops\n.*\nab\nfine pattern\nfine pattern" }), new Set());
+    const result = patternFromForm(form({ patterns: "(oops\n.*\nab\n(a+)+$\nfine pattern\nfine pattern" }), new Set());
     expect("problems" in result && result.problems.map(({ code, detail }) => [code, detail?.split(":")[0]])).toEqual([
       ["invalid", "(oops"],
       ["too-broad", ".*"],
       ["too-short", "ab"],
+      ["nested-quantifier", "(a+)+$"],
       ["pattern-twice", "fine pattern"],
     ]);
   });

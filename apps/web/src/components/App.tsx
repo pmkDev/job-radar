@@ -647,6 +647,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
           setting: setup.aiTasks.settings.research,
           plan: aiTaskPlan("research", setup.aiTasks.settings, setup.aiTasks.configured),
           providerFor: setup.aiTasks.providerFor,
+          canCall: setup.aiTasks.canCall,
           openPositions: openPositionStore,
           now,
           persisted: researchStore !== undefined,

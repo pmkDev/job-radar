@@ -3,7 +3,7 @@ import { checkChunking, chunkText, DEFAULT_CHUNKING, type ChunkingOptions } from
 import { checkBestChunks, chunkVectorKey, DEFAULT_BEST_CHUNKS, queryVectorKey, scoreFromChunks, textHash, vectorsOf, type Embedder } from "./dense.js";
 import { JobRadarError } from "./errors.js";
 import { checkFusionConstant, DEFAULT_FUSION_CONSTANT, fuseRanks } from "./fusion.js";
-import { checkRerankOptions, DEFAULT_RERANK_TOP, rerankJobs, type MatchScore, type RerankOptions, type RerankRun } from "./rerank.js";
+import { checkRerankOptions, compareReranked, DEFAULT_RERANK_TOP, rerankJobs, type MatchScore, type RerankOptions, type RerankRun } from "./rerank.js";
 import { judgeHardConditions, regionsOfVariant, type HardCondition, type RankableJob } from "./hard-filters.js";
 import type { ProfileMaster, ProfileVariant } from "./profile.js";
 import { buildQuery, DEFAULT_QUERY_BUILDER, type QueryBuilderName } from "./query-builders.js";
@@ -411,8 +411,9 @@ const fused: StageDefinition = {
  * Gives every candidate a 0 to 100 score and a label (strong, partial, weak). The first `top` candidates (the best of
  * the fused ranking) go to the reranker in batches; every other candidate, and every candidate of a failed batch, is
  * scored from its rank by the fallback rule. The reranked candidates are then ordered by their score (equal scores keep
- * their order), failed batches included, with their fallback scores; the candidates below the top follow in the order
- * they came in. Nothing is dropped.
+ * their order); the candidates of a failed batch follow all candidates the reranker scored, in their fused order, with
+ * fallback scores capped at the lowest reranker score (see `rerankJobs`); the candidates below the top follow in the
+ * order they came in. Nothing is dropped.
  */
 const reranked: StageDefinition = {
   id: "reranked",
@@ -428,7 +429,7 @@ const reranked: StageDefinition = {
     const scored = candidates.map((candidate, index): Candidate => ({ ...candidate, match: matches[index] as MatchScore }));
     const window = Math.min(scored.length, options.top ?? DEFAULT_RERANK_TOP);
     const top = scored.slice(0, window).map((candidate, index) => ({ candidate, index }));
-    top.sort((a, z) => (z.candidate.match?.score ?? 0) - (a.candidate.match?.score ?? 0) || a.index - z.index);
+    top.sort((a, z) => compareReranked(a.candidate.match as MatchScore, z.candidate.match as MatchScore) || a.index - z.index);
     return { kept: [...top.map(({ candidate }) => candidate), ...scored.slice(window)], dropped: [], reranking: run };
   },
 };
@@ -468,7 +469,8 @@ const STAGES: readonly StageDefinition[] = [hardFilters, fullText, bm25, dense, 
  * of the ranking (100 jobs by default) goes to the reranker in batches of about ten, with the profile as the cacheable
  * prefix of each request, and the jobs of that top come back ordered by their score. Without a reranker (`rerank: {}`),
  * for the jobs below the top and for the jobs of a batch that failed, score and label follow the fallback rule from the
- * rank (see `fallbackMatch`); a failed batch flags its jobs (`match.rerankFailed`) and never fails the run, and
+ * rank (see `fallbackMatch`); a failed batch flags its jobs (`match.rerankFailed`), orders them after the jobs the reranker
+ * scored with scores capped at the lowest reranker score, and never fails the run, and
  * `result.reranking` says whether a reranker was used, the prompt version and how the batches went.
  *
  * Apart from the loader and the embedder (and the vector store) it is given, the function reads nothing but its arguments. A region id of the variant

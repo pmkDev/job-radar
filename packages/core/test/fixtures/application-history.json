@@ -1,0 +1,1512 @@
+{
+  "schemaVersion": 1,
+  "applications": [
+    {
+      "schemaVersion": 1,
+      "id": "fakeboard:g001",
+      "variantId": "backend-platform",
+      "appliedOn": "2026-09-01",
+      "snapshot": {
+        "id": "fakeboard:g001",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Backend Engineer, Platform",
+        "locations": [
+          "Remote, Germany"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-01",
+        "compensation": "EUR 90,000 - 110,000 per year",
+        "url": "https://fakeboard.invalid/g001",
+        "text": "You will design and run the APIs behind our payments platform in TypeScript and Node.js. We are a remote-first team and you work with us on reliability and clear service boundaries. This is a full-time position."
+      },
+      "textMissing": false,
+      "notes": "Invented note: call 0 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-09-01"
+        },
+        {
+          "kind": "acknowledged",
+          "on": "2026-09-03"
+        },
+        {
+          "kind": "invitation",
+          "on": "2026-09-09"
+        },
+        {
+          "kind": "interview",
+          "on": "2026-09-16"
+        },
+        {
+          "kind": "offer",
+          "on": "2026-09-26"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fakeboard:g002",
+      "variantId": "backend-platform",
+      "appliedOn": "2026-09-02",
+      "snapshot": {
+        "id": "fakeboard:g002",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Senior Software Engineer (TypeScript)",
+        "locations": [
+          "Berlin"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-02",
+        "compensation": "85.000 - 100.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g002",
+        "text": "Du entwickelst bei uns Dienste in TypeScript und Node.js und sorgst dafür, dass die Plattform stabil läuft. Wir bieten dir ein Team mit flachen Hierarchien und eine Vollzeitstelle mit zwei Bürotagen pro Woche."
+      },
+      "textMissing": false,
+      "notes": "Invented note: call 1 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-09-02"
+        },
+        {
+          "kind": "acknowledged",
+          "on": "2026-09-04"
+        },
+        {
+          "kind": "invitation",
+          "on": "2026-09-10"
+        },
+        {
+          "kind": "interview",
+          "on": "2026-09-17"
+        },
+        {
+          "kind": "offer",
+          "on": "2026-09-27"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fakeboard:g003",
+      "variantId": "backend-platform",
+      "appliedOn": "2026-09-03",
+      "snapshot": {
+        "id": "fakeboard:g003",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Senior Platform Engineer",
+        "locations": [
+          "Remote, EU"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-03",
+        "compensation": "EUR 95,000 - 115,000 per year",
+        "url": "https://fakeboard.invalid/g003",
+        "text": "Our platform team builds the internal tools that other engineers use to ship services. You will own the deployment pipeline, the service templates and the API gateway, and you are happy to review designs with the whole team."
+      },
+      "textMissing": false,
+      "notes": "Invented note: call 2 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-09-03"
+        },
+        {
+          "kind": "acknowledged",
+          "on": "2026-09-05"
+        },
+        {
+          "kind": "invitation",
+          "on": "2026-09-12"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fakeboard:g004",
+      "variantId": "backend-platform",
+      "appliedOn": "2026-09-04",
+      "snapshot": {
+        "id": "fakeboard:g004",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Backend Developer (m/w/d)",
+        "locations": [
+          "Hamburg"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-04",
+        "compensation": "80.000 - 95.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g004",
+        "text": "Wir suchen eine erfahrene Entwicklerin oder einen erfahrenen Entwickler für unsere Schnittstellen und Dienste in Node.js. Du arbeitest mit uns an der Architektur und gestaltest die Zukunft unseres Produkts mit. Vollzeit, 40 Stunden pro Woche."
+      },
+      "textMissing": false,
+      "notes": "Invented note: call 3 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-09-04"
+        },
+        {
+          "kind": "acknowledged",
+          "on": "2026-09-06"
+        },
+        {
+          "kind": "invitation",
+          "on": "2026-09-13"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fakeboard:g005",
+      "variantId": "backend-platform",
+      "appliedOn": "2026-09-05",
+      "snapshot": {
+        "id": "fakeboard:g005",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Lead Backend Engineer",
+        "locations": [
+          "Zurich"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-05",
+        "compensation": "CHF 130,000 - 150,000 per year",
+        "url": "https://fakeboard.invalid/g005",
+        "text": "As lead of a small team of five you shape our service architecture and keep the quality of our APIs high. You write code every week, mentor the team and work with product to decide what we build next."
+      },
+      "textMissing": false,
+      "notes": "Invented note: call 4 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-09-05"
+        },
+        {
+          "kind": "acknowledged",
+          "on": "2026-09-07"
+        },
+        {
+          "kind": "invitation",
+          "on": "2026-09-14"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fakeboard:g006",
+      "variantId": "backend-platform",
+      "appliedOn": "2026-09-06",
+      "snapshot": {
+        "id": "fakeboard:g006",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Senior Software Engineer, Integrations",
+        "locations": [
+          "Remote, Austria"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "compensation": "EUR 75,000 - 90,000 per year",
+        "url": "https://fakeboard.invalid/g006",
+        "text": "You will build and maintain the integrations that connect our product to customer systems, mostly REST and webhooks in TypeScript. We care about good API design and tests that you can trust."
+      },
+      "textMissing": false,
+      "notes": "Invented note: call 5 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-09-06"
+        },
+        {
+          "kind": "invitation",
+          "on": "2026-09-13"
+        },
+        {
+          "kind": "interview",
+          "on": "2026-09-20"
+        },
+        {
+          "kind": "rejection",
+          "on": "2026-09-26"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fakeboard:g007",
+      "variantId": "backend-platform",
+      "appliedOn": "2026-09-07",
+      "snapshot": {
+        "id": "fakeboard:g007",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Backend Engineer (Go or TypeScript)",
+        "locations": [
+          "Remote, Europe"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-07",
+        "compensation": "EUR 100,000 - 120,000 per year",
+        "url": "https://fakeboard.invalid/g007",
+        "text": "Join the team that runs our event pipeline. You work in Go and TypeScript, you care about observability, and you want to share what you learn with the rest of the company. We offer full-time and a four-day week."
+      },
+      "textMissing": false,
+      "notes": "Invented note: call 6 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-09-07"
+        },
+        {
+          "kind": "rejection",
+          "on": "2026-09-19"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fakeboard:g008",
+      "variantId": "backend-platform",
+      "appliedOn": "2026-09-08",
+      "snapshot": {
+        "id": "fakeboard:g008",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Principal Engineer, Developer Platform",
+        "locations": [
+          "Munich"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-08",
+        "compensation": "110.000 - 135.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g008",
+        "text": "Du prägst die technische Richtung unserer Entwicklerplattform und begleitest die Teams bei der Einführung neuer Dienste. Wir erwarten viel Erfahrung mit verteilten Systemen und Freude an klaren Schnittstellen. Das ist eine Vollzeitstelle."
+      },
+      "textMissing": false,
+      "notes": "Invented note: call 7 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-09-08"
+        },
+        {
+          "kind": "rejection",
+          "on": "2026-09-20"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fakeboard:g011",
+      "variantId": "backend-platform",
+      "appliedOn": "2026-09-09",
+      "snapshot": {
+        "id": "fakeboard:g011",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Backend Engineer, Billing",
+        "locations": [
+          "Frankfurt"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-11",
+        "compensation": "EUR 70,000 - 85,000 per year",
+        "url": "https://fakeboard.invalid/g011",
+        "text": "You will work on the billing service that our customers rely on every month. The stack is Java and PostgreSQL, and the team is looking for someone who enjoys correct and boring systems."
+      },
+      "textMissing": false,
+      "notes": "Invented note: call 8 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-09-09"
+        },
+        {
+          "kind": "acknowledged",
+          "on": "2026-09-11"
+        },
+        {
+          "kind": "invitation",
+          "on": "2026-09-18"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fakeboard:g012",
+      "variantId": "backend-platform",
+      "appliedOn": "2026-09-10",
+      "snapshot": {
+        "id": "fakeboard:g012",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Software Engineer, Backend",
+        "locations": [
+          "Remote, Germany"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-12",
+        "compensation": "EUR 75,000 - 90,000 per year",
+        "url": "https://fakeboard.invalid/g012",
+        "text": "We build a scheduling product for clinics. You will write services in Kotlin and help us move our monolith into smaller parts, without losing the tests that keep us safe. Full-time."
+      },
+      "textMissing": false,
+      "notes": "Invented note: call 9 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-09-10"
+        },
+        {
+          "kind": "acknowledged",
+          "on": "2026-09-12"
+        },
+        {
+          "kind": "invitation",
+          "on": "2026-09-19"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fakeboard:g013",
+      "variantId": "backend-platform",
+      "appliedOn": "2026-09-11",
+      "snapshot": {
+        "id": "fakeboard:g013",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior DevOps Engineer",
+        "locations": [
+          "Remote, Europe"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-13",
+        "compensation": "80.000 - 95.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g013",
+        "text": "Du betreust unsere Cloud-Umgebung und baust mit uns die Pipelines, die jeden Tag viele Deployments ermöglichen. Terraform und Kubernetes sind für dich keine Fremdwörter. Wir bieten dir Vollzeit und ein Team, das sich auf dich freut."
+      },
+      "textMissing": false,
+      "notes": "Invented note: call 10 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-09-11"
+        },
+        {
+          "kind": "acknowledged",
+          "on": "2026-09-13"
+        },
+        {
+          "kind": "invitation",
+          "on": "2026-09-20"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fakeboard:g014",
+      "variantId": "backend-platform",
+      "appliedOn": "2026-09-12",
+      "snapshot": {
+        "id": "fakeboard:g014",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Senior Site Reliability Engineer",
+        "locations": [
+          "Amsterdam"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "compensation": "EUR 85,000 - 105,000 per year",
+        "url": "https://fakeboard.invalid/g014",
+        "text": "You keep our services running and improve how we detect problems before customers do. We use Go, Prometheus and Kubernetes, and we expect you to take part in an on-call rotation that is fair to everyone."
+      },
+      "textMissing": false,
+      "notes": "Invented note: call 11 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-09-12"
+        },
+        {
+          "kind": "rejection",
+          "on": "2026-09-24"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fakeboard:g015",
+      "variantId": "backend-platform",
+      "appliedOn": "2026-09-13",
+      "snapshot": {
+        "id": "fakeboard:g015",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Senior Software Engineer, Python",
+        "locations": [
+          "Remote, Europe"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-15",
+        "compensation": "EUR 70,000 - 85,000 per year",
+        "url": "https://fakeboard.invalid/g015",
+        "text": "You will build services in Python for our logistics platform and help the team decide which parts to rewrite. Experience with message queues is a plus. We are a small company with a relaxed pace."
+      },
+      "textMissing": false,
+      "notes": "Invented note: call 12 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-09-13"
+        },
+        {
+          "kind": "rejection",
+          "on": "2026-09-25"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fakeboard:g016",
+      "variantId": "backend-platform",
+      "appliedOn": "2026-09-14",
+      "snapshot": {
+        "id": "fakeboard:g016",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Full-Stack Engineer",
+        "locations": [
+          "Cologne"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-16",
+        "compensation": "65.000 - 80.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g016",
+        "text": "Du arbeitest sowohl am Frontend in React als auch an den Diensten im Hintergrund in Node.js. Wir sind ein kleines Produktteam und entscheiden vieles gemeinsam. Vollzeit mit flexiblen Zeiten."
+      },
+      "textMissing": false,
+      "notes": "Invented note: call 13 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-09-14"
+        },
+        {
+          "kind": "rejection",
+          "on": "2026-09-26"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fakeboard:g017",
+      "variantId": "backend-platform",
+      "appliedOn": "2026-09-15",
+      "snapshot": {
+        "id": "fakeboard:g017",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Software Architect, Integration Platform",
+        "locations": [
+          "Stuttgart"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-17",
+        "compensation": "EUR 95,000 - 115,000 per year",
+        "url": "https://fakeboard.invalid/g017",
+        "text": "You define how our systems talk to each other and you guide the teams that build them. We expect many years of experience with APIs and message brokers, and the ability to explain a design to people who do not code."
+      },
+      "textMissing": false,
+      "notes": "Invented note: call 14 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-09-15"
+        },
+        {
+          "kind": "rejection",
+          "on": "2026-09-27"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fakeboard:g018",
+      "variantId": "backend-platform",
+      "appliedOn": "2026-09-16",
+      "snapshot": {
+        "id": "fakeboard:g018",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Senior Backend Engineer, Search",
+        "locations": [
+          "Remote, United Kingdom"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-18",
+        "compensation": "GBP 80,000 - 100,000 per year",
+        "url": "https://fakeboard.invalid/g018",
+        "text": "The search team builds the services that index and rank our listings. You will work in Java and TypeScript and help us make results faster. We pay in pounds and hire across Europe."
+      },
+      "textMissing": false,
+      "notes": "Invented note: call 15 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-09-16"
+        },
+        {
+          "kind": "acknowledged",
+          "on": "2026-09-19"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fakeboard:g019",
+      "variantId": "backend-platform",
+      "appliedOn": "2026-09-17",
+      "snapshot": {
+        "id": "fakeboard:g019",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Software Engineer, Payments",
+        "locations": [
+          "Berlin"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-19",
+        "compensation": "75.000 - 92.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g019",
+        "text": "Du baust die Zahlungsdienste unseres Marktplatzes und achtest dabei auf Sicherheit und saubere Abläufe. Wir arbeiten mit Node.js und Go. Zwei Tage pro Woche im Büro sind erwünscht."
+      },
+      "textMissing": false,
+      "notes": "Invented note: call 16 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-09-17"
+        },
+        {
+          "kind": "acknowledged",
+          "on": "2026-09-20"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fakeboard:g020",
+      "variantId": "backend-platform",
+      "appliedOn": "2026-09-18",
+      "snapshot": {
+        "id": "fakeboard:g020",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Senior Engineer, Core Services",
+        "locations": [
+          "Remote, Worldwide"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-20",
+        "compensation": "USD 110,000 - 130,000 per year",
+        "url": "https://fakeboard.invalid/g020",
+        "text": "You will help us build the core services of a developer tool that is used all over the world. We work asynchronously, write a lot, and meet rarely. Pay is the same wherever you live."
+      },
+      "textMissing": false,
+      "notes": "Invented note: call 17 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-09-18"
+        },
+        {
+          "kind": "acknowledged",
+          "on": "2026-09-21"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fakeboard:g021",
+      "variantId": "backend-platform",
+      "appliedOn": "2026-09-19",
+      "snapshot": {
+        "id": "fakeboard:g021",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Backend Engineer",
+        "locations": [
+          "Düsseldorf"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "postedOn": "2026-11-21",
+        "compensation": "60.000 - 70.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g021",
+        "text": "Wir erweitern unser Team in Düsseldorf und suchen jemanden, der Dienste in Java schreibt und pflegt. Die Arbeit findet im Büro statt und wir erwarten Präsenz an fünf Tagen. Vollzeit, Einstieg nach Absprache."
+      },
+      "textMissing": false,
+      "notes": "Invented note: call 18 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-09-19"
+        },
+        {
+          "kind": "acknowledged",
+          "on": "2026-09-21"
+        },
+        {
+          "kind": "invitation",
+          "on": "2026-09-28"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fakeboard:g022",
+      "variantId": "backend-platform",
+      "appliedOn": "2026-09-20",
+      "snapshot": {
+        "id": "fakeboard:g022",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior PHP Developer",
+        "locations": [
+          "Leipzig"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "compensation": "EUR 60,000 - 72,000 per year",
+        "url": "https://fakeboard.invalid/g022",
+        "text": "We maintain a large PHP system for an online shop and need someone who is calm with legacy code. You will add features, write tests and help us step by step towards a newer stack. Full-time."
+      },
+      "textMissing": false,
+      "notes": "Invented note: call 19 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-09-20"
+        },
+        {
+          "kind": "rejection",
+          "on": "2026-10-02"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fakeboard:g023",
+      "variantId": "backend-platform",
+      "appliedOn": "2026-09-21",
+      "snapshot": {
+        "id": "fakeboard:g023",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Senior Backend Engineer",
+        "locations": [
+          "Nuremberg"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "postedOn": "2026-11-23",
+        "compensation": "68.000 - 78.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g023",
+        "text": "Du erweiterst die Dienste unserer Lagersoftware in Java und arbeitest eng mit der Produktion zusammen. Die Stelle ist vor Ort in Nürnberg und in Vollzeit zu besetzen."
+      },
+      "textMissing": false,
+      "notes": "Invented note: call 20 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-09-21"
+        },
+        {
+          "kind": "rejection",
+          "on": "2026-10-03"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fakeboard:g024",
+      "variantId": "backend-platform",
+      "appliedOn": "2026-09-22",
+      "snapshot": {
+        "id": "fakeboard:g024",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Software Engineer, Backend (Contract)",
+        "employmentType": "contract",
+        "locations": [
+          "Remote, Europe"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-24",
+        "compensation": "EUR 600 per day",
+        "url": "https://fakeboard.invalid/g024",
+        "text": "We need a backend engineer for six months to help us finish the migration of our billing API. The work is part-time, about 24 hours per week, and the daily rate is fixed."
+      },
+      "textMissing": false,
+      "notes": "Invented note: call 21 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-09-22"
+        },
+        {
+          "kind": "rejection",
+          "on": "2026-10-04"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fakeboard:g025",
+      "variantId": "backend-platform",
+      "appliedOn": "2026-09-23",
+      "snapshot": {
+        "id": "fakeboard:g025",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior .NET Developer",
+        "locations": [
+          "Dortmund"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-25",
+        "compensation": "62.000 - 74.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g025",
+        "text": "Du entwickelst Fachanwendungen für unsere Kunden aus der Versicherungsbranche in C# und .NET. Wir bieten dir eine Vollzeitstelle, Weiterbildung und ein ruhiges Arbeitsumfeld."
+      },
+      "textMissing": false,
+      "notes": "Invented note: call 22 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-09-23"
+        },
+        {
+          "kind": "rejection",
+          "on": "2026-10-05"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fakeboard:g026",
+      "variantId": "backend-platform",
+      "appliedOn": "2026-09-24",
+      "snapshot": {
+        "id": "fakeboard:g026",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Senior Backend Engineer, Telecom",
+        "locations": [
+          "Warsaw"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "postedOn": "2026-11-26",
+        "compensation": "PLN 25,000 - 32,000 per month",
+        "url": "https://fakeboard.invalid/g026",
+        "text": "You will work on the signalling services of a telecom operator, in Java and C++. The team sits in Warsaw and the position requires being in the office four days per week."
+      },
+      "textMissing": false,
+      "notes": "Invented note: call 23 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-09-24"
+        },
+        {
+          "kind": "acknowledged",
+          "on": "2026-09-27"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fakeboard:g027",
+      "variantId": "backend-platform",
+      "appliedOn": "2026-09-25",
+      "snapshot": {
+        "id": "fakeboard:g027",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Senior Software Developer, Data Services",
+        "locations": [
+          "Munich"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-27",
+        "compensation": "78.000 - 92.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g027",
+        "text": "Du entwickelst die Dienste, die unsere Daten bereitstellen, in Scala und Java. Wir arbeiten mit Kafka und Spark und suchen jemanden, der gern auch mal die Pipeline selbst baut."
+      },
+      "textMissing": false,
+      "notes": "Invented note: call 24 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-09-25"
+        },
+        {
+          "kind": "acknowledged",
+          "on": "2026-09-28"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fakeboard:g028",
+      "variantId": "backend-platform",
+      "appliedOn": "2026-09-26",
+      "snapshot": {
+        "id": "fakeboard:g028",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Engineer, Internal Tools",
+        "locations": [
+          "Remote, Germany"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-28",
+        "compensation": "EUR 60,000 - 70,000 per year",
+        "url": "https://fakeboard.invalid/g028",
+        "text": "You will build small internal tools for support and finance, mostly in Ruby. The work is varied and sometimes dull, but the team is friendly and the hours are fixed at 40 per week."
+      },
+      "textMissing": false,
+      "notes": "Invented note: call 25 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-09-26"
+        },
+        {
+          "kind": "acknowledged",
+          "on": "2026-09-29"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fakeboard:g033",
+      "variantId": "backend-platform",
+      "appliedOn": "2026-09-27",
+      "snapshot": {
+        "id": "fakeboard:g033",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Head of Engineering",
+        "locations": [
+          "Berlin"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-12-03",
+        "compensation": "EUR 140,000 - 170,000 per year",
+        "url": "https://fakeboard.invalid/g033",
+        "text": "You lead the whole engineering organisation of about forty people, set the budget and report to the founders. You will rarely write code and spend your days on hiring, planning and people."
+      },
+      "textMissing": false,
+      "notes": "Invented note: call 26 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-09-27"
+        },
+        {
+          "kind": "acknowledged",
+          "on": "2026-09-30"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fakeboard:g036",
+      "variantId": "backend-platform",
+      "appliedOn": "2026-09-28",
+      "snapshot": {
+        "id": "fakeboard:g036",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Senior Salesforce Developer",
+        "locations": [
+          "Remote, Germany"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-02",
+        "compensation": "65.000 - 80.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g036",
+        "text": "Du passt Salesforce für unsere Kunden an und schreibst dafür Apex-Code und Flows. Die Arbeit ist beratungsnah, du sprichst viel mit den Fachabteilungen und bist ein bis zwei Tage pro Woche beim Kunden."
+      },
+      "textMissing": false,
+      "notes": "Invented note: call 27 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-09-28"
+        },
+        {
+          "kind": "acknowledged",
+          "on": "2026-10-01"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fakeboard:g029",
+      "variantId": "backend-platform",
+      "appliedOn": "2026-09-29",
+      "snapshot": {
+        "id": "fakeboard:g029",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Junior Backend Engineer",
+        "locations": [
+          "Remote, Germany"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-29",
+        "compensation": "48.000 - 55.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g029",
+        "text": "Du startest bei uns als Junior in unserem Backend-Team, lernst von erfahrenen Kolleginnen und Kollegen und schreibst von Anfang an Code für unsere Dienste in Node.js. Wir bieten dir Vollzeit und viel Unterstützung."
+      },
+      "textMissing": false,
+      "notes": "Invented note: call 28 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-09-29"
+        },
+        {
+          "kind": "rejection",
+          "on": "2026-10-11"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fakeboard:g030",
+      "variantId": "backend-platform",
+      "appliedOn": "2026-09-30",
+      "snapshot": {
+        "id": "fakeboard:g030",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Backend Engineering Intern",
+        "locations": [
+          "Berlin"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "compensation": "EUR 1,200 per month",
+        "url": "https://fakeboard.invalid/g030",
+        "text": "Join our platform team for a six-month internship. You will help with small tasks in TypeScript, learn how we run our services and present your results to the team at the end. The internship is paid."
+      },
+      "textMissing": false,
+      "notes": "Invented note: call 29 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-09-30"
+        },
+        {
+          "kind": "rejection",
+          "on": "2026-10-12"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fakeboard:g031",
+      "variantId": "backend-platform",
+      "appliedOn": "2026-10-01",
+      "snapshot": {
+        "id": "fakeboard:g031",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Werkstudent Backend (m/w/d)",
+        "locations": [
+          "Hamburg"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-12-01",
+        "compensation": "18 € pro Stunde",
+        "url": "https://fakeboard.invalid/g031",
+        "text": "Neben deinem Studium unterstützt du unser Team bei der Entwicklung von Schnittstellen in Node.js. Du arbeitest etwa 15 Stunden pro Woche und kannst deine Zeit flexibel einteilen. Teilzeit, befristet auf ein Jahr."
+      },
+      "textMissing": false,
+      "notes": "Invented note: call 30 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-10-01"
+        },
+        {
+          "kind": "acknowledged",
+          "on": "2026-10-04"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fakeboard:g032",
+      "variantId": "backend-platform",
+      "appliedOn": "2026-10-02",
+      "snapshot": {
+        "id": "fakeboard:g032",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Junior Software Engineer, Platform",
+        "locations": [
+          "Remote, Europe"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-12-02",
+        "compensation": "EUR 50,000 - 58,000 per year",
+        "url": "https://fakeboard.invalid/g032",
+        "text": "This is an entry-level role on our platform team. You will fix bugs, write tests and slowly take over small services, with a mentor at your side during the first year."
+      },
+      "textMissing": false,
+      "notes": "Invented note: call 31 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-10-02"
+        },
+        {
+          "kind": "acknowledged",
+          "on": "2026-10-05"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fakeboard:g034",
+      "variantId": "backend-platform",
+      "appliedOn": "2026-10-03",
+      "snapshot": {
+        "id": "fakeboard:g034",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Embedded Software Engineer",
+        "locations": [
+          "Stuttgart"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "postedOn": "2026-12-04",
+        "compensation": "72.000 - 88.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g034",
+        "text": "Du entwickelst Firmware für Steuergeräte in C und arbeitest dabei direkt an der Hardware. Du kennst Echtzeitsysteme und liest Datenblätter gern. Die Arbeit findet im Labor in Stuttgart statt, in Vollzeit."
+      },
+      "textMissing": false,
+      "notes": "Invented note: call 32 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-10-03"
+        },
+        {
+          "kind": "acknowledged",
+          "on": "2026-10-06"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fakeboard:g035",
+      "variantId": "backend-platform",
+      "appliedOn": "2026-10-04",
+      "snapshot": {
+        "id": "fakeboard:g035",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Senior Mainframe Developer (COBOL)",
+        "locations": [
+          "Frankfurt"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "postedOn": "2026-11-01",
+        "compensation": "EUR 70,000 - 85,000 per year",
+        "url": "https://fakeboard.invalid/g035",
+        "text": "We maintain batch systems for a large bank and need someone who knows COBOL and JCL. You will work on site with the operations team and take part in the weekend releases."
+      },
+      "textMissing": false,
+      "notes": "Invented note: call 33 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-10-04"
+        },
+        {
+          "kind": "acknowledged",
+          "on": "2026-10-07"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fakeboard:g038",
+      "variantId": "backend-platform",
+      "appliedOn": "2026-10-05",
+      "snapshot": {
+        "id": "fakeboard:g038",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Senior Backend Engineer, Defense Systems",
+        "locations": [
+          "Washington, DC"
+        ],
+        "workModel": "on-site",
+        "remote": false,
+        "compensation": "USD 150,000 - 180,000 per year",
+        "url": "https://fakeboard.invalid/g038",
+        "text": "You will build backend services for a defense contractor. The role requires a security clearance, on-site work in the office five days a week and US citizenship."
+      },
+      "textMissing": false,
+      "notes": "Invented note: call 34 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-10-05"
+        },
+        {
+          "kind": "acknowledged",
+          "on": "2026-10-08"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fakeboard:g041",
+      "variantId": "backend-platform",
+      "appliedOn": "2026-10-06",
+      "snapshot": {
+        "id": "fakeboard:g041",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Senior Data Platform Engineer",
+        "locations": [
+          "Remote, Europe"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-07",
+        "compensation": "EUR 90,000 - 110,000 per year",
+        "url": "https://fakeboard.invalid/g041",
+        "text": "Our data platform team provides the warehouse, the orchestration and the tools that analysts use every day. You will work with dbt, Snowflake and Terraform, and help us bring costs down."
+      },
+      "textMissing": false,
+      "notes": "Invented note: call 35 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-10-06"
+        },
+        {
+          "kind": "acknowledged",
+          "on": "2026-10-09"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fakeboard:g040",
+      "variantId": "data-platform",
+      "appliedOn": "2026-10-05",
+      "snapshot": {
+        "id": "fakeboard:g040",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Data Engineer",
+        "locations": [
+          "Remote, Germany"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-06",
+        "compensation": "EUR 85,000 - 100,000 per year",
+        "url": "https://fakeboard.invalid/g040",
+        "text": "You will build and run the pipelines that feed our analytics platform, in Python, Spark and Airflow. We care about data quality and clear ownership, and we are fully remote within Germany. Full-time."
+      },
+      "textMissing": false,
+      "notes": "Invented note: call 36 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-10-05"
+        },
+        {
+          "kind": "invitation",
+          "on": "2026-10-11"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fakeboard:g042",
+      "appliedOn": "2026-10-06",
+      "snapshot": {
+        "id": "fakeboard:g042",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Data Engineer (m/w/d)",
+        "locations": [
+          "Berlin"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-08",
+        "compensation": "65.000 - 80.000 € pro Jahr",
+        "url": "https://fakeboard.invalid/g042",
+        "text": "Du baust und betreibst Datenpipelines mit Python und Airflow und sorgst dafür, dass unsere Analystinnen und Analysten verlässliche Daten haben. Wir bieten dir Vollzeit oder Teilzeit mit 30 Stunden pro Woche."
+      },
+      "textMissing": false,
+      "notes": "Invented note: call 36 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-10-06"
+        },
+        {
+          "kind": "rejection",
+          "on": "2026-10-15"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fakeboard:g009",
+      "variantId": "backend-platform",
+      "appliedOn": "2026-10-07",
+      "snapshot": {
+        "id": "fakeboard:g009",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Senior API Engineer",
+        "locations": [
+          "Remote, Germany"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-09",
+        "compensation": "EUR 85,000 - 100,000 per year",
+        "url": "https://fakeboard.invalid/g009",
+        "text": ""
+      },
+      "textMissing": true,
+      "notes": "Invented note: call 36 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-10-07"
+        },
+        {
+          "kind": "rejection",
+          "on": "2026-10-17"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fakeboard:g056",
+      "variantId": "backend-platform",
+      "appliedOn": "2026-12-08",
+      "snapshot": {
+        "id": "fakeboard:g056",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Senior Software Engineer, Data Products",
+        "locations": [
+          "Remote, Europe"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-22",
+        "compensation": "EUR 80,000 - 95,000 per year",
+        "url": "https://fakeboard.invalid/g056",
+        "text": "You will build the APIs and jobs behind our data products. The work is a mix of backend and data engineering, in Python and TypeScript, and the team is spread over four time zones."
+      },
+      "textMissing": false,
+      "notes": "Invented note: call 36 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-12-08"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fakeboard:g089",
+      "variantId": "backend-platform",
+      "appliedOn": "2026-12-05",
+      "snapshot": {
+        "id": "fakeboard:g089",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Pinewharf Example AB",
+        "title": "Software Engineer (m/w/d)",
+        "locations": [
+          "Berlin"
+        ],
+        "workModel": "unknown",
+        "remote": false,
+        "postedOn": "2026-11-21",
+        "url": "https://fakeboard.invalid/g089",
+        "text": "Wir suchen Verstärkung für unser Entwicklungsteam. Mehr erfährst du im Gespräch."
+      },
+      "textMissing": false,
+      "notes": "Invented note: call 36 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-12-05"
+        },
+        {
+          "kind": "acknowledged",
+          "on": "2026-12-07"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fakeboard:g090",
+      "variantId": "backend-platform",
+      "appliedOn": "2026-12-01",
+      "snapshot": {
+        "id": "fakeboard:g090",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Brambleton Example GmbH",
+        "title": "Backend Developer",
+        "locations": [
+          "Munich"
+        ],
+        "workModel": "hybrid",
+        "remote": false,
+        "postedOn": "2026-11-22",
+        "url": "https://fakeboard.invalid/g090",
+        "text": "Backend, Node.js, PostgreSQL, Docker. Salary negotiable. Apply with your CV."
+      },
+      "textMissing": false,
+      "notes": "Invented note: call 36 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-12-01"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "history:earlier-application",
+      "variantId": "backend-platform",
+      "appliedOn": "2026-08-01",
+      "snapshot": {
+        "id": "fakeboard:g001",
+        "sourceId": "fakeboard",
+        "source": "Fake Board",
+        "company": "Quillfeather Example GmbH",
+        "title": "Senior Backend Engineer, Platform",
+        "locations": [
+          "Remote, Germany"
+        ],
+        "workModel": "remote",
+        "remote": true,
+        "postedOn": "2026-11-01",
+        "compensation": "EUR 90,000 - 110,000 per year",
+        "url": "https://fakeboard.invalid/g001",
+        "text": "You will design and run the APIs behind our payments platform in TypeScript and Node.js. We are a remote-first team and you work with us on reliability and clear service boundaries. This is a full-time position."
+      },
+      "textMissing": false,
+      "notes": "Invented note: call 0 went fine.",
+      "events": [
+        {
+          "kind": "applied",
+          "on": "2026-08-01"
+        },
+        {
+          "kind": "rejection",
+          "on": "2026-08-10"
+        }
+      ]
+    }
+  ]
+}

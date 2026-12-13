@@ -158,18 +158,36 @@ describe("rankJobs: the reranking stage", () => {
     expect(result.reranking?.usage).toEqual({ inputTokens: 300, outputTokens: 40 });
   });
 
-  it("flags the postings of a batch that stays invalid, keeps their fused-rank score and does not fail the run", async () => {
+  it("flags the postings of a batch that stays invalid, scores them below the reranked ones and does not fail the run", async () => {
     const fake = fakeAiProvider({ structured: [answer(20, 90, 55), "not json", "still not json"] });
     const result = await rankJobs(jobs, variant, { rerank: { reranker: { provider: fake.provider, model: "m" }, batchSize: 3 } });
     expect(fake.requests).toHaveLength(3);
     expect(result.reranking).toMatchObject({ reranker: true, batches: 2, failedBatches: 1, repairedBatches: 0 });
     const matchOf = (id: string) => result.jobs.find((entry) => entry.job.id === id)?.match;
     expect(matchOf("p2")).toEqual({ score: 90, label: "strong", source: "reranker" });
-    // p4, p5 and p6 stood at 4, 5 and 6 of the received order.
-    expect(matchOf("p4")).toEqual({ score: 94, label: "strong", source: "fallback-rule", rerankFailed: "INVALID_MODEL_OUTPUT" });
-    expect(matchOf("p5")).toEqual({ score: 92, label: "strong", source: "fallback-rule", rerankFailed: "INVALID_MODEL_OUTPUT" });
+    // p4, p5 and p6 stood at 4, 5 and 6 of the received order. Their rank scores (94, 92, 90) are not on the reranker's scale,
+    // so they are capped at the lowest reranker score of the run (20) and order below every reranked posting.
+    expect(matchOf("p4")).toEqual({ score: 20, label: "weak", source: "fallback-rule", rerankFailed: "INVALID_MODEL_OUTPUT" });
+    expect(matchOf("p5")).toEqual({ score: 20, label: "weak", source: "fallback-rule", rerankFailed: "INVALID_MODEL_OUTPUT" });
     expect(matchOf("p1")).not.toHaveProperty("rerankFailed");
-    expect(ids(result)).toEqual(["p4", "p5", "p2", "p6", "p3", "p1"]);
+    expect(ids(result)).toEqual(["p2", "p3", "p1", "p4", "p5", "p6"]);
+    const scores = result.jobs.map((entry) => entry.match?.score ?? -1);
+    expect(scores).toEqual([...scores].sort((a, z) => z - a));
+  });
+
+  it("keeps a failed batch below a reranked posting that has the same score, and keeps the fused order among failed postings", async () => {
+    const fake = fakeAiProvider({ structured: ["not json", "still not json", answer(15, 40, 15)] });
+    const result = await rankJobs(jobs, variant, { rerank: { reranker: { provider: fake.provider, model: "m" }, batchSize: 3 } });
+    expect(ids(result)).toEqual(["p5", "p4", "p6", "p1", "p2", "p3"]);
+    expect(result.jobs.map((entry) => entry.match?.score)).toEqual([40, 15, 15, 15, 15, 15]);
+  });
+
+  it("keeps the rank scores of the fallback rule when every batch failed", async () => {
+    const fake = fakeAiProvider({ structured: ["not json", "still not json", "not json", "still not json"] });
+    const result = await rankJobs(jobs, variant, { rerank: { reranker: { provider: fake.provider, model: "m" }, batchSize: 3 } });
+    expect(result.reranking).toMatchObject({ batches: 2, failedBatches: 2 });
+    expect(ids(result)).toEqual(["p1", "p2", "p3", "p4", "p5", "p6"]);
+    expect(result.jobs.map((entry) => entry.match?.score)).toEqual([100, 98, 96, 94, 92, 90]);
   });
 
   it("flags a batch whose request fails, and stops sending after a refused key", async () => {
@@ -269,6 +287,15 @@ describe("planReranking", () => {
     expect(plan).toMatchObject({ task: "reranking", status: "within-limit", estimate: { calls: 10 } });
     expect(planReranking(setting, 7, variant)).toMatchObject({ estimate: { calls: 1 } });
     expect(planReranking(setting, 0, variant)).toMatchObject({ estimate: { calls: 0 } });
+  });
+
+  it("counts the profile prefix in full for every request, since a short prefix may be below the provider's caching minimum", () => {
+    const longProfile: ProfileMaster = { ...master, skills: [{ id: "skill-1", name: "Rust ".repeat(2000).trim(), years: 4 }] };
+    const short = planReranking(setting, 30, variant, { master });
+    const long = planReranking(setting, 30, variant, { master: longProfile });
+    expect(short.status === "disabled" ? 0 : short.estimate.calls).toBe(3);
+    if (short.status === "disabled" || long.status === "disabled") throw new Error("the task is on");
+    expect((long.estimate.tokens.inputTokens - short.estimate.tokens.inputTokens) / 3 / 2).toBeGreaterThan(2000);
   });
 
   it("does not run for a task that is switched off and asks when the limit is low", () => {

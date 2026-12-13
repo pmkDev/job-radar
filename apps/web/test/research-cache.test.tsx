@@ -53,6 +53,11 @@ const recorded = (suffix = ""): WebSearchResult[] => [
   answer("50-250", [source("headcount", `Brightloom Example employs about 180 people.${suffix}`)]),
   answer("strained", [source("funding", `The company is still looking for a new investor.${suffix}`)]),
   answer("recent", [source("layoffs", `Brightloom Example cut 20 positions in spring 2026.${suffix}`)]),
+  // The four kinds of legal dispute: none found.
+  answer("unknown", []),
+  answer("unknown", []),
+  answer("unknown", []),
+  answer("unknown", []),
 ];
 
 const profile = parseProfile({
@@ -140,7 +145,7 @@ describe("research kept for 30 days", () => {
     await openDetail(first.root, "Fleet Tools Lead");
     act(() => button(first.root)!.click());
     await vi.waitFor(() => expect(first.root.querySelector(".research-signals")).not.toBeNull());
-    expect(first.fake.requests).toHaveLength(3);
+    expect(first.fake.requests).toHaveLength(7);
     await vi.waitFor(async () => expect((await store.dataset()).research.map((entry) => entry.companyKey)).toEqual([KEY]));
     render(null, first.root);
     first.root.remove();
@@ -267,7 +272,7 @@ describe("research again", () => {
     act(() => root.querySelector<HTMLButtonElement>(".research-cost [data-choice='confirm']")!.click());
 
     await vi.waitFor(() => expect(quoteOf(root, "size")).toBe("Brightloom Example employs about 180 people."));
-    expect(fake.requests).toHaveLength(3);
+    expect(fake.requests).toHaveLength(7);
     expect(panel(root)?.textContent).toContain("Researched on 2026-12-12.");
     expect(panel(root)?.querySelector("[data-part='research-stale']")).toBeNull();
     await vi.waitFor(async () => expect((await cachedResearch(store, KEY, NOW))).toMatchObject({ freshness: "fresh", ageDays: 0 }));
@@ -314,7 +319,7 @@ describe("a research store that cannot be written", () => {
     act(() => button(root)!.click());
     await vi.waitFor(() => expect(root.querySelector(".research-signals")).not.toBeNull());
 
-    expect(fake.requests).toHaveLength(3);
+    expect(fake.requests).toHaveLength(7);
   });
 });
 

@@ -110,6 +110,17 @@ describe("the Data and privacy page", () => {
     expect(text).toContain("the page asks before it sends");
   });
 
+  it("says what a research sends to the provider: the company name and the research request, nothing else", async () => {
+    // The German page carries the same item; it is read from the dictionary, as the settings dialog is opened by its English label.
+    expect(de.setup.dialog.privacy.sent.items.some((item) => item.includes("„Arbeitgeber recherchieren“") && item.includes("kein Stellentext, kein Profil"))).toBe(true);
+    const root = await mount();
+    const dialog = await openSettings(root, "privacy");
+    const text = dialog.querySelector(".privacy-page")?.textContent ?? "";
+    expect(text).toContain('when you press "Research employer" on a posting: the name of that one company and the research request');
+    expect(text).toContain("no posting text, no profile, no personal data");
+    expect(text).toContain("the provider has no web search as with Ollama");
+  });
+
   it("says that fit explanations stay in the browser and go into the export", async () => {
     const root = await mount();
     const dialog = await openSettings(root, "privacy");

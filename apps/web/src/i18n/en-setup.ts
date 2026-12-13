@@ -319,10 +319,11 @@ export const enSetup = {
           "Job sources you switch on: the requests that list their jobs, which carry the companies of your list or search terms from the roles you chose (depending on the source), and the key of a source that needs one. The Bundesagentur's requests go through the proxy of the build when it names one; the proxy keeps nothing (no cache, no logs, no keys).",
           "Your AI provider, when you start an AI action and confirm its notice: your CV as pasted text or as a PDF file (Profile, import a CV), text you write about yourself (Profile, add facts), or the facts of your profile without contact details (Role variants, suggestions), together with the instructions job-radar adds. The notice names the provider and the model first, and nothing is sent until you confirm it.",
           "Your AI provider, when you press \"Explain fit\" on a posting: the text of that one posting (its first 12,000 characters) and the facts of the role variant you chose, without contact details, together with the instructions job-radar adds. The page and the button name the provider and the model of the explanation task first. Nothing is sent before you press the button, and the list never sends a posting. When the estimated cost is above the limit of the task, or the model has no known price, the page asks before it sends. The page says so when a longer text is cut.",
+          "Your AI provider, when you press \"Research employer\" on a posting: the name of that one company and the research request (three web searches, one each for size, funding and layoffs), and nothing else: no posting text, no profile, no personal data. The provider searches the web itself and returns public sources about the company with quoted text; they are shown with a link and kept in this browser for 30 days. The page names the provider and the model of the research task first and shows the estimated cost; above the limit of the task, or for a model without a known price, it asks before it sends. Where research cannot run (the task is off, the provider has no web search as with Ollama, or no key is in memory) the page says so and sends nothing.",
           "Your AI provider also receives the test request of a key test: a few tokens, with no personal data.",
         ],
         direct: "What goes to an AI provider goes from this browser straight to the provider you chose (to Ollama at its standard address, that is to your own computer). The provider's terms apply to it, and you pay the provider yourself. job-radar sees none of it.",
-        nothingElse: "No mark or filter is sent to an AI provider, and no posting text other than the one you explain. No other feature calls one yet. The AI tasks page also lists tasks for later features (such as reranking and the judge); they are not built yet.",
+        nothingElse: "No mark or filter is sent to an AI provider, and no posting text other than the one you explain. The research request names only the company, never a person. The AI tasks page also lists tasks for later features (such as reranking and the judge); they are not built yet.",
       },
       keys: {
         title: "Where your keys live",
@@ -346,7 +347,7 @@ export const enSetup = {
       },
       providers: {
         title: "AI providers",
-        hint: "Today four features call an AI provider: importing a CV, adding facts and suggesting role variants use the provider and model of the task \"CV extraction\"; \"Explain fit\" on a posting uses those of the task \"Explanation\". They need structured output; a CV file also needs PDF input. The last column is what each adapter can do, not what a feature uses.",
+        hint: "Among the features that call an AI provider, importing a CV, adding facts and suggesting role variants use the provider and model of the task \"CV extraction\", \"Explain fit\" on a posting those of the task \"Explanation\" and \"Research employer\" those of the task \"Employer research\". The first two tasks need structured output (a CV file also needs PDF input); research needs web search, which Ollama and OpenAI-compatible endpoints do not have. The last column is what each adapter can do, not what a feature uses.",
         columns: { provider: "Provider", address: "Requests go to", key: "Key", capabilities: "Can do" },
         keyRequired: "required",
         keyOptional: "optional",
@@ -477,6 +478,7 @@ export const enSetup = {
           "too-long": (pattern: string) => `"${pattern.slice(0, 40)} ..." is too long: use at most 200 characters.`,
           invalid: (detail: string) => `Not a valid regular expression: ${detail}`,
           "too-broad": (pattern: string) => `"${pattern}" is too broad: it matches almost any text.`,
+          "nested-quantifier": (pattern: string) => `"${pattern}" repeats a group that repeats or branches inside (for example (a+)+), which can make matching very slow. Rewrite it without the nested repeat.`,
           "pattern-twice": (pattern: string) => `"${pattern}" is listed twice.`,
         },
         weight: { "weight-range": (max: number) => `The weight must be a whole number from 1 to ${formats.number(max)}.` },
@@ -490,6 +492,8 @@ export const enSetup = {
         none: "No match in this text.",
         noPatterns: "Enter a valid pattern to see its matches.",
         found: (count: number) => `${formats.counted(count, { one: "match", other: "matches" })}.`,
+        skipped: (patterns: readonly string[]) => `Too slow on this text, so not used: ${patterns.map((pattern) => `"${pattern}"`).join(", ")}. The other patterns still apply.`,
+        truncated: (limit: number) => `The text is longer than ${limit} characters; only the start was searched.`,
       },
     },
     variants: {

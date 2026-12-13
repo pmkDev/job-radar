@@ -1,11 +1,26 @@
-import { assessRisk, growthSignal, researchRiskSignals, RISK_PENALTY_CAP, type EmployerAssessment, type RiskAssessment, type RiskSignalLine } from "@job-radar/core";
+import { assessRisk, growthSignal, researchRiskSignals, RISK_PENALTY_CAP, type EmployerAssessment, type RiskAssessment, type RiskDisputeLine, type RiskSignalLine } from "@job-radar/core";
 import type { Messages } from "../i18n/en.js";
 import type { OpenPositionsState } from "./use-open-positions.js";
 
 /** The signals the app knows: the growth of the open positions, when their history is long enough, and what the employer research found, when it was made. */
 function knownSignals(openPositions: OpenPositionsState | undefined, research: EmployerAssessment | undefined) {
   const growth = openPositions?.name === "ready" ? growthSignal(openPositions.trend) : undefined;
-  return [...(growth ? [growth] : []), ...(research ? researchRiskSignals(research.signals) : [])];
+  return [...(growth ? [growth] : []), ...(research ? researchRiskSignals(research.signals, research.disputes) : [])];
+}
+
+/** One dispute with its kind, its points and its source. */
+function DisputeLine({ dispute, messages, className }: { dispute: RiskDisputeLine; messages: Messages; className: string }) {
+  const text = messages.explanation.risk;
+  return (
+    <li class={className} data-kind={dispute.kind}>
+      {text.dispute(text.disputeKinds[dispute.kind])} ({dispute.penalty > 0 ? text.costs(dispute.penalty) : text.noPenalty}){" "}
+      {dispute.source.kind === "research" && (
+        <a href={dispute.source.url} target="_blank" rel="noopener noreferrer">
+          {messages.research.source}
+        </a>
+      )}
+    </li>
+  );
 }
 
 function SignalLine({ line, messages }: { line: RiskSignalLine; messages: Messages }) {
@@ -20,6 +35,28 @@ function SignalLine({ line, messages }: { line: RiskSignalLine; messages: Messag
   }
   const { source } = line;
   const penalty = line.penalty > 0 ? text.costs(line.penalty) : text.noPenalty;
+  if (line.id === "legal" && line.disputes) {
+    return (
+      <li class="risk-signal" data-signal="legal" data-state="known">
+        <span class="statement-label">{name}</span> ({penalty})
+        <ul class="risk-disputes">
+          {line.disputes.map((dispute) => (
+            <DisputeLine key={dispute.kind} dispute={dispute} messages={messages} className="risk-dispute" />
+          ))}
+        </ul>
+      </li>
+    );
+  }
+  if (line.id === "legal" && line.finding === "none" && source.kind === "research") {
+    return (
+      <li class="risk-signal" data-signal="legal" data-state="known">
+        <span class="statement-label">{name}</span> {text.noDispute} ({penalty}){" "}
+        <a href={source.url} target="_blank" rel="noopener noreferrer">
+          {messages.research.source}
+        </a>
+      </li>
+    );
+  }
   if (source.kind === "research") {
     return (
       <li class="risk-signal" data-signal={line.id} data-state="known">
@@ -54,13 +91,15 @@ function Figure({ name, label, value }: { name: "fit" | "penalty" | "total"; lab
 /**
  * The employer risk of one posting next to its fit: fit, risk penalty and total as three separate figures, the signals behind
  * the penalty with their source, how many are unknown, and an expandable description of the calculation. The signals are the
- * growth of the open positions and, once the employer was researched, its size, funding and layoffs with a link to each source;
+ * growth of the open positions and, once the employer was researched, its size, funding, layoffs and legal disputes (each with its kind) with a link to each source;
  * the rest are unknown and cost nothing. No AI call.
  */
 export function RiskBreakdown({ fit, openPositions, research, messages }: { fit: number; openPositions: OpenPositionsState | undefined; research?: EmployerAssessment | undefined; messages: Messages }) {
   const text = messages.explanation.risk;
   const risk: RiskAssessment = assessRisk(fit, knownSignals(openPositions, research));
   const sizeClass = text.sizeClasses[risk.sizeClass];
+  const legal = risk.signals.find((line) => line.id === "legal");
+  const disputes = legal?.state === "known" ? (legal.disputes ?? []) : [];
   return (
     <section class="risk" aria-label={text.heading}>
       <h4>{text.heading}</h4>
@@ -81,6 +120,16 @@ export function RiskBreakdown({ fit, openPositions, research, messages }: { fit:
       <details class="risk-calculation">
         <summary>{text.calculation}</summary>
         <p>{text.calculationText(RISK_PENALTY_CAP)}</p>
+        {disputes.length > 0 && (
+          <>
+            <p>{text.disputeCalculation(sizeClass)}</p>
+            <ul class="risk-calculation-disputes">
+              {disputes.map((dispute) => (
+                <DisputeLine key={dispute.kind} dispute={dispute} messages={messages} className="risk-calculation-dispute" />
+              ))}
+            </ul>
+          </>
+        )}
       </details>
     </section>
   );

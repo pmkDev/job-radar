@@ -59,7 +59,9 @@ export function useApplications(store: ApplicationStore | undefined, loadText: T
   const [textMissing, setTextMissing] = useState<string | undefined>();
   const [problem, setProblem] = useState<string | undefined>();
   const [migrationProblems, setMigrationProblems] = useState<string[]>([]);
-  const [question, setQuestion] = useState<Question | undefined>();
+  // Questions wait in line: a second one never replaces the one on screen.
+  const [questions, setQuestions] = useState<Question[]>([]);
+  const question = questions[0];
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const enqueue = (work: () => Promise<void>) => {
     queue.current = queue.current.then(work).then(
@@ -78,7 +80,7 @@ export function useApplications(store: ApplicationStore | undefined, loadText: T
   };
   const answer = (choice: "discard" | "keep" | "cancel") => {
     const asked = question;
-    setQuestion(undefined);
+    setQuestions((current) => current.slice(1));
     if (!asked || choice === "cancel") return;
     if (choice === "keep") {
       asked.proceed();
@@ -95,7 +97,9 @@ export function useApplications(store: ApplicationStore | undefined, loadText: T
       enqueue(async () => {
         const loaded = await text(row.id, knownText);
         // An application kept from an earlier time stays as it was; the notice follows what is stored.
-        const stored = await store.create(applicationFor({ snapshot: snapshotOf(row, ""), text: loaded, variantId, appliedOn: day }));
+        let stored = await store.create(applicationFor({ snapshot: snapshotOf(row, ""), text: loaded, variantId, appliedOn: day }));
+        // Marking applied again after "keep": the kept application takes the new day.
+        if (stored.appliedOn !== day) stored = (await store.update(row.id, (current) => withAppliedOn(current, day))) ?? stored;
         setTextMissing(stored.textMissing ? row.title : undefined);
       });
     },
@@ -108,7 +112,7 @@ export function useApplications(store: ApplicationStore | undefined, loadText: T
         try {
           const application = await store.get(id);
           if (application === undefined) proceed();
-          else if (hasProgress(application)) setQuestion({ application, proceed });
+          else if (hasProgress(application)) setQuestions((current) => [...current, { application, proceed }]);
           else {
             await store.remove(id);
             proceed();
