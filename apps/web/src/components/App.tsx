@@ -37,6 +37,7 @@ import type { AiKeyTester, AiProviderFactory } from "../ai-keys.js";
 import { aiTaskPlan } from "../ai-task-settings.js";
 import { ExplainFit, type ExplainActions } from "./ExplainFit.js";
 import { ExportReminder } from "./ExportReminder.js";
+import { newProfileSession } from "../profile-session.js";
 import { ShortlistView } from "./ShortlistView.js";
 import { SettingsDialog, type SettingsSection } from "./SettingsDialog.js";
 import { SetupPanels } from "./SetupPanels.js";
@@ -170,6 +171,8 @@ export function App({ load, messages, language, storage, markStore, starterCompa
     setRiskWeights({ table: parseRiskWeights(table) });
   };
   // Changes made before the next render build on each other instead of on the same old settings.
+  // What the profile page keeps while the settings dialog is closed (a review in progress, the estimates of the last import).
+  const profileSession = useRef(newProfileSession());
   const latest = useRef(settings);
   const changeSettings = (change: (current: ViewSettings) => ViewSettings) => {
     latest.current = change(latest.current);
@@ -885,7 +888,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
             onImport: importFile,
             onImportUnreadable: () => setCompanyNotice({ kind: "problem", text: (t) => t.companies.importFailed(t.companies.fileUnreadable) }),
           }}
-          profile={profileStore ? { store: profileStore, ...(newProfileId ? { newId: newProfileId } : {}) } : undefined}
+          profile={profileStore ? { store: profileStore, session: profileSession.current, ...(newProfileId ? { newId: newProfileId } : {}) } : undefined}
           backup={plugins ? backup : undefined}
           browserModel={browserModel}
           applications={applicationStore !== undefined}

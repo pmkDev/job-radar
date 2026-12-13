@@ -1,5 +1,7 @@
-import { changeProfile, parseProfile, PROFILE_SCHEMA_VERSION, type AiPdfDocument, type AiProviderId, type AiTaskSettings, type Profile, type ProfileMaster } from "@job-radar/core";
+import { changeProfile, InvalidProfileError, parseProfile, planFactsExtraction, planProfileExtraction, PROFILE_SCHEMA_VERSION, type AiPdfDocument, type AiTaskSetting, type BulkOperationPlan, type AiProviderId, type AiTaskSettings, type Profile, type ProfileMaster } from "@job-radar/core";
 import { aiTaskPlan, capabilitiesOfProvider, type AiTaskPlan } from "./ai-task-settings.js";
+import type { Messages } from "./i18n/en.js";
+import type { Reviewed } from "./profile-session.js";
 
 /** The lists of facts of a profile, in the order the review shows them. */
 export const FACT_LISTS = ["positions", "skills", "languages", "education", "certifications", "contact"] as const satisfies readonly (keyof ProfileMaster)[];
@@ -103,4 +105,68 @@ export function profileWithAddedFacts(stored: Profile, added: ProfileMaster): Pr
 /** How many facts a master part holds in all lists. */
 export function factCount(master: ProfileMaster): number {
   return FACT_LISTS.reduce((sum, list) => sum + master[list].length, 0);
+}
+
+/** What is sent for the extraction, as the page has it: a pasted CV, a chosen PDF or the free text of new facts. */
+export type ExtractionInput = { kind: "text"; text: string } | { kind: "pdf"; document: AiPdfDocument } | { kind: "facts"; text: string };
+
+/**
+ * The cost guard's plan for the one call of the extraction, with the setting of the CV extraction task (also used for
+ * the free text of new facts). The page asks the user first when the plan needs confirmation. An input the core
+ * refuses (empty text) yields no plan, as the page does not offer the press then.
+ */
+export function extractionCostPlan(setting: AiTaskSetting, input: ExtractionInput, uiLanguage: string): BulkOperationPlan | undefined {
+  try {
+    if (input.kind === "facts") return planFactsExtraction(setting, { text: input.text, uiLanguage });
+    return planProfileExtraction(setting, input.kind === "pdf" ? { document: input.document, uiLanguage } : { cvText: input.text, uiLanguage });
+  } catch {
+    return undefined;
+  }
+}
+
+/** The key of the field that names a fact in a message about it; contact details are not named. */
+const NAME_KEYS: Partial<Record<FactList, string>> = { positions: "title", skills: "name", languages: "name", education: "degree", certifications: "name" };
+
+type ProfileText = Messages["setup"]["dialog"]["profile"];
+
+/** A field's label without the hint in brackets ("Start (YYYY-MM)" is "Start"). */
+const plainLabel = (label: string) => label.replace(/\s*\(.*\)\s*$/, "");
+
+/**
+ * The message for a profile that the format check refused, in the language of `text`. A problem in one of the reviewed
+ * facts names the list, the number of the entry, its name and the field; the rule is worded in the UI language. A
+ * problem the review cannot place, or an error that is none of the profile check, gets the English message of the
+ * core, marked as such.
+ */
+export function profileProblemText(error: unknown, facts: Reviewed, text: ProfileText): string {
+  const problems = text.problems;
+  if (!(error instanceof InvalidProfileError)) return problems.other(error instanceof Error ? error.message : String(error));
+  const { problem } = error;
+  const at = /^master\.([a-z]+)\[(\d+)\]$/.exec(problem.where);
+  const list = FACT_LISTS.find((candidate) => candidate === at?.[1]);
+  if (!at || !list) return problems.other(error.message);
+  const entry = Number(at[2]);
+  const nameKey = NAME_KEYS[list];
+  const named = nameKey === undefined ? undefined : facts[list][entry]?.[nameKey];
+  const field = problem.field === undefined ? undefined : (text.fields[list] as Record<string, string>)[problem.field];
+  const place = problems.place(text.lists[list], entry + 1, typeof named === "string" && named.trim() !== "" ? named.trim() : undefined, field === undefined ? undefined : plainLabel(field));
+  const rule = (() => {
+    switch (problem.rule) {
+      case "text":
+        return problems.text;
+      case "month":
+        return problems.month;
+      case "level":
+        return problems.level;
+      case "number":
+        return problems.number(problem.min, problem.max, problem.integer);
+      case "end-before-start":
+        return problems.endBeforeStart;
+      case "fact-id-twice":
+        return problems.factIdTwice;
+      default:
+        return problems.unexpected;
+    }
+  })();
+  return `${place}: ${rule}`;
 }

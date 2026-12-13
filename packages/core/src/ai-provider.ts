@@ -64,7 +64,7 @@ export interface WebSearchRequest {
 export interface Citation {
   url: string;
   title: string;
-  /** A quote from the source, in the source's language. */
+  /** A quote from the source, in the source's language. Gemini gives no passage of the source: its quote is the span of the answer that the source backs. */
   quote?: string;
 }
 

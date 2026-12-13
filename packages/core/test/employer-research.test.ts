@@ -5,12 +5,14 @@ import {
   defaultAiTaskSettings,
   EMPLOYER_RESEARCH_PROMPT_VERSION,
   fakeAiProvider,
+  geminiProvider,
   JobRadarError,
   LEGAL_DISPUTE_KINDS,
   planEmployerResearch,
   researchRiskSignals,
   type AiProvider,
   type Citation,
+  type Transport,
   type WebSearchResult,
 } from "@job-radar/core";
 
@@ -477,5 +479,60 @@ describe("planEmployerResearch", () => {
 
   it("rejects a company without a name", () => {
     expect(() => planEmployerResearch(settings.research, { company: "  " })).toThrow(JobRadarError);
+  });
+});
+
+describe("employer research with Gemini's grounding", () => {
+  /** A fake Gemini that answers the eight searches in the order they are asked. Each answer is the label line, one sentence that a source backs, and the grounding metadata. */
+  const grounded = (label: string, sentence: string, supported: boolean) => ({
+    candidates: [
+      {
+        content: { role: "model", parts: [{ text: `Finding: ${label}\n${sentence}` }] },
+        finishReason: "STOP",
+        groundingMetadata: {
+          groundingChunks: [{ web: { uri: "https://redirect.example.invalid/grounding/AAAA", title: "news.example.invalid" } }],
+          groundingSupports: supported ? [{ segment: { startIndex: 0, endIndex: sentence.length, text: sentence }, groundingChunkIndices: [0] }] : [],
+        },
+      },
+    ],
+    usageMetadata: { promptTokenCount: 500, candidatesTokenCount: 50 },
+  });
+  const noSource = { candidates: [{ content: { role: "model", parts: [{ text: "Finding: sound\nThe company is doing fine." }] }, finishReason: "STOP" }] };
+  const unknown = grounded("unknown", "Nothing was found.", false);
+
+  async function research(...bodies: unknown[]) {
+    const queue = [...bodies, unknown, unknown, unknown, unknown, unknown, unknown, unknown, unknown];
+    const transport: Transport = async () => {
+      const text = JSON.stringify(queue.shift());
+      return { status: 200, text, headers: {}, bytes: text.length };
+    };
+    return assessEmployer(geminiProvider({ transport, apiKey: "invented-gemini-test-key" }), { model: "gemini-3.5-flash", company: COMPANY, history: [], now: clock });
+  }
+
+  it("keeps a finding whose source is linked to a text segment, with that segment as the quote", async () => {
+    const result = await research(grounded("50-250", "Fernwood Analytics employs about 180 people.", true), grounded("strained", "The company missed a bridge round.", true));
+
+    expect(result.signals.slice(0, 2)).toEqual([
+      { id: "size", state: "known", finding: "50-250", citation: { url: "https://redirect.example.invalid/grounding/AAAA", title: "news.example.invalid", quote: "Fernwood Analytics employs about 180 people.", retrievedOn: "2026-12-12" } },
+      { id: "funding", state: "known", finding: "strained", citation: { url: "https://redirect.example.invalid/grounding/AAAA", title: "news.example.invalid", quote: "The company missed a bridge round.", retrievedOn: "2026-12-12" } },
+    ]);
+    expect(result.penalty).toBe(12);
+  });
+
+  it("keeps a dispute with a source and its segment too", async () => {
+    const result = await research(unknown, unknown, unknown, unknown, grounded("dispute", "A customer group sued the company.", true));
+    expect(result.disputes[0]).toMatchObject({ kind: "customers", state: "known", finding: "dispute", citation: { quote: "A customer group sued the company." } });
+  });
+
+  it("leaves a finding unknown when its source is linked to no text segment", async () => {
+    const result = await research(grounded("50-250", "Fernwood Analytics employs about 180 people.", false));
+    expect(result.signals[0]).toEqual({ id: "size", state: "unknown", reason: "no-citation" });
+  });
+
+  it("leaves a finding unknown when the answer has no source link at all, as before", async () => {
+    const result = await research(noSource);
+    expect(result.signals[0]).toEqual({ id: "size", state: "unknown", reason: "unclear-answer" });
+    const funding = await research(unknown, noSource);
+    expect(funding.signals[1]).toEqual({ id: "funding", state: "unknown", reason: "no-citation" });
   });
 });
