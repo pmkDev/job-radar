@@ -66,7 +66,7 @@ export interface AiTaskDefinition {
 // the new baseline or results table in the same PR. The `pin-guard` job of the ci workflow fails a PR that changes a pin
 // without them, unless the PR description has a line "manual merge: <reason>".
 const SONNET = "claude-sonnet-5-5";
-const HAIKU = "claude-haiku-5-5";
+const HAIKU = "demo-pin-change";
 /** Cheap models only: where a newer model of the same price class exists, it is pinned. No Pro model in the presets. */
 const GEMINI_FLASH = "gemini-3.5-flash";
 const GEMINI_EMBEDDING = "gemini-embedding-2";

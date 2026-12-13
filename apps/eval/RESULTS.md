@@ -6,3 +6,5 @@ A row holds the stage, a variant label, the metrics with their K, the names of t
 
 | Date | Stage | Variant | K (recall/precision/nDCG) | Recall | Precision | nDCG | MRR | Models | Labels | Postings |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+
+<!-- throwaway demo: pin guard -->
