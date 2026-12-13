@@ -104,7 +104,7 @@ describe.each([
     expect(listed[2]?.title).toContain("Line Cook");
     expect(root.querySelector('[data-part="rank-only"]')).toBeNull();
     // One row is a rank, a score, a label and the posting: no explanation column.
-    expect([...root.querySelectorAll("thead th")].map((heading) => heading.textContent)).toEqual([messages.shortlist.columns.rank, messages.shortlist.columns.score, messages.shortlist.columns.label, messages.shortlist.columns.posting, messages.shortlist.columns.link]);
+    expect([...root.querySelectorAll("thead th")].map((heading) => heading.textContent)).toEqual([messages.shortlist.columns.rank, messages.shortlist.columns.score, messages.shortlist.columns.label, messages.shortlist.columns.total, messages.shortlist.columns.posting, messages.shortlist.columns.link]);
     await vi.waitFor(async () => expect((await store.get("backend"))?.entries).toHaveLength(3));
   });
 

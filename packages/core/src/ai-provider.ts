@@ -98,8 +98,8 @@ export async function embed(provider: AiProvider, request: EmbeddingRequest): Pr
   if (!provider.capabilities.embeddings || !provider.embed) throw unsupported(provider, "embeddings");
   const result = await provider.embed(request);
   const [first] = result.vectors;
-  if (result.vectors.length !== request.texts.length || result.vectors.some((vector) => vector.length !== first?.length)) {
-    throw new JobRadarError("UNEXPECTED_RESPONSE", `The AI provider "${provider.id}" did not return one vector of equal length per text`);
+  if (result.vectors.length !== request.texts.length || result.vectors.some((vector) => vector.length === 0 || vector.length !== first?.length)) {
+    throw new JobRadarError("UNEXPECTED_RESPONSE", `The AI provider "${provider.id}" did not return one non-empty vector of equal length per text`);
   }
   return result;
 }

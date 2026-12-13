@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { Messages } from "../i18n/en.js";
 import { cvExtractionPlan, cvPdfAllowed, extractionCostPlan, factCount, FACT_LISTS, MAX_CV_PDF_BYTES, profileFromReview, profileProblemText, profileWithAddedFacts, readCvPdf, type CvFileProblem, type FactList } from "../profile-import.js";
 import { estimatesOf, type FactRecord, type ProfileSession, type Reviewed } from "../profile-session.js";
+import { PrivacyLink } from "./PrivacyLink.js";
 import type { useSetup } from "./use-setup.js";
 
 interface SettingsProfileProps {
@@ -11,8 +12,6 @@ interface SettingsProfileProps {
   tasks: ReturnType<typeof useSetup>["aiTasks"];
   /** The id of a profile saved for the first time; defaults to a random one. */
   newId?: () => string;
-  /** Opens the "Data and privacy" page; the notice before sending links to it. The import stays as it is while the page is shown. */
-  onOpenPrivacy?: () => void;
   /** Where a review in progress and the estimates of the last import are kept while the dialog is closed; without it they live as long as the page is open. */
   session?: ProfileSession | undefined;
 }
@@ -88,7 +87,7 @@ function nameOf(fact: FactRecord, list: FactList): string {
  * facts are added to the saved profile and change none of its facts. The input stays when the extraction fails and is
  * dropped once the profile is saved.
  */
-export function SettingsProfile({ messages, store, tasks, newId = () => crypto.randomUUID(), onOpenPrivacy, session }: SettingsProfileProps) {
+export function SettingsProfile({ messages, store, tasks, newId = () => crypto.randomUUID(), session }: SettingsProfileProps) {
   const text = messages.setup.dialog.profile;
   // A review kept from before the dialog was closed is shown again.
   const [stage, setStage] = useState<Stage>(() => (session?.review ? "review" : "paste"));
@@ -433,13 +432,7 @@ export function SettingsProfile({ messages, store, tasks, newId = () => crypto.r
         <p class="notice" role="status" data-notice="send">
           {input === "facts" ? text.noticeFacts(providerName, plan.model) : input === "pdf" && pdf ? text.noticeFile(providerName, plan.model, pdf.name) : text.notice(providerName, plan.model)}
         </p>
-        {onOpenPrivacy && (
-          <p>
-            <button type="button" class="plain" data-action="privacy" onClick={onOpenPrivacy}>
-              {text.privacyLink}
-            </button>
-          </p>
-        )}
+        <PrivacyLink messages={messages} />
         {askCost && (
           <div class="notice" role="alert" data-notice="cost">
             <p>{askCost.estimate.costUsd === undefined ? text.cost.unknown(askCost.estimate.model) : text.cost.above(messages.usd(askCost.estimate.costUsd), messages.usd(askCost.limitUsd))}</p>

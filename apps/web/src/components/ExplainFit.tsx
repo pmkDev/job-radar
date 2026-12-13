@@ -32,6 +32,7 @@ import { RiskBreakdown } from "./RiskBreakdown.js";
 import { SuggestedSkills } from "./SuggestedSkills.js";
 import type { TextState } from "./use-full-text.js";
 import type { OpenPositionsState } from "./use-open-positions.js";
+import { PrivacyLink } from "./PrivacyLink.js";
 
 /** What the explanation needs from the app: the profile and the explanation task as the user set it up. */
 export interface ExplainActions {
@@ -408,6 +409,7 @@ export function ExplainFit({ posting, text, messages, actions, openPositions, re
       </div>
       {noText && <p class="detail-note">{t.noText}</p>}
       {plan.ready && <p class="detail-note">{t.sends(providerName, model)}</p>}
+      {plan.ready && <PrivacyLink messages={messages} />}
       {plan.ready && local && (
         <p class="notice" data-part="local-note">
           {t.cost.local(providerName, model)}

@@ -125,6 +125,7 @@ export const enSetup = {
     importFailed: (message: string) => `The file could not be imported: ${message}`,
     fileUnreadable: "The file could not be read.",
     notSaved: (message: string) => `Your settings could not be saved: ${message}`,
+    storageUnavailable: "browser storage is not available or full",
     keysNotSaved: (message: string) => `Your keys could not be saved and are lost when you reload the page: ${message}`,
     close: "Close settings",
     language: "Language",
@@ -298,6 +299,7 @@ export const enSetup = {
     },
     /** The "Data and privacy" page: what the app does with the user's data today. */
     privacy: {
+      back: (section: string) => `Back to ${section}`,
       intro: "job-radar has no server of its own. This page says what stays in your browser, what is sent to the services you choose and where your keys live. It describes what the app does today.",
       noServer: {
         title: "No job-radar server",
@@ -320,7 +322,7 @@ export const enSetup = {
         intro: "Only these services receive data, and only for what you start:",
         items: [
           "Job sources you switch on: the requests that list their jobs, which carry the companies of your list or search terms from the roles you chose (depending on the source), and the key of a source that needs one. The Bundesagentur's requests go through the proxy of the build when it names one; the proxy keeps nothing (no cache, no logs, no keys).",
-          "Your AI provider, when you start an AI action and confirm its notice: your CV as pasted text or as a PDF file (Profile, import a CV), text you write about yourself (Profile, add facts), or the facts of your profile without contact details (Role variants, suggestions; with them goes the seniority and years of experience that your last CV import estimated, as long as you have not reloaded the page), together with the instructions job-radar adds. The notice names the provider and the model first, and nothing is sent until you confirm it. If the estimated cost of a CV import or of added facts is above the limit of the task, or the model has no known price, the notice says so and asks again with a button that names the cost.",
+          "Your AI provider, when you start an AI action and confirm its notice: your CV as pasted text or as a PDF file (Profile, import a CV), text you write about yourself (Profile, add facts), or the facts of your profile without contact details (Role variants, suggestions; with them goes the seniority and years of experience that your last CV import estimated, as long as you have not reloaded the page), together with the instructions job-radar adds. The notice names the provider and the model first, and nothing is sent until you confirm it. If the estimated cost of a CV import, of added facts or of variant suggestions is above the limit of the task, or the model has no known price, the notice says so and asks again with a button that names the cost. The notices of all AI actions link to this page.",
           "Your AI provider, when you press \"Explain fit\" on a posting: the text of that one posting (its first 12,000 characters) and the facts of the role variant you chose, without contact details, together with the instructions job-radar adds. The page and the button name the provider and the model of the explanation task first. Nothing is sent before you press the button, and the list never sends a posting. When the estimated cost is above the limit of the task, or the model has no known price, the page asks before it sends. The page says so when a longer text is cut.",
           "Your AI provider, when you press \"Research employer\" on a posting: the name of that one company and the research request (eight web searches, one each for size, funding, layoffs and the employer rating, and one for each of four kinds of legal dispute), and nothing else: no posting text, no profile, no personal data. The provider searches the web itself and returns public sources about the company with quoted text; they are shown with a link and kept in this browser for 30 days. The page names the provider and the model of the research task first and shows the estimated cost; above the limit of the task, or for a model without a known price, it asks before it sends. Where research cannot run (the task is off, the provider has no web search as with Ollama, or no key is in memory) the page says so and sends nothing.",
           "Your AI provider, when you press \"Classify mail\" in the dialog \"Paste a mail\" on the Applications page: the text of the mail exactly as the preview shows it, after the local redaction of email addresses, phone numbers, the signature and, best effort, postal addresses, and nothing else of the mail (at most its first 8,000 characters), together with the instructions job-radar adds. Names in the text are not recognised and stay, so check the preview. The dialog names the provider and the model of the task \"Mail classification\" first; with Ollama the text stays on this device. Nothing is sent when you paste, redact or edit the mail, only when you press the button; where the task is off or its provider is not set up, the dialog says so and sends nothing, and above the cost limit of the task it asks first.",
@@ -403,7 +405,6 @@ export const enSetup = {
         `Your CV file "${fileName}" will be sent to ${provider} (model ${model}) as a PDF. job-radar has no server: the file goes from this browser straight to ${provider}. Nothing is saved until you have reviewed and confirmed the result.`,
       noticeFacts: (provider: string, model: string) =>
         `Your text will be sent to ${provider} (model ${model}). job-radar has no server: the text goes from this browser straight to ${provider}. Nothing is saved until you have reviewed and confirmed the result.`,
-      privacyLink: "Data and privacy",
       confirmSend: (provider: string) => `Send CV text to ${provider}`,
       confirmSendFile: (provider: string) => `Send CV file to ${provider}`,
       confirmSendFacts: (provider: string) => `Send text to ${provider}`,
@@ -631,6 +632,11 @@ export const enSetup = {
         back: "Back",
         running: (provider: string) => `Waiting for ${provider} ...`,
         cancel: "Cancel",
+        cost: {
+          above: (estimate: string, limit: string) => `This suggestion is estimated at up to ${estimate}, above the limit of ${limit} for CV extraction.`,
+          unknown: (model: string) => `${model} has no known price, so the cost of this suggestion cannot be estimated.`,
+          hint: "You pay your provider directly. Change the limit under \"AI tasks\".",
+        },
         failed: (message: string) => `The suggestion failed: ${message}`,
         none: "No usable suggestion came back. Try again, or create a variant yourself.",
         listHeading: (count: number) => `${formats.counted(count, { one: "Suggestion", other: "Suggestions" })} to check`,
@@ -676,7 +682,7 @@ export const enSetup = {
       lacks: (provider: string, capability: string) => `${provider} has no ${capability.toLowerCase()}, which this task needs`,
       unavailable: (provider: string, reason: string) => `${provider} (not available: ${reason})`,
       currentProblem: (reason: string) => `This task cannot run as set: ${reason}`,
-      invalidLimit: "The cost limit must be a number of 0 or more.",
+      invalidLimit: "The cost limit must be a plain decimal number from 0 to 1,000,000 (for example 2.5).",
       invalidModel: { empty: "Enter a model id.", latest: "Use a fixed model version, not \"latest\".", tag: "An Ollama model needs a tag, for example qwen3:14b." },
       familyWarning: (judge: string, explanation: string, family: string) =>
         `The judge (${judge}) and the explanation (${explanation}) use the same model family (${family}). The judge may favour answers of its own family; choose a judge from another one.`,

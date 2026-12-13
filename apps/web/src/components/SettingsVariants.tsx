@@ -1,9 +1,10 @@
-import { EMPLOYMENT_TYPES, JobRadarError, MAX_PROFILE_VARIANTS, changeVariant, REGIONS, ROLE_PRESETS, SALARY_PERIODS, SENIORITY_LEVELS, suggestionFactIds, suggestVariants, type Profile, type ProfileStore, type ProfileVariant } from "@job-radar/core";
+import { EMPLOYMENT_TYPES, JobRadarError, MAX_PROFILE_VARIANTS, changeVariant, planVariantSuggestions, REGIONS, ROLE_PRESETS, SALARY_PERIODS, SENIORITY_LEVELS, suggestionFactIds, suggestVariants, type Profile, type ProfileStore, type ProfileVariant } from "@job-radar/core";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Messages } from "../i18n/en.js";
 import { cvExtractionPlan, FACT_LISTS } from "../profile-import.js";
 import { estimatesFor, type ProfileSession } from "../profile-session.js";
 import { emptyVariantForm, formOfSuggestion, formOfVariant, profileWithoutVariant, referencableFacts, variantFromForm, type VariantForm, type VariantProblem } from "../variant-form.js";
+import { PrivacyLink } from "./PrivacyLink.js";
 import type { useSetup } from "./use-setup.js";
 
 interface SettingsVariantsProps {
@@ -159,6 +160,16 @@ export function SettingsVariants({ messages, store, tasks, active = true, sessio
   const hasFacts = suggestionFactIds(profile.master).size > 0;
   // What the CV import estimated for this profile goes along with the facts, as a hint for the level only.
   const estimates = estimatesFor(session, profile.profileId);
+  // The one call is checked against the cost limit of the task: above it, or with no known price, the user is told and the press says so.
+  const costPlan = (() => {
+    if (!plan.ready || suggesting.stage !== "confirm") return undefined;
+    try {
+      return planVariantSuggestions(tasks.settings["cv-extraction"], { master: profile.master, existing: profile.variants, ...(estimates ? { estimates } : {}), uiLanguage: messages.locale });
+    } catch {
+      return undefined;
+    }
+  })();
+  const askCost = costPlan?.status === "needs-confirmation" ? costPlan : undefined;
 
   const suggest = async () => {
     const provider = plan.ready ? tasks.providerFor(plan.provider) : undefined;
@@ -200,9 +211,16 @@ export function SettingsVariants({ messages, store, tasks, active = true, sessio
         <div class="notice" role="status" data-suggest="confirm">
           <p>{suggestText.notice(providerName, plan.model)}</p>
           {estimates && <p data-suggest="estimates">{suggestText.noticeEstimates}</p>}
+          <PrivacyLink messages={messages} />
+          {askCost && (
+            <div class="notice" role="alert" data-suggest="cost">
+              <p>{askCost.estimate.costUsd === undefined ? suggestText.cost.unknown(askCost.estimate.model) : suggestText.cost.above(messages.usd(askCost.estimate.costUsd), messages.usd(askCost.limitUsd))}</p>
+              <p class="setting-hint">{suggestText.cost.hint}</p>
+            </div>
+          )}
           <div class="profile-actions">
-            <button type="button" data-action="send-suggest" onClick={() => void suggest()}>
-              {suggestText.confirmSend(providerName)}
+            <button type="button" data-action="send-suggest" disabled={costPlan === undefined || costPlan.status === "disabled"} onClick={() => void suggest()}>
+              {askCost ? messages.setup.dialog.profile.confirmSendCost(providerName) : suggestText.confirmSend(providerName)}
             </button>
             <button type="button" class="plain" onClick={() => setSuggesting({ stage: "idle" })}>
               {suggestText.back}
