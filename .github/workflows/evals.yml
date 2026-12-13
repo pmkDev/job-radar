@@ -1,0 +1,97 @@
+name: evals
+# The real-model eval (reranked stage, Anthropic reranker, the app's browser embedding model) on the
+# invented golden dataset. Weekly, on demand and on pull requests that touch prompts, models or matching.
+# Not a required check: it costs money, so a failure here never blocks a merge.
+# The maintainer adds the repository secret JOB_RADAR_ANTHROPIC_API_KEY (a key with a spending limit) before
+# the first live run; without it the run uses the fake reranker and says so in its report.
+# Fork pull requests never run (no secrets, and the job is skipped); the privileged pull-request trigger is not used.
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "packages/core/src/prompts/**"
+      - "packages/core/src/ai-tasks.ts"
+      - "packages/core/src/ai-prices.ts"
+      - "packages/core/src/rerank.ts"
+      - "packages/core/src/rerank-cache.ts"
+      - "packages/core/src/embedding-plan.ts"
+      - "packages/core/src/explain.ts"
+      - "packages/core/src/shortlist.ts"
+      - "packages/core/src/shortlist-order.ts"
+      - "packages/core/src/fusion.ts"
+      - "packages/core/src/bm25.ts"
+      - "packages/core/src/browser-model*.ts"
+      - "apps/eval/src/**"
+      - "apps/eval/thresholds/**"
+
+concurrency:
+  group: evals-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  evals:
+    name: evals
+    # A pull request from a fork never runs this job.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      # The hard cost ceiling of one run in USD; the runner stops with exit code 3 before a request would pass it.
+      EVAL_COST_CEILING_USD: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: Run the eval
+        # The only step that reads the secret.
+        env:
+          JOB_RADAR_ANTHROPIC_API_KEY: ${{ secrets.JOB_RADAR_ANTHROPIC_API_KEY }}
+          JOB_RADAR_EVAL_RERANK_PROVIDER: anthropic
+          JOB_RADAR_EVAL_EMBEDDING_PROVIDER: browser
+        run: |
+          set +e
+          npm run eval -- --stage reranked --cost-ceiling "$EVAL_COST_CEILING_USD" --no-record > eval-report.txt 2>&1
+          echo "$?" > eval-exit-code.txt
+          cat eval-report.txt
+
+      - name: Report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          code=$(cat eval-exit-code.txt)
+          marker='<!-- job-radar-evals -->'
+          {
+            echo "$marker"
+            echo "### evals"
+            echo
+            echo "Metrics per stage and variant, the models used and the estimated cost (counted against the ceiling of ${EVAL_COST_CEILING_USD} USD). Exit code of the run: ${code} (0 ok, 1 a threshold is not met, 3 the cost ceiling stopped the run)."
+            echo
+            echo '```text'
+            head -c 60000 eval-report.txt
+            echo
+            echo '```'
+          } > comment.md
+          cat comment.md >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$PR_NUMBER" ]; then
+            # A rerun updates the earlier comment instead of adding one.
+            id=$(gh api --paginate "repos/$REPO/issues/$PR_NUMBER/comments" --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | head -n 1)
+            if [ -n "$id" ]; then
+              gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@comment.md > /dev/null
+            else
+              gh api -X POST "repos/$REPO/issues/$PR_NUMBER/comments" -F body=@comment.md > /dev/null
+            fi
+          fi
+          exit "$code"
