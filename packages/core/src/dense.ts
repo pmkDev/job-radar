@@ -1,4 +1,5 @@
 import { embed, type AiProvider } from "./ai-provider.js";
+import { reportAiCacheHit, type AiTelemetrySink } from "./ai-telemetry.js";
 import type { ChunkingOptions } from "./chunking.js";
 import { throwIfCancelled } from "./cancellation.js";
 import { JobRadarError } from "./errors.js";
@@ -67,11 +68,21 @@ export function queryVectorKey(queryText: string, model: string): string {
   return ["query", textHash(queryText), `${model.length}:${model}`].join("|");
 }
 
+/** Where the cache hits of the vector store are reported, and under which provider and model the embedding calls are recorded. */
+export interface EmbeddingCacheTelemetry {
+  sink: AiTelemetrySink;
+  /** The id of the provider the embedding task runs on, as its calls are recorded. */
+  provider: string;
+  /** The model as the provider's calls are recorded (not the embedder's `model`, which also names the provider). */
+  model: string;
+}
+
 /**
  * The vectors of the texts under the keys: those the store holds are read, the others are embedded in batches and stored.
  * A cancelled `signal` stops before the next batch (`CANCELLED`); what was stored stays. `approve` is asked once, with the
  * texts the store holds no vector for, before the first of them goes to the embedder, and not at all when there are none;
- * when it answers false nothing is embedded and the result says `declined`.
+ * when it answers false nothing is embedded and the result says `declined`. With `telemetry`, the vectors the store held
+ * are reported as cache hits with zero cost, one record for each request of up to `EMBED_BATCH_SIZE` texts they saved.
  */
 export async function vectorsOf(
   store: VectorStore,
@@ -79,6 +90,7 @@ export async function vectorsOf(
   items: readonly { key: string; text: string }[],
   signal?: AbortSignal,
   approve?: (pending: readonly string[]) => Promise<boolean>,
+  telemetry?: EmbeddingCacheTelemetry,
 ): Promise<{ vectors: Map<string, readonly number[]>; embedded: number; declined?: true }> {
   const stored = await store.get(items.map(({ key }) => key));
   const vectors = new Map<string, readonly number[]>();
@@ -90,6 +102,10 @@ export async function vectorsOf(
   });
   const pending = [...missing];
   if (approve !== undefined && pending.length > 0 && !(await approve(pending.map(([, text]) => text)))) return { vectors, embedded: 0, declined: true };
+  if (telemetry && vectors.size > 0) {
+    const hit = { provider: telemetry.provider, operation: "embeddings", model: telemetry.model, task: "embedding" } as const;
+    for (let batch = 0; batch < Math.ceil(vectors.size / EMBED_BATCH_SIZE); batch++) reportAiCacheHit(telemetry.sink, hit);
+  }
   for (let start = 0; start < pending.length; start += EMBED_BATCH_SIZE) {
     throwIfCancelled(signal);
     const batch = pending.slice(start, start + EMBED_BATCH_SIZE);

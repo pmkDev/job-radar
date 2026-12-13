@@ -5,6 +5,7 @@ import { cvExtractionPlan, cvPdfAllowed, extractionCostPlan, factCount, FACT_LIS
 import { estimatesOf, type FactRecord, type ProfileSession, type Reviewed } from "../profile-session.js";
 import { PrivacyLink } from "./PrivacyLink.js";
 import type { useSetup } from "./use-setup.js";
+import { AI_CALLS } from "../ai-calls.js";
 
 interface SettingsProfileProps {
   messages: Messages;
@@ -155,7 +156,7 @@ export function SettingsProfile({ messages, store, tasks, newId = () => crypto.r
   };
 
   const send = async () => {
-    const provider = plan.ready ? tasks.providerFor(plan.provider) : undefined;
+    const provider = plan.ready ? tasks.providerFor(plan.provider, input === "facts" ? AI_CALLS.freeTextFacts : AI_CALLS.cvExtraction) : undefined;
     if (!plan.ready || !provider) return setStage("paste"); // `callable` kept the button off; only a key removed in between gets here, and the page then says it is not set up.
     setFailure(undefined);
     setStage("extracting");

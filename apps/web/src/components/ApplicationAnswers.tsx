@@ -13,6 +13,7 @@ import {
   type ProfileMaster,
   type ProfileVariant,
   type StoredApplicationAnswer,
+  type AiCallContext,
 } from "@job-radar/core";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { AiKeyProvider } from "../ai-keys.js";
@@ -22,6 +23,7 @@ import type { Messages } from "../i18n/en.js";
 import type { Posting } from "../mark-views.js";
 import { PrivacyLink } from "./PrivacyLink.js";
 import type { TextState } from "./use-full-text.js";
+import { AI_CALLS } from "../ai-calls.js";
 
 /** What "Answer a question" needs from the app: the profile, the selected role variant, the CV generation task as the user set it up and the stores. */
 export interface ApplicationAnswersActions {
@@ -30,7 +32,7 @@ export interface ApplicationAnswersActions {
   /** The setting of the CV generation task, which also drafts answers. */
   setting: AiTaskSetting;
   plan: AiTaskPlan;
-  providerFor: (provider: AiKeyProvider) => AiProvider | undefined;
+  providerFor: (provider: AiKeyProvider, context: AiCallContext) => AiProvider | undefined;
   /** Where answers are kept. */
   store: ApplicationAnswerStore;
   /** Where applications are kept: an answer is saved with the application of the posting, so without one nothing is saved. */
@@ -262,7 +264,7 @@ export function ApplicationAnswers({ posting, text, messages, actions }: Props) 
 
   const press = () => {
     if (!options) return;
-    const provider = plan.ready ? providerFor(plan.provider) : undefined;
+    const provider = plan.ready ? providerFor(plan.provider, AI_CALLS.applicationAnswer) : undefined;
     if (!plan.ready || !provider) {
       latest.current += 1;
       setShown({ name: "blocked", message: blockedMessage() });
@@ -286,7 +288,7 @@ export function ApplicationAnswers({ posting, text, messages, actions }: Props) 
 
   const confirmCost = () => {
     if (shown?.name !== "confirm") return;
-    const provider = plan.ready ? providerFor(plan.provider) : undefined;
+    const provider = plan.ready ? providerFor(plan.provider, AI_CALLS.applicationAnswer) : undefined;
     if (!provider) {
       setShown({ name: "blocked", message: t.noKey(providerName) });
       return;
