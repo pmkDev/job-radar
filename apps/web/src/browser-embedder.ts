@@ -40,12 +40,6 @@ export interface BrowserModelOptions {
   pin?: BrowserModelPin;
 }
 
-/**
- * E5 models are trained with a prefix that says what a text is. The embedder interface does not tell a query from a
- * posting, and the authors name "query: " for symmetric comparisons, so every text gets it.
- */
-const E5_PREFIX = "query: ";
-
 function asJobRadarError(error: unknown, fallback: string): JobRadarError {
   if (error instanceof JobRadarError) return error;
   return new JobRadarError("UNSUPPORTED_CAPABILITY", `${fallback}: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
@@ -56,6 +50,8 @@ export function browserModel({ download, createRuntime, pin = BROWSER_MODEL }: B
   let runtime: EmbeddingRuntime | undefined;
   let loading: Promise<void> | undefined;
   const listeners = new Set<() => void>();
+  // The model's own prefix (the pin's, the one the eval measures with): the embedder interface does not tell a query from a posting, so every text gets it.
+  const prefix = pin.textPrefix ?? "";
   const setState = (next: BrowserModelState) => {
     state = next;
     for (const listener of [...listeners]) listener();
@@ -111,7 +107,7 @@ export function browserModel({ download, createRuntime, pin = BROWSER_MODEL }: B
         if (state.status === "failed") throw state.error;
         await load();
         if (!runtime) throw new JobRadarError("INVALID_CONFIG", "The browser model is not loaded");
-        return runtime.embed(texts.map((text) => `${E5_PREFIX}${text}`));
+        return runtime.embed(texts.map((text) => `${prefix}${text}`));
       },
     }),
   };

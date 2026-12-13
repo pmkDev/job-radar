@@ -114,13 +114,15 @@ describe("opening and closing", () => {
     expect(dialogOf(root)).not.toBeNull();
   });
 
-  it("has only Appearance and Companies, and no Settings button, without sources", async () => {
+  it("has only Appearance, Companies and Data and privacy, and no Settings button, without sources", async () => {
     const root = await mount({ withPlugins: false });
     expect([...root.querySelectorAll(".sidebar .bottom .label")].map((item) => item.textContent)).toEqual(["Companies"]);
 
     await openSettings(root, "companies");
 
-    expect(sectionNames(root)).toEqual(["Appearance", "Companies"]);
+    expect(sectionNames(root)).toEqual(["Appearance", "Companies", "Data and privacy"]);
+    [...(dialogOf(root)?.querySelectorAll<HTMLButtonElement>("nav button") ?? [])].find((item) => item.textContent === "Data and privacy")!.click();
+    await vi.waitFor(() => expect(dialogOf(root)?.querySelector(".privacy-page")).not.toBeNull());
   });
 });
 

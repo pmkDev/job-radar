@@ -126,6 +126,7 @@ export const deSetup: typeof enSetup = {
     importFailed: (message: string) => `Die Datei konnte nicht importiert werden: ${message}`,
     fileUnreadable: "Die Datei konnte nicht gelesen werden.",
     notSaved: (message: string) => `Deine Einstellungen konnten nicht gespeichert werden: ${message}`,
+    storageUnavailable: "der Browser-Speicher ist nicht verfügbar oder voll",
     keysNotSaved: (message: string) => `Deine Schlüssel konnten nicht gespeichert werden und gehen beim Neuladen der Seite verloren: ${message}`,
     close: "Einstellungen schließen",
     language: "Sprache",
@@ -293,6 +294,7 @@ export const deSetup: typeof enSetup = {
       noReason: "Der Anbieter bietet es nicht an.",
     },
     privacy: {
+      back: (section: string) => `Zurück zu ${section}`,
       intro: "job-radar hat keinen eigenen Server. Diese Seite sagt, was in deinem Browser bleibt, was an die Dienste geht, die du wählst, und wo deine Schlüssel liegen. Sie beschreibt, was die App heute tut.",
       noServer: {
         title: "Kein job-radar-Server",
@@ -315,7 +317,7 @@ export const deSetup: typeof enSetup = {
         intro: "Nur diese Dienste erhalten Daten, und nur für das, was du startest:",
         items: [
           "Jobquellen, die du einschaltest: die Anfragen, die ihre Jobs auflisten. Sie enthalten je nach Quelle die Firmen deiner Liste oder Suchbegriffe aus den gewählten Rollen und den Schlüssel einer Quelle, die einen braucht. Die Anfragen an die Bundesagentur laufen über den Proxy des Builds, wenn er einen nennt; der Proxy behält nichts (kein Cache, keine Logs, keine Schlüssel).",
-          "Dein KI-Anbieter, wenn du eine KI-Aktion startest und ihren Hinweis bestätigst: dein Lebenslauf als eingefügter Text oder als PDF-Datei (Profil, Lebenslauf importieren), Text, den du über dich schreibst (Profil, Fakten ergänzen), oder die Fakten deines Profils ohne Kontaktdaten (Rollenvarianten, Vorschläge; mit ihnen gehen die Seniorität und die Berufserfahrung, die dein letzter Lebenslauf-Import geschätzt hat, solange du die Seite nicht neu geladen hast), zusammen mit den Anweisungen, die job-radar hinzufügt. Der Hinweis nennt zuerst Anbieter und Modell, und gesendet wird erst, wenn du ihn bestätigst. Liegen die geschätzten Kosten eines Lebenslauf-Imports oder ergänzter Fakten über dem Limit der Aufgabe oder ist der Preis des Modells nicht bekannt, sagt der Hinweis es und fragt mit einem Knopf nach, der die Kosten nennt.",
+          "Dein KI-Anbieter, wenn du eine KI-Aktion startest und ihren Hinweis bestätigst: dein Lebenslauf als eingefügter Text oder als PDF-Datei (Profil, Lebenslauf importieren), Text, den du über dich schreibst (Profil, Fakten ergänzen), oder die Fakten deines Profils ohne Kontaktdaten (Rollenvarianten, Vorschläge; mit ihnen gehen die Seniorität und die Berufserfahrung, die dein letzter Lebenslauf-Import geschätzt hat, solange du die Seite nicht neu geladen hast), zusammen mit den Anweisungen, die job-radar hinzufügt. Der Hinweis nennt zuerst Anbieter und Modell, und gesendet wird erst, wenn du ihn bestätigst. Liegen die geschätzten Kosten eines Lebenslauf-Imports, ergänzter Fakten oder von Variantenvorschlägen über dem Limit der Aufgabe oder ist der Preis des Modells nicht bekannt, sagt der Hinweis es und fragt mit einem Knopf nach, der die Kosten nennt. Die Hinweise aller KI-Aktionen verlinken auf diese Seite.",
           "Dein KI-Anbieter, wenn du bei einer Stelle auf „Passung erklären“ drückst: der Text dieser einen Stelle (die ersten 12.000 Zeichen) und die Fakten der gewählten Rollenvariante ohne Kontaktdaten, zusammen mit den Anweisungen, die job-radar hinzufügt. Die Seite und der Knopf nennen zuerst Anbieter und Modell der Aufgabe „Erklärung“. Vor dem Druck auf den Knopf wird nichts gesendet, und die Liste sendet nie eine Stelle. Liegen die geschätzten Kosten über dem Limit der Aufgabe oder ist der Preis des Modells nicht bekannt, fragt die Seite vor dem Senden nach. Die Seite sagt es, wenn ein längerer Text gekürzt wird.",
           "Dein KI-Anbieter, wenn du bei einer Stelle auf „Arbeitgeber recherchieren“ drückst: der Name dieser einen Firma und die Rechercheanfrage (acht Websuchen, je eine zu Größe, Finanzierung, Entlassungen und Arbeitgeberbewertung sowie eine je Art von Rechtsstreit), sonst nichts: kein Stellentext, kein Profil, keine personenbezogenen Daten. Der Anbieter sucht selbst im Web und liefert öffentliche Quellen zur Firma mit zitiertem Text; sie werden mit Link gezeigt und 30 Tage in diesem Browser gespeichert. Die Seite nennt zuerst Anbieter und Modell der Aufgabe „Arbeitgeber-Recherche“ und zeigt die geschätzten Kosten; liegen sie über dem Limit der Aufgabe oder ist der Preis des Modells nicht bekannt, fragt die Seite vor dem Senden nach. Wo die Recherche nicht laufen kann (die Aufgabe ist aus, der Anbieter hat keine Websuche wie Ollama, oder im Speicher liegt kein Schlüssel), sagt die Seite das und sendet nichts.",
           "Dein KI-Anbieter, wenn du im Dialog „Mail einfügen“ auf der Seite „Bewerbungen“ auf „Mail einordnen“ drückst: der Text der Mail genau so, wie ihn die Vorschau zeigt, nach der lokalen Schwärzung von E-Mail-Adressen, Telefonnummern, Signatur und, so gut es geht, Postadressen, und sonst nichts von der Mail (höchstens die ersten 8.000 Zeichen), zusammen mit den Anweisungen, die job-radar hinzufügt. Namen im Text werden nicht erkannt und bleiben stehen, prüfe also die Vorschau. Der Dialog nennt zuerst Anbieter und Modell der Aufgabe „Mails einordnen“; bei Ollama bleibt der Text auf diesem Gerät. Gesendet wird nichts, wenn du die Mail einfügst, schwärzt oder bearbeitest, nur beim Druck auf den Knopf; ist die Aufgabe aus oder ihr Anbieter nicht eingerichtet, sagt der Dialog das und sendet nichts, und über dem Kostenlimit der Aufgabe fragt er vorher nach.",
@@ -398,7 +400,6 @@ export const deSetup: typeof enSetup = {
         `Deine Lebenslauf-Datei „${fileName}“ wird als PDF an ${provider} gesendet (Modell ${model}). job-radar hat keinen Server: Die Datei geht direkt von diesem Browser zu ${provider}. Gespeichert wird erst, wenn du das Ergebnis geprüft und bestätigt hast.`,
       noticeFacts: (provider: string, model: string) =>
         `Dein Text wird an ${provider} gesendet (Modell ${model}). job-radar hat keinen Server: Der Text geht direkt von diesem Browser zu ${provider}. Gespeichert wird erst, wenn du das Ergebnis geprüft und bestätigt hast.`,
-      privacyLink: "Daten und Datenschutz",
       confirmSend: (provider: string) => `Lebenslauf an ${provider} senden`,
       confirmSendFile: (provider: string) => `Lebenslauf-Datei an ${provider} senden`,
       confirmSendFacts: (provider: string) => `Text an ${provider} senden`,
@@ -626,6 +627,11 @@ export const deSetup: typeof enSetup = {
         back: "Zurück",
         running: (provider: string) => `Warte auf ${provider} ...`,
         cancel: "Abbrechen",
+        cost: {
+          above: (estimate: string, limit: string) => `Dieser Vorschlag kostet geschätzt bis zu ${estimate} und liegt damit über dem Limit von ${limit} für die Lebenslauf-Extraktion.`,
+          unknown: (model: string) => `Für ${model} ist kein Preis bekannt, deshalb lassen sich die Kosten dieses Vorschlags nicht schätzen.`,
+          hint: "Du bezahlst direkt bei deinem Anbieter. Das Limit änderst du unter „KI-Aufgaben“.",
+        },
         failed: (message: string) => `Der Vorschlag ist fehlgeschlagen: ${message}`,
         none: "Es kam kein brauchbarer Vorschlag zurück. Versuche es noch einmal oder lege selbst eine Variante an.",
         listHeading: (count: number) => `${formats.counted(count, { one: "Vorschlag", other: "Vorschläge" })} zur Prüfung`,
@@ -670,7 +676,7 @@ export const deSetup: typeof enSetup = {
       lacks: (provider: string, capability: string) => `${provider} unterstützt „${capability}“ nicht, was diese Aufgabe braucht`,
       unavailable: (provider: string, reason: string) => `${provider} (nicht verfügbar: ${reason})`,
       currentProblem: (reason: string) => `Diese Aufgabe kann so nicht laufen: ${reason}`,
-      invalidLimit: "Das Kostenlimit muss eine Zahl ab 0 sein.",
+      invalidLimit: "Das Kostenlimit muss eine einfache Dezimalzahl von 0 bis 1.000.000 sein (zum Beispiel 2.5).",
       invalidModel: { empty: "Gib eine Modell-ID ein.", latest: "Nimm eine feste Modellversion, nicht „latest“.", tag: "Ein Ollama-Modell braucht ein Tag, zum Beispiel qwen3:14b." },
       familyWarning: (judge: string, explanation: string, family: string) =>
         `Der Prüfer (${judge}) und die Erklärung (${explanation}) nutzen dieselbe Modellfamilie (${family}). Der Prüfer kann Antworten seiner eigenen Familie bevorzugen; nimm einen Prüfer aus einer anderen.`,

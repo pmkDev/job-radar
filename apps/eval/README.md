@@ -9,6 +9,7 @@ npm run eval -- --local <name>                 # datasets/local/<name>, the igno
 npm run eval -- --search                       # split the ratings, pick BM25 parameters on the training part, report the test part
 npm run eval -- --stage fused                  # BM25, dense and their Reciprocal Rank Fusion side by side
 npm run eval -- --stage reranked               # the fused top 100 reranked by a fake reranker, next to the three rankings it builds on
+npm run eval -- --compare-models --fake-models # the two candidate browser models compared with fake hashing models (what CI runs; no weights)
 npm run eval -- --task explanation             # the explanation task on the invented explanation dataset, checked against the committed thresholds
 npm run eval -- --task mail-classification     # the mail classification task on the invented mails, with the fake classifier, checked against the committed thresholds
 npm run eval -- --task mail-classification --provider ollama --model qwen3:14b   # the same mails, answered by a real model (locally; not run in CI)
@@ -71,6 +72,27 @@ For every mail the task pastes the raw text (with addresses, phone numbers and a
 - `--update-baseline <file>`: write the metrics of this run (aggregate numbers, models, versions, date) as a baseline, e.g. `apps/eval/baselines/bm25-golden.json`. Commit it only from the invented golden dataset and in a pull request; the privacy guard checks the file. The tolerances (`*.thresholds.json` beside it) say how far a metric may move before `compareToBaseline` (`src/baseline.ts`) reports it: worse beyond the tolerance is a deviation, better is an improvement, a run on another dataset or schema version is not comparable. It takes no `--search` and no `--local`.
 
 Exit codes: 0 success, 1 a threshold is not met, 2 wrong usage or invalid input.
+
+## Choosing the browser model
+
+The browser embedding model of the app is one of two candidates, both listed in `BROWSER_MODEL_CANDIDATES` of the core: `Xenova/multilingual-e5-small` and `onnx-community/embeddinggemma-300m-ONNX`. `--compare-models` measures both on one dataset with the fixed split and the parameter search of the stage: each model searches its chunk size, overlap, best chunks and query builder on the training part and is measured once on the test part. It prints the models side by side (model, commit, date, mean Recall, Precision, nDCG and MRR of the test labels, then the same per variant and the chosen parameters), names the model with the higher mean nDCG (on equal nDCG the higher MRR; on a tie the default stays), and writes run records: one per model (the record a single `--search` run leaves, with the model's name and the search) and one for the comparison (date, stage, dataset counts and hash, each model's full commit, the decision; no posting content). Records go to `.job-radar/eval-runs/`.
+
+```
+npm run eval -- --compare-models --fake-models                      # CI: two fake hashing models, no weights, no network
+npm run eval -- --compare-models                                    # by hand: the real models on the invented golden dataset
+npm run eval -- --compare-models --local <name>                     # by hand: on your own dataset in datasets/local/<name>
+npm run eval -- --compare-models --local <name> --stage fused       # the fusion of BM25 and dense instead of dense alone
+npm run eval -- --compare-models --revision <model id>=<commit>     # a commit of your own for a model (repeatable)
+```
+
+- **Real weights only by hand.** CI runs `--fake-models` and tests the comparison logic, the report and the record content with fake models and a fake extractor. Without `--fake-models` the models are loaded with `@huggingface/transformers` in Node (quantised `q8`, as in the app) from `huggingface.co` the first time and kept in `.job-radar/models/` (git ignores it): the machine needs access to the model host and a few hundred MB of disk. The first run can take minutes.
+- **Revisions.** The model the app runs (`BROWSER_MODEL`) runs at its pinned commit. The other model has no pin until it becomes the default: its latest commit is asked from the model host and written to the record, so the run can be repeated; `--revision <model id>=<commit>` names a commit instead and asks the host for nothing. A commit must be a full hash of 40 digits.
+- **Texts.** The embedder interface does not tell a query from a posting, so every text gets the one prefix its model's authors name for comparing texts with texts (E5: `query: `, EmbeddingGemma: `task: sentence similarity | query: `), kept per candidate in the core.
+- **One constant.** `BROWSER_EMBEDDING_MODEL_ID` in `packages/core/src/browser-model.ts` is the app's browser model (the embedding task's default, the pinned weights, the model the Settings panel downloads) and the default of this comparison. Changing it is the only edit besides `npm run pin:browser-model`, which writes the new model's commit and file hashes into `browser-model-pin.ts`; a test (`compare-models.test.ts`) fails when the task registry, the app's pin and the comparison do not name the same model.
+
+### Decision
+
+The default stays `Xenova/multilingual-e5-small`. This is not yet a measurement: the weights of both models cannot be downloaded in the environment this ticket was built in, so the comparison ran only with fake models, which says nothing about the real ones. E5 small is what the app already ships (pinned commit, size and hash of each file, a download panel, a Content Security Policy that admits its host), it is the smaller download, and EmbeddingGemma needs its own pin and a check that the file names in `BROWSER_MODEL_FILES` exist in its repository. The decision is therefore provisional until the maintainer runs the comparison by hand with real weights, first on the invented golden dataset and then on the real one; the invented dataset is small (60 test labels in two variants), so a difference there is weak evidence and the run on the real dataset decides. Change the default with the one constant above after that run, and commit the run's aggregate numbers to `RESULTS.md`.
 
 ## Outcomes as a reality check
 

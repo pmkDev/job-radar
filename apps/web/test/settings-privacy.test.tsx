@@ -250,7 +250,7 @@ describe("the link from the CV import notice", () => {
     const dialog = await askToSend(root, messages);
 
     const link = dialog.querySelector<HTMLButtonElement>('[data-action="privacy"]')!;
-    expect(link.textContent).toBe(messages.setup.dialog.profile.privacyLink);
+    expect(link.textContent).toBe(messages.privacyLink);
     link.click();
 
     await vi.waitFor(() => expect(dialog.querySelector('[data-section="privacy"]')).not.toBeNull());

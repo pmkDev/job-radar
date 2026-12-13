@@ -4,6 +4,7 @@ import type { AiKeyProvider } from "../ai-keys.js";
 import type { AiTaskPlan } from "../ai-task-settings.js";
 import type { Messages } from "../i18n/en.js";
 import { MailMatchStep, type MailMatching } from "./MailMatchStep.js";
+import { PrivacyLink } from "./PrivacyLink.js";
 
 /** What the dialog needs from the app to classify a mail: the mail classification task as the user set it up. */
 export interface MailClassifyActions {
@@ -198,6 +199,7 @@ export function MailPasteDialog({ messages, classify, matching, onClose }: MailP
               {local ? t.sendsLocal(providerName, classify.setting.model) : t.sends(providerName, classify.setting.model)}
             </p>
           )}
+          {classify?.plan.ready && <PrivacyLink messages={messages} />}
           {shown?.name === "running" && (
             <p class="detail-note" role="status" data-part="running">
               {t.running}

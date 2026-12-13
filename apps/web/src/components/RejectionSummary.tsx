@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { AiKeyProvider } from "../ai-keys.js";
 import type { AiTaskPlan } from "../ai-task-settings.js";
 import type { Messages } from "../i18n/en.js";
+import { PrivacyLink } from "./PrivacyLink.js";
 
 /** What the summary needs from the app: the rejection summary task as the user set it up. */
 export interface RejectionSummaryActions {
@@ -119,6 +120,7 @@ export function RejectionSummary({ applications, messages, actions, onOpen }: Re
           <h4 id="rejection-summary-confirm">{text.confirm.title}</h4>
           <p data-part="sends">{(local ? text.confirm.sendsLocal : text.confirm.sends)(providerName, actions.setting.model, scope.used, scope.excerpts)}</p>
           <p>{text.confirm.notSent}</p>
+          <PrivacyLink messages={messages} />
           {scope.cut > 0 && <p>{text.confirm.cut(scope.used, scope.cut)}</p>}
           <p data-part="estimate" data-status={shown.plan.status}>
             {estimate(shown.plan)}

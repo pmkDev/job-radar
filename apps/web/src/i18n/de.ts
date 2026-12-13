@@ -40,6 +40,7 @@ const ROLE_LABELS: Readonly<Record<string, string>> = {
 /** The German UI texts. Its type is `Messages`, so a text missing here fails the type check. */
 export const de: Messages = {
   locale: "de",
+  privacyLink: "Daten und Datenschutz",
   appTitle: "job-radar",
   refresh: "Aktualisieren",
   loading: "Jobs werden geladen …",

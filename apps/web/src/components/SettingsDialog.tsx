@@ -18,6 +18,7 @@ import { SettingsApplications } from "./SettingsApplications.js";
 import { SettingsBackup } from "./SettingsBackup.js";
 import { SettingsData } from "./SettingsData.js";
 import { SettingsPatterns } from "./SettingsPatterns.js";
+import { PrivacyProvider } from "./PrivacyLink.js";
 import { SettingsPrivacy } from "./SettingsPrivacy.js";
 import { SettingsTelemetry } from "./SettingsTelemetry.js";
 import { SettingsRiskWeights } from "./SettingsRiskWeights.js";
@@ -86,6 +87,9 @@ export function SettingsDialog({ messages, initial, plugins, setup, language, co
   close.current = onClose;
   const [selected, setSelected] = useState<SettingsSection>(initial);
   const [query, setQuery] = useState("");
+  // Where the privacy page was opened from by a notice: the page offers the way back, and focus returns to the link.
+  const [origin, setOrigin] = useState<{ section: SettingsSection; trigger: HTMLElement } | undefined>();
+  const privacyBack = useRef<HTMLButtonElement>(null);
   // A press that starts inside the dialog and ends on the backdrop (selecting text) is not a click beside the dialog.
   const pressedInside = useRef(false);
 
@@ -131,7 +135,7 @@ export function SettingsDialog({ messages, initial, plugins, setup, language, co
     if (id === "applications") return plugins !== undefined && applications === true;
     if (id === "riskWeights") return plugins !== undefined && riskWeights !== undefined;
     if (id === "telemetry") return plugins !== undefined && telemetry !== undefined;
-    return plugins !== undefined || id === "appearance" || id === "companies";
+    return plugins !== undefined || id === "appearance" || id === "companies" || id === "privacy";
   });
   // What a section is found by: its name, its keywords and the names inside it.
   const searchable = (id: SettingsSection): string =>
@@ -152,7 +156,30 @@ export function SettingsDialog({ messages, initial, plugins, setup, language, co
   const shown = visible.includes(selected) ? selected : visible[0];
   const notice = shown !== undefined && shown !== "companies" && shown !== "privacy" ? setup.notice : undefined;
 
+  const openPrivacy = (trigger: HTMLElement) => {
+    // A search that hides the page would keep the dialog on the section of the notice.
+    setQuery("");
+    setOrigin({ section: shown ?? selected, trigger });
+    setSelected("privacy");
+  };
+  // Arriving from a notice, focus goes to the way back: the link it came from is hidden with its section.
+  useEffect(() => {
+    if (shown === "privacy" && origin) privacyBack.current?.focus();
+  }, [shown, origin]);
+  const back = () => {
+    if (!origin) return;
+    const { section, trigger } = origin;
+    setOrigin(undefined);
+    setSelected(section);
+    // The section is shown again after this render; the link may be gone (the notice has been answered meanwhile).
+    setTimeout(() => {
+      if (trigger.isConnected) trigger.focus();
+      else dialog.current?.querySelector<HTMLElement>(`[data-section="${section}"] h3`)?.focus();
+    }, 0);
+  };
+
   return (
+    <PrivacyProvider value={openPrivacy}>
     <div
       class="dialog-backdrop"
       onMouseDown={(event) => {
@@ -192,7 +219,10 @@ export function SettingsDialog({ messages, initial, plugins, setup, language, co
           />
           <nav aria-label={text.sectionsLabel}>
             {visible.map((id) => (
-              <button type="button" class="section-item" key={id} aria-current={id === shown ? "true" : undefined} onClick={() => setSelected(id)}>
+              <button type="button" class="section-item" key={id} aria-current={id === shown ? "true" : undefined} onClick={() => {
+                  setOrigin(undefined);
+                  setSelected(id);
+                }}>
                 {text.sections[id]}
               </button>
             ))}
@@ -206,7 +236,7 @@ export function SettingsDialog({ messages, initial, plugins, setup, language, co
           )}
           {shown !== undefined && shown !== "profile" && shown !== "variants" && (
             <section class="settings-section" data-section={shown} aria-labelledby={headingId}>
-              <h3 id={headingId}>{text.sections[shown]}</h3>
+              <h3 id={headingId} tabIndex={-1}>{text.sections[shown]}</h3>
               {notice && (
                 <p class={notice.kind === "problem" ? "problem" : "notice"} role={notice.kind === "problem" ? "alert" : "status"}>
                   {notice.text}
@@ -228,13 +258,20 @@ export function SettingsDialog({ messages, initial, plugins, setup, language, co
                 <SettingsData messages={messages} onExport={setup.exportFile} onImport={setup.importFile} onImportUnreadable={setup.importUnreadable} onReopenSetup={onReopenSetup} />
               )}
               {shown === "data" && backup && <SettingsBackup messages={messages} backup={backup} />}
+              {shown === "privacy" && origin && (
+                <p>
+                  <button type="button" class="plain" data-action="privacy-back" ref={privacyBack} onClick={back}>
+                    {text.privacy.back(text.sections[origin.section])}
+                  </button>
+                </p>
+              )}
               {shown === "privacy" && <SettingsPrivacy messages={messages} />}
             </section>
           )}
           {/* Stays mounted while another section is shown, so that a review in progress is not lost on the way to check a key. */}
           {profile && plugins && (
             <section class="settings-section" data-section="variants" aria-labelledby={variantsHeadingId} hidden={shown !== "variants"}>
-              <h3 id={variantsHeadingId}>{text.sections.variants}</h3>
+              <h3 id={variantsHeadingId} tabIndex={-1}>{text.sections.variants}</h3>
               {shown === "variants" && notice && (
                 <p class={notice.kind === "problem" ? "problem" : "notice"} role={notice.kind === "problem" ? "alert" : "status"}>
                   {notice.text}
@@ -246,21 +283,18 @@ export function SettingsDialog({ messages, initial, plugins, setup, language, co
           )}
           {profile && plugins && (
             <section class="settings-section" data-section="profile" aria-labelledby={profileHeadingId} hidden={shown !== "profile"}>
-              <h3 id={profileHeadingId}>{text.sections.profile}</h3>
+              <h3 id={profileHeadingId} tabIndex={-1}>{text.sections.profile}</h3>
               {shown === "profile" && notice && (
                 <p class={notice.kind === "problem" ? "problem" : "notice"} role={notice.kind === "problem" ? "alert" : "status"}>
                   {notice.text}
                 </p>
               )}
-              <SettingsProfile messages={messages} store={profile.store} tasks={setup.aiTasks} session={profile.session} onOpenPrivacy={() => {
-                  // A search that hides the page would keep the dialog on the profile section.
-                  setQuery("");
-                  setSelected("privacy");
-                }} {...(profile.newId ? { newId: profile.newId } : {})} />
+              <SettingsProfile messages={messages} store={profile.store} tasks={setup.aiTasks} session={profile.session} {...(profile.newId ? { newId: profile.newId } : {})} />
             </section>
           )}
         </div>
       </div>
     </div>
+    </PrivacyProvider>
   );
 }

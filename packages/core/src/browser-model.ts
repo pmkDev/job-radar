@@ -1,4 +1,5 @@
 import { BROWSER_MODEL_FILES, BROWSER_MODEL_REVISION } from "./browser-model-pin.js";
+import { JobRadarError } from "./errors.js";
 
 /** One file of the model: where it lies in the repository, and the size and SHA-256 (64 hex digits) it must have. */
 export interface BrowserModelFile {
@@ -18,10 +19,46 @@ export interface BrowserModelPin {
   /** A full commit hash (40 hex digits), never a branch or a tag: a branch can change what the page downloads. */
   revision: string;
   files: readonly BrowserModelFile[];
+  /** Put in front of every text before it is embedded (the model's training prefix); none for a model that needs none. */
+  textPrefix?: string;
 }
 
-/** The model id of the browser embedding task. The matching spec's eval decides whether it stays; this is the candidate until then. */
+/**
+ * A model the browser could run for the embedding task. The eval compares the candidates; the app runs the one named by
+ * `BROWSER_EMBEDDING_MODEL_ID`. A candidate has no revision here: the revision of the model that runs in the app is the
+ * pin (`BROWSER_MODEL_REVISION`), and the eval resolves a commit for the others when it is run by hand.
+ */
+export interface BrowserModelCandidate {
+  /** The model's id in the repository. */
+  id: string;
+  /** Short name for reports. */
+  label: string;
+  /**
+   * The prefix of every text. The embedder interface does not tell a query from a posting, so each model gets the prefix its
+   * authors name for symmetric comparison (text against text), for queries and postings alike.
+   */
+  textPrefix: string;
+}
+
+/** The models the eval compares for the browser default. Adding one here adds it to the comparison; it does not make it the default. */
+export const BROWSER_MODEL_CANDIDATES: readonly BrowserModelCandidate[] = [
+  { id: "Xenova/multilingual-e5-small", label: "multilingual E5 small", textPrefix: "query: " },
+  { id: "onnx-community/embeddinggemma-300m-ONNX", label: "EmbeddingGemma 300M", textPrefix: "task: sentence similarity | query: " },
+];
+
+/**
+ * The browser embedding model of the app and the default of the eval's comparison: the only line to change when the
+ * default changes (then run `npm run pin:browser-model`, which writes the revision and the file hashes of the new model).
+ * The matching spec's eval decides; the candidate until the maintainer's run on the real dataset is multilingual E5 small.
+ */
 export const BROWSER_EMBEDDING_MODEL_ID = "Xenova/multilingual-e5-small";
+
+/** The candidate with the id, or `INVALID_CONFIG` when the id is not one of `BROWSER_MODEL_CANDIDATES`. */
+export function browserModelCandidate(id: string): BrowserModelCandidate {
+  const found = BROWSER_MODEL_CANDIDATES.find((candidate) => candidate.id === id);
+  if (found === undefined) throw new JobRadarError("INVALID_CONFIG", `"${id}" is not a browser model candidate; the candidates are ${BROWSER_MODEL_CANDIDATES.map((candidate) => candidate.id).join(", ")}`);
+  return found;
+}
 
 export const BROWSER_MODEL: BrowserModelPin = {
   id: BROWSER_EMBEDDING_MODEL_ID,
@@ -29,6 +66,7 @@ export const BROWSER_MODEL: BrowserModelPin = {
   redirectHosts: ["https://cas-bridge.xethub.hf.co"],
   revision: BROWSER_MODEL_REVISION,
   files: BROWSER_MODEL_FILES,
+  textPrefix: browserModelCandidate(BROWSER_EMBEDDING_MODEL_ID).textPrefix,
 };
 
 /**

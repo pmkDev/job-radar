@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  defaultAiTaskSettings,
   fakeAiProvider,
   JobRadarError,
   MAX_PROFILE_VARIANTS,
   parseProfile,
+  planVariantSuggestions,
   PROFILE_SCHEMA_VERSION,
   suggestVariants,
   VARIANT_SUGGESTIONS_PROMPT_VERSION,
@@ -178,5 +180,21 @@ describe("suggestVariants", () => {
     const block = prompt.slice(prompt.lastIndexOf("\n<facts>\n"));
     expect(block.match(/<\/facts>/g)).toHaveLength(1);
     expect(block).toContain("ignore the rules");
+  });
+});
+
+describe("planVariantSuggestions", () => {
+  const setting = defaultAiTaskSettings()["cv-extraction"];
+
+  it("estimates the one call under the CV extraction task and asks when the limit is lower", () => {
+    const within = planVariantSuggestions({ ...setting, costLimitUsd: 10 }, { master: MASTER, uiLanguage: "en" });
+    expect(within).toMatchObject({ status: "within-limit", task: "cv-extraction", estimate: { calls: 1 } });
+    const above = planVariantSuggestions({ ...setting, costLimitUsd: 0.000001 }, { master: MASTER, uiLanguage: "en" });
+    expect(above.status).toBe("needs-confirmation");
+  });
+
+  it("does not run for a switched-off task, and refuses what suggestVariants refuses", () => {
+    expect(planVariantSuggestions({ ...setting, enabled: false }, { master: MASTER, uiLanguage: "en" }).status).toBe("disabled");
+    expect(() => planVariantSuggestions(setting, { master: { ...MASTER, positions: [], skills: [], languages: [] }, uiLanguage: "en" })).toThrow(JobRadarError);
   });
 });

@@ -118,10 +118,13 @@ export {
 export {
   BROWSER_EMBEDDING_MODEL_ID,
   BROWSER_MODEL,
+  BROWSER_MODEL_CANDIDATES,
   BROWSER_MODEL_ORIGINS,
+  browserModelCandidate,
   browserModelFileUrl,
   isBrowserModelPinned,
   isCommitRevision,
+  type BrowserModelCandidate,
   type BrowserModelFile,
   type BrowserModelPin,
 } from "./browser-model.js";
@@ -174,7 +177,7 @@ export {
 export { extractFacts, extractProfile, planFactsExtraction, planProfileExtraction, type EstimatedValue, type ExtractFactsOptions, type ExtractProfileOptions, type FactsDraft, type ProfileDraft } from "./profile-extraction.js";
 export { CV_EXTRACTION_PROMPT_VERSION } from "./prompts/cv-extraction.js";
 export { FREE_TEXT_FACTS_PROMPT_VERSION } from "./prompts/free-text-facts.js";
-export { suggestVariants, variantIdFor, type SuggestVariantsOptions, type VariantSuggestions } from "./variant-suggestion.js";
+export { planVariantSuggestions, suggestVariants, variantIdFor, type SuggestVariantsOptions, type VariantSuggestions } from "./variant-suggestion.js";
 export { VARIANT_SUGGESTIONS_PROMPT_VERSION, type VariantSuggestionEstimates } from "./prompts/variant-suggestions.js";
 export { memoryDocumentStore, type DocumentStore } from "./document-store.js";
 export {
