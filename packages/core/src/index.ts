@@ -269,6 +269,7 @@ export {
   type RejectionTheme,
   type SummarizeRejectionsOptions,
 } from "./rejection-summary.js";
+export { acceptSuggestion, MAX_SUGGESTED_PATTERNS, patternSetKey, patternSuggestionFrom, pendingSuggestions, type PatternSuggestion, type SuggestedPatternProblem } from "./pattern-suggestion.js";
 export { MAX_POSTING_CHARS, MAX_REJECTION_THEMES, REJECTION_SUMMARY_PROMPT_VERSION } from "./prompts/rejection-summary.js";
 export { PROFILE_DOCUMENT_ID, profileStoreOn, type ProfileStore } from "./profile-store.js";
 export { redactingStore, withoutSecrets } from "./secrets.js";

@@ -5,6 +5,7 @@ import type { Application } from "./applications.js";
 import { applicationsNewestFirst } from "./application-timeline.js";
 import { JobRadarError } from "./errors.js";
 import { languageName, LANGUAGE_CODE } from "./language.js";
+import { patternSuggestionFrom, type PatternSuggestion } from "./pattern-suggestion.js";
 import { redactMail } from "./mail-redaction.js";
 import { buildRejectionSummaryPrompt, rejectionSummarySchema, MAX_REJECTION_THEMES, REJECTION_SUMMARY_PROMPT_VERSION, type RejectionPromptEntry } from "./prompts/rejection-summary.js";
 
@@ -112,6 +113,8 @@ export interface RejectionTheme {
   summary: string;
   /** The ids of the applications behind the reason, at least `MIN_THEME_APPLICATIONS`, in the order of the log (newest first). */
   applicationIds: string[];
+  /** A demotion pattern the model proposes for the reason, with the theme as its evidence. It is inactive: it is in no pattern list until the user accepts it. */
+  suggestion?: PatternSuggestion;
 }
 
 export interface RejectionSummary {
@@ -135,6 +138,8 @@ interface RawTheme {
   title: string;
   summary: string;
   applications: string[];
+  suggestedLabel?: string;
+  suggestedPatterns?: string[];
 }
 
 /**
@@ -145,7 +150,7 @@ interface RawTheme {
  * sent: aliases the call did not send are taken out, and a theme left with fewer than `MIN_THEME_APPLICATIONS`
  * applications is dropped, so that every theme shown rests on applications of the log.
  *
- * Nothing is saved, and no pattern is created or activated: a theme is a text for the user to read. Fails with
+ * Nothing is saved, and no pattern is created or activated: a theme is a text for the user to read, and its suggested pattern is only a proposal (`acceptSuggestion` is what adds one to a list). Fails with
  * `INVALID_OPTION` for fewer than `MIN_REJECTIONS_FOR_SUMMARY` rejected applications or a malformed language code, and with
  * `UNSUPPORTED_CAPABILITY` when the provider cannot do structured output. No posting text appears in an error.
  */
@@ -166,7 +171,8 @@ export async function summarizeRejections(provider: AiProvider, { model, applica
       dropped += 1;
       continue;
     }
-    themes.push({ title: raw.title.trim(), summary: raw.summary.trim(), applicationIds });
+    const suggestion = patternSuggestionFrom(raw.suggestedLabel?.trim() || raw.title, raw.suggestedPatterns ?? []);
+    themes.push({ title: raw.title.trim(), summary: raw.summary.trim(), applicationIds, ...(suggestion ? { suggestion } : {}) });
   }
   return { themes, used, cut: all - used, dropped, promptVersion: REJECTION_SUMMARY_PROMPT_VERSION, model, repaired, ...(usage ? { usage } : {}) };
 }

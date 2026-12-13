@@ -465,7 +465,7 @@ export const deSetup: typeof enSetup = {
       importAnother: "Weiteren Lebenslauf importieren",
     },
     patterns: {
-      intro: "Abwertungsmuster sind Anforderungen, die für Sie erfahrungsgemäß zu nichts führen, zum Beispiel Jahre an Personalverantwortung. Ein Muster besteht aus einem oder mehreren regulären Ausdrücken, die ohne Rücksicht auf Groß- und Kleinschreibung und Akzente gesucht werden. Stellen werden durch diese Liste noch nicht abgewertet: Sie wird hier geführt, von Ihnen ein- oder ausgeschaltet und gehört zur Sicherung.",
+      intro: "Abwertungsmuster sind Anforderungen, die für Sie erfahrungsgemäß zu nichts führen, zum Beispiel Jahre an Personalverantwortung. Ein Muster besteht aus einem oder mehreren regulären Ausdrücken, die ohne Rücksicht auf Groß- und Kleinschreibung und Akzente gesucht werden. Eine Anzeige, deren Text zu einem eingeschalteten Eintrag passt, wird um dessen Gewicht abgewertet (nie ausgeblendet). Die Liste wird hier geführt, von Ihnen ein- oder ausgeschaltet und gehört zur Sicherung. Aus Ihren Absagen vorgeschlagene Muster erscheinen auf der Seite des Bewerbungsprotokolls und kommen nur hierher, wenn Sie sie annehmen.",
       count: (count: number) => `${formats.counted(count, { one: "Abwertungsmuster", other: "Abwertungsmuster" })}.`,
       empty: "Noch kein Abwertungsmuster.",
       add: "Neues Muster",

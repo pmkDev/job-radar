@@ -6,7 +6,7 @@ import { withoutTags } from "./cv-extraction.js";
  * it rests on. Raise the version id with every change to the instructions or the schema, so that results kept for an
  * older prompt are not reused.
  */
-export const REJECTION_SUMMARY_PROMPT_VERSION = "rejection-summary@1";
+export const REJECTION_SUMMARY_PROMPT_VERSION = "rejection-summary@2";
 
 /** The most themes an answer holds. */
 export const MAX_REJECTION_THEMES = 6;
@@ -33,6 +33,13 @@ export function rejectionSummarySchema(): JsonSchema {
             title: { type: "string", minLength: 1, description: "A short name for the reason, at most eight words" },
             summary: { type: "string", minLength: 1, description: "One or two sentences: what the postings or excerpts have in common" },
             applications: { type: "array", items: { type: "string", minLength: 1 }, description: "The aliases (such as A3) of the applications this reason rests on, copied exactly; at least two" },
+            suggestedLabel: { type: "string", description: "A short label for a demotion pattern that would catch postings with this reason; empty when no pattern fits" },
+            suggestedPatterns: {
+              type: "array",
+              maxItems: 3,
+              items: { type: "string", minLength: 3 },
+              description: "Up to three regular expressions that match the wording of the requirement in a posting text; lower case letters without accents; empty when no pattern fits",
+            },
           },
         },
       },
@@ -88,6 +95,7 @@ export function buildRejectionSummaryPrompt({ entries, uiLanguage, uiLanguageNam
     "- Base every reason on what the postings and excerpts say. A posting is not a reason by itself: you do not know why a company declined unless an excerpt says so. Say \"the postings share\" or \"the mails say\", and never state a cause as certain.",
     "- For each reason, list the aliases of the applications it rests on, copied exactly as they appear. Never invent an alias.",
     `- Give at most ${MAX_REJECTION_THEMES} reasons, the best supported first. When nothing recurs, answer with an empty list.`,
+    "- For each reason you may also propose a demotion pattern: one to three regular expressions that match the wording of the requirement in a posting, written in lower case letters without accents (\"people management\", \"fuhrungsverantwortung\"), specific enough that they do not match unrelated postings, with a short label. Leave both empty when no wording identifies the reason. A pattern is only a proposal for the job seeker to accept or ignore.",
     `- Write the titles and summaries in ${language}.`,
     "- Answer with only the JSON object that follows the schema.",
     "",

@@ -469,7 +469,7 @@ export const enSetup = {
       importAnother: "Import another CV",
     },
     patterns: {
-      intro: "Demotion patterns are requirements that, in your experience, lead nowhere, for example years of people management. A pattern is one or more regular expressions, matched without regard to case and accents. Postings are not demoted by this list yet: it is kept here, switched on or off by you, and is part of the backup.",
+      intro: "Demotion patterns are requirements that, in your experience, lead nowhere, for example years of people management. A pattern is one or more regular expressions, matched without regard to case and accents. A posting whose text matches an entry that is switched on is demoted by its weight (never hidden). The list is kept here, switched on or off by you, and is part of the backup. Patterns suggested from your rejections appear on the application log page and are added here only when you accept them.",
       count: (count: number) => `${formats.counted(count, { one: "demotion pattern", other: "demotion patterns" })}.`,
       empty: "No demotion pattern yet.",
       add: "New pattern",

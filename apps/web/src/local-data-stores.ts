@@ -4,6 +4,7 @@ import { AI_ENDPOINTS_STORAGE_KEY, loadAiEndpoints, saveAiEndpoints } from "./ai
 import { AI_TASKS_STORAGE_KEY, loadAiTaskSettings, saveAiTaskSettings } from "./ai-task-settings.js";
 import { loadCompanies, saveCompanies } from "./company-store.js";
 import { loadDemotionPatterns, saveDemotionPatterns } from "./demotion-pattern-store.js";
+import { loadIgnoredSuggestions, parseIgnoredSuggestions, saveIgnoredSuggestions } from "./ignored-suggestion-store.js";
 import { localDataStore, type LocalDataStore } from "./local-data.js";
 import { parseMarks, serializeMarks } from "./marks.js";
 import type { MarkStore } from "./marks-store.js";
@@ -170,6 +171,21 @@ export function webLocalDataStores({ storage, markStore, profileStore, labelStor
         },
         parse: parseDemotionPatterns,
         write: async (list) => saveDemotionPatterns(storage, list),
+      }),
+    );
+  }
+  if (applicationStore) {
+    // The suggested patterns the user ignored (their patterns, nothing else), so that an ignored suggestion does not return after a restore.
+    stores.push(
+      localDataStore({
+        id: "ignored-pattern-suggestions",
+        async read() {
+          const { keys, problem } = loadIgnoredSuggestions(storage);
+          if (problem !== undefined) throw new JobRadarError("INVALID_CONFIG", `The ignored suggestions cannot be read: ${problem}`);
+          return keys.length === 0 ? undefined : keys;
+        },
+        parse: parseIgnoredSuggestions,
+        write: async (keys) => saveIgnoredSuggestions(storage, keys),
       }),
     );
   }
