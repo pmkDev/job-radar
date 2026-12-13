@@ -8,7 +8,7 @@ const entry = (postingId: string, lexicalRank?: number, denseRank?: number): Sho
   locations: [],
   url: "",
   score: 50,
-  label: "maybe",
+  label: "partial",
   source: "fallback-rule",
   ...(lexicalRank === undefined ? {} : { lexicalRank }),
   ...(denseRank === undefined ? {} : { denseRank }),
