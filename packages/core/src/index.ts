@@ -67,7 +67,8 @@ export {
   costOfTokens,
   DEFAULT_SEARCHES_PER_CALL,
   estimateAiCost,
-  WEB_SEARCH_USD_PER_SEARCH,
+  WEB_SEARCH_PRICES,
+  webSearchUsdPerSearch,
   type CostEstimate,
   type CostEstimateRequest,
   type ModelPrice,
@@ -488,6 +489,7 @@ export { parseXml, xmlChild, xmlChildren, xmlText, type XmlElement } from "./xml
 export {
   DEFAULT_MAX_BYTES,
   DEFAULT_TIMEOUT_MS,
+  ERROR_BODY_MAX_BYTES,
   conditionalHeaders,
   fetchTransport,
   type FetchTransportOptions,

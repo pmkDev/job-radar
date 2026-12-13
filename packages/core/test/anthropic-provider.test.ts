@@ -259,6 +259,7 @@ describe("web search", () => {
         { url: "https://example.test/jobs", title: "Jobs at Example Co", quote: "Open positions" },
       ],
       usage: { inputTokens: 900, outputTokens: 210 },
+      searches: 1,
     });
     const body = bodyOf(requests[0]);
     expect(body).toMatchObject({
@@ -305,6 +306,37 @@ describe("web search timeout and paused turns", () => {
     const { transport, requests } = scripted(pausedAnswer(), pausedAnswer(), pausedAnswer(), pausedAnswer());
     await expect(searchWeb(anthropicProvider({ transport, apiKey: KEY }), { model: "m", query: "q" })).rejects.toMatchObject({ code: "UNEXPECTED_RESPONSE" });
     expect(requests).toHaveLength(4);
+  });
+});
+
+describe("web search stop reasons and the number of searches", () => {
+  const search = (id: string) => ({ type: "server_tool_use", id, name: "web_search", input: { query: "q" } });
+
+  it("fails with INVALID_MODEL_OUTPUT when the answer was cut off at the token limit, as a structured answer does", async () => {
+    const { transport } = scripted(ok(message([search("srvtoolu_a"), { type: "text", text: "Example Co is hir" }], undefined, "max_tokens")));
+    const error = await searchWeb(anthropicProvider({ transport, apiKey: KEY, maxTokens: 777 }), { model: "m", query: "q" }).catch((caught: unknown) => caught);
+    expect(error).toMatchObject({ code: "INVALID_MODEL_OUTPUT" });
+    expect((error as JobRadarError).message).toContain("777");
+  });
+
+  it("fails when a continuation after a pause is cut off", async () => {
+    const { transport } = scripted(ok(message([search("srvtoolu_a")], undefined, "pause_turn")), ok(message([{ type: "text", text: "Partial" }], undefined, "max_tokens")));
+    await expect(searchWeb(anthropicProvider({ transport, apiKey: KEY }), { model: "m", query: "q" })).rejects.toMatchObject({ code: "INVALID_MODEL_OUTPUT" });
+  });
+
+  it("counts the searches that ran over all turns of the call, failed ones not included", async () => {
+    const failedResult = { type: "web_search_tool_result", tool_use_id: "srvtoolu_b", content: { type: "web_search_tool_result_error", error_code: "unavailable" } };
+    const cited = { type: "text", text: "Done", citations: [{ type: "web_search_result_location", url: "https://example.test/a", title: "A", cited_text: "q" }] };
+    const { transport } = scripted(
+      ok(message([search("srvtoolu_a"), search("srvtoolu_b"), failedResult], undefined, "pause_turn")),
+      ok(message([search("srvtoolu_c"), cited])),
+    );
+    expect((await searchWeb(anthropicProvider({ transport, apiKey: KEY }), { model: "m", query: "q" })).searches).toBe(2);
+  });
+
+  it("reports 0 searches for an answer that ran none", async () => {
+    const { transport } = scripted(ok(message([{ type: "text", text: "A" }])));
+    expect((await searchWeb(anthropicProvider({ transport, apiKey: KEY }), { model: "m", query: "q" })).searches).toBe(0);
   });
 });
 
