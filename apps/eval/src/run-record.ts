@@ -1,6 +1,6 @@
 import type { AiCallTotals } from "@job-radar/core";
 import { RATING_MAPPING } from "./metrics.js";
-import { SUCCESS_TARGET, type EvalResult, type Metrics, type RankingMetrics, type VariantResult } from "./evaluate.js";
+import { SUCCESS_TARGET, type EvalResult, type Metrics, type RankingMetrics, type StageModel, type VariantResult } from "./evaluate.js";
 import type { SearchRun } from "./search.js";
 
 export const RUN_RECORD_SCHEMA_VERSION = 1;
@@ -26,6 +26,8 @@ export interface RunRecordInput {
   search?: SearchRun | undefined;
   /** The calls, tokens and estimated cost of the run, added up from its telemetry records. */
   ai: AiCallTotals;
+  /** The cost ceiling of a run that used real models, in USD; left out for a run with fake models only. */
+  costCeilingUsd?: number | undefined;
 }
 
 /** What a parameter search leaves in the record: the split rule, the space, the chosen parameters and the training metrics. */
@@ -51,6 +53,10 @@ export interface RunRecord {
   versions: RunVersions;
   /** The models of the AI stages: the reranker's, for the reranked stages (a fake model name until real providers are wired in); none for the others. */
   models: string[];
+  /** Every stage of the run that uses a model, marked real or fake, with the provider and the model's pinned id (the browser model with the first 12 digits of its commit). Empty for BM25 alone. */
+  stageModels: StageModel[];
+  /** The hard cost ceiling of a run with real models, in USD; null for a run with fake models only. */
+  costCeilingUsd: number | null;
   /** The version of the reranking prompt for the reranked stages, null for the others. */
   promptVersion: string | null;
   /** What the reranking stage did: its requests, failed ones and repairs, summed over the variants; null for the stages without it. */
@@ -78,13 +84,15 @@ export interface RunRecord {
   ai: AiCallTotals;
 }
 
-export function buildRunRecord({ result, date, versions, profile, dataset, search, ai }: RunRecordInput): RunRecord {
+export function buildRunRecord({ result, date, versions, profile, dataset, search, ai, costCeilingUsd }: RunRecordInput): RunRecord {
   return {
     schemaVersion: RUN_RECORD_SCHEMA_VERSION,
     date: date.toISOString(),
     stage: result.stage,
     versions,
     models: result.reranking === undefined ? [] : [result.reranking.model],
+    stageModels: result.models,
+    costCeilingUsd: costCeilingUsd ?? null,
     promptVersion: result.reranking?.promptVersion ?? null,
     reranking: result.reranking === undefined ? null : { sent: result.reranking.sent, batches: result.reranking.batches, failedBatches: result.reranking.failedBatches, repairedBatches: result.reranking.repairedBatches },
     embeddingModel: result.dense?.embeddingModel ?? null,

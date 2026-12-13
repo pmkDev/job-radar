@@ -22,6 +22,7 @@ export const JOB_RADAR_ERROR_CODES = [
   "INVALID_EXPLANATION",
   "INVALID_RESEARCH",
   "CANCELLED",
+  "COST_LIMIT_EXCEEDED",
 ] as const;
 
 export type JobRadarErrorCode = (typeof JOB_RADAR_ERROR_CODES)[number];
