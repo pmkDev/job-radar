@@ -471,7 +471,7 @@ export { answerApplicationQuestion, planApplicationAnswer, type AnswerApplicatio
 export { applicationAnswerSchema, APPLICATION_ANSWER_PROMPT_VERSION, APPLICATION_ANSWER_SCHEMA_VERSION, MAX_ANSWER_SENTENCES, MAX_QUESTION_CHARS } from "./prompts/application-answer.js";
 export { explainFit, planExplanation, type EvidenceProblem, type ExplainedStatement, type ExplainFitOptions, type FitExplanation, type StatementStatus, type SuggestedSkill } from "./explain.js";
 export { confirmSuggestedSkill, type ConfirmedSkill } from "./confirm-skill.js";
-export { EXPLANATION_PROMPT_VERSION, EXPLANATION_ANSWER_SCHEMA_VERSION, explanationSchema, explanationTextCut, MAX_EXPLANATION_POSTING_CHARS, MAX_SUGGESTED_SKILLS } from "./prompts/explanation.js";
+export { EXPLANATION_PROMPT_VERSION, explanationFacts, EXPLANATION_ANSWER_SCHEMA_VERSION, explanationSchema, explanationTextCut, MAX_EXPLANATION_POSTING_CHARS, MAX_SUGGESTED_SKILLS } from "./prompts/explanation.js";
 export { generateCv, planCvGeneration, CV_HEADINGS, type CvLanguage, type CvLine, type CvSection, type GenerateCvOptions, type StructuredCv } from "./generate-cv.js";
 export { createApplicationWithCv, cvVersionOf, cvVersionStoreOn, CV_VERSION_SCHEMA_VERSION, linkCvVersion, parseCvVersion, parseCvVersionDataset, saveCvVersion, type CvLineRef, type CvVersion, type CvVersionDataset, type CvVersionStore, type CvVersionStoreOptions, type NewCvVersion } from "./cv-versions.js";
 export { checkCvEvidence, type CheckCvOptions, type CheckedCv, type CheckedCvLine, type CheckedCvSection, type CvLineAttention, type CvToCheck } from "./cv-evidence.js";

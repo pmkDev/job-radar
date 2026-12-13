@@ -39,6 +39,7 @@ import { aiTaskPlan } from "../ai-task-settings.js";
 import { similarityEmbedder } from "../embedding-task.js";
 import { judgeStage } from "../judge-task.js";
 import { ExplainFit, type ExplainActions } from "./ExplainFit.js";
+import { TailorCv, type TailorCvActions } from "./TailorCv.js";
 import { ExportReminder } from "./ExportReminder.js";
 import { newProfileSession } from "../profile-session.js";
 import { loadShortlistSize, saveShortlistSize } from "../shortlist-size.js";
@@ -707,6 +708,10 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   const explain: ExplainActions | undefined = profileStore
     ? { confirmSkill, variants, master, setting: setup.aiTasks.settings.explanation, plan: aiTaskPlan("explanation", setup.aiTasks.settings, setup.aiTasks.configured), providerFor: setup.aiTasks.providerFor, store: explanationStore, profileVersion, rating, embedder: () => similarityEmbedder(setup.aiTasks.settings.embedding, setup.aiTasks.providerFor, browserModel), judge: () => judgeStage(setup.aiTasks.settings.judge, setup.aiTasks.providerFor) }
     : undefined;
+  // "Tailor CV" runs on the CV generation task as the user set it up, for the variant selected in the sidebar (the only one when there is one).
+  const tailorCv: TailorCvActions | undefined = profileStore
+    ? { variant: listVariant, master, setting: setup.aiTasks.settings["cv-generation"], plan: aiTaskPlan("cv-generation", setup.aiTasks.settings, setup.aiTasks.configured), providerFor: setup.aiTasks.providerFor, store: cvVersionStore, applications: applicationStore }
+    : undefined;
   // The research runs on the research task as the user set it up, for the one company of the open posting.
   const researchActions: ResearchActions | undefined =
     createAiProvider && detail
@@ -857,6 +862,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
             explanation={
               <>
                 {explain && <ExplainFit key={detail.row.id} posting={detail} text={text} messages={messages} actions={explain} openPositions={openPositions} research={freshResearch} weights={riskWeights.table} patterns={demotionPatterns} />}
+                {tailorCv && <TailorCv key={`cv-${detail.row.id}-${tailorCv.variant?.id ?? ""}`} posting={detail} text={text} messages={messages} actions={tailorCv} />}
                 {researchActions && <EmployerResearch key={`research-${detail.row.id}`} company={detail.row.company} companyKey={researchKey} messages={messages} actions={researchActions} />}
               </>
             }

@@ -1553,6 +1553,19 @@ button.rate[aria-pressed="true"] {
   margin: 0;
 }
 
+.cv-facts {
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 0.9em;
+}
+
+.cv-contact {
+  margin: 0;
+  color: var(--muted);
+}
+
 .statements {
   display: grid;
   gap: 8px;
@@ -1586,6 +1599,7 @@ button.rate[aria-pressed="true"] {
 
 .flag.supported,
 .flag.similar,
+.flag.unchecked,
 .flag.unsupported {
   margin-inline-start: 8px;
   padding: 1px 6px;
