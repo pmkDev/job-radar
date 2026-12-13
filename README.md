@@ -1,5 +1,9 @@
 # job-radar
 
+[![evals (weekly run)](https://github.com/pmkDev/job-radar/actions/workflows/evals.yml/badge.svg?event=schedule)](https://github.com/pmkDev/job-radar/actions/workflows/evals.yml?query=event%3Aschedule)
+
+The badge shows the status of the last weekly `evals` run on `main`: the real-model eval on the invented golden dataset, compared with the committed baseline (`apps/eval/baselines/`). Red means the run failed, which includes a metric that moved beyond its tolerance against the baseline (the run then also opens or updates a GitHub issue); green means the run finished without that. A stage with no committed baseline is not compared, and the `reranked` stage has none yet, so for now the badge cannot show drift for it. A baseline changes only through a pull request that writes it with `--update-baseline` (see [`apps/eval`](apps/eval/README.md)).
+
 job-radar collects job postings from public job-board APIs (Ashby, Lever, Greenhouse, SmartRecruiters, Personio, Recruitee, Workable and several aggregators) into one normalized format. Job boards such as Ashby and Lever load a posting's text with JavaScript, so a plain request to the posting URL returns metadata but not the job description; job-radar loads the full posting from the platform's public API instead, without scraping or browser automation. Each platform is a small plugin.
 
 You can use it in several ways: as a web app (online, or on your own computer), on the command line, through a local MCP server for assistants such as Claude Desktop, as a private claude.ai artifact, and as a TypeScript library.
