@@ -4,9 +4,9 @@ import type { AiTaskSetting } from "./ai-tasks.js";
 import { JobRadarError } from "./errors.js";
 import { findQuote, type QuoteRange } from "./find-quote.js";
 import { LANGUAGE_CODE, languageName } from "./language.js";
-import type { ProfileMaster, ProfileVariant } from "./profile.js";
+import { findSkillFact, MAX_SKILL_NAME_LENGTH, sameSkillName, type ProfileMaster, type ProfileVariant } from "./profile.js";
 import { quoteSupportsClaim } from "./skill-synonyms.js";
-import { buildExplanationPrompt, explanationFacts, explanationPostingText, explanationSchema, explanationTextCut, EXPLANATION_PROMPT_VERSION } from "./prompts/explanation.js";
+import { buildExplanationPrompt, explanationFacts, explanationPostingText, explanationSchema, explanationTextCut, EXPLANATION_PROMPT_VERSION, MAX_SUGGESTED_SKILLS } from "./prompts/explanation.js";
 
 /** Why a statement is not backed by the posting or the profile. */
 export type EvidenceProblem = "quote-not-in-posting" | "fact-not-in-profile";
@@ -33,12 +33,30 @@ export interface ExplainedStatement {
   problems: EvidenceProblem[];
 }
 
+/**
+ * A skill the posting asks for and the profile does not list, which the person probably has: a question for the user
+ * ("Do you have X?"). Nothing is added to the profile before the user confirms it.
+ */
+export interface SuggestedSkill {
+  skill: string;
+  /** Why the model thinks the person has it. */
+  reason: string;
+  /** The passage of the posting that asks for the skill. */
+  quote: string;
+  /** Where the quote is in the text that was sent, when it is there. */
+  quoteRange?: QuoteRange;
+  /** False when the quote is not in the posting: the question is flagged, as an invented requirement would be. */
+  quoteInPosting: boolean;
+}
+
 /** The verdict on one posting for one role variant. */
 export interface FitExplanation {
   mustHavesMet: ExplainedStatement[];
   mustHavesMissing: string[];
   niceToHavesMet: ExplainedStatement[];
   niceToHavesMissing: string[];
+  /** Skills to ask the user about; none the profile lists, at most `MAX_SUGGESTED_SKILLS`, each skill once. */
+  suggestedSkills: SuggestedSkill[];
   impression: string;
   /** 0 to 100, a whole number. */
   score: number;
@@ -66,11 +84,19 @@ interface RawStatement {
   factId: string;
 }
 
+interface RawSuggestedSkill {
+  skill: string;
+  reason: string;
+  quote: string;
+}
+
 interface RawVerdict {
   mustHavesMet: RawStatement[];
   mustHavesMissing: string[];
   niceToHavesMet: RawStatement[];
   niceToHavesMissing: string[];
+  /** Left out by a model that has nothing to suggest. */
+  suggestedSkills?: RawSuggestedSkill[];
   impression: string;
   score: number;
 }
@@ -86,6 +112,21 @@ function checkStatement(statement: RawStatement, sent: string, facts: ReadonlyMa
     status: problems.length > 0 ? "unsupported" : quoteSupportsClaim(statement.requirement, statement.quote) ? "supported" : "unchecked",
     problems,
   };
+}
+
+/**
+ * The suggestions to ask the user about: a skill the profile already lists is not offered, nor is one that an earlier
+ * suggestion already names or whose name is too long to be a skill, and the list is cut at `MAX_SUGGESTED_SKILLS`. The quote is checked like any other.
+ */
+function checkSuggestions(raw: readonly RawSuggestedSkill[], sent: string, master: ProfileMaster): SuggestedSkill[] {
+  const offered: SuggestedSkill[] = [];
+  for (const suggestion of raw) {
+    const skill = suggestion.skill.replace(/\s+/g, " ").trim();
+    if (skill === "" || skill.length > MAX_SKILL_NAME_LENGTH || findSkillFact(master, skill) || offered.some((earlier) => sameSkillName(earlier.skill, skill))) continue;
+    const range = findQuote(sent, suggestion.quote);
+    offered.push({ skill, reason: suggestion.reason, quote: suggestion.quote, ...(range === null ? {} : { quoteRange: range }), quoteInPosting: range !== null });
+  }
+  return offered.slice(0, MAX_SUGGESTED_SKILLS);
 }
 
 function promptFor({ variant, master, posting, uiLanguage }: ExplainFitOptions): string {
@@ -131,6 +172,7 @@ export async function explainFit(provider: AiProvider, options: ExplainFitOption
     mustHavesMissing: verdict.mustHavesMissing,
     niceToHavesMet: verdict.niceToHavesMet.map((statement) => checkStatement(statement, sent, facts)),
     niceToHavesMissing: verdict.niceToHavesMissing,
+    suggestedSkills: checkSuggestions(verdict.suggestedSkills ?? [], sent, master),
     impression: verdict.impression,
     score: verdict.score,
     promptVersion: EXPLANATION_PROMPT_VERSION,

@@ -199,6 +199,20 @@ export const en = {
     },
     /** Said under the verdict when some statement has no flag: the list could not decide it. */
     unchecked: "Statements without a flag were not found to be wrong, but they are not confirmed: the list of skills and synonyms could not tell whether the quote supports them, and no further check exists yet.",
+    /** Skills the posting asks for that the profile does not list: asked as questions, added to the profile on a click. */
+    skills: {
+      heading: "Skills you may have",
+      intro: "The posting asks for these skills and your profile does not list them. Confirm only the ones you really have.",
+      question: (skill: string) => `Do you have ${skill}?`,
+      reasonLabel: "Why we ask",
+      confirm: (skill: string) => `Yes, add ${skill} to my profile`,
+      adding: "Adding …",
+      hint: "Confirming adds the skill to your master profile only. Your role variants stay as they are. The version of your profile rises, so this explanation is out of date afterwards and can be requested again.",
+      /** Said after a confirmation, where the verdict was: it was made for the earlier profile. */
+      added: (skill: string, version: number) => `${skill} is now in your profile (profile version ${version}). This explanation was made for the earlier profile and is out of date: explain again to take the skill into account.`,
+      alreadyListed: (skill: string) => `${skill} is already in your profile, so nothing was added.`,
+      failed: (message: string) => `The skill could not be added: ${message}`,
+    },
     /** The employer risk next to the fit: fit, penalty and total as three figures, the signals behind the penalty, and how it is calculated. */
     risk: {
       heading: "Employer risk",
@@ -220,7 +234,7 @@ export const en = {
       capped: (cap: number) => `The signals add up to more than ${cap} %, so the penalty is capped at ${cap} %.`,
       calculation: "How this is calculated",
       calculationText: (cap: number) =>
-        `Total score = fit × (1 − risk penalty). The penalty is the sum of the points of every known signal that points to risk, from a table of weights that depends on the size of the company (under 50, 50 to 250, 250 to 1000, over 1000 employees; 50 to 250 while the size is unknown), and never more than ${cap} %, so risk only moves a posting down and never hides it. A signal that is unknown adds nothing, but it is counted: unknown does not mean safe. Nothing here is guessed, and no AI call is made for it.`,
+        `Total score = fit × (1 − risk penalty). The penalty is the sum of the points of every known signal that points to risk, from a table of weights that depends on the size of the company (under 50, 50 to 250, 250 to 1000, over 1000 employees; 50 to 250 while the size is unknown), and never more than ${cap} %, so risk only moves a posting down and never hides it. A signal that is unknown adds nothing, but it is counted: unknown does not mean safe. Nothing is guessed: the growth comes from the record of open positions that job-radar keeps, and size, funding and layoffs only from the employer research, each with a source (link, quoted text, date); without one the signal is unknown. Only pressing "Research employer" makes an AI call.`,
     },
   },
   companies: {
@@ -271,7 +285,7 @@ export const en = {
     loading: "Loading applications …",
     loadFailed: (message: string) => `The applications could not be loaded: ${message}`,
     saveFailed: (message: string) => `The change could not be saved: ${message}`,
-    empty: "No applications yet. Mark a posting as applied to start your log.",
+    empty: "No applications yet. Mark a posting as applied or add one you sent earlier to start your log.",
     listName: "Application list",
     columns: { company: "Company", title: "Title", status: "Status", lastEvent: "Last event", applied: "Applied" },
     /** The label of every event kind, also used as the status of an application. */
@@ -318,6 +332,89 @@ export const en = {
     notesHint: "Stored on this device only.",
     saveNotes: "Save notes",
     notesSaved: "Notes saved.",
+    /** The form for an application sent before using job-radar. */
+    backfill: {
+      open: "Add a past application",
+      title: "Add an application you sent earlier",
+      hint: "For an application you sent before using job-radar. It appears in the log like any other and is stored on this device only.",
+      company: "Company",
+      jobTitle: "Job title",
+      url: "Posting link (optional)",
+      appliedOn: "Applied on",
+      text: "Posting text (optional)",
+      textHint: "Paste the posting if you still have it. Without it the application says that its text is missing.",
+      submit: "Add application",
+      cancel: "Cancel",
+      saving: "Saving …",
+      problems: {
+        company: { required: "Enter the company." },
+        title: { required: "Enter the job title." },
+        url: { "not-web-url": "Enter a link that starts with http:// or https://, or leave it empty." },
+        appliedOn: { required: "Enter the day you applied as a real day.", "invalid-day": "This day does not exist. Enter a real day." },
+      },
+    },
+    /** Shown for an application added with the form. */
+    addedByHand: "You added this application yourself, so the posting comes from no source.",
+    postingPasted: "This is the text you pasted when you added the application.",
+    textNotGiven: "You added this application without the posting text, so only the facts you entered were kept.",
+  },
+  /** The statistics section of the application log: rates with the counts behind them, per variant, role preset and source. */
+  applicationStatistics: {
+    title: "Statistics",
+    intro: (days: number) =>
+      `Calculated on this device from your log, without AI. An application without an answer is pending until it is ${formats.number(days)} days old and left out of the rates; "no answer" counts as unanswered, and "overdue" (an invitation, then silence) as answered and invited. The answer rate counts applications with any event beyond "applied"; the invitation rate counts invitations, interviews and offers.`,
+    thinNote: (size: number) => `"Thin" marks groups with fewer than ${formats.number(size)} rated applications: one more application would change their rates a lot.`,
+    roleNote: "A title that names several role presets counts in each of them.",
+    groupings: { variant: "By role variant", role: "By role preset", source: "By source" },
+    columns: { group: "Group", applications: "Applications", answerRate: "Answer rate", invitationRate: "Invitation rate", timeToAnswer: "Median time to answer", pending: "Pending" },
+    /** The group of applications without a variant, role preset or known source. */
+    none: "None",
+    thin: "thin",
+    /** A rate with the counts behind it: "50 % (2 of 4)"; a dash where nothing is rated. */
+    rate: (count: number, of: number) => (of === 0 ? "– (0 of 0)" : `${formats.percent(count / of)} (${formats.number(count)} of ${formats.number(of)})`),
+    days: (days: number) => counted(days, { one: "day", other: "days" }),
+    noTime: "–",
+    count: formats.number,
+  },
+  /** The rejection summary on the application log page: an AI summary of recurring reasons, on click, after the estimate is shown. */
+  rejectionSummary: {
+    title: "Rejection patterns",
+    intro: "Summarises with AI which reasons recur across your rejected applications. It reads the frozen posting texts and the excerpts you saved, never your notes. It runs only when you press the button; nothing is sent when this page loads. The result is not saved, and it does not change your patterns: you decide what to do with it.",
+    button: "Summarise rejection patterns",
+    scope: (rejections: number) => `${counted(rejections, { one: "rejected application", other: "rejected applications" })} in the log.`,
+    tooFew: (rejections: number, minimum: number) => `There ${rejections === 1 ? "is" : "are"} ${counted(rejections, { one: "rejected application", other: "rejected applications" })}; a summary needs at least ${formats.number(minimum)}. With fewer, a recurring reason would be a coincidence. Nothing was sent.`,
+    off: 'The rejection summary task is switched off. Switch it on under "AI tasks" in the settings.',
+    notSetUp: (provider: string) => `${provider} is not set up. Add it under "AI providers" in the settings.`,
+    noKey: (provider: string) => `${provider} has no key in this visit. Enter it again under "AI providers" in the settings.`,
+    missingCapability: (provider: string) => `${provider} cannot do structured output, which the rejection summary needs. Choose another provider under "AI tasks".`,
+    confirm: {
+      title: "Send and summarise?",
+      sends: (provider: string, model: string, postings: number, excerpts: number) =>
+        `Pressing "Send and summarise" sends the titles and texts of ${counted(postings, { one: "rejected posting", other: "rejected postings" })} and ${counted(excerpts, { one: "excerpt", other: "excerpts" })} you saved to ${provider} (${model}).`,
+      sendsLocal: (provider: string, model: string, postings: number, excerpts: number) =>
+        `Pressing "Send and summarise" sends the titles and texts of ${counted(postings, { one: "rejected posting", other: "rejected postings" })} and ${counted(excerpts, { one: "excerpt", other: "excerpts" })} you saved to ${provider} (${model}), which runs on this device: nothing leaves it.`,
+      notSent: "Not sent: your notes, company names, links and dates.",
+      cut: (used: number, cut: number) => `Only the newest ${formats.number(used)} rejected applications are covered; ${counted(cut, { one: "older one is", other: "older ones are" })} left out.`,
+      local: "Estimated cost: none, the model runs on this device.",
+      within: (cost: string, limit: string) => `Estimated cost: up to ${cost}, within the limit of this task (${limit}).`,
+      above: (cost: string, limit: string) => `Estimated cost: up to ${cost}, above the limit of this task (${limit}). Pressing the button confirms that.`,
+      unknown: (model: string) => `Estimated cost: unknown, as the price of ${model} is not known. Pressing the button confirms that.`,
+      send: "Send and summarise",
+      cancel: "Cancel",
+    },
+    running: "Summarising …",
+    invalidAnswer: 'The model\'s answer could not be used, even after one more try. Nothing was changed. Try again, or choose another model under "AI tasks".',
+    failed: (message: string) => `The summary failed: ${message}`,
+    result: {
+      title: "Result",
+      basis: (used: number, model: string) => `Based on ${counted(used, { one: "rejected application", other: "rejected applications" })}, summarised by ${model}.`,
+      cut: (cut: number) => `${counted(cut, { one: "older rejected application was", other: "older rejected applications were" })} not covered.`,
+      none: "No reason recurs across these applications, or the model found none that two or more of them support.",
+      relies: "Relies on",
+      dropped: (count: number) => `${counted(count, { one: "reason was", other: "reasons were" })} left out because it did not rest on at least two applications of the log.`,
+      caution: "A posting does not tell you why a company declined. Open the applications and check before you act on a reason. Nothing here is saved, and no pattern was added.",
+      open: (company: string, title: string) => `Open ${company}: ${title}`,
+    },
   },
   rerankConfirmation: {
     title: "Rerank with the AI model?",
@@ -334,6 +431,74 @@ export const en = {
     confirm: "Rerank anyway",
     decline: "Use the fused ranking",
     declineHint: "Without reranking, the scores follow each posting's place in the fused ranking, not how well it fits.",
+  },
+  /** The employer research of one company on its detail page: what is sent, what it costs, and the signals with their sources. */
+  research: {
+    heading: "Employer research",
+    intro: (company: string) =>
+      `Searches the web for public sources about ${company}, and only about the company: its size, its funding and financial situation, and layoffs in the last 24 months. Results can be wrong or outdated, so open the sources and check them. A signal needs a source with a quoted text; without one it stays unknown.`,
+    button: "Research employer",
+    again: "Research again",
+    running: "Researching …",
+    noCompany: "This posting names no company, so there is nothing to research.",
+    /** Why the research does not run; said when the button is pressed, and under it while it cannot work. */
+    off: 'Employer research is switched off. It needs a provider with web search (Anthropic or Gemini); switch it on under "AI tasks" in the settings.',
+    notSetUp: (provider: string) => `${provider} is not set up. Add its key under "AI providers" in the settings.`,
+    noKey: (provider: string) => `${provider} has no key in this visit. Enter it again under "AI providers" in the settings.`,
+    missingCapability: (provider: string) => `${provider} has no web search, which employer research needs. Choose Anthropic or Gemini for it under "AI tasks".`,
+    /** Said before the first result: what is sent where. */
+    sends: (provider: string, model: string, company: string) => `Pressing the button sends the name "${company}" to ${provider} (${model}) in three web searches, one for each signal. Nothing else is sent. It researches this one company only.`,
+    /** The estimate, said before the press, and the question asked when it is above the limit of the task or the model has no known price. */
+    cost: {
+      title: "Research this employer?",
+      titleAgain: "Research this employer again?",
+      /** Said when a new research would replace the result found earlier: that one stays unless the new one is made. */
+      replaces: (day: string) => `A new research replaces the result of ${day}. If you cancel, the old result stays.`,
+      reasons: {
+        "above-limit": "The estimated cost is above the limit of this task.",
+        "price-unknown": "The price of this model is not known, so the cost cannot be estimated.",
+      },
+      beforeWithin: (cost: string, limit: string) => `Estimated cost: up to ${cost}, within the limit of this task (${limit}).`,
+      beforeAbove: (cost: string, limit: string) => `Estimated cost: up to ${cost}, above the limit of this task (${limit}): you are asked to confirm before anything is sent.`,
+      beforeUnknown: (model: string) => `Estimated cost: unknown, as the price of ${model} is not known: you are asked to confirm before anything is sent.`,
+      estimate: (cost: string) => `Estimated cost: up to ${cost}`,
+      estimateUnknown: "Estimated cost: unknown",
+      limit: (limit: string) => `Limit of this task: ${limit}`,
+      confirm: "Research anyway",
+      confirmAgain: "Research again",
+      decline: "Cancel",
+    },
+    /** Said when a request failed; an earlier result stays as it was. */
+    failed: (message: string) => `The research failed: ${message}`,
+    /** Said under the signals of a result. */
+    researchedOn: (day: string) => `Researched on ${day}.`,
+    /** Said under a result that is still valid. */
+    kept: (days: number) => `The result is kept in this browser for ${days} days and shown for every posting of this company without a new request. "Research again" asks for the estimate first and replaces it.`,
+    /** Said under a result older than the validity: it is not deleted, and not used in the risk. */
+    stale: (days: number) => `This result is older than ${days} days and may be outdated. It is not used in the risk penalty until you research again; it stays here until a new research replaces it.`,
+    /** Said under a new result that could not be stored. */
+    notStored: "The result could not be stored in this browser, so it will be requested again next time.",
+    retrieved: (day: string) => `Retrieved ${day}`,
+    source: "Source",
+    quote: "Quoted text",
+    signalsUnknown: (unknown: number, all: number) => `${unknown} of ${all} researched signals unknown`,
+    /** What a known finding says, in words. */
+    findings: {
+      "under-50": "Under 50 employees",
+      "50-250": "50 to 250 employees",
+      "250-1000": "250 to 1000 employees",
+      "over-1000": "Over 1000 employees",
+      strained: "Financially strained",
+      sound: "Financially sound",
+      recent: "Layoffs reported",
+      none: "No layoffs reported",
+    } as Readonly<Record<string, string>>,
+    /** Why a signal is unknown. */
+    unknownReasons: {
+      "not-found": "No source found.",
+      "no-citation": "Dropped: the answer named no usable source with a quoted text.",
+      "unclear-answer": "Dropped: the answer could not be read.",
+    },
   },
   /** The dialog on the application log page where a pasted mail is shown after local redaction. */
   mailPaste: {
@@ -383,6 +548,33 @@ export const en = {
         confirm: "Classify anyway",
         decline: "Do not classify",
       },
+    },
+    match: {
+      title: "Match to an application",
+      hint: "Check the proposal and change what is wrong. Nothing is saved until you press \"Save to the log\"; only the status, the day and the passage you pick below are stored, never the mail.",
+      application: "Application",
+      choose: "Choose an application",
+      proposed: "Proposed",
+      others: "Other applications",
+      option: (company: string, title: string) => `${company}: ${title}`,
+      proposedOption: (company: string, title: string, percent: string) => `${company}: ${title} (${percent} match)`,
+      noProposal: "No application fits the company and role of this mail. Choose one by hand, or cancel.",
+      noApplications: "The log has no applications to match this mail to.",
+      status: "Status",
+      noteOnly: "Note only (no status change)",
+      day: "Day of the mail",
+      excerpt: "Passage to keep (optional)",
+      excerptHint: "Optional. Select a passage in the mail text above and press \"Use selected text\", or type one. Email addresses and phone numbers are removed again when saving. At most 500 characters.",
+      useSelection: "Use selected text",
+      selectFirst: "Select a passage in the mail text above first.",
+      noteLabel: (mailClass: string) => `Mail, ${mailClass}`,
+      noteHint: "A question or another mail is stored as a line in the notes of the application, not as a status.",
+      save: "Save to the log",
+      cancel: "Cancel",
+      saved: (company: string, title: string) => `Saved to ${company}: ${title}. The rest of the mail was not stored.`,
+      savedNote: (company: string, title: string) => `Added a note to ${company}: ${title}. The rest of the mail was not stored.`,
+      notSaved: "The change could not be saved. Nothing was changed.",
+      refused: (reason: string) => `Not saved: ${reason}`,
     },
   },
   /** Where the app runs: the snapshot view and live queries in the claude.ai artifact. */

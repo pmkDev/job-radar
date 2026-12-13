@@ -23,6 +23,7 @@ const explanation = (changes: Partial<FitExplanation> = {}): FitExplanation => (
   mustHavesMissing: ["Customer success operations"],
   niceToHavesMet: [],
   niceToHavesMissing: ["Open source"],
+  suggestedSkills: [{ skill: "Mentoring", reason: "The profile shows eight engineers led.", quote: "mentor junior engineers", quoteRange: { start: 40, end: 63 }, quoteInPosting: true }],
   impression: "A close fit.",
   score: 82,
   promptVersion: EXPLANATION_PROMPT_VERSION,

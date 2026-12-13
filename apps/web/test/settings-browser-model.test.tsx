@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { render } from "preact";
-import { JobRadarError } from "@job-radar/core";
+import { BROWSER_MODEL, JobRadarError } from "@job-radar/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/components/App.js";
 import { browserModel, type BrowserModel } from "../src/browser-embedder.js";
@@ -99,13 +99,20 @@ describe("the browser model on the AI tasks page", () => {
     await vi.waitFor(() => expect(step.attempts()).toBe(2));
   });
 
-  it("shows the failure of a build whose model is not pinned yet instead of downloading anything", async () => {
-    const { pageBrowserModel } = await import("../src/browser-model-runtime.js");
-    const real = pageBrowserModel();
-    const dialog = await openSettings(await mount(real), "aiTasks");
-    button(dialog)!.click();
-    await vi.waitFor(() => expect(panel(dialog)?.getAttribute("data-state")).toBe("failed"));
-    expect(panel(dialog)?.textContent).toContain("not pinned");
+  it("downloads the pinned commit in the real page model and shows a failed download instead of a ready model", async () => {
+    const offline = vi.fn(async (_input: RequestInfo | URL): Promise<Response> => {
+      throw new TypeError("offline");
+    });
+    vi.stubGlobal("fetch", offline);
+    try {
+      const { pageBrowserModel } = await import("../src/browser-model-runtime.js");
+      const dialog = await openSettings(await mount(pageBrowserModel()), "aiTasks");
+      button(dialog)!.click();
+      await vi.waitFor(() => expect(panel(dialog)?.getAttribute("data-state")).toBe("failed"));
+      expect(String(offline.mock.calls[0]?.[0])).toContain(BROWSER_MODEL.revision);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("is in German in the German app, and absent where the page has no model", async () => {

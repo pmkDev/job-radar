@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from "preact/hooks";
 import type { AiKeyProvider } from "../ai-keys.js";
 import type { AiTaskPlan } from "../ai-task-settings.js";
 import type { Messages } from "../i18n/en.js";
+import { MailMatchStep, type MailMatching } from "./MailMatchStep.js";
 
 /** What the dialog needs from the app to classify a mail: the mail classification task as the user set it up. */
 export interface MailClassifyActions {
@@ -17,6 +18,8 @@ interface MailPasteDialogProps {
   messages: Messages;
   /** Where the mail is classified; without it the dialog only shows the redacted text. */
   classify?: MailClassifyActions | undefined;
+  /** Where a confirmed mail is put into the log; without it the result is only shown. */
+  matching?: MailMatching | undefined;
   onClose: () => void;
 }
 
@@ -47,9 +50,10 @@ function removedParts(removed: MailRedaction["removed"], text: Messages["mailPas
  * text. Nothing is stored: the mail lives in this component's state until the dialog closes. Pressing "Classify mail" sends
  * the text as shown (nothing more of the mail) to the provider of the mail classification task and shows the class,
  * company, role and confidence it returns; a task that is off or without a provider answers the press with the reason,
- * and a press above the task's cost limit asks first. The result is not saved.
+ * and a press above the task's cost limit asks first. The result is a proposal: with `matching`, a step below it proposes
+ * the application, status, day and excerpt, and only its "Save to the log" writes anything (the status event or note, never the mail).
  */
-export function MailPasteDialog({ messages, classify, onClose }: MailPasteDialogProps) {
+export function MailPasteDialog({ messages, classify, matching, onClose }: MailPasteDialogProps) {
   const text = messages.mailPaste;
   const t = text.classify;
   const [shown, setShown] = useState<Shown | undefined>();
@@ -248,6 +252,7 @@ export function MailPasteDialog({ messages, classify, onClose }: MailPasteDialog
               <p class="detail-note">{t.notSaved}</p>
             </section>
           )}
+          {result && matching && <MailMatchStep messages={messages} result={result} matching={matching} mailField={field} onCancel={onClose} />}
           <div class="mail-paste-actions">
             {classify && (
               <button type="button" data-part="classify" disabled={shown?.name === "running" || shown?.name === "confirm"} onClick={press}>

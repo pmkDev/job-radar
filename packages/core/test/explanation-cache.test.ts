@@ -50,6 +50,10 @@ const explanation = (changes: Partial<FitExplanation> = {}): FitExplanation => (
   mustHavesMissing: ["Customer success"],
   niceToHavesMet: [{ requirement: "TypeScript", quote: "TypeScript", factId: "skill-made-up", status: "unsupported", problems: ["fact-not-in-profile"] }],
   niceToHavesMissing: [],
+  suggestedSkills: [
+    { skill: "Mentoring", reason: "Led a team of engineers.", quote: "mentor junior engineers", quoteRange: { start: 30, end: 53 }, quoteInPosting: true },
+    { skill: "Budgeting", reason: "Ran a team.", quote: "owns the budget", quoteInPosting: false },
+  ],
   impression: "A close fit.",
   score: 80,
   promptVersion: "explanation@1",
@@ -204,9 +208,19 @@ describe("parseExplanationDataset", () => {
     ["an impression that is no text", dataset((entry) => (explanationOf(entry)["impression"] = 7))],
     ["no textCut flag", dataset((entry) => delete explanationOf(entry)["textCut"])],
     ["usage with a negative count", dataset((entry) => (explanationOf(entry)["usage"] = { inputTokens: -1, outputTokens: 1 }))],
+    ["a suggested skill without a reason", dataset((entry) => delete (explanationOf(entry)["suggestedSkills"] as Record<string, unknown>[])[0]!["reason"])],
+    ["a suggested skill whose quote is in the posting but has no range", dataset((entry) => delete (explanationOf(entry)["suggestedSkills"] as Record<string, unknown>[])[0]!["quoteRange"])],
+    ["a suggested skill with a range but a quote that is not in the posting", dataset((entry) => ((explanationOf(entry)["suggestedSkills"] as Record<string, unknown>[])[1]!["quoteRange"] = { start: 1, end: 4 }))],
+    ["a suggested skill with an unknown field", dataset((entry) => ((explanationOf(entry)["suggestedSkills"] as Record<string, unknown>[])[0]!["confirmed"] = true))],
+    ["suggested skills that are no list", dataset((entry) => (explanationOf(entry)["suggestedSkills"] = "none"))],
     ["an invalid quote range", dataset((entry) => ((explanationOf(entry)["mustHavesMet"] as Record<string, unknown>[])[0]!["quoteRange"] = { start: 9, end: 2 }))],
   ])("rejects %s", (_name, value) => {
     expect(() => parseExplanationDataset(value)).toThrowError(expect.objectContaining({ code: "INVALID_EXPLANATION" }));
+  });
+
+  it("reads an explanation stored without suggested skills as one with none", () => {
+    const old = dataset((entry) => delete explanationOf(entry)["suggestedSkills"]);
+    expect(parseExplanationDataset(old).explanations[0]?.explanation.suggestedSkills).toEqual([]);
   });
 
   it("rejects the same key twice, and names the field at fault", () => {

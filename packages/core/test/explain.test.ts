@@ -181,6 +181,67 @@ describe("explainFit", () => {
     it("sends the schema of the verdict", async () => {
       const { schema } = await sent();
       expect(schema.required).toEqual(["mustHavesMet", "mustHavesMissing", "niceToHavesMet", "niceToHavesMissing", "impression", "score"]);
+      expect(Object.keys(schema.properties ?? {})).toContain("suggestedSkills");
+    });
+
+    it("asks for suggested skills and tells the model not to suggest what the profile lists", async () => {
+      const { prompt } = await sent();
+      expect(prompt).toContain("suggestedSkills");
+      expect(prompt).toContain("Never suggest a skill the profile lists");
+    });
+  });
+
+  describe("suggested skills", () => {
+    const suggestion = (skill: string, quote: string, reason = "The profile shows work that needs it.") => ({ skill, reason, quote });
+    const suggestedOf = async (suggestedSkills: unknown, text = posting.text) => {
+      const { provider } = fakeAiProvider({ structured: [verdict({ suggestedSkills })] });
+      return (await explainFit(provider, { ...options, posting: { ...posting, text } })).suggestedSkills;
+    };
+
+    it("returns the skill, the reason and the quote, with the quote's place in the posting", async () => {
+      const [first, ...rest] = await suggestedOf([suggestion("Mentoring", "led a team of engineers")]);
+      expect(rest).toHaveLength(0);
+      expect(first).toMatchObject({ skill: "Mentoring", reason: "The profile shows work that needs it.", quote: "led a team of engineers", quoteInPosting: true });
+      expect(first?.quoteRange).toBeDefined();
+    });
+
+    it("flags a quote that is not in the posting, and keeps the question", async () => {
+      const [first] = await suggestedOf([suggestion("Budgeting", "owns the department budget")]);
+      expect(first).toMatchObject({ skill: "Budgeting", quoteInPosting: false });
+      expect(first?.quoteRange).toBeUndefined();
+    });
+
+    it("finds a quote that differs from the posting in case and spacing only", async () => {
+      const [first] = await suggestedOf([suggestion("Open source", "MAINTAINED  a public\nproject")]);
+      expect(first?.quoteInPosting).toBe(true);
+    });
+
+    it("does not offer a skill the profile lists, however it is spelled, nor the same skill twice", async () => {
+      const offered = await suggestedOf([
+        suggestion("typescript", "worked with TypeScript or Node.js"),
+        suggestion(" TYPESCRIPT ", "worked with TypeScript or Node.js"),
+        suggestion("Mentoring", "led a team of engineers"),
+        suggestion("mentoring", "led a team of engineers"),
+        suggestion("   ", "led a team of engineers"),
+        suggestion("x".repeat(81), "led a team of engineers"),
+      ]);
+      expect(offered.map(({ skill }) => skill)).toEqual(["Mentoring"]);
+    });
+
+    it("offers at most five", async () => {
+      const many = ["A", "B", "C", "D", "E", "F", "G"].map((letter) => suggestion(`Skill ${letter}`, "led a team of engineers"));
+      expect(await suggestedOf(many)).toHaveLength(5);
+    });
+
+    it("has none when the model leaves the list out", async () => {
+      const { provider } = fakeAiProvider({ structured: [verdict()] });
+      expect((await explainFit(provider, options)).suggestedSkills).toEqual([]);
+    });
+
+    it("repairs an answer whose suggestion lacks its quote", async () => {
+      const { provider, requests } = fakeAiProvider({ structured: [verdict({ suggestedSkills: [{ skill: "Mentoring", reason: "x" }] }), verdict()] });
+      await explainFit(provider, options);
+      expect(requests).toHaveLength(2);
     });
   });
 
@@ -267,6 +328,6 @@ describe("the answer schema version", () => {
   it("is raised together with the schema: the evals record it next to the prompt version", () => {
     const fingerprint = createHash("sha256").update(JSON.stringify(explanationSchema())).digest("hex");
     // When this fails, the schema changed: raise EXPLANATION_ANSWER_SCHEMA_VERSION and update both values here.
-    expect([EXPLANATION_ANSWER_SCHEMA_VERSION, fingerprint]).toEqual([1, "0c03ccabe4210398f2edd5aadbed3c4790b791a0f62fd9ad7577e45f192c1ee5"]);
+    expect([EXPLANATION_ANSWER_SCHEMA_VERSION, fingerprint]).toEqual([2, "8127dd3269d694a24722947f23e0b386880f18513ece987ea92ddf93cdfad442"]);
   });
 });
