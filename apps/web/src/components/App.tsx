@@ -37,7 +37,8 @@ import type { AiKeyTester, AiProviderFactory } from "../ai-keys.js";
 import { aiTaskPlan } from "../ai-task-settings.js";
 import { ExplainFit, type ExplainActions } from "./ExplainFit.js";
 import { ExportReminder } from "./ExportReminder.js";
-import { ShortlistView } from "./ShortlistView.js";
+import { loadShortlistSize, saveShortlistSize } from "../shortlist-size.js";
+import { ShortlistView, type ShortlistOrder, type ShortlistRow } from "./ShortlistView.js";
 import { SettingsDialog, type SettingsSection } from "./SettingsDialog.js";
 import { SetupPanels } from "./SetupPanels.js";
 import { Sidebar } from "./Sidebar.js";
@@ -156,6 +157,14 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   const [filtersOpen, setFiltersOpen] = useState(false);
   // Whether the shortlist of the chosen role variant shows in place of the table.
   const [shortlistOpen, setShortlistOpen] = useState(false);
+  // How many postings of the shortlist the view shows; the run keeps more, so a change needs no new run.
+  const [shortlistSize, setShortlistSize] = useState(() => loadShortlistSize(storage));
+  const changeShortlistSize = (size: number) => {
+    setShortlistSize(size);
+    saveShortlistSize(storage, size);
+  };
+  // The postings the shortlist view shows now, in its order, so that the detail page steps through them.
+  const [shortlistOrder, setShortlistOrder] = useState<ShortlistOrder | undefined>();
   // The section the settings dialog is open on; undefined while it is closed.
   const [settingsSection, setSettingsSection] = useState<SettingsSection | undefined>();
   const filtersId = useId();
@@ -502,6 +511,12 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   const filters = effectiveFilters(settings.filters, options);
   const listed = known ? postingsInView(known.view, known.marks, settings.markView) : [];
   const shown = refinePostings(listed, (rows) => sortJobs(filterJobs(rows, filters, { now: now() }), settings.sort, messages.locale));
+  // The shortlist rows the chosen list, the filters and the search leave: the same postings the job list would show, in the shortlist's order. A listed posting that is no longer loaded has nothing to filter by and shows only in "All" without filters.
+  const refineShortlist = (rows: readonly ShortlistRow[]): readonly ShortlistRow[] => {
+    const kept = new Set(shown.map(({ row }) => row.id));
+    const unfiltered = settings.markView === "all" && activeFilterCount(filters) === 0;
+    return rows.filter(({ entry, posting }) => (posting ? kept.has(entry.postingId) : unfiltered));
+  };
   // The posting whose detail page is open, by id; it lives in the address and the browser's history. It is looked up
   // among every posting, not among the listed ones, so that the page stays open when a mark takes the posting out of
   // the current list.
@@ -566,13 +581,15 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   }, [openId, known !== undefined, detail]);
   // The job before and after the open one in the list on screen, with its position. A posting a mark took out of the
   // list stays open but has no place in it, so there is nothing to step to.
-  const position = detail ? shown.findIndex(({ row }) => row.id === detail.row.id) : -1;
+  // Opened from the shortlist, the page steps through the shortlist's rows in its order instead.
+  const steps = shortlistOpen ? (shortlistOrder?.ids ?? []) : shown.map(({ row }) => row.id);
+  const position = detail ? steps.indexOf(detail.row.id) : -1;
   const stepTo = (direction: -1 | 1) => {
-    const target = position < 0 ? undefined : shown[position + direction];
-    if (!target) return;
-    if (listPlace.current) listPlace.current = { ...listPlace.current, id: target.row.id };
+    const target = position < 0 ? undefined : steps[position + direction];
+    if (target === undefined) return;
+    if (listPlace.current) listPlace.current = { ...listPlace.current, id: target };
     window.scrollTo(0, 0);
-    route.step(target.row.id);
+    route.step(target);
   };
   // Esc and j / k belong to the page, not to the settings dialog, the setup assistant or the drawer over it.
   useDetailKeys({ active: detail !== undefined && !logOpen && settingsSection === undefined && setup.view === "closed" && !drawer.open, onClose: backToList, onStep: stepTo });
@@ -600,7 +617,13 @@ export function App({ load, messages, language, storage, markStore, starterCompa
       ? messages.loading
       : phase.name === "failed"
         ? messages.loadFailed(phase.message)
-        : shown.length === listed.length
+        : shortlistOpen
+          ? shortlistOrder === undefined
+            ? ""
+            : shortlistOrder.ids.length === shortlistOrder.listed
+              ? messages.shortlist.count(shortlistOrder.listed)
+              : messages.shortlist.countOf(shortlistOrder.ids.length, shortlistOrder.listed)
+          : shown.length === listed.length
           ? messages.jobCount(shown.length)
           : messages.jobCountOf(shown.length, listed.length);
   // The settings dialog and the setup assistant never show together: opening the dialog puts the assistant aside,
@@ -700,7 +723,6 @@ export function App({ load, messages, language, storage, markStore, starterCompa
         onSelect={(markView: MarkView) => {
           drawer.close();
           leaveForList();
-          setShortlistOpen(false);
           changeSettings((current) => ({ ...current, markView }));
         }}
         sources={view?.sources}
@@ -748,11 +770,11 @@ export function App({ load, messages, language, storage, markStore, starterCompa
         </main>
       ) : (
       <main class="radar">
-        {!detail && !shortlistOpen && (
+        {!detail && (
           <>
             <TopBar
               messages={messages}
-              title={messages.marks.viewNames[settings.markView]}
+              title={shortlistOpen ? messages.shortlist.title : messages.marks.viewNames[settings.markView]}
               search={filters.text}
               onSearch={(text) => changeFilters({ ...filters, text })}
               activeFilters={activeFilterCount(filters)}
@@ -819,8 +841,8 @@ export function App({ load, messages, language, storage, markStore, starterCompa
                 {researchActions && <EmployerResearch key={`research-${detail.row.id}`} company={detail.row.company} companyKey={researchKey} messages={messages} actions={researchActions} />}
               </>
             }
-            listName={messages.marks.viewNames[settings.markView]}
-            stepper={{ position: position < 0 ? undefined : position + 1, total: shown.length, onStep: stepTo }}
+            listName={shortlistOpen ? messages.shortlist.title : messages.marks.viewNames[settings.markView]}
+            stepper={{ position: position < 0 ? undefined : position + 1, total: steps.length, onStep: stepTo }}
             menu={menu}
             onBack={backToList}
             onCompany={(company) => {
@@ -828,20 +850,23 @@ export function App({ load, messages, language, storage, markStore, starterCompa
               backToList();
             }}
           />}
-        {!detail && shortlistOpen && (
-          <>
-            <div class="shortlist-bar">{menu}</div>
+        {shortlistOpen && (
+          // Stays mounted behind the detail page, so that a run goes on and the page can step through the rows.
+          <div hidden={detail !== undefined}>
             {listVariant ? (
               <ShortlistView
                 key={listVariant.id}
                 variant={listVariant}
                 messages={messages}
-                actions={{ jobs: rankable, postings: postingsById, onOpen: openDetail, master, profileVersion, settings: setup.aiTasks.settings, configured: setup.aiTasks.configured, providerFor: setup.aiTasks.providerFor, browserModel, loadText, store: shortlistStore, vectors: vectorStore, rerankCache }}
+                size={shortlistSize}
+                onSize={changeShortlistSize}
+                onOrder={setShortlistOrder}
+                actions={{ jobs: rankable, postings: postingsById, onOpen: openDetail, master, profileVersion, settings: setup.aiTasks.settings, configured: setup.aiTasks.configured, providerFor: setup.aiTasks.providerFor, browserModel, loadText, store: shortlistStore, vectors: vectorStore, rerankCache, refine: refineShortlist, marking, rating: rating && listVariant ? rating : undefined }}
               />
             ) : (
               <p class="empty" data-part="choose-variant">{messages.shortlist.chooseVariant}</p>
             )}
-          </>
+          </div>
         )}
         {!detail && !shortlistOpen && known && everything.length === 0 && <p class="empty">{messages.noJobs}</p>}
         {!detail && !shortlistOpen && known && everything.length > 0 && (

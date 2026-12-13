@@ -445,6 +445,17 @@ export const en = {
     heading: (variant: string) => `Shortlist: ${variant}`,
     intro: (size: number) =>
       `Runs the whole matching for this role variant on the postings loaded now: hard filters, full texts, keyword search, embeddings, fusion and reranking. It shows the top ${formats.number(size)} with a score from 0 to 100 and a label, without an explanation. Nothing runs until you press the button, and a later run only computes new or changed postings.`,
+    sizeLabel: "List length",
+    sizeHint: (max: number) => `How many of the ranked postings are shown, from 1 to ${formats.number(max)}. A run keeps the best ${formats.number(max)}, so a change applies at once without a new run.`,
+    sizeProblems: {
+      empty: "Enter the number of postings to show.",
+      "not-whole": "The length must be a whole number.",
+      range: (max: number) => `The length must be between 1 and ${formats.number(max)}.`,
+    },
+    /** The count in the top bar: the rows shown, and of how many listed when the sidebar lists or the filters narrow the list. */
+    count: (shown: number) => formats.counted(shown, { one: "posting", other: "postings" }),
+    countOf: (shown: number, listed: number) => `${formats.number(shown)} of ${formats.counted(listed, { one: "posting", other: "postings" })}`,
+    noRowsMatch: "No posting of this shortlist matches the chosen list and filters.",
     chooseVariant: "Choose a role variant in the sidebar to see or compute its shortlist.",
     noPostings: "No postings are loaded, so there is nothing to rank.",
     compute: "Compute shortlist",
@@ -491,7 +502,7 @@ export const en = {
       declined: "You declined the cost estimate.",
     },
     failedBatches: (count: number) => `${formats.counted(count, { one: "reranking request", other: "reranking requests" })} failed. Their postings carry a score from the ranking, not from the model.`,
-    columns: { rank: "Rank", score: "Score", label: "Label", posting: "Posting", link: "Link" },
+    columns: { rank: "Rank", score: "Score", label: "Label", posting: "Posting", link: "Link", mark: "Mark and rate" },
     tableLabel: "Shortlist",
     labels: { strong: "strong", partial: "partial", weak: "weak" },
     scoreOf: (score: number) => `${formats.number(score)} of 100`,

@@ -125,7 +125,9 @@ describe("the shortlist in the app", () => {
     click(root.querySelector<HTMLButtonElement>('[data-action="compute-shortlist"]')!);
     await vi.waitFor(() => expect(root.querySelectorAll(".shortlist tbody tr")).toHaveLength(2));
     click(root.querySelector<HTMLButtonElement>('[data-action="open-posting"]')!);
-    await vi.waitFor(() => expect(root.querySelector(".shortlist")).toBeNull());
-    expect(root.textContent).toContain("Backend Engineer");
+    // The list stays mounted behind the detail page, so that the page can step through its rows.
+    await vi.waitFor(() => expect(root.querySelector(".detail")).not.toBeNull());
+    expect(root.querySelector(".shortlist")?.parentElement?.hidden).toBe(true);
+    expect(root.querySelector(".detail h2")?.textContent).toBe("Backend Engineer");
   });
 });

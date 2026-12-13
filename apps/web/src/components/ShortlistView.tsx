@@ -14,6 +14,7 @@ import {
   type RankStage,
   type RerankCache,
   type Shortlist,
+  type ShortlistEntry,
   type ShortlistStore,
   type VectorStore,
 } from "@job-radar/core";
@@ -25,8 +26,26 @@ import { embeddingTaskEmbedder } from "../embedding-task.js";
 import type { TextLoader } from "../full-text.js";
 import type { Messages } from "../i18n/en.js";
 import type { Posting } from "../mark-views.js";
+import { labelOf } from "../ratings.js";
+import { MAX_SHORTLIST_SIZE, parseShortlistSize, type ShortlistSizeProblem } from "../shortlist-size.js";
 import { BrowserModelPanel } from "./BrowserModelPanel.js";
+import { MarkControls, type MarkActions } from "./MarkControls.js";
+import { RatingControl, type RatingActions } from "./RatingControl.js";
 import { RerankCostConfirmation } from "./RerankCostConfirmation.js";
+
+/** One listed posting: the entry of the shortlist and, while the posting is loaded or marked, the posting itself. */
+export interface ShortlistRow {
+  /** The place in the shortlist, from 1, whatever the list and the filters leave on screen. */
+  rank: number;
+  entry: ShortlistEntry;
+  posting: Posting | undefined;
+}
+
+/** What the view shows now, for the app: the ids of the shown postings in list order (for stepping in the detail view) and how many the shortlist holds before the list and the filters narrow it. */
+export interface ShortlistOrder {
+  ids: readonly string[];
+  listed: number;
+}
 
 /** What the shortlist needs from the app. */
 export interface ShortlistActions {
@@ -50,14 +69,24 @@ export interface ShortlistActions {
   /** The vectors of the embeddings and the rerank results of earlier runs, so that a later run computes only new or changed postings. */
   vectors?: VectorStore | undefined;
   rerankCache?: RerankCache | undefined;
+  /** Narrows the listed rows to what the chosen list, the filters and the search of the app show, keeping their order; without it every listed row is shown. */
+  refine?: ((rows: readonly ShortlistRow[]) => readonly ShortlistRow[]) | undefined;
+  /** The marks of a posting; without them the rows have none. */
+  marking?: MarkActions | undefined;
+  /** The ratings of a posting for the shortlist's variant; without them the rows have none. */
+  rating?: RatingActions | undefined;
 }
 
 interface ShortlistViewProps {
   variant: ProfileVariant;
   messages: Messages;
   actions: ShortlistActions;
-  /** How many postings the list holds; `DEFAULT_SHORTLIST_SIZE` by default. */
+  /** How many of the kept postings the view shows, 1 to `MAX_SHORTLIST_SIZE`; `DEFAULT_SHORTLIST_SIZE` by default. */
   size?: number;
+  /** Called with the valid length the user typed; without it the view has no length field. */
+  onSize?: ((size: number) => void) | undefined;
+  /** Called with the rows on screen whenever they change, and with undefined when the view goes away. */
+  onOrder?: ((order: ShortlistOrder | undefined) => void) | undefined;
 }
 
 type StageProgress = { status: "waiting" } | { status: "running" } | { status: "skipped" } | { status: "done"; kept: number };
@@ -95,7 +124,7 @@ function embeddingPlan(actions: ShortlistActions): "off" | "browser" | "provider
  * cancelled or failed run leaves it intact. Nothing runs before the button is pressed. The component belongs to one
  * variant (the caller keys it by the variant's id); leaving it cancels a run that is going on.
  */
-export function ShortlistView({ variant, messages, actions, size = DEFAULT_SHORTLIST_SIZE }: ShortlistViewProps) {
+export function ShortlistView({ variant, messages, actions, size = DEFAULT_SHORTLIST_SIZE, onSize, onOrder }: ShortlistViewProps) {
   const t = messages.shortlist;
   const { store, master, jobs } = actions;
   const [shortlist, setShortlist] = useState<Shortlist | undefined>();
@@ -103,6 +132,8 @@ export function ShortlistView({ variant, messages, actions, size = DEFAULT_SHORT
   const [readProblem, setReadProblem] = useState<string | undefined>();
   const [notStored, setNotStored] = useState(false);
   const [run, setRun] = useState<Run>({ name: "idle" });
+  const [sizeText, setSizeText] = useState(String(size));
+  const [sizeProblem, setSizeProblem] = useState<ShortlistSizeProblem | undefined>();
   const controller = useRef<AbortController | undefined>(undefined);
   const decision = useRef<((confirmed: boolean) => void) | undefined>(undefined);
   const currentStage = useRef<RankStage | undefined>(undefined);
@@ -186,7 +217,8 @@ export function ShortlistView({ variant, messages, actions, size = DEFAULT_SHORT
     try {
       const result = await computeShortlist(jobs, variant, {
         profileVersion: actions.profileVersion,
-        size,
+        // A run keeps more than is shown, so that a longer list needs no new run.
+        size: MAX_SHORTLIST_SIZE,
         signal: abort.signal,
         bm25: { master },
         ...(embedder ? { dense: { embedder, master, ...(actions.vectors ? { store: actions.vectors } : {}) } } : {}),
@@ -238,12 +270,60 @@ export function ShortlistView({ variant, messages, actions, size = DEFAULT_SHORT
   // The page's model panel, shown where the run needs the user to start the download or while it goes on.
   const modelPanel = plan === "browser" && actions.browserModel && (run.name === "needs-model" || (progress?.dense.status === "running" && actions.browserModel.state().status !== "ready"));
 
-  const entries = useMemo(() => shortlist?.entries ?? [], [shortlist]);
+  // The list is the best `size` of the kept entries; the app's list and filters then narrow it to the rows on screen.
+  const listedRows = useMemo(() => (shortlist?.entries ?? []).slice(0, size).map((entry, index): ShortlistRow => ({ rank: index + 1, entry, posting: actions.postings.get(entry.postingId) })), [shortlist, size, actions.postings]);
+  const rows = actions.refine ? actions.refine(listedRows) : listedRows;
+  const order = rows.flatMap(({ posting }) => (posting ? [posting.row.id] : [])).join("\n");
+  const listed = listedRows.length;
+  const orderRef = useRef(onOrder);
+  orderRef.current = onOrder;
+  useEffect(() => {
+    orderRef.current?.({ ids: order === "" ? [] : order.split("\n"), listed });
+  }, [order, listed]);
+  useEffect(() => () => orderRef.current?.(undefined), []);
+  const changeSize = (text: string) => {
+    setSizeText(text);
+    const parsed = parseShortlistSize(text);
+    if ("problem" in parsed) {
+      setSizeProblem(parsed.problem);
+      return;
+    }
+    setSizeProblem(undefined);
+    if (parsed.size !== size) onSize?.(parsed.size);
+  };
+  const sizeProblemText = sizeProblem === undefined ? undefined : sizeProblem === "range" ? t.sizeProblems.range(MAX_SHORTLIST_SIZE) : t.sizeProblems[sizeProblem];
+  const withControls = actions.marking !== undefined || actions.rating !== undefined;
 
   return (
     <section class="shortlist" data-variant={variant.id} aria-labelledby={`shortlist-${variant.id}`}>
       <h2 id={`shortlist-${variant.id}`}>{t.heading(variant.label)}</h2>
       <p class="setting-hint">{t.intro(size)}</p>
+      {onSize && (
+        <div class="shortlist-size" data-part="size">
+          <label>
+            {t.sizeLabel}{" "}
+            <input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={MAX_SHORTLIST_SIZE}
+              step={1}
+              value={sizeText}
+              aria-invalid={sizeProblem !== undefined}
+              aria-describedby={`shortlist-size-hint-${variant.id}`}
+              onInput={(event) => changeSize(event.currentTarget.value)}
+            />
+          </label>
+          <p class="setting-hint" id={`shortlist-size-hint-${variant.id}`}>
+            {t.sizeHint(MAX_SHORTLIST_SIZE)}
+          </p>
+          {sizeProblemText !== undefined && (
+            <p class="problem" role="alert" data-part="size-problem">
+              {sizeProblemText}
+            </p>
+          )}
+        </div>
+      )}
       {plan === "off" && <p class="detail-note" data-part="embedding-off">{t.embeddingOff}</p>}
       <div class="shortlist-actions">
         <button type="button" data-action="compute-shortlist" onClick={() => void start()} disabled={!canCompute}>
@@ -311,6 +391,8 @@ export function ShortlistView({ variant, messages, actions, size = DEFAULT_SHORT
           )}
           {shortlist.failedBatches > 0 && <p class="notice" data-part="failed-batches">{t.failedBatches(shortlist.failedBatches)}</p>}
           {notStored && <p class="notice" data-part="not-stored">{t.notStored}</p>}
+          {rows.length === 0 && listed > 0 && <p class="empty" data-part="no-rows-match">{t.noRowsMatch}</p>}
+          {(rows.length > 0 || listed === 0) && (
           <div class="table-scroll" role="region" aria-label={t.tableLabel} tabIndex={0}>
             <table class="jobs shortlist-table">
               <thead>
@@ -320,14 +402,31 @@ export function ShortlistView({ variant, messages, actions, size = DEFAULT_SHORT
                   <th scope="col">{t.columns.label}</th>
                   <th scope="col">{t.columns.posting}</th>
                   <th scope="col">{t.columns.link}</th>
+                  {withControls && (
+                    <th scope="col" class="unsortable">
+                      {t.columns.mark}
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody>
-                {entries.map((entry, index) => {
-                  const posting = actions.postings.get(entry.postingId);
+                {rows.map(({ rank, entry, posting }) => {
                   return (
-                    <tr key={entry.postingId} data-posting={entry.postingId} data-label={entry.label}>
-                      <td class="rank">{index + 1}</td>
+                    <tr
+                      key={entry.postingId}
+                      data-posting={entry.postingId}
+                      data-label={entry.label}
+                      data-mark={posting?.mark?.kind}
+                      class={posting?.status === "gone" ? "gone" : undefined}
+                      tabIndex={0}
+                      onClick={(event) => {
+                        if (posting && !(event.target as Element).closest("a, button, input, label, select, textarea")) actions.onOpen(posting);
+                      }}
+                      onKeyDown={(event) => {
+                        if (posting && event.key === "Enter" && event.target === event.currentTarget) actions.onOpen(posting);
+                      }}
+                    >
+                      <td class="rank">{rank}</td>
                       <td class="score" data-part="score">
                         <span aria-label={t.scoreOf(entry.score)}>{entry.score}</span>
                       </td>
@@ -363,12 +462,20 @@ export function ShortlistView({ variant, messages, actions, size = DEFAULT_SHORT
                           </a>
                         )}
                       </td>
+                      {withControls && (
+                        <td class="marks">
+                          {posting?.status === "gone" && <span class="note">{messages.marks.gone}</span>}
+                          {posting && actions.marking && <MarkControls posting={posting} messages={messages} marking={actions.marking} />}
+                          {posting && actions.rating && <RatingControl posting={posting} variant={variant} label={labelOf(actions.rating.labels, variant.id, posting.row.id)} messages={messages} actions={actions.rating} />}
+                        </td>
+                      )}
                     </tr>
                   );
                 })}
               </tbody>
             </table>
           </div>
+          )}
         </>
       )}
     </section>
