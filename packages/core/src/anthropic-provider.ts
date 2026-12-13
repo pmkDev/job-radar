@@ -140,6 +140,13 @@ function searchFailure(blocks: readonly Json[]): JobRadarError | undefined {
   return undefined;
 }
 
+/** The searches that ran: those the model started, less those whose result is an error, which Anthropic does not charge for. */
+function searchesRun(blocks: readonly Json[]): number {
+  const started = blocks.filter((block) => block.type === "server_tool_use" && block.name === WEB_SEARCH_TOOL.name).length;
+  const failed = blocks.filter((block) => block.type === "web_search_tool_result" && isRecord(block.content) && block.content.type === "web_search_tool_result_error").length;
+  return Math.max(0, started - failed);
+}
+
 /**
  * The Anthropic adapter: structured generation (optionally over a PDF) and web search with citations. It has no
  * embeddings. It builds Messages API requests, including the header that allows calls from a browser, and parses
@@ -224,6 +231,7 @@ export function anthropicProvider(options: AnthropicProviderOptions): AiProvider
       const messages: Json[] = [{ role: "user", content: request.query }];
       const blocks: Json[] = [];
       let usage: AiUsage | undefined;
+      let stopReason: unknown;
       for (let continuation = 0; ; continuation++) {
         const body = await send(
           {
@@ -239,16 +247,21 @@ export function anthropicProvider(options: AnthropicProviderOptions): AiProvider
         blocks.push(...turn);
         const turnUsage = usageOf(body);
         if (turnUsage) usage = { inputTokens: (usage?.inputTokens ?? 0) + turnUsage.inputTokens, outputTokens: (usage?.outputTokens ?? 0) + turnUsage.outputTokens };
+        stopReason = body.stop_reason;
         if (body.stop_reason !== "pause_turn") break;
         // The server paused a long search turn: send it back as it is and the model carries on.
         if (continuation >= MAX_PAUSE_CONTINUATIONS) throw unexpected(`the turn was still paused after ${MAX_PAUSE_CONTINUATIONS} continuations`);
         messages.push({ role: "assistant", content: turn });
       }
+      // A cut-off answer would be used with its sentence half written and its citations missing: fail, as a structured answer does.
+      if (stopReason === "max_tokens") {
+        throw new JobRadarError("INVALID_MODEL_OUTPUT", `The model's answer was cut off at the limit of ${maxTokens} tokens; raise the limit or shorten the request`);
+      }
       const citations = citationsOf(blocks);
       // One failed search does not discard an answer that a later search backed with citations.
       const failure = citations.length === 0 ? searchFailure(blocks) : undefined;
       if (failure) throw failure;
-      return { text: textOf(blocks), citations, ...(usage ? { usage } : {}) };
+      return { text: textOf(blocks), citations, searches: searchesRun(blocks), ...(usage ? { usage } : {}) };
     },
   };
 }

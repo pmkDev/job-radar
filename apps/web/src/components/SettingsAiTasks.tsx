@@ -2,20 +2,24 @@ import { AI_PRESET_IDS, AI_PROVIDER_IDS, AI_TASK_IDS, modelFamily, sameFamilyWar
 import { useState } from "preact/hooks";
 import { aiChoiceProblem, aiModelProblem, type AiChoiceProblem } from "../ai-task-settings.js";
 import type { Messages } from "../i18n/en.js";
+import type { BrowserModel } from "../browser-embedder.js";
 import { AiPresetResult } from "./AiPresetResult.js";
+import { BrowserModelPanel } from "./BrowserModelPanel.js";
 import { SettingRow } from "./SettingRow.js";
 import type { useSetup } from "./use-setup.js";
 
 interface SettingsAiTasksProps {
   messages: Messages;
   tasks: ReturnType<typeof useSetup>["aiTasks"];
+  /** The model that runs in the browser; without it the page shows no download. */
+  browserModel?: BrowserModel | undefined;
 }
 
 /**
  * The AI tasks: per task an on/off switch, the provider, the pinned model and the cost limit. A provider the user
  * has not set up, or one without a capability the task needs, cannot be chosen, and the choice says why.
  */
-export function SettingsAiTasks({ messages, tasks }: SettingsAiTasksProps) {
+export function SettingsAiTasks({ messages, tasks, browserModel }: SettingsAiTasksProps) {
   const text = messages.setup.dialog.aiTasks;
   const capabilityNames = messages.setup.dialog.ai.capabilityNames;
   const [errors, setErrors] = useState<Partial<Record<AiTaskId, string>>>({});
@@ -166,6 +170,7 @@ export function SettingsAiTasks({ messages, tasks }: SettingsAiTasksProps) {
                 {error}
               </p>
             )}
+            {task === "embedding" && setting.provider === "browser" && browserModel && <BrowserModelPanel messages={messages} model={browserModel} />}
           </div>
         );
       })}

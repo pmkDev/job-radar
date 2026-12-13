@@ -1,4 +1,4 @@
-import { assessRisk, growthSignal, researchRiskSignals, RISK_PENALTY_CAP, type EmployerAssessment, type RiskAssessment, type RiskDisputeLine, type RiskSignalLine } from "@job-radar/core";
+import { assessRisk, growthSignal, researchRiskSignals, RISK_PENALTY_CAP, type EmployerAssessment, type RiskAssessment, type RiskDisputeLine, type RiskSignalLine, type RiskWeightRow } from "@job-radar/core";
 import type { Messages } from "../i18n/en.js";
 import type { OpenPositionsState } from "./use-open-positions.js";
 
@@ -91,12 +91,12 @@ function Figure({ name, label, value }: { name: "fit" | "penalty" | "total"; lab
 /**
  * The employer risk of one posting next to its fit: fit, risk penalty and total as three separate figures, the signals behind
  * the penalty with their source, how many are unknown, and an expandable description of the calculation. The signals are the
- * growth of the open positions and, once the employer was researched, its size, funding, layoffs and legal disputes (each with its kind) with a link to each source;
- * the rest are unknown and cost nothing. No AI call.
+ * growth of the open positions and, once the employer was researched, its size, funding, layoffs, employer rating and legal disputes (each with its kind) with a link to each source;
+ * the rest are unknown and cost nothing. The points come from the user's weight table (`weights`, the defaults without one). No AI call.
  */
-export function RiskBreakdown({ fit, openPositions, research, messages }: { fit: number; openPositions: OpenPositionsState | undefined; research?: EmployerAssessment | undefined; messages: Messages }) {
+export function RiskBreakdown({ fit, openPositions, research, weights, messages }: { fit: number; openPositions: OpenPositionsState | undefined; research?: EmployerAssessment | undefined; weights?: readonly RiskWeightRow[] | undefined; messages: Messages }) {
   const text = messages.explanation.risk;
-  const risk: RiskAssessment = assessRisk(fit, knownSignals(openPositions, research));
+  const risk: RiskAssessment = assessRisk(fit, knownSignals(openPositions, research), weights);
   const sizeClass = text.sizeClasses[risk.sizeClass];
   const legal = risk.signals.find((line) => line.id === "legal");
   const disputes = legal?.state === "known" ? (legal.disputes ?? []) : [];

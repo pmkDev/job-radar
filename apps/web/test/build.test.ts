@@ -23,15 +23,40 @@ describe("production build", () => {
   /** Builds once, for the first test that needs the page. */
   const built = () => (building ??= build({ root: appRoot, configFile: join(appRoot, "vite.config.ts"), logLevel: "silent", build: { outDir, emptyOutDir: true } }));
 
-  it("is static HTML, JavaScript and CSS only, with relative asset paths", { timeout: 60_000 }, async () => {
+  it("is static HTML, JavaScript, CSS and WebAssembly only, in index.html and assets/, with relative asset paths", { timeout: 60_000 }, async () => {
     await built();
 
     const files = filesUnder(outDir);
     expect(files).toContain("index.html");
-    expect(files.filter((file) => !/\.(?:html|js|css)$/.test(file))).toEqual([]);
+    expect(files.filter((file) => !/\.(?:html|js|css|wasm)$/.test(file))).toEqual([]);
+    // What the Pages workflow allows in the artifact: index.html and assets/.
+    expect(files.filter((file) => file !== "index.html" && !file.startsWith("assets/"))).toEqual([]);
     const html = readFileSync(join(outDir, "index.html"), "utf8");
     expect(html).toMatch(/src="\.\/assets\/[^"]+\.js"/);
     expect(html).not.toMatch(/(?:src|href)="\/(?!\/)/);
+  });
+
+  it("serves the browser model's runtime itself: a worker with the runtime and the one WebAssembly build it uses, loaded only when the model is", { timeout: 60_000 }, async () => {
+    await built();
+
+    const files = filesUnder(outDir);
+    const worker = files.filter((file) => /^assets\/browser-embedding\.worker-[^/]+\.js$/.test(file));
+    const wasm = files.filter((file) => file.endsWith(".wasm"));
+    const loader = files.filter((file) => /^assets\/ort-wasm-simd-threaded-[^/]+\.js$/.test(file));
+    expect(worker).toHaveLength(1);
+    expect(wasm).toHaveLength(1);
+    expect(loader).toHaveLength(1);
+    const code = readFileSync(join(outDir, worker[0] ?? ""), "utf8");
+    // The worker names the files it uses by their built names (the runtime's own default address on a CDN is replaced before the model starts).
+    expect(code).toContain(wasm[0]?.replace("assets/", "") ?? "");
+    expect(code).toContain(loader[0]?.replace("assets/", "") ?? "");
+    // The page's own script only starts the worker; the runtime is not part of it.
+    const entry = files.filter((file) => /^assets\/index-[^/]+\.js$/.test(file));
+    expect(entry).toHaveLength(1);
+    const main = readFileSync(join(outDir, entry[0] ?? ""), "utf8");
+    expect(main).toContain(worker[0]?.replace("assets/", "") ?? "");
+    expect(main).not.toContain("onnxruntime");
+    expect(main).not.toContain("ort-wasm");
   });
 
   it("carries the content security policy of its sources and AI providers", { timeout: 60_000 }, async () => {

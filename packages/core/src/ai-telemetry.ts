@@ -9,7 +9,7 @@ import {
   type WebSearchRequest,
   type WebSearchResult,
 } from "./ai-provider.js";
-import { AI_PRICE_TABLE_VERSION, costOfTokens } from "./ai-prices.js";
+import { AI_PRICE_TABLE_VERSION, costOfTokens, webSearchUsdPerSearch } from "./ai-prices.js";
 import type { AiTaskId } from "./ai-tasks.js";
 import { JobRadarError, type JobRadarErrorCode } from "./errors.js";
 
@@ -17,8 +17,8 @@ export type AiOperation = "structured" | "embeddings" | "webSearch";
 
 /**
  * The estimated cost of a call. `unknown` is not zero: the model has no price in the table, or the provider reported
- * no token usage. A call answered from a cache is `estimated` with `usd: 0`, because nothing was sent. For a web
- * search call the figure covers the tokens only; the per-search charge is not included.
+ * no token usage, or its searches have no price. A call answered from a cache is `estimated` with `usd: 0`, because
+ * nothing was sent. For a web search call the figure is the tokens plus the provider's charge per search that ran.
  */
 export type AiCallCost = { status: "estimated"; usd: number } | { status: "unknown" };
 
@@ -141,6 +141,14 @@ function addCost(stats: CallStats, model: string, usage: AiUsage | undefined): v
   else stats.costUsd = (stats.costUsd ?? 0) + usd;
 }
 
+/** Adds the charge per search to the call. An adapter that reports no count is charged for its tokens only; searches at a provider with no search price make the cost unknown. */
+function addSearchCost(stats: CallStats, provider: string, searches: number | undefined): void {
+  if (!searches) return;
+  const perSearch = webSearchUsdPerSearch(provider);
+  if (perSearch === undefined) stats.incomplete = true;
+  else stats.costUsd = (stats.costUsd ?? 0) + searches * perSearch;
+}
+
 function failureCode(error: unknown): JobRadarErrorCode {
   return error instanceof JobRadarError ? error.code : "UNEXPECTED_RESPONSE";
 }
@@ -232,6 +240,7 @@ export function instrumentAiProvider(provider: AiProvider, sink: AiTelemetrySink
         const result = await searchWeb.call(provider, request);
         stats.usage = result.usage;
         addCost(stats, request.model, result.usage);
+        addSearchCost(stats, provider.id, result.searches);
         return result;
       });
   }

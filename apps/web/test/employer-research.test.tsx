@@ -37,11 +37,12 @@ function noDisputes(): WebSearchResult[] {
   return [answer("unknown", []), answer("unknown", []), answer("unknown", []), answer("unknown", [])];
 }
 
-/** Recorded results for an invented company: size, funding, layoffs, then the four kinds of dispute. */
-const recorded = (): WebSearchResult[] => [
+/** Recorded results for an invented company: size, funding, layoffs, the employer rating (unknown unless given), then the four kinds of dispute. */
+const recorded = (rating: WebSearchResult = answer("unknown", [])): WebSearchResult[] => [
   answer("50-250", [source("headcount", "Brightloom Example employs about 180 people.")]),
   answer("strained", [source("funding", "The company is still looking for a new investor.")]),
   answer("recent", [source("layoffs", "Brightloom Example cut 20 positions in spring 2026.")]),
+  rating,
   // The four kinds of legal dispute: customers, employees, competitors, authorities. None found.
   ...noDisputes(),
 ];
@@ -87,7 +88,7 @@ interface Options {
 
 async function mount(options: Options = {}) {
   const { searches = recorded(), task, messages = en, withKey = true, withProfile = false } = options;
-  const fake = fakeAiProvider({ searches: searches.length === 3 ? [...searches, ...noDisputes()] : searches, structured: [verdict] });
+  const fake = fakeAiProvider({ searches: searches.length === 3 ? [...searches, answer("unknown", []), ...noDisputes()] : searches, structured: [verdict] });
   const provider = options.provider ?? fake.provider;
   window.history.replaceState(null, "", "/");
   container = document.createElement("div");
@@ -149,9 +150,9 @@ describe("the employer research panel", () => {
 
     await research(root);
 
-    expect(fake.requests).toHaveLength(7);
+    expect(fake.requests).toHaveLength(8);
     const signals = [...root.querySelectorAll<HTMLElement>(".research-signal")];
-    expect(signals.map((item) => item.getAttribute("data-signal"))).toEqual(["size", "funding", "layoffs"]);
+    expect(signals.map((item) => item.getAttribute("data-signal"))).toEqual(["size", "funding", "layoffs", "rating"]);
     const size = signals[0]!;
     expect(size.textContent).toContain("Company size");
     expect(size.textContent).toContain("50 to 250 employees");
@@ -162,7 +163,7 @@ describe("the employer research panel", () => {
     expect(size.textContent).toContain("Retrieved 2026-12-12");
     expect(signals[1]!.querySelector("q")?.textContent).toBe("The company is still looking for a new investor.");
     expect(signals[2]!.textContent).toContain("Layoffs reported");
-    expect(root.querySelector(".research-unknown")?.textContent).toBe("0 of 3 researched signals unknown");
+    expect(root.querySelector(".research-unknown")?.textContent).toBe("1 of 4 researched signals unknown");
     expect(panel(root)?.textContent).toContain("Researched on 2026-12-12.");
     // The size is known now: the assumption is no longer stated, and the button offers a new research.
     expect(panel(root)?.querySelector(".research-size")).toBeNull();
@@ -178,9 +179,9 @@ describe("the employer research panel", () => {
     await research(root);
 
     const signals = [...root.querySelectorAll<HTMLElement>(".research-signal")];
-    expect(signals.map((item) => item.getAttribute("data-state"))).toEqual(["unknown", "unknown", "unknown"]);
+    expect(signals.map((item) => item.getAttribute("data-state"))).toEqual(["unknown", "unknown", "unknown", "unknown"]);
     expect(root.querySelector(".research-signals a")).toBeNull();
-    expect(root.querySelector(".research-unknown")?.textContent).toBe("3 of 3 researched signals unknown");
+    expect(root.querySelector(".research-unknown")?.textContent).toBe("4 of 4 researched signals unknown");
     // No size with a citation: the class 50 to 250 stays marked as assumed.
     expect(panel(root)?.querySelector(".research-size")?.getAttribute("data-size")).toBe("assumed");
   });
@@ -197,14 +198,14 @@ describe("the employer research panel", () => {
     await vi.waitFor(() => expect(root.querySelector(".detail")).toBeNull());
     await openDetail(root, "Release Engineer");
     expect(root.querySelector(".research-signals")).not.toBeNull();
-    expect(fake.requests).toHaveLength(7);
+    expect(fake.requests).toHaveLength(8);
 
     // A posting of another company has no result, and opening it makes no request.
     act(() => root.querySelector<HTMLButtonElement>(".detail-bar button.plain")!.click());
     await vi.waitFor(() => expect(root.querySelector(".detail")).toBeNull());
     await openDetail(root, "Data Analyst");
     expect(root.querySelector(".research-signals")).toBeNull();
-    expect(fake.requests).toHaveLength(7);
+    expect(fake.requests).toHaveLength(8);
   });
 
   it("does not research a posting that names no company", async () => {
@@ -236,7 +237,7 @@ describe("the cost guard of the research", () => {
     act(() => ask.querySelector<HTMLButtonElement>("[data-choice='confirm']")!.click());
     await vi.waitFor(() => expect(root.querySelector(".research-signals")).not.toBeNull());
     expect(root.querySelector(".research-cost")).toBeNull();
-    expect(fake.requests).toHaveLength(7);
+    expect(fake.requests).toHaveLength(8);
   });
 
   it("makes no provider request when the question is declined", async () => {
@@ -388,6 +389,74 @@ describe("the research feeds the risk penalty", () => {
   });
 });
 
+const lowRating = () => answer("low", [source("ratings-page", "Brightloom Example: overall rating 2.4 out of 5 on the rating page.")]);
+
+describe("employer ratings, only where the search cites them", () => {
+  it("shows a cited rating with its source, quoted text and retrieval date, and counts it as known", async () => {
+    const { root, fake } = await mount({ searches: recorded(lowRating()) });
+    await openDetail(root, "Fleet Tools Lead");
+    await research(root);
+
+    expect(fake.requests).toHaveLength(8);
+    const rating = root.querySelector<HTMLElement>(".research-signal[data-signal='rating']")!;
+    expect(rating.getAttribute("data-state")).toBe("known");
+    expect(rating.textContent).toContain("Employer ratings");
+    expect(rating.textContent).toContain("Low employer rating");
+    expect(rating.querySelector("a")?.getAttribute("href")).toBe("https://news.example.invalid/ratings-page");
+    expect(rating.querySelector("q")?.textContent).toBe("Brightloom Example: overall rating 2.4 out of 5 on the rating page.");
+    expect(rating.textContent).toContain("Retrieved 2026-12-12");
+    expect(root.querySelector(".research-unknown")?.textContent).toBe("0 of 4 researched signals unknown");
+  });
+
+  it("shows a rating the answer mentions without a citation as unknown, and the explanation counts it", async () => {
+    const mentioned: WebSearchResult = { text: "Finding: low\nStaff are said to rate the company 2.1 out of 5.", citations: [] };
+    const { root } = await mount({ withProfile: true, searches: recorded(mentioned) });
+    await openDetail(root, "Fleet Tools Lead");
+    await research(root);
+
+    const rating = root.querySelector<HTMLElement>(".research-signal[data-signal='rating']")!;
+    expect(rating.getAttribute("data-state")).toBe("unknown");
+    expect(rating.querySelector("a")).toBeNull();
+    expect(rating.textContent).toContain("answer named no usable source");
+
+    await vi.waitFor(() => expect(root.querySelector<HTMLButtonElement>("button.explain-fit")?.disabled).toBe(false));
+    act(() => root.querySelector<HTMLElement>("button.explain-fit")?.click());
+    await vi.waitFor(() => expect(root.querySelector(".risk")).not.toBeNull());
+    expect(root.querySelector(".risk-signal[data-signal='rating']")?.getAttribute("data-state")).toBe("unknown");
+    // Rating, legal and growth are unknown; the others are known.
+    expect(root.querySelector(".risk-unknown")?.textContent).toBe("3 of 6 signals unknown");
+    // 50 to 250: funding.strained 12 + layoffs.recent 10; the uncited low rating costs nothing.
+    expect(root.querySelector(".risk-figure[data-figure='penalty']")?.textContent).toBe("Risk penalty22 %");
+  });
+
+  it("takes a cited low rating into the explanation with its points and its source", async () => {
+    const { root } = await mount({ withProfile: true, searches: recorded(lowRating()) });
+    await openDetail(root, "Fleet Tools Lead");
+    await research(root);
+
+    await vi.waitFor(() => expect(root.querySelector<HTMLButtonElement>("button.explain-fit")?.disabled).toBe(false));
+    act(() => root.querySelector<HTMLElement>("button.explain-fit")?.click());
+    await vi.waitFor(() => expect(root.querySelector(".risk")).not.toBeNull());
+
+    const line = root.querySelector<HTMLElement>(".risk-signal[data-signal='rating']")!;
+    expect(line.textContent).toContain("costs 5 points");
+    expect(line.querySelector("a")?.getAttribute("href")).toBe("https://news.example.invalid/ratings-page");
+    // 50 to 250: funding.strained 12 + layoffs.recent 10 + rating.low 5.
+    expect(root.querySelector(".risk-figure[data-figure='penalty']")?.textContent).toBe("Risk penalty27 %");
+    expect(root.querySelector(".risk-unknown")?.textContent).toBe("2 of 6 signals unknown");
+  });
+
+  it("is shown in German", async () => {
+    const { root } = await mount({ messages: de, searches: recorded(lowRating()) });
+    await openDetail(root, "Fleet Tools Lead");
+    await research(root);
+
+    const rating = root.querySelector<HTMLElement>(".research-signal[data-signal='rating']")!;
+    expect(rating.textContent).toContain("Arbeitgeberbewertungen");
+    expect(rating.textContent).toContain("Niedrige Arbeitgeberbewertung");
+  });
+});
+
 /** One dispute of each kind with its own source, then none cited for a second company: size 50 to 250 as recorded. */
 const eachKind = (): WebSearchResult[] => [
   answer("dispute", [source("customer-suit", "Brightloom Example is a defendant in a suit brought by customers.")]),
@@ -401,11 +470,11 @@ describe("legal disputes by kind", () => {
     const answers = eachKind();
     answers[1] = answer("dispute", []);
     answers[2] = answer("none", [source("competitors", "No proceedings between Brightloom Example and competitors are known.")]);
-    const { root, fake } = await mount({ searches: [...recorded().slice(0, 3), ...answers] });
+    const { root, fake } = await mount({ searches: [...recorded().slice(0, 4), ...answers] });
     await openDetail(root, "Fleet Tools Lead");
     await research(root);
 
-    expect(fake.requests).toHaveLength(7);
+    expect(fake.requests).toHaveLength(8);
     const items = [...root.querySelectorAll<HTMLElement>(".research-dispute")];
     expect(items.map((item) => [item.getAttribute("data-kind"), item.getAttribute("data-state"), item.getAttribute("data-finding")])).toEqual([
       ["customers", "known", "dispute"],
@@ -431,13 +500,13 @@ describe("legal disputes by kind", () => {
     await openDetail(root, "Fleet Tools Lead");
     await research(root);
 
-    const asked = queries(fake).slice(3);
+    const asked = queries(fake).slice(4);
     expect(asked).toHaveLength(4);
     for (const query of asked) expect(query).toContain('"Brightloom Example GmbH"');
   });
 
   it("shows kind and source of each dispute in the explanation, with the points of the size class and the calculation", async () => {
-    const { root } = await mount({ withProfile: true, searches: [...recorded().slice(0, 3), ...eachKind()].map((item, index) => (index === 1 || index === 2 ? answer("unknown", []) : item)) });
+    const { root } = await mount({ withProfile: true, searches: [...recorded().slice(0, 4), ...eachKind()].map((item, index) => (index === 1 || index === 2 ? answer("unknown", []) : item)) });
     await openDetail(root, "Fleet Tools Lead");
     await research(root);
 
@@ -467,7 +536,7 @@ describe("legal disputes by kind", () => {
   it("costs fewer points for the same dispute at a larger company", async () => {
     const { root } = await mount({
       withProfile: true,
-      searches: [answer("over-1000", [source("headcount", "Brightloom Example has 4,000 employees.")]), answer("unknown", []), answer("unknown", []), eachKind()[0]!, answer("unknown", []), answer("unknown", []), answer("unknown", [])],
+      searches: [answer("over-1000", [source("headcount", "Brightloom Example has 4,000 employees.")]), answer("unknown", []), answer("unknown", []), answer("unknown", []), eachKind()[0]!, answer("unknown", []), answer("unknown", []), answer("unknown", [])],
     });
     await openDetail(root, "Fleet Tools Lead");
     await research(root);
@@ -482,7 +551,7 @@ describe("legal disputes by kind", () => {
   });
 
   it("is shown in German", async () => {
-    const { root } = await mount({ messages: de, searches: [...recorded().slice(0, 3), ...eachKind()] });
+    const { root } = await mount({ messages: de, searches: [...recorded().slice(0, 4), ...eachKind()] });
     await openDetail(root, "Fleet Tools Lead");
     await research(root);
 

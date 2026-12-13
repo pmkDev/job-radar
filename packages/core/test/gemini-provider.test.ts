@@ -50,6 +50,22 @@ function failed(status: number): TransportResponse {
   return { status, text: "", headers: {}, bytes: 0 };
 }
 
+/** An error answer in the shape Gemini sends: `{ error: { code, message, status, details } }`. */
+function failedWith(status: number, error: { message: string; status: string; reason?: string }): TransportResponse {
+  const text = JSON.stringify({
+    error: {
+      code: status,
+      message: error.message,
+      status: error.status,
+      ...(error.reason ? { details: [{ "@type": "type.googleapis.com/google.rpc.ErrorInfo", reason: error.reason, domain: "googleapis.com" }] } : {}),
+    },
+  });
+  return { status, text, headers: {}, bytes: text.length };
+}
+
+const INVALID_KEY = failedWith(400, { message: "API key not valid. Please pass a valid API key.", status: "INVALID_ARGUMENT", reason: "API_KEY_INVALID" });
+const UNKNOWN_MODEL = failedWith(404, { message: "models/retired-model is not found for API version v1beta, or is not supported for generateContent.", status: "NOT_FOUND" });
+
 const USAGE = { promptTokenCount: 120, candidatesTokenCount: 30, totalTokenCount: 150 };
 
 function answer(parts: unknown[], extra: Record<string, unknown> = {}, usageMetadata: unknown = USAGE) {
@@ -149,11 +165,25 @@ describe("structured generation", () => {
     await expect(generateStructured(provider, { model: "m", prompt: "p", schema: PERSON })).rejects.toMatchObject({ code: "INVALID_MODEL_OUTPUT" });
   });
 
+  it("fails with INVALID_MODEL_OUTPUT when the answer was cut off or blocked, although it holds partial text", async () => {
+    const { transport } = scripted(
+      ok(answer([{ text: '{"name":"Ada","ye' }], { finishReason: "MAX_TOKENS" })),
+      ok(answer([{ text: '{"name":"Ada"' }], { finishReason: "SAFETY" })),
+      ok(answer([{ text: "Partial" }], { finishReason: "RECITATION" })),
+    );
+    const provider = geminiProvider({ transport, apiKey: KEY });
+    const cutOff = await generateStructured(provider, { model: "m", prompt: "p", schema: PERSON }).catch((caught: unknown) => caught);
+    expect(cutOff).toMatchObject({ code: "INVALID_MODEL_OUTPUT" });
+    expect((cutOff as JobRadarError).message).toContain("8192");
+    await expect(generateStructured(provider, { model: "m", prompt: "p", schema: PERSON })).rejects.toMatchObject({ code: "INVALID_MODEL_OUTPUT" });
+    await expect(searchWeb(provider, { model: "m", query: "q" })).rejects.toMatchObject({ code: "INVALID_MODEL_OUTPUT" });
+  });
+
   it("fails with UNEXPECTED_RESPONSE when the answer is not a Gemini answer", async () => {
     const { transport } = scripted(
       { status: 200, text: "<html>", headers: {}, bytes: 6 },
       ok({ candidates: "none" }),
-      ok(answer([], { finishReason: "MAX_TOKENS" })),
+      ok(answer([], { finishReason: "OTHER" })),
     );
     const provider = geminiProvider({ transport, apiKey: KEY });
     for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -202,6 +232,18 @@ describe("embeddings", () => {
     expect(requests).toEqual([]);
   });
 
+  it("reports the usage of all batches, and none when a batch has no usage so that the sum is not undercounted", async () => {
+    const texts = Array.from({ length: 150 }, (_, index) => `text ${index}`);
+    const batch = (count: number, usageMetadata?: unknown) => ok({ embeddings: Array.from({ length: count }, () => ({ values: [1] })), ...(usageMetadata ? { usageMetadata } : {}) });
+    const complete = scripted(batch(100, { promptTokenCount: 400 }), batch(50, { promptTokenCount: 200 }));
+    expect((await embed(geminiProvider({ transport: complete.transport, apiKey: KEY }), { model: "m", texts })).usage).toEqual({ inputTokens: 600, outputTokens: 0 });
+    for (const answers of [[batch(100, { promptTokenCount: 400 }), batch(50)], [batch(100), batch(50, { promptTokenCount: 200 })]]) {
+      const partial = await embed(geminiProvider({ transport: scripted(...answers).transport, apiKey: KEY }), { model: "m", texts });
+      expect(partial.vectors).toHaveLength(150);
+      expect(partial.usage).toBeUndefined();
+    }
+  });
+
   it("fails with UNEXPECTED_RESPONSE when the count or a vector is wrong", async () => {
     const { transport } = scripted(ok({ embeddings: [{ values: [1] }] }), ok({ embeddings: [{ values: ["x"] }, { values: [1] }] }));
     const provider = geminiProvider({ transport, apiKey: KEY });
@@ -242,12 +284,21 @@ describe("grounded web search", () => {
         { url: "https://redirect.example.test/grounding/BBBB", title: "jobs.example.test" },
       ],
       usage: { inputTokens: 900, outputTokens: 210 },
+      searches: 1,
     });
     expect(bodyOf(requests[0])).toEqual({
       contents: [{ role: "user", parts: [{ text: "Is Example Co hiring?" }] }],
       tools: [{ google_search: {} }],
       generationConfig: { maxOutputTokens: 8192 },
     });
+  });
+
+  it("reports how many queries the model ran, none when the answer names none", async () => {
+    const queries = answer([{ text: "Found." }], { groundingMetadata: { webSearchQueries: ["a", "b", "c"] } });
+    const { transport } = scripted(ok(queries), ok(answer([{ text: "No search was needed." }])));
+    const provider = geminiProvider({ transport, apiKey: KEY });
+    expect((await searchWeb(provider, { model: "m", query: "q" })).searches).toBe(3);
+    expect((await searchWeb(provider, { model: "m", query: "q" })).searches).toBe(0);
   });
 
   it("returns no citations when the answer was not grounded", async () => {
@@ -267,14 +318,44 @@ describe("errors", () => {
     throw new Error("expected a JobRadarError");
   }
 
-  it("maps statuses to the typed errors, 400 included because Gemini answers an invalid key with it", async () => {
-    expect((await failureFor(failed(400))).code).toBe("UNAUTHORIZED");
+  it("maps statuses to the typed errors", async () => {
     expect((await failureFor(failed(401))).code).toBe("UNAUTHORIZED");
     expect((await failureFor(failed(403))).code).toBe("UNAUTHORIZED");
     expect((await failureFor(failed(429))).code).toBe("RATE_LIMITED");
     expect((await failureFor(failed(500))).code).toBe("NETWORK");
     expect((await failureFor(failed(503))).code).toBe("NETWORK");
     expect((await failureFor(failed(404))).code).toBe("UNEXPECTED_RESPONSE");
+  });
+
+  it("tells an invalid key (HTTP 400, API_KEY_INVALID) from an unknown model and from other 400 answers", async () => {
+    const invalidKey = await failureFor(INVALID_KEY);
+    expect(invalidKey.code).toBe("UNAUTHORIZED");
+    const unknownModel = await failureFor(UNKNOWN_MODEL);
+    expect(unknownModel.code).toBe("UNEXPECTED_RESPONSE");
+    expect(unknownModel.message).toContain("model");
+    expect(unknownModel.code).not.toBe(invalidKey.code);
+    // A 400 about the request itself, or one whose body cannot be read, is not a key problem.
+    const malformed = await failureFor(failedWith(400, { message: "Invalid JSON payload received.", status: "INVALID_ARGUMENT" }));
+    expect(malformed.code).toBe("UNEXPECTED_RESPONSE");
+    expect((await failureFor(failed(400))).code).toBe("UNEXPECTED_RESPONSE");
+    expect((await failureFor({ status: 400, text: "<html>", headers: {}, bytes: 6 })).code).toBe("UNEXPECTED_RESPONSE");
+  });
+
+  it("maps a 400 for a precondition (billing, region) to UNAUTHORIZED, and a model that is gone as a 400 to the model error", async () => {
+    const billing = await failureFor(failedWith(400, { message: "Billing is required for this model.", status: "FAILED_PRECONDITION" }));
+    expect(billing.code).toBe("UNAUTHORIZED");
+    const gone = await failureFor(failedWith(400, { message: "models/retired-model is not supported.", status: "INVALID_ARGUMENT", reason: "MODEL_NOT_FOUND" }));
+    expect(gone.code).toBe("UNEXPECTED_RESPONSE");
+    expect(gone.message).toContain("model");
+  });
+
+  it("asks the transport for the body of an error answer, and never puts that body into the message", async () => {
+    const secret = `${KEY}-and-a-prompt-snippet`;
+    const { transport, requests } = scripted(failedWith(400, { message: `Bad request: ${secret}`, status: "INVALID_ARGUMENT" }));
+    const error = await generateStructured(geminiProvider({ transport, apiKey: KEY }), { model: "m", prompt: "p", schema: PERSON }).catch((caught: unknown) => caught);
+    expect(requests[0]?.errorBody).toBe(true);
+    expect((error as JobRadarError).message).not.toContain(KEY);
+    expect((error as JobRadarError).message).not.toContain("prompt-snippet");
   });
 
   it("passes a transport failure on as NETWORK", async () => {
@@ -332,6 +413,24 @@ describe("the key", () => {
     for (const status of [400, 401, 403, 429, 500, 404]) {
       const failure = await geminiProvider({ transport: scripted(failed(status)).transport, apiKey: key }).searchWeb?.({ model: "m", query: "q" }).catch((caught: unknown) => caught);
       expect((failure as JobRadarError).message).not.toContain(key);
+    }
+  });
+});
+
+describe("the key in messages of every kind", () => {
+  it("is scrubbed from all errors of all operations, not only from the transport's", async () => {
+    const key = "invented-key-in-a-reply";
+    const leaky = ok(answer([], { finishReason: `UNLISTED_${key}` }, USAGE));
+    const blocked = ok({ promptFeedback: { blockReason: `REASON_${key}` } });
+    const provider = (answer: TransportResponse) => geminiProvider({ transport: scripted(answer).transport, apiKey: key });
+    for (const run of [
+      () => generateStructured(provider(blocked), { model: "m", prompt: "p", schema: PERSON }),
+      () => generateStructured(provider(leaky), { model: "m", prompt: "p", schema: PERSON }),
+      () => searchWeb(provider(blocked), { model: "m", query: "q" }),
+    ]) {
+      const error = await run().catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(JobRadarError);
+      expect((error as JobRadarError).message).not.toContain(key);
     }
   });
 });

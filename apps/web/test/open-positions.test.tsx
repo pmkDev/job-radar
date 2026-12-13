@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { jobSummary, memoryDocumentStore, openPositionStoreOn, type OpenPositionEntry, type OpenPositionStore } from "@job-radar/core";
+import { findRegion, jobSummary, memoryDocumentStore, openPositionStoreOn, type OpenPositionEntry, type OpenPositionStore } from "@job-radar/core";
 import { IDBFactory } from "fake-indexeddb";
 import { render } from "preact";
 import { act } from "preact/test-utils";
@@ -71,6 +71,32 @@ describe("the open positions of a radar run", () => {
     ]);
     const partial = await loadRadar({ plugins: [board], companies, transport: transportFor(["https://fakeboard.invalid/globex"]) });
     expect(partial.openPositions).toEqual([]);
+  });
+
+  it("still counts a complete board under the default region filter, which leaves jobs out of the view", async () => {
+    const region = findRegion("dach-or-remote");
+    const transport = async ({ url }: { url: string }) => {
+      const text = boardBody(url.endsWith("northwind") ? [{ id: "n1", title: "Backend", locations: ["Berlin"] }, { id: "n2", title: "Designer", locations: ["Austin, TX"] }] : [{ id: "g1", title: "Analyst", locations: ["Austin, TX"] }]);
+      return { status: 200, text, headers: {}, bytes: text.length };
+    };
+    const view = await loadRadar({ plugins: [board], companies, transport, ...(region ? { region } : {}) });
+    expect(view.rows).toHaveLength(1);
+    expect(view.openPositions).toEqual([
+      { company: "name:northwindrobotics", open: 2 },
+      { company: "name:globexlabs", open: 1 },
+    ]);
+  });
+
+  it("counts zero for a company whose board is listed but empty", async () => {
+    const transport = async ({ url }: { url: string }) => {
+      const text = boardBody(url.endsWith("northwind") ? [{ id: "n1", title: "Backend" }] : []);
+      return { status: 200, text, headers: {}, bytes: text.length };
+    };
+    const view = await loadRadar({ plugins: [board], companies, transport });
+    expect(view.openPositions).toEqual([
+      { company: "name:northwindrobotics", open: 1 },
+      { company: "name:globexlabs", open: 0 },
+    ]);
   });
 });
 
@@ -171,12 +197,24 @@ describe("the open positions on the detail page", () => {
   it("records the counts of a live load and then shows them", async () => {
     const store = openPositionStoreOn(memoryDocumentStore());
     for (const [day, open] of [["2026-11-14", 1], ["2026-11-28", 1]] as const) await store.record([{ company: NORTHWIND, open }], day);
-    const live = radarView([fakeBoard("fakeboard", "Fake Board")], { sources: [{ source: "fakeboard", label: "Fake Board", kind: "board", state: "ok", jobs: 1, requests: 1, pages: { cache: 0, unchanged: 0, loaded: 1, old: 0 }, bytes: 0, dropped: 0, errors: [] }], jobs: [posting] });
+    const live = radarView([fakeBoard("fakeboard", "Fake Board")], { sources: [{ source: "fakeboard", label: "Fake Board", kind: "board", state: "ok", jobs: 1, requests: 1, pages: { cache: 0, unchanged: 0, loaded: 1, old: 0 }, bytes: 0, dropped: 0, errors: [], openPositions: [{ company: NORTHWIND, open: 1 }] }], jobs: [posting] });
 
     const root = await mount(store, live);
 
     await vi.waitFor(() => expect(section(root)?.textContent).toContain("1 open position, 4 weeks ago 1. The number is stable."));
     expect(await store.entries(NORTHWIND)).toEqual(entries(["2026-11-14", 1], ["2026-11-28", 1], ["2026-12-12", 1]));
+  });
+
+  it("says which company's history could not be read and still records the others", async () => {
+    const documents = memoryDocumentStore();
+    await documents.put(encodeURIComponent("name:globexlabs"), { nonsense: true });
+    const store = openPositionStoreOn(documents);
+    const source = { source: "fakeboard", label: "Fake Board", kind: "board" as const, state: "ok" as const, jobs: 1, requests: 1, pages: { cache: 0, unchanged: 0, loaded: 1, old: 0 }, bytes: 0, dropped: 0, errors: [], openPositions: [{ company: NORTHWIND, open: 1 }, { company: "name:globexlabs", open: 0 }] };
+    const root = await mount(store, radarView([fakeBoard("fakeboard", "Fake Board")], { sources: [source], jobs: [posting] }));
+
+    await vi.waitFor(() => expect(root.querySelector(".problem")?.textContent).toContain("name:globexlabs"));
+    expect(root.querySelector(".problem")?.textContent).not.toContain(NORTHWIND);
+    expect(await store.entries(NORTHWIND)).toEqual(entries(["2026-12-12", 1]));
   });
 
   it("records nothing from a snapshot", async () => {

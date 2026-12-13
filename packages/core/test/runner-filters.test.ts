@@ -91,6 +91,42 @@ describe("runSources region filter", () => {
   });
 });
 
+describe("runSources open positions of a board", () => {
+  const transport = listings({
+    board: [
+      { id: "1", title: "Backend Engineer", locations: ["Berlin"], board: "acme" },
+      { id: "2", title: "Backend Engineer", locations: ["Austin, TX"], board: "acme" },
+      { id: "3", title: "Backend Engineer", locations: ["Austin, TX"], board: "acme", postedAt: "2020-01-01" },
+    ],
+    feed: [{ id: "9", title: "Backend Engineer", locations: ["Berlin"] }],
+  });
+
+  it("counts the jobs the region and age filters leave out, so a filtered view still counts the whole board", async () => {
+    const result = await runSources([plugin("board", "board")], { board: { settings: { maxAgeDays: 30 } } }, transport, {
+      region: dach,
+      now: () => Date.UTC(2026, 11, 12),
+    });
+
+    expect(result.jobs).toHaveLength(1);
+    expect(result.sources[0]).toMatchObject({ filtered: { age: 1, region: 1 } });
+    expect(result.sources[0]?.openPositions).toEqual([{ company: "name:acmerobotics", open: 3 }]);
+  });
+
+  it("counts zero for a configured company the board lists no job for, and never for an aggregator", async () => {
+    const result = await runSources(
+      [plugin("board", "board", { requests: () => [{ url: "https://board.test/jobs", label: "board" }] }), plugin("feed", "aggregator")],
+      { board: { companies: [{ slug: "acme", name: "Acme Robotics" }, { slug: "gone", name: "Gone Works GmbH" }] }, feed: {} },
+      transport,
+    );
+
+    expect(result.sources[0]?.openPositions).toEqual([
+      { company: "name:acmerobotics", open: 3 },
+      { company: "name:goneworks", open: 0 },
+    ]);
+    expect(result.sources[1]).not.toHaveProperty("openPositions");
+  });
+});
+
 describe("runSources role filter", () => {
   const transport = listings({
     board: [

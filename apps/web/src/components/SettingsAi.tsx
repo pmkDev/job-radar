@@ -1,5 +1,5 @@
 import type { AiCapabilities } from "@job-radar/core";
-import { useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 import { aiCapabilitiesOf, aiTestModelOf, AI_KEY_PROVIDERS, AI_KEY_URLS, hasEndpoint, isKeyOptional, type AiEndpointProvider, type AiKeyProvider, type AiKeyTestResult } from "../ai-keys.js";
 import { DEFAULT_AI_ENDPOINTS } from "../ai-endpoints.js";
 import { OLLAMA_ORIGIN_COMMANDS, OLLAMA_SYSTEMS, PAGES_ORIGIN } from "../ollama-setup.js";
@@ -125,6 +125,13 @@ export function SettingsAi({ messages, ai }: SettingsAiProps) {
   const text = messages.setup.dialog.ai;
   const [drafts, setDrafts] = useState<Partial<Record<AiKeyProvider, string>>>({});
   const [tests, setTests] = useState<Partial<Record<AiKeyProvider, TestState>>>({});
+  // Counts the keys each provider has had in this visit, so that the result of a test that outlives its key is dropped.
+  const keyGeneration = useRef<Partial<Record<AiKeyProvider, number>>>({});
+  const newKey = (provider: AiKeyProvider) => {
+    keyGeneration.current[provider] = (keyGeneration.current[provider] ?? 0) + 1;
+    // A result belongs to the key it tested.
+    setTests((current) => ({ ...current, [provider]: { name: "idle" } }));
+  };
 
   return (
     <>
@@ -140,15 +147,16 @@ export function SettingsAi({ messages, ai }: SettingsAiProps) {
           const value = draft.trim();
           if (value === "") return;
           setDrafts((current) => ({ ...current, [provider]: "" }));
-          // A result belongs to the key it tested.
-          setTests((current) => ({ ...current, [provider]: { name: "idle" } }));
+          newKey(provider);
           ai.saveKey(provider, value);
         };
         const runTest = async () => {
           use();
           if (draft.trim() === "" && !set && !keyOptional) return setTests((current) => ({ ...current, [provider]: { name: "no-key" } }));
           setTests((current) => ({ ...current, [provider]: { name: "testing" } }));
+          const generation = keyGeneration.current[provider];
           const result = await ai.test(provider);
+          if (keyGeneration.current[provider] !== generation) return;
           setTests((current) => ({ ...current, [provider]: { name: "done", result } }));
         };
         const capabilities = aiCapabilitiesOf(provider);
@@ -198,7 +206,7 @@ export function SettingsAi({ messages, ai }: SettingsAiProps) {
                     class="plain"
                     aria-label={`${text.remove}: ${name}`}
                     onClick={() => {
-                      setTests((current) => ({ ...current, [provider]: { name: "idle" } }));
+                      newKey(provider);
                       ai.removeKey(provider);
                     }}
                   >

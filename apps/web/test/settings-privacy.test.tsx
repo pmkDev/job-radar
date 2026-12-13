@@ -121,6 +121,30 @@ describe("the Data and privacy page", () => {
     expect(text).toContain("the provider has no web search as with Ollama");
   });
 
+  it("names mail classification as an AI call with the redacted text as shown, nothing else of the mail, and no send before the press", async () => {
+    expect(de.setup.dialog.privacy.sent.items.some((item) => item.includes("„Mail einordnen“") && item.includes("genau so, wie ihn die Vorschau zeigt") && item.includes("sonst nichts von der Mail") && item.includes("nur beim Druck auf den Knopf"))).toBe(true);
+    const root = await mount();
+    const dialog = await openSettings(root, "privacy");
+    const text = dialog.querySelector(".privacy-page")?.textContent ?? "";
+    expect(text).toContain('when you press "Classify mail" in the dialog "Paste a mail"');
+    expect(text).toContain("the text of the mail exactly as the preview shows it, after the local redaction");
+    expect(text).toContain("and nothing else of the mail");
+    expect(text).toContain('the task "Mail classification"');
+    expect(text).toContain("Nothing is sent when you paste, redact or edit the mail, only when you press the button");
+  });
+
+  it("names the rejection summary as an AI call with titles, frozen texts and excerpts under aliases, no notes or company names, and no send before the press", async () => {
+    expect(de.setup.dialog.privacy.sent.items.some((item) => item.includes("„Senden und zusammenfassen“") && item.includes("Alias statt der Firma") && item.includes("Notizen, Firmennamen, Links und Daten werden nicht gesendet"))).toBe(true);
+    const root = await mount();
+    const dialog = await openSettings(root, "privacy");
+    const text = dialog.querySelector(".privacy-page")?.textContent ?? "";
+    expect(text).toContain('when you press "Send and summarise" under "Rejection patterns"');
+    expect(text).toContain("each under an alias instead of the company");
+    expect(text).toContain("Your notes, company names, links and dates are not sent.");
+    expect(text).toContain('the task "Rejection summary"');
+    expect(text).toContain('not before you press "Send and summarise"');
+  });
+
   it("says that fit explanations stay in the browser and go into the export", async () => {
     const root = await mount();
     const dialog = await openSettings(root, "privacy");
@@ -129,6 +153,29 @@ describe("the Data and privacy page", () => {
     expect(text).toContain("The fit explanations you asked for, in the same database");
     expect(text).toContain("shown again without a new request until the posting's text, your profile, the role variant, the prompt or the model changes");
     expect(text).toContain("your profile and role variants, fit explanations, the records of your AI calls, marks");
+  });
+
+  it("says that the embedding step stays on the device and names the model download from Hugging Face", async () => {
+    const root = await mount();
+    const dialog = await openSettings(root, "privacy");
+    const text = dialog.querySelector(".privacy-page")?.textContent ?? "";
+
+    expect(text).toContain("The model in your browser");
+    expect(text).toContain("downloaded once from huggingface.co");
+    expect(text).toContain("pinned version");
+    expect(text).toContain("do not leave it for this step");
+    expect(text).toContain("the host of the browser model's weights");
+    expect(text).toContain("does not switch to another provider by itself");
+  });
+
+  it("says the same in German", async () => {
+    const root = await mount(de);
+    const dialog = await openSettings(root, "privacy", de);
+    const text = dialog.querySelector(".privacy-page")?.textContent ?? "";
+
+    expect(text).toContain("Das Modell in deinem Browser");
+    expect(text).toContain("einmal von huggingface.co");
+    expect(text).toContain("verlassen es für diesen Schritt nicht");
   });
 
   it("lists every AI provider with where its requests go, whether it needs a key and what its adapter can do", async () => {

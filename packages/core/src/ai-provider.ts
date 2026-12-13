@@ -72,6 +72,8 @@ export interface WebSearchResult {
   text: string;
   citations: Citation[];
   usage?: AiUsage;
+  /** How many searches the provider ran, which it charges for on top of the tokens; absent when it reported none. */
+  searches?: number;
 }
 
 /**

@@ -1,5 +1,6 @@
+import type { BrowserModel } from "../browser-embedder.js";
 import type { PersistentStorage } from "../persistent-storage.js";
-import { cachedResearch, companyIdentity, confirmSuggestedSkill, findRegion, namesCompany, openPositionsKey, rememberResearch, researchFreshness, today, type Label, type ApplicationStore, type ExplanationStore, type LabelStore, type OpenPositionStore, type Rating, type ProfileMaster, type ProfileStore, type ProfileVariant, type ResearchStore, type FindResult, type FoundBoard, type RegionDefinition, type SourcePlugin, type TelemetryStore } from "@job-radar/core";
+import { cachedResearch, companyIdentity, confirmSuggestedSkill, findRegion, namesCompany, openPositionsKey, parseRiskWeights, rememberResearch, researchFreshness, today, type Label, type ApplicationStore, type ExplanationStore, type LabelStore, type OpenPositionStore, type Rating, type ProfileMaster, type ProfileStore, type ProfileVariant, type ResearchStore, type RiskWeightRow, type FindResult, type FoundBoard, type RegionDefinition, type SourcePlugin, type TelemetryStore } from "@job-radar/core";
 import type { CompanyEntry } from "@job-radar/sources";
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
@@ -10,6 +11,7 @@ import type { Messages } from "../i18n/en.js";
 import type { LanguageSwitch } from "../i18n/language.js";
 import { effectiveFilters, filterJobs, filterOptions, matchesCompany, toggleSource, type JobFilters } from "../job-filters.js";
 import { sortJobs, toggleSort, type SortKey } from "../job-sort.js";
+import { loadRiskWeights, saveRiskWeights } from "../risk-weights-store.js";
 import { MARK_VIEWS, postingsInView, refinePostings, type MarkView, type Posting } from "../mark-views.js";
 import type { KeyTester } from "../key-tester.js";
 import type { MarkStore } from "../marks-store.js";
@@ -92,6 +94,8 @@ interface AppProps {
   customEndpoints?: boolean;
   /** Builds the adapter of an AI provider with the key of this visit; without it the profile import cannot run. */
   createAiProvider?: AiProviderFactory;
+  /** The model that runs in the browser, for the embedding task; without it the AI tasks page shows no download. */
+  browserModel?: BrowserModel;
   /** Where the profile is kept; without it the settings have no profile section. */
   profileStore?: ProfileStore;
   /** Where the ratings of postings are kept; without it postings cannot be rated. */
@@ -136,7 +140,7 @@ class TextUnavailable extends Error {
 }
 
 /** The radar: the sidebar (lists, sources, companies, settings), the top bar with the search and the filter card, the active filters and the job table. */
-export function App({ load, messages, language, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, plugins, loadText, testKey = untested, testAiKey, customEndpoints = false, createAiProvider, profileStore, labelStore, openPositionStore, applicationStore, explanationStore, researchStore, telemetryStore, newProfileId, credits = [], now = Date.now, reach = "browser", banner, requestPersistence, reload }: AppProps) {
+export function App({ load, messages, language, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, plugins, loadText, testKey = untested, testAiKey, customEndpoints = false, createAiProvider, browserModel, profileStore, labelStore, openPositionStore, applicationStore, explanationStore, researchStore, telemetryStore, newProfileId, credits = [], now = Date.now, reach = "browser", banner, requestPersistence, reload }: AppProps) {
   const colorScheme = useColorScheme(storage);
   const [phase, setPhase] = useState<Phase>({ name: "loading" });
   // When the data on screen is from: for a live load, now less the age of its oldest cached page; for a snapshot, when it was taken.
@@ -150,6 +154,12 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   // The sidebar as a drawer on narrow screens.
   const drawer = useDrawer();
   const [settings, setSettings] = useState<ViewSettings>(() => loadViewSettings(storage));
+  // The weight table of the employer risk: every explanation is calculated from it, so a change applies at once.
+  const [riskWeights, setRiskWeights] = useState(() => loadRiskWeights(storage));
+  const changeRiskWeights = (table: readonly RiskWeightRow[]) => {
+    saveRiskWeights(storage, table);
+    setRiskWeights({ table: parseRiskWeights(table) });
+  };
   // Changes made before the next render build on each other instead of on the same old settings.
   const latest = useRef(settings);
   const changeSettings = (change: (current: ViewSettings) => ViewSettings) => {
@@ -419,6 +429,8 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   const requests = useRef(0);
   // How many runs recorded their open positions; the detail page reads the history again after each.
   const [recorded, setRecorded] = useState(0);
+  // Why the last recording left a company out (its stored history cannot be read); the rest of the run was recorded.
+  const [historyProblem, setHistoryProblem] = useState<string | undefined>();
   const refresh = useCallback(() => {
     const request = ++requests.current;
     const isCurrent = () => request === requests.current;
@@ -432,7 +444,10 @@ export function App({ load, messages, language, storage, markStore, starterCompa
           // The page reads the history again either way.
           openPositionStore
             .record(view.openPositions, today(now()))
-            .catch(() => undefined)
+            .then(
+              () => isCurrent() && setHistoryProblem(undefined),
+              (error: unknown) => isCurrent() && setHistoryProblem(error instanceof Error ? error.message : String(error)),
+            )
             .then(() => isCurrent() && setRecorded((count) => count + 1));
         }
         setDataFrom(view.fetchedAt ?? now() - Math.max(0, ...view.sources.map(({ cacheAgeMs }) => cacheAgeMs ?? 0)));
@@ -741,6 +756,11 @@ export function App({ load, messages, language, storage, markStore, starterCompa
             {backup.notice.text(messages.setup.backup)}
           </p>
         )}
+        {historyProblem !== undefined && (
+          <p class="problem" role="alert">
+            {messages.detail.openPositions.recordFailed(historyProblem)}
+          </p>
+        )}
         {labelsUnreadable !== undefined && (
           <p class="problem" role="alert">
             {messages.ratings.loadFailed(labelsUnreadable)}
@@ -770,7 +790,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
             actions={detailActions}
             explanation={
               <>
-                {explain && <ExplainFit key={detail.row.id} posting={detail} text={text} messages={messages} actions={explain} openPositions={openPositions} research={freshResearch} />}
+                {explain && <ExplainFit key={detail.row.id} posting={detail} text={text} messages={messages} actions={explain} openPositions={openPositions} research={freshResearch} weights={riskWeights.table} />}
                 {researchActions && <EmployerResearch key={`research-${detail.row.id}`} company={detail.row.company} companyKey={researchKey} messages={messages} actions={researchActions} />}
               </>
             }
@@ -823,8 +843,10 @@ export function App({ load, messages, language, storage, markStore, starterCompa
           }}
           profile={profileStore ? { store: profileStore, ...(newProfileId ? { newId: newProfileId } : {}) } : undefined}
           backup={plugins ? backup : undefined}
+          browserModel={browserModel}
           applications={applicationStore !== undefined}
           patternStorage={storage}
+          riskWeights={{ weights: riskWeights, onChange: changeRiskWeights }}
           telemetry={telemetryStore ? { store: telemetryStore, saveFile, now } : undefined}
           onReopenSetup={reopenSetup}
           onClose={() => setSettingsSection(undefined)}

@@ -140,6 +140,34 @@ describe("the risk penalty and the total score", () => {
   });
 });
 
+describe("an edited weight table", () => {
+  const filled = (points: number) => RISK_WEIGHTS.map((row) => ({ size: row.size, weights: Object.fromEntries(RISK_PENALTY_KEYS.map((key) => [key, points])) }));
+  const everyDispute: RiskSignal[] = (["customers", "employees", "competitors", "authorities"] as const).map((finding) => ({ id: "legal", finding, source }));
+
+  it("never takes more than the cap off the fit, even with every weight at the highest value the table accepts", () => {
+    const extreme = parseRiskWeights(filled(RISK_PENALTY_CAP));
+    for (const row of extreme) {
+      const size = row.size === "unknown" ? [] : [sized(row.size)];
+      const result = assessRisk(100, [...size, ...everything.filter(({ id }) => id !== "legal"), ...everyDispute], extreme);
+      expect(result).toMatchObject({ penalty: RISK_PENALTY_CAP, total: 70, capped: true });
+    }
+  });
+
+  it("changes penalty and total of the same signals when one weight changes, and not when another size class does", () => {
+    const signals: RiskSignal[] = [sized("50-250"), shrinking, { id: "funding", finding: "strained", source }];
+    const edited = parseRiskWeights(RISK_WEIGHTS.map((row) => (row.size === "50-250" || row.size === "unknown" ? { size: row.size, weights: { ...row.weights, "funding.strained": 0 } } : row)));
+    expect(assessRisk(80, signals)).toMatchObject({ penalty: 22, total: 62 });
+    expect(assessRisk(80, signals, edited)).toMatchObject({ penalty: 10, total: 72 });
+    expect(assessRisk(80, [sized("over-1000"), shrinking], edited)).toEqual(assessRisk(80, [sized("over-1000"), shrinking]));
+  });
+
+  it("rejects a weight above the cap, below zero or that is no number, so that no table can raise the cap", () => {
+    for (const bad of [RISK_PENALTY_CAP + 1, 1000, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, "12"]) {
+      expect(() => parseRiskWeights(filled(RISK_PENALTY_CAP).map((row, index) => (index === 0 ? { ...row, weights: { ...row.weights, "rating.low": bad } } : row)))).toThrow(JobRadarError);
+    }
+  });
+});
+
 describe("the growth signal", () => {
   const history = (counts: number[]) => counts.map((open, index) => ({ day: `2026-11-${String(1 + index * 8).padStart(2, "0")}`, open }));
   const today = "2026-11-30";
