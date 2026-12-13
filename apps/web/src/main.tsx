@@ -5,7 +5,7 @@ import { RuntimeApp } from "./components/RuntimeApp.js";
 import { applyColorScheme, loadColorSchemeChoice, resolveColorScheme, systemPrefersDark } from "./color-scheme.js";
 import { indexedDbCacheStore } from "./indexeddb-cache-store.js";
 import { pageBrowserModel } from "./browser-model-runtime.js";
-import { indexedDbApplicationStore, indexedDbExplanationStore, indexedDbLabelStore, indexedDbOpenPositionStore, indexedDbProfileStore, indexedDbRerankCache, indexedDbResearchStore, indexedDbShortlistStore, indexedDbTelemetryStore, indexedDbVectorStore } from "./indexeddb-profile-store.js";
+import { indexedDbApplicationAnswerStore, indexedDbApplicationStore, indexedDbExplanationStore, indexedDbLabelStore, indexedDbOpenPositionStore, indexedDbProfileStore, indexedDbRerankCache, indexedDbResearchStore, indexedDbShortlistStore, indexedDbTelemetryStore, indexedDbVectorStore } from "./indexeddb-profile-store.js";
 import { requestPersistentStorage } from "./persistent-storage.js";
 import { claudeRuntimeOf } from "./runtime.js";
 import "./styles.css";
@@ -74,6 +74,7 @@ if (root) {
       // Applications (a frozen posting each) stay there as well and go into the backup; the artifact ignores them.
       applicationStore={indexedDbApplicationStore()}
       // Finished fit explanations stay there as well, so that a posting is shown again without a call, and go into the backup.
+      answerStore={indexedDbApplicationAnswerStore()}
       explanationStore={indexedDbExplanationStore()}
       // Finished employer research stays there too, so that every posting of a company shows it for 30 days without a call, and goes into the backup.
       researchStore={indexedDbResearchStore()}

@@ -456,6 +456,17 @@ export {
 export { checkSimilarityThresholds, compareByEmbedding, DEFAULT_SIMILARITY_THRESHOLDS, similarityVerdict, type SimilarityThresholds, type SimilarityVerdict } from "./explanation-similarity.js";
 export { judgeSupport, JUDGE_PROMPT_VERSION, planJudge, type JudgeCalibration, type JudgedPair, type JudgeReport, type JudgeSkipReason } from "./explanation-judge.js";
 export { checkClaimSupport, checkFactIds, checkTermSupport, type ClaimSupport, type ClaimSupportOptions, type JudgeStage, type SimilarityStage, type SupportVerdict } from "./evidence-support.js";
+export {
+  applicationAnswerStoreOn,
+  APPLICATION_ANSWER_STORE_SCHEMA_VERSION,
+  parseApplicationAnswerDataset,
+  parseStoredApplicationAnswer,
+  type AnswerVersion,
+  type ApplicationAnswerDataset,
+  type ApplicationAnswerStore,
+  type NewApplicationAnswer,
+  type StoredApplicationAnswer,
+} from "./application-answer-store.js";
 export { answerApplicationQuestion, planApplicationAnswer, type AnswerApplicationQuestionOptions, type AnswerSentence, type ApplicationAnswer } from "./application-answer.js";
 export { applicationAnswerSchema, APPLICATION_ANSWER_PROMPT_VERSION, APPLICATION_ANSWER_SCHEMA_VERSION, MAX_ANSWER_SENTENCES, MAX_QUESTION_CHARS } from "./prompts/application-answer.js";
 export { explainFit, planExplanation, type EvidenceProblem, type ExplainedStatement, type ExplainFitOptions, type FitExplanation, type StatementStatus, type SuggestedSkill } from "./explain.js";
