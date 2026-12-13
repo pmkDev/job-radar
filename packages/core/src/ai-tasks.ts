@@ -69,9 +69,8 @@ const GEMINI_FLASH = "gemini-3.5-flash";
 const GEMINI_EMBEDDING = "gemini-embedding-2";
 /**
  * The pinned OpenAI model: the cheapest current text model. OpenAI is not in the task registry or the presets yet,
- * so only the key test uses it. Id and price (0.10 / 0.50 USD per million tokens, checked 2026-12-12) come from the
- * price aggregator benchlm.ai/openai/api-pricing, because openai.com is blocked where this was written: confirm both
- * against OpenAI's own model list and pricing page.
+ * so only the key test uses it. Id and price (0.10 / 0.50 USD per million tokens) were taken from the price
+ * aggregator benchlm.ai/openai/api-pricing on 2026-12-12 and confirmed by the maintainer against OpenAI on 2026-12-13.
  */
 export const OPENAI_PINNED_MODEL = "gpt-6-luna";
 const OLLAMA_CHAT = "qwen3:14b";
