@@ -30,6 +30,7 @@
     "hooks:install": "sh scripts/hooks/install.sh",
     "hooks:remove": "sh scripts/hooks/install.sh --remove",
     "split:local": "node --conditions=job-radar-source --import tsx scripts/split-local.ts",
+    "pin:browser-model": "node --conditions=job-radar-source --import tsx scripts/pin-browser-model.ts",
     "pin:guard": "node --conditions=job-radar-source --import tsx scripts/pin-guard.ts",
     "smoke:mcp": "node --conditions=job-radar-source --import tsx apps/mcp/scripts/smoke-mcp.ts"
   },
@@ -39,5 +40,8 @@
     "typescript": "7.0.2",
     "vite": "8.4.0",
     "vitest": "5.1.2"
+  },
+  "overrides": {
+    "onnxruntime-web": "1.31.1"
   }
 }

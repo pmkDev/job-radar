@@ -6,7 +6,7 @@ const formats = formatsFor("de");
 
 /** Der Name eines lokalen Datenspeichers im Text eines Imports. */
 function deStoreName(id: string): string {
-  const names: Record<string, string> = { labels: "Bewertungen und Kriterien", profile: "Profil und Varianten", marks: "Markierungen", view: "Filter und Sortierung", settings: "Quelleneinstellungen", "ai-tasks": "KI-Aufgabeneinstellungen", "ai-endpoints": "KI-Endpunkte", companies: "Firmenliste" };
+  const names: Record<string, string> = { labels: "Bewertungen und Kriterien", profile: "Profil und Varianten", marks: "Markierungen", view: "Filter und Sortierung", settings: "Quelleneinstellungen", "ai-tasks": "KI-Aufgabeneinstellungen", "ai-endpoints": "KI-Endpunkte", companies: "Firmenliste", "risk-weights": "Risiko-Gewichte" };
   return names[id] ?? id;
 }
 
@@ -187,21 +187,22 @@ export const deSetup: typeof enSetup = {
     searchPlaceholder: "Einstellungen durchsuchen",
     sectionsLabel: "Bereiche der Einstellungen",
     noMatch: "Keine Einstellung passt.",
-    sections: { appearance: "Darstellung", sources: "Quellen", keys: "API-Schlüssel", ai: "KI-Anbieter", aiTasks: "KI-Aufgaben", telemetry: "Telemetrie", profile: "Profil", variants: "Rollenvarianten", applications: "Bewerbungen", patterns: "Abwertungsmuster", companies: "Firmen", data: "Daten & Einrichtung", privacy: "Daten und Datenschutz" },
+    sections: { appearance: "Darstellung", sources: "Quellen", keys: "API-Schlüssel", ai: "KI-Anbieter", aiTasks: "KI-Aufgaben", telemetry: "Telemetrie", profile: "Profil", variants: "Rollenvarianten", applications: "Bewerbungen", patterns: "Abwertungsmuster", riskWeights: "Risiko-Gewichte", companies: "Firmen", data: "Daten & Einrichtung", privacy: "Daten und Datenschutz" },
     keywords: {
       appearance: "farbe farbschema design thema hell dunkel papier system sprache",
       sources: "jobbörsen jobseiten stellenbörsen schalter an aus aktualität neu laden höchstalter seitenlimit",
       keys: "schlüssel token passwort zugangsdaten",
       ai: "ki anbieter anthropic claude gemini google openai ollama gpt lokal endpunkt origin schlüssel api modell sprachmodell fähigkeiten strukturierte ausgabe pdf embeddings websuche risiko merken",
-      aiTasks: "ki aufgaben aufgabe ein aus anbieter modell kostenlimit kosten budget judge richter erklärung reranking recherche embeddings extraktion klassifizierung familie verzerrung fest",
+      aiTasks: "ki aufgaben aufgabe ein aus anbieter modell kostenlimit kosten budget judge richter erklärung reranking recherche embeddings extraktion klassifizierung familie verzerrung fest download gewichte browser",
       telemetry: "ki aufruf aufrufe telemetrie kosten ausgaben monat aufgabe fehler fehlerrate latenz median perzentil geschwindigkeit cache treffer token preis schätzung export json einträge nutzung",
       profile: "profil lebenslauf cv import einfügen text extrahieren prüfen fakten stationen berufserfahrung kenntnisse sprachen ausbildung zertifikate kontakt seniorität unsicher",
       variants: "rollenvarianten variante zielrolle rollenvorlagen kenntnisse gewichtung bedingungen region arbeitsmodell gehalt mindestgehalt stunden teilzeit beschäftigung sprachen seniorität wunsch grenze",
       applications: "bewerbungen bewerbung protokoll keine antwort überfällig schweigen frist zeitraum tage rückmeldung",
       patterns: "abwertungsmuster abwerten muster anforderungen strafe regulärer ausdruck regex liste gewicht test hervorheben personalverantwortung gründer head of jahre",
+      riskWeights: "risiko gewichte arbeitgeberrisiko abzug obergrenze firmengröße größe gewicht punkte rechtsstreit kunden beschäftigte wettbewerber behörden entlassungen finanzierung bewertung wachstum schrumpfen standard zurücksetzen bearbeiten",
       companies: "firma firmen unternehmen liste suchen hinzufügen entfernen import export",
       data: "daten einrichtung assistent einstellungen datei export import sicherung backup profil wiederherstellen dauerhaft speicher erinnerung",
-      privacy: "daten datenschutz privatsphäre server browser speicher localstorage indexeddb schlüssel gesendet anbieter lebenslauf export content security policy csp tracking analyse",
+      privacy: "daten datenschutz privatsphäre server browser speicher localstorage indexeddb schlüssel gesendet anbieter lebenslauf export content security policy csp tracking analyse modell embeddings huggingface download gewichte",
     },
     ai: {
       intro: "KI-Anbieter übernehmen die Arbeit, die ein Sprachmodell braucht. Du bezahlst deinen Anbieter direkt; job-radar hat keinen Server und sieht nichts.",
@@ -303,6 +304,7 @@ export const deSetup: typeof enSetup = {
           "Dein Profil und deine Rollenvarianten, in der IndexedDB des Browsers (Datenbank job-radar-data).",
           "Die Erklärungen der Passung, die du angefragt hast, in derselben Datenbank. Sie enthalten die Zitate der Stellen und die Profilfakten, auf die sie sich stützen, und werden ohne neue Anfrage wieder gezeigt, bis sich der Text der Stelle, dein Profil, die Rollenvariante, der Prompt oder das Modell ändert.",
           "Ein Eintrag je KI-Aufruf (Zeit, Anbieter, Modell, Aufgabe, Dauer, Tokens, geschätzte Kosten, Wiederholungen und Fehlercode; nie der Text einer Anfrage oder Antwort), in derselben IndexedDB-Datenbank. Nichts wird irgendwohin gesendet.",
+          "Die letzte Shortlist jeder Rollenvariante (Titel, Firma, Ort, Link, Wert und Label jeder gelisteten Anzeige), die Vektoren der Embeddings und die Ergebnisse der Neubewertung früherer Shortlist-Läufe, in derselben IndexedDB-Datenbank. Sie lassen sich neu berechnen, deshalb enthält kein Export sie.",
           "Die Antworten der Jobquellen als Zwischenspeicher, in der IndexedDB (Datenbank job-radar-cache).",
           "Markierungen, Filter, Sortierung, Quelleneinstellungen, KI-Aufgabeneinstellungen, die Wahl des KI-Endpunkts, deine Firmenliste und der Zeitpunkt deines letzten Exports, im localStorage des Browsers. Im claude.ai-Artifact liegen die Markierungen stattdessen in der eigenen Datenbank des Artifacts.",
         ],
@@ -318,10 +320,16 @@ export const deSetup: typeof enSetup = {
           "Dein KI-Anbieter, wenn du bei einer Stelle auf „Arbeitgeber recherchieren“ drückst: der Name dieser einen Firma und die Rechercheanfrage (acht Websuchen, je eine zu Größe, Finanzierung, Entlassungen und Arbeitgeberbewertung sowie eine je Art von Rechtsstreit), sonst nichts: kein Stellentext, kein Profil, keine personenbezogenen Daten. Der Anbieter sucht selbst im Web und liefert öffentliche Quellen zur Firma mit zitiertem Text; sie werden mit Link gezeigt und 30 Tage in diesem Browser gespeichert. Die Seite nennt zuerst Anbieter und Modell der Aufgabe „Arbeitgeber-Recherche“ und zeigt die geschätzten Kosten; liegen sie über dem Limit der Aufgabe oder ist der Preis des Modells nicht bekannt, fragt die Seite vor dem Senden nach. Wo die Recherche nicht laufen kann (die Aufgabe ist aus, der Anbieter hat keine Websuche wie Ollama, oder im Speicher liegt kein Schlüssel), sagt die Seite das und sendet nichts.",
           "Dein KI-Anbieter, wenn du im Dialog „Mail einfügen“ auf der Seite „Bewerbungen“ auf „Mail einordnen“ drückst: der Text der Mail genau so, wie ihn die Vorschau zeigt, nach der lokalen Schwärzung von E-Mail-Adressen, Telefonnummern, Signatur und, so gut es geht, Postadressen, und sonst nichts von der Mail (höchstens die ersten 8.000 Zeichen), zusammen mit den Anweisungen, die job-radar hinzufügt. Namen im Text werden nicht erkannt und bleiben stehen, prüfe also die Vorschau. Der Dialog nennt zuerst Anbieter und Modell der Aufgabe „Mails einordnen“; bei Ollama bleibt der Text auf diesem Gerät. Gesendet wird nichts, wenn du die Mail einfügst, schwärzt oder bearbeitest, nur beim Druck auf den Knopf; ist die Aufgabe aus oder ihr Anbieter nicht eingerichtet, sagt der Dialog das und sendet nichts, und über dem Kostenlimit der Aufgabe fragt er vorher nach.",
           "Dein KI-Anbieter, wenn du unter „Absagen-Muster“ auf der Seite „Bewerbungen“ auf „Senden und zusammenfassen“ drückst: die Titel und die eingefrorenen Stellentexte (je auf 3.000 Zeichen gekürzt) deiner abgelehnten Bewerbungen, höchstens der neuesten 30, und die Auszüge, die du aus Mails gespeichert hast (noch einmal geschwärzt), jeweils unter einem Alias statt der Firma, zusammen mit den Anweisungen, die job-radar hinzufügt. Deine Notizen, Firmennamen, Links und Daten werden nicht gesendet. Die Seite zeigt zuerst, was gesendet würde (wie viele Stellen und Auszüge), Anbieter und Modell der Aufgabe „Absagen zusammenfassen“ und die geschätzten Kosten. Beim Laden der Seite wird nichts gesendet und auch sonst erst nach dem Druck auf „Senden und zusammenfassen“, der zugleich die Bestätigung ist, wenn die Schätzung über dem Kostenlimit liegt oder der Preis des Modells nicht bekannt ist; bei weniger als 3 abgelehnten Bewerbungen wird nichts gesendet.",
+          "Dein KI-Anbieter, wenn du für eine Rollenvariante auf „Shortlist berechnen“ drückst und die Aufgaben eingeschaltet sind: bei der Neubewertung die Listenangaben und die ersten 2.500 Zeichen des Textes jeder Anzeige, die noch einen Wert braucht (höchstens die besten 100 eines Laufs, keine, die ein gespeichertes Ergebnis abdeckt), zusammen mit den Fakten der Rollenvariante ohne Kontaktdaten. Läuft die Aufgabe Embeddings bei Gemini oder Ollama statt auf dem Modell in deinem Browser, gehen außerdem die in Abschnitte geteilten Texte der Anzeigen und ein aus der Rollenvariante gebauter Suchtext dorthin. Die Volltexte der Anzeigen werden wie auf der Seite einer Anzeige bei ihren Jobquellen geladen, höchstens 50 pro Lauf. Beim Laden der Seite läuft nichts, nur der Knopf startet einen Lauf, und liegt die geschätzte Neubewertung über dem Limit der Aufgabe oder hat das Modell keinen bekannten Preis, fragt die Seite vor dem Senden. Ist die Aufgabe Neubewertung aus oder ihr Anbieter nicht eingerichtet, geht nichts an ein Chatmodell, und die Werte folgen dem Rang jeder Anzeige.",
           "Dein KI-Anbieter erhält außerdem die Testanfrage eines Schlüsseltests: wenige Token, ohne personenbezogene Daten.",
         ],
         direct: "Was an einen KI-Anbieter geht, geht von diesem Browser direkt an den Anbieter, den du gewählt hast (bei Ollama unter seiner Standardadresse, also an deinen eigenen Rechner). Es gelten die Bedingungen des Anbieters, und du bezahlst den Anbieter selbst. job-radar sieht nichts davon.",
-        nothingElse: "Keine Markierung und kein Filter geht an einen KI-Anbieter, und kein anderer Stellentext als der, den du erklären lässt. Die Rechercheanfrage nennt nur die Firma, nie eine Person. Die Seite „KI-Aufgaben“ listet auch Aufgaben für spätere Funktionen (etwa Reranking und den Richter); sie sind noch nicht gebaut.",
+        nothingElse: "Keine Markierung und kein Filter geht an einen KI-Anbieter, und kein anderer Stellentext als der, den du erklären lässt, und die Anzeigen eines Shortlist-Laufs, den du startest. Die Rechercheanfrage nennt nur die Firma, nie eine Person. Die Seite „KI-Aufgaben“ listet auch Aufgaben für spätere Funktionen (etwa den Richter); sie sind noch nicht gebaut.",
+      },
+      model: {
+        title: "Das Modell in deinem Browser",
+        body: (host: string) =>
+          `Die Aufgabe „Embeddings“ läuft standardmäßig auf einem Modell in deinem Browser. Sein Programm ist Teil dieser App. Seine Gewichte werden einmal von ${host} (Hugging Face) geladen, wenn du unter „KI-Aufgaben“ den Download startest, in einer festen Version, die die App gegen einen Fingerabdruck prüft, und in diesem Browser aufbewahrt. Hugging Face sieht die Download-Anfrage (deine Adresse und die angefragten Dateien) und sonst nichts. Die Texte von Stellenanzeigen und dein Profil werden auf diesem Gerät in Vektoren umgerechnet und verlassen es für diesen Schritt nicht; das kostet auch nichts. Schlägt der Download fehl, siehst du den Grund; die App wechselt nicht von selbst zu einem anderen Anbieter.`,
       },
       keys: {
         title: "Wo deine Schlüssel liegen",
@@ -339,7 +347,7 @@ export const deSetup: typeof enSetup = {
       },
       connections: {
         title: "Wohin die Seite sich verbinden darf",
-        body: "Die Seite trägt eine Content Security Policy, die sie nur Anfragen an die Jobquellen, den Proxy des Builds (falls es einen gibt) und die KI-Anbieter in der Tabelle unten senden und Skripte nur von sich selbst ausführen lässt. Das begrenzt, wohin die Seite Daten senden kann; es macht einen Schlüssel im Browser nicht sicher.",
+        body: "Die Seite trägt eine Content Security Policy, die sie nur Anfragen an die Jobquellen, den Proxy des Builds (falls es einen gibt), die KI-Anbieter in der Tabelle unten und den Host der Gewichte des Browser-Modells senden und Skripte nur von sich selbst ausführen lässt. Das begrenzt, wohin die Seite Daten senden kann; es macht einen Schlüssel im Browser nicht sicher.",
         devServer: "Der lokale Entwicklungsserver (npm run dev) setzt keine Richtlinie; nur dort kannst du einen anderen KI-Endpunkt wählen.",
         docs: "Einzelheiten zur Richtlinie",
       },
@@ -494,6 +502,37 @@ export const deSetup: typeof enSetup = {
         truncated: (limit: number) => `Der Text ist länger als ${limit} Zeichen; nur der Anfang wurde durchsucht.`,
       },
     },
+    riskWeights: {
+      intro: "Das Arbeitgeberrisiko zieht Punkte von der Passung einer Stelle ab, je nach Größe der Firma und Art des Befunds. Jede Zelle nennt die Punkte, die ein Befund bei dieser Größe kostet; daneben steht der Standardwert. Eine Änderung gilt sofort für jede Stelle und jedes gespeicherte Recherche-Ergebnis, ohne neue Recherche und ohne Anfrage an einen Anbieter. Solange die Firmengröße unbekannt ist, gilt die Spalte 50 bis 250 Beschäftigte. Der Abzug übersteigt die Obergrenze nie, egal wie die Gewichte stehen.",
+      cap: (cap: number) => `Obergrenze: ${cap} %. Ein Gewicht ist eine ganze Zahl von Punkten von 0 bis ${cap}; die Obergrenze lässt sich nicht erhöhen.`,
+      tableLabel: "Risiko-Gewichte nach Firmengröße",
+      finding: "Befund",
+      findings: {
+        "growth.shrinking": "Offene Stellen schrumpfen",
+        "funding.strained": "Finanzierung angespannt",
+        "legal.customers": "Rechtsstreit mit Kunden",
+        "legal.employees": "Rechtsstreit mit Beschäftigten",
+        "legal.competitors": "Rechtsstreit mit Wettbewerbern",
+        "legal.authorities": "Rechtsstreit mit Behörden",
+        "layoffs.recent": "Kürzliche Entlassungen",
+        "rating.low": "Niedrige Arbeitgeberbewertung",
+      },
+      cellLabel: (finding: string, sizeClass: string) => `${finding}, ${sizeClass}`,
+      defaultValue: (points: number) => `Standard ${points}`,
+      saved: "Gewicht gespeichert.",
+      reset: "Auf Standard zurücksetzen",
+      resetDone: "Die Gewichte stehen wieder auf ihren Standardwerten.",
+      isDefault: "Die Tabelle zeigt die Standardwerte.",
+      saveFailed: (message: string) => `Das Gewicht wurde nicht gespeichert: ${message}`,
+      resetFailed: (message: string) => `Die Gewichte wurden nicht zurückgesetzt: ${message}`,
+      unreadable: (message: string) => `Die gespeicherten Gewichte sind nicht lesbar: ${message} Es gelten die Standardwerte. Eine Änderung oder das Zurücksetzen ersetzt den gespeicherten Text.`,
+      problems: {
+        "not-a-number": "Das ist keine Zahl. Geben Sie eine ganze Zahl von Punkten ein.",
+        negative: "Ein Gewicht darf nicht negativ sein.",
+        fraction: "Ein Gewicht ist eine ganze Zahl von Punkten.",
+        "too-large": (cap: number) => `Ein Gewicht darf höchstens ${cap} sein, die Obergrenze des Abzugs.`,
+      },
+    },
     variants: {
       intro: "Rollenvarianten sind die Suchrichtungen neben deinem Profil, zum Beispiel eine für eine Führungsrolle und eine für eine Engineering-Rolle. Eine Variante enthält nur Ziele: Sie kann auf deine Fakten verweisen, ändert sie aber nie.",
       noProfile: 'Es gibt noch kein gespeichertes Profil. Importiere zuerst unter „Profil“ einen Lebenslauf; Rollenvarianten bauen darauf auf.',
@@ -628,6 +667,18 @@ export const deSetup: typeof enSetup = {
       secondFamily: "Ein Prüfer braucht ein Modell aus einer zweiten Familie, und es ist nur eine Familie eingerichtet.",
       taskLine: (task: string, provider: string, model: string) => `${task}: ${provider}, ${model}`,
       configured: "Jede Aufgabe hat einen Anbieter und ein Modell",
+      browserModel: {
+        title: "Modell in diesem Browser",
+        hint: (host: string) =>
+          `Die Gewichte dieses Modells werden einmal von ${host} geladen, in einer festen Version, die gegen einen Fingerabdruck geprüft wird, und in diesem Browser aufbewahrt. Die Texte von Stellenanzeigen und dein Profil bleiben für diesen Schritt auf diesem Gerät; nur die Download-Anfrage geht an ${host}.`,
+        download: "Modell herunterladen",
+        retry: "Erneut versuchen",
+        downloading: (loaded: string, total: string) => `Das Modell wird geladen: ${loaded} von ${total}`,
+        progressLabel: "Download des Modells",
+        starting: "Das Modell wird gestartet ...",
+        ready: "Das Modell ist bereit. Es läuft in diesem Browser.",
+        failed: (reason: string) => `Das Modell konnte nicht geladen werden: ${reason}. Es wurde nicht auf einen anderen Anbieter umgestellt; versuche es erneut oder wähle für diese Aufgabe einen anderen Anbieter.`,
+      },
     },
     telemetry: {
       intro: "Jeder KI-Aufruf dieses Browsers hinterlässt einen Eintrag auf diesem Gerät: Anbieter, Modell, Aufgabe, Latenz, Token, geschätzte Kosten, Schemafehler, Wiederholungen und ob ein Cache geantwortet hat. Ein Eintrag enthält nie einen Prompt, eine Antwort, ein Dokument, einen Schlüssel oder eine Fehlermeldung. Nichts wird irgendwohin gesendet.",

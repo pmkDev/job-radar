@@ -1,10 +1,11 @@
-import type { ProfileStore, SourcePlugin, TelemetryStore } from "@job-radar/core";
+import type { ProfileStore, RiskWeightRow, SourcePlugin, TelemetryStore } from "@job-radar/core";
 import type { CompanyEntry } from "@job-radar/sources";
 import { useEffect, useId, useRef, useState } from "preact/hooks";
 import type { ColorSchemeSwitch } from "../color-scheme.js";
 import type { Messages } from "../i18n/en.js";
 import type { LanguageSwitch } from "../i18n/language.js";
 import type { Reach } from "../radar.js";
+import type { StoredRiskWeights } from "../risk-weights-store.js";
 import type { KeyValueStore } from "../view-settings.js";
 import { CompanyPanel } from "./CompanyPanel.js";
 import { Icon } from "./Icon.js";
@@ -18,14 +19,16 @@ import { SettingsData } from "./SettingsData.js";
 import { SettingsPatterns } from "./SettingsPatterns.js";
 import { SettingsPrivacy } from "./SettingsPrivacy.js";
 import { SettingsTelemetry } from "./SettingsTelemetry.js";
+import { SettingsRiskWeights } from "./SettingsRiskWeights.js";
 import { SettingsProfile } from "./SettingsProfile.js";
 import { SettingsVariants } from "./SettingsVariants.js";
 import { SettingsKeys } from "./SettingsKeys.js";
 import { SettingsSources } from "./SettingsSources.js";
+import type { BrowserModel } from "../browser-embedder.js";
 import type { Backup } from "./use-backup.js";
 import type { useSetup } from "./use-setup.js";
 
-export const SETTINGS_SECTIONS = ["appearance", "sources", "keys", "ai", "aiTasks", "telemetry", "profile", "variants", "applications", "patterns", "companies", "data", "privacy"] as const;
+export const SETTINGS_SECTIONS = ["appearance", "sources", "keys", "ai", "aiTasks", "telemetry", "profile", "variants", "applications", "patterns", "riskWeights", "companies", "data", "privacy"] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 interface SettingsDialogProps {
@@ -44,10 +47,14 @@ interface SettingsDialogProps {
   profile?: { store: ProfileStore; newId?: () => string } | undefined;
   /** Export and import of all data and of the profile; without it the data section offers the settings file only. */
   backup?: Backup | undefined;
+  /** The model that runs in the browser, for the embedding task; without it the AI tasks page shows no download. */
+  browserModel?: BrowserModel | undefined;
   /** Whether the app has an application log; without it the section for the no-answer period is left out. */
   applications?: boolean | undefined;
   /** Where the demotion patterns are kept; they belong to the application log, so the section needs `applications` as well. */
   patternStorage?: KeyValueStore | undefined;
+  /** The weight table of the employer risk in force, and how a changed table is kept and made to apply; without it the section for the risk weights is left out. */
+  riskWeights?: { weights: StoredRiskWeights; onChange: (table: readonly RiskWeightRow[]) => void } | undefined;
   /** Where the telemetry records are kept, and how a file is saved; without the store the telemetry section is left out. */
   telemetry?: { store: TelemetryStore; saveFile?: ((name: string, text: string) => void) | undefined; now: () => number } | undefined;
   /** Starts the setup assistant, which replaces the dialog. */
@@ -67,7 +74,7 @@ function plain(text: string): string {
  * chosen section on the right. Focus moves into it when it opens, stays inside while it is open and goes back to where
  * it came from when it closes; Esc, the close button and a click beside the dialog close it.
  */
-export function SettingsDialog({ messages, initial, plugins, setup, language, colorScheme, reach, companies, profile, backup, applications, patternStorage, telemetry, onReopenSetup, onClose }: SettingsDialogProps) {
+export function SettingsDialog({ messages, initial, plugins, setup, language, colorScheme, reach, companies, profile, backup, browserModel, applications, patternStorage, riskWeights, telemetry, onReopenSetup, onClose }: SettingsDialogProps) {
   const text = messages.setup.dialog;
   const titleId = useId();
   const headingId = useId();
@@ -121,6 +128,7 @@ export function SettingsDialog({ messages, initial, plugins, setup, language, co
     if (id === "profile" || id === "variants") return plugins !== undefined && profile !== undefined;
     if (id === "patterns") return plugins !== undefined && applications === true;
     if (id === "applications") return plugins !== undefined && applications === true;
+    if (id === "riskWeights") return plugins !== undefined && riskWeights !== undefined;
     if (id === "telemetry") return plugins !== undefined && telemetry !== undefined;
     return plugins !== undefined || id === "appearance" || id === "companies";
   });
@@ -209,9 +217,10 @@ export function SettingsDialog({ messages, initial, plugins, setup, language, co
                 <SettingsKeys plugins={plugins} messages={messages} keysSet={setup.keysSet} onSave={setup.saveKey} onRemove={setup.removeKey} reach={reach} />
               )}
               {shown === "applications" && <SettingsApplications messages={messages} days={setup.settings.noAnswerDays} onChange={setup.changeSettings} />}
+              {shown === "riskWeights" && riskWeights && <SettingsRiskWeights messages={messages} weights={riskWeights.weights} onChange={riskWeights.onChange} />}
               {shown === "patterns" && <SettingsPatterns messages={messages} storage={patternStorage} />}
               {shown === "ai" && <SettingsAi messages={messages} ai={setup.ai} />}
-              {shown === "aiTasks" && <SettingsAiTasks messages={messages} tasks={setup.aiTasks} />}
+              {shown === "aiTasks" && <SettingsAiTasks messages={messages} tasks={setup.aiTasks} browserModel={browserModel} />}
               {shown === "telemetry" && telemetry && <SettingsTelemetry messages={messages} store={telemetry.store} saveFile={telemetry.saveFile} now={telemetry.now} />}
               {shown === "companies" && <CompanyPanel messages={messages} {...companies} />}
               {shown === "data" && (

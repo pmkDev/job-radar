@@ -111,8 +111,17 @@ describe("Gemini key test", () => {
     expect(JSON.parse(request?.body ?? "{}").generationConfig.maxOutputTokens).toBeLessThanOrEqual(512);
   });
 
+  it("tells an invalid key from a retired model: both are HTTP 400 or 404 at Gemini, but only one is the key's fault", async () => {
+    const invalidKey = JSON.stringify({ error: { code: 400, message: "API key not valid.", status: "INVALID_ARGUMENT", details: [{ reason: "API_KEY_INVALID" }] } });
+    const retiredModel = JSON.stringify({ error: { code: 404, message: "models/x is not found.", status: "NOT_FOUND" } });
+    const malformed = JSON.stringify({ error: { code: 400, message: "Invalid JSON payload.", status: "INVALID_ARGUMENT" } });
+    expect(await aiKeyTester(answering(400, invalidKey).transport)("gemini", AI_KEY)).toEqual({ result: "failed", reason: "rejected" });
+    expect(await aiKeyTester(answering(404, retiredModel).transport)("gemini", AI_KEY)).toEqual({ result: "failed", reason: "other" });
+    expect(await aiKeyTester(answering(400, malformed).transport)("gemini", AI_KEY)).toEqual({ result: "failed", reason: "other" });
+  });
+
   it.each([
-    [400, "rejected"],
+    [400, "other"],
     [403, "rejected"],
     [429, "rate-limited"],
     [503, "network"],

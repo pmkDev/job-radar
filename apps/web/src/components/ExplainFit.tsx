@@ -19,6 +19,7 @@ import {
   type FitExplanation,
   type ProfileMaster,
   type ProfileVariant,
+  type RiskWeightRow,
 } from "@job-radar/core";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { AiKeyProvider } from "../ai-keys.js";
@@ -66,6 +67,8 @@ interface ExplainFitProps {
   openPositions?: OpenPositionsState | undefined;
   /** The employer research of the posting's company in this visit, which feeds the size, funding, layoffs and rating signals; none when it was not made. */
   research?: EmployerAssessment | undefined;
+  /** The weight table of the employer risk in force (the user's, or the defaults when none is given). */
+  weights?: readonly RiskWeightRow[] | undefined;
 }
 
 /** What the panel says besides the verdicts. `confirm`: the estimate is above the limit of the task (or has no price), and the user is asked first. */
@@ -167,13 +170,14 @@ interface VerdictPanelProps {
   openPositions: OpenPositionsState | undefined;
   rating: RatingActions | undefined;
   research: EmployerAssessment | undefined;
+  weights: readonly RiskWeightRow[] | undefined;
   /** The skills the profile lists now; a suggested skill among them is not offered. */
   master: ProfileMaster;
   onConfirmSkill: ((skill: string) => Promise<void>) | undefined;
   messages: Messages;
 }
 
-function VerdictPanel({ posting, variant, verdict, openPositions, rating, research, master, onConfirmSkill, messages }: VerdictPanelProps) {
+function VerdictPanel({ posting, variant, verdict, openPositions, rating, research, weights, master, onConfirmSkill, messages }: VerdictPanelProps) {
   const text = messages.explanation;
   const { explanation } = verdict;
   return (
@@ -183,7 +187,7 @@ function VerdictPanel({ posting, variant, verdict, openPositions, rating, resear
         <h4>{text.fitScore}</h4>
         <p class="explanation-score">{text.score(explanation.score)}</p>
       </section>
-      <RiskBreakdown fit={explanation.score} openPositions={openPositions} research={research} messages={messages} />
+      <RiskBreakdown fit={explanation.score} openPositions={openPositions} research={research} weights={weights} messages={messages} />
       <StatementList title={text.mustHavesMet} statements={explanation.mustHavesMet} messages={messages} />
       <MissingList title={text.mustHavesMissing} items={explanation.mustHavesMissing} messages={messages} />
       <StatementList title={text.niceToHavesMet} statements={explanation.niceToHavesMet} messages={messages} />
@@ -257,7 +261,7 @@ function CostQuestion({ messages, plan, onConfirm, onDecline }: { messages: Mess
  * explanation. A task that is switched off, or whose provider is not set up, answers the press with the reason and
  * sends nothing, and a press whose estimate is above the task's limit asks first.
  */
-export function ExplainFit({ posting, text, messages, actions, openPositions, research }: ExplainFitProps) {
+export function ExplainFit({ posting, text, messages, actions, openPositions, research, weights }: ExplainFitProps) {
   const t = messages.explanation;
   const { variants, master, setting, plan, providerFor, store, profileVersion, rating, confirmSkill } = actions;
   const [shown, setShown] = useState<Shown | undefined>();
@@ -437,7 +441,7 @@ export function ExplainFit({ posting, text, messages, actions, openPositions, re
         </p>
       )}
       {shownVerdicts.map(({ variant, verdict }) => (
-        <VerdictPanel key={variant.id} posting={posting} variant={variant} verdict={verdict} openPositions={openPositions} rating={rating} research={research} master={master} onConfirmSkill={confirmSuggested} messages={messages} />
+        <VerdictPanel key={variant.id} posting={posting} variant={variant} verdict={verdict} openPositions={openPositions} rating={rating} research={research} weights={weights} master={master} onConfirmSkill={confirmSuggested} messages={messages} />
       ))}
     </section>
   );

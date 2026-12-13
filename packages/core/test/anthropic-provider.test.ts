@@ -204,6 +204,20 @@ describe("structured generation", () => {
     expect(sent.label).toEqual({ type: "string" });
   });
 
+  it("keeps pattern in the sent schema, also on an optional string", async () => {
+    const month = "^[0-9]{4}-(0[1-9]|1[0-2])$";
+    const schema: JsonSchema = {
+      type: "object",
+      required: ["start", "end"],
+      properties: { start: { type: "string", minLength: 1, pattern: month }, end: { type: ["string", "null"], pattern: month } },
+    };
+    const { transport, requests } = scripted(ok(message([{ type: "text", text: "{}" }])));
+    await anthropicProvider({ transport, apiKey: KEY }).generateStructured?.({ model: "m", prompt: "p", schema });
+    const sent = (bodyOf(requests[0]).output_config as { format: { schema: { properties: Record<string, Record<string, unknown>> } } }).format.schema.properties;
+    expect(sent.start).toEqual({ type: "string", pattern: month });
+    expect(sent.end).toEqual({ type: ["string", "null"], pattern: month });
+  });
+
   it("fails with INVALID_MODEL_OUTPUT when the model refuses", async () => {
     const { transport } = scripted(ok(message([], { input_tokens: 5, output_tokens: 0 }, "refusal")));
     await expect(generateStructured(anthropicProvider({ transport, apiKey: KEY }), { model: "m", prompt: "p", schema: PERSON })).rejects.toMatchObject({
@@ -259,6 +273,7 @@ describe("web search", () => {
         { url: "https://example.test/jobs", title: "Jobs at Example Co", quote: "Open positions" },
       ],
       usage: { inputTokens: 900, outputTokens: 210 },
+      searches: 1,
     });
     const body = bodyOf(requests[0]);
     expect(body).toMatchObject({
@@ -305,6 +320,37 @@ describe("web search timeout and paused turns", () => {
     const { transport, requests } = scripted(pausedAnswer(), pausedAnswer(), pausedAnswer(), pausedAnswer());
     await expect(searchWeb(anthropicProvider({ transport, apiKey: KEY }), { model: "m", query: "q" })).rejects.toMatchObject({ code: "UNEXPECTED_RESPONSE" });
     expect(requests).toHaveLength(4);
+  });
+});
+
+describe("web search stop reasons and the number of searches", () => {
+  const search = (id: string) => ({ type: "server_tool_use", id, name: "web_search", input: { query: "q" } });
+
+  it("fails with INVALID_MODEL_OUTPUT when the answer was cut off at the token limit, as a structured answer does", async () => {
+    const { transport } = scripted(ok(message([search("srvtoolu_a"), { type: "text", text: "Example Co is hir" }], undefined, "max_tokens")));
+    const error = await searchWeb(anthropicProvider({ transport, apiKey: KEY, maxTokens: 777 }), { model: "m", query: "q" }).catch((caught: unknown) => caught);
+    expect(error).toMatchObject({ code: "INVALID_MODEL_OUTPUT" });
+    expect((error as JobRadarError).message).toContain("777");
+  });
+
+  it("fails when a continuation after a pause is cut off", async () => {
+    const { transport } = scripted(ok(message([search("srvtoolu_a")], undefined, "pause_turn")), ok(message([{ type: "text", text: "Partial" }], undefined, "max_tokens")));
+    await expect(searchWeb(anthropicProvider({ transport, apiKey: KEY }), { model: "m", query: "q" })).rejects.toMatchObject({ code: "INVALID_MODEL_OUTPUT" });
+  });
+
+  it("counts the searches that ran over all turns of the call, failed ones not included", async () => {
+    const failedResult = { type: "web_search_tool_result", tool_use_id: "srvtoolu_b", content: { type: "web_search_tool_result_error", error_code: "unavailable" } };
+    const cited = { type: "text", text: "Done", citations: [{ type: "web_search_result_location", url: "https://example.test/a", title: "A", cited_text: "q" }] };
+    const { transport } = scripted(
+      ok(message([search("srvtoolu_a"), search("srvtoolu_b"), failedResult], undefined, "pause_turn")),
+      ok(message([search("srvtoolu_c"), cited])),
+    );
+    expect((await searchWeb(anthropicProvider({ transport, apiKey: KEY }), { model: "m", query: "q" })).searches).toBe(2);
+  });
+
+  it("reports 0 searches for an answer that ran none", async () => {
+    const { transport } = scripted(ok(message([{ type: "text", text: "A" }])));
+    expect((await searchWeb(anthropicProvider({ transport, apiKey: KEY }), { model: "m", query: "q" })).searches).toBe(0);
   });
 });
 

@@ -2,7 +2,7 @@
 import { render } from "preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AI_ENDPOINTS_STORAGE_KEY } from "../src/ai-endpoints.js";
-import { AI_KEY_VARS, type AiKeyTester } from "../src/ai-keys.js";
+import { AI_KEY_VARS, type AiKeyTester, type AiKeyTestResult } from "../src/ai-keys.js";
 import { App } from "../src/components/App.js";
 import { de } from "../src/i18n/de.js";
 import { en, type Messages } from "../src/i18n/en.js";
@@ -108,6 +108,38 @@ describe("testing an AI key", () => {
     await vi.waitFor(() => expect(dialog.querySelector(".ai-test")?.textContent).toBe(en.setup.dialog.ai.testFailed.rejected));
     expect(dialog.querySelector(".ai-test")?.getAttribute("data-state")).toBe("failed");
     expect(root.innerHTML).not.toContain(AI_KEY);
+  });
+
+  it("clears the result of the test when the key is removed", async () => {
+    const root = await mount({ storage: storage(), testAiKey: async () => ({ result: "failed", reason: "rejected" }) });
+    const dialog = await aiSection(root);
+    await type(dialog, AI_KEY);
+    buttonOf(dialog, en.setup.dialog.ai.test).click();
+    await vi.waitFor(() => expect(dialog.querySelector(".ai-test")?.textContent).toBe(en.setup.dialog.ai.testFailed.rejected));
+
+    buttonOf(dialog, en.setup.dialog.ai.remove).click();
+
+    await vi.waitFor(() => expect(dialog.querySelector(".ai-provider .tag")?.textContent).toBe(en.setup.dialog.ai.keyStates.missing));
+    expect(dialog.querySelector(".ai-test")?.textContent).toBe(en.setup.dialog.ai.testHint);
+    expect(dialog.querySelector(".ai-test")?.getAttribute("data-state")).toBe("idle");
+  });
+
+  it("does not show the result of a test that finishes after the key was removed", async () => {
+    let finish: (result: AiKeyTestResult) => void = () => undefined;
+    const testAiKey = vi.fn<AiKeyTester>(() => new Promise<AiKeyTestResult>((resolve) => (finish = resolve)));
+    const dialog = await aiSection(await mount({ storage: storage(), testAiKey }));
+    await type(dialog, AI_KEY);
+    buttonOf(dialog, en.setup.dialog.ai.test).click();
+    await vi.waitFor(() => expect(dialog.querySelector(".ai-test")?.textContent).toBe(en.setup.dialog.ai.testing));
+
+    buttonOf(dialog, en.setup.dialog.ai.remove).click();
+    await vi.waitFor(() => expect(dialog.querySelector(".ai-provider .tag")?.textContent).toBe(en.setup.dialog.ai.keyStates.missing));
+    expect(dialog.querySelector(".ai-test")?.textContent).toBe(en.setup.dialog.ai.testHint);
+    finish({ result: "working" });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(dialog.querySelector(".ai-test")?.textContent).toBe(en.setup.dialog.ai.testHint);
+    expect(buttonOf(dialog, en.setup.dialog.ai.test).disabled).toBe(false);
   });
 
   it("asks for a key instead of sending a request when there is none", async () => {

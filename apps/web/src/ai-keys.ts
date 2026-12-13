@@ -1,13 +1,12 @@
 import {
   anthropicProvider,
-  applyAiPreset,
   geminiProvider,
   instrumentAiProvider,
   JobRadarError,
   noopTelemetrySink,
   openAiCompatibleProvider,
+  suggestedAiModel,
   type AiCapabilities,
-  type AiPresetId,
   type AiProvider,
   type AiTelemetrySink,
   type Transport,
@@ -97,6 +96,12 @@ export type AiKeyTester = (provider: AiKeyProvider, key: string, endpoint?: stri
 
 const KEY_TEST_MAX_TOKENS = 32;
 
+/**
+ * The limit for the providers whose models think before they answer (Gemini, OpenAI, Ollama): the thinking counts
+ * against it, and with too little room a working key would get an answer without any text. 512 tokens cost under a cent.
+ */
+const KEY_TEST_THINKING_MAX_TOKENS = 512;
+
 /** Which endpoint the adapters with an endpoint use, and whether a custom one is allowed (only in the local web app). */
 interface EndpointUse {
   endpoint?: string | undefined;
@@ -110,11 +115,11 @@ interface KeyedProvider {
   testModel: string;
 }
 
-/** The reranking model of a provider's own preset, read from the task registry and not repeated here. */
+/** The model the presets give a provider for the reranking task, the one with the smallest answers; read from the task registry's model table and not repeated here. */
 function rerankingModelOf(provider: "anthropic" | "gemini" | "ollama"): string {
-  const capabilities = { structuredOutput: true, pdfInput: true, embeddings: true, webSearch: true };
-  const preset: AiPresetId = `${provider}-only`;
-  return applyAiPreset(preset, { [provider]: capabilities }).settings.reranking.model;
+  const model = suggestedAiModel("reranking", provider);
+  if (model === undefined) throw new JobRadarError("INVALID_CONFIG", `The task registry has no reranking model for ${provider}`);
+  return model;
 }
 
 /**
@@ -130,19 +135,18 @@ const PROVIDERS: Record<AiKeyProvider, KeyedProvider> = {
     testModel: rerankingModelOf("anthropic"),
   },
   gemini: {
-    // A Gemini model spends part of the limit on thinking; with too little room it answers without any text and a working key would fail the test. 512 tokens cost under a cent.
-    adapter: (transport, apiKey) => geminiProvider({ transport, apiKey, maxTokens: KEY_TEST_MAX_TOKENS * 16 }),
+    adapter: (transport, apiKey) => geminiProvider({ transport, apiKey, maxTokens: KEY_TEST_THINKING_MAX_TOKENS }),
     testModel: rerankingModelOf("gemini"),
   },
   openai: {
     adapter: (transport, apiKey, { endpoint, customEndpoint }) =>
-      openAiCompatibleProvider({ transport, flavor: "openai", apiKey, customEndpoint, maxTokens: KEY_TEST_MAX_TOKENS * 16, ...(endpoint ? { endpoint } : {}) }),
+      openAiCompatibleProvider({ transport, flavor: "openai", apiKey, customEndpoint, maxTokens: KEY_TEST_THINKING_MAX_TOKENS, ...(endpoint ? { endpoint } : {}) }),
     testModel: OPENAI_TEST_MODEL,
   },
   ollama: {
     // The model the preset assigns thinks before it answers, and the thinking counts against the limit.
     adapter: (transport, apiKey, { endpoint, customEndpoint }) =>
-      openAiCompatibleProvider({ transport, flavor: "ollama", apiKey, customEndpoint, maxTokens: KEY_TEST_MAX_TOKENS * 16, ...(endpoint ? { endpoint } : {}) }),
+      openAiCompatibleProvider({ transport, flavor: "ollama", apiKey, customEndpoint, maxTokens: KEY_TEST_THINKING_MAX_TOKENS, ...(endpoint ? { endpoint } : {}) }),
     testModel: rerankingModelOf("ollama"),
   },
 };

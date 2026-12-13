@@ -67,7 +67,8 @@ export {
   costOfTokens,
   DEFAULT_SEARCHES_PER_CALL,
   estimateAiCost,
-  WEB_SEARCH_USD_PER_SEARCH,
+  WEB_SEARCH_PRICES,
+  webSearchUsdPerSearch,
   type CostEstimate,
   type CostEstimateRequest,
   type ModelPrice,
@@ -114,6 +115,16 @@ export {
   type AiEndpointOptions,
   type AiEndpointProblem,
 } from "./ai-endpoint.js";
+export {
+  BROWSER_EMBEDDING_MODEL_ID,
+  BROWSER_MODEL,
+  BROWSER_MODEL_ORIGINS,
+  browserModelFileUrl,
+  isBrowserModelPinned,
+  isCommitRevision,
+  type BrowserModelFile,
+  type BrowserModelPin,
+} from "./browser-model.js";
 export { fakeAiProvider, type FakeAiProvider, type FakeAiScript } from "./fake-ai-provider.js";
 export { schemaProblems, type JsonSchema, type JsonSchemaType } from "./json-schema.js";
 export {
@@ -357,11 +368,23 @@ export {
   type RankOptions,
   type RankResult,
   type RankStage,
+  type RankStageEvent,
   type RankStageReport,
   type RankStageSwitches,
   type TextLoader,
   type TextMissingReason,
 } from "./rank-jobs.js";
+export {
+  computeShortlist,
+  DEFAULT_SHORTLIST_SIZE,
+  parseShortlist,
+  SHORTLIST_SCHEMA_VERSION,
+  shortlistStoreOn,
+  type Shortlist,
+  type ShortlistEntry,
+  type ShortlistOptions,
+  type ShortlistStore,
+} from "./shortlist.js";
 export {
   DEFAULT_RERANK_BATCH_SIZE,
   DEFAULT_RERANK_TOP,
@@ -488,6 +511,7 @@ export { parseXml, xmlChild, xmlChildren, xmlText, type XmlElement } from "./xml
 export {
   DEFAULT_MAX_BYTES,
   DEFAULT_TIMEOUT_MS,
+  ERROR_BODY_MAX_BYTES,
   conditionalHeaders,
   fetchTransport,
   type FetchTransportOptions,

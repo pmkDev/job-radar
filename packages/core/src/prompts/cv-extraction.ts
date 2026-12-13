@@ -6,7 +6,14 @@ import { CONTACT_KINDS, SENIORITY_LEVELS } from "../profile.js";
  * or the schema, so that results cached for an older prompt are not reused. The prompt is English; the model is
  * asked to write what it composes itself in the UI language, and to keep quotes in the language of the CV.
  */
-export const CV_EXTRACTION_PROMPT_VERSION = "cv-extraction@2";
+export const CV_EXTRACTION_PROMPT_VERSION = "cv-extraction@3";
+
+/**
+ * A month as YYYY-MM, in the regular expression subset that providers accept in a schema (plain classes, counted
+ * repeats and a capturing group; no look-around). It accepts the same texts as the month rule of a stored profile, so a malformed month is caught by the
+ * schema and repaired in the same request as other schema problems.
+ */
+export const MONTH_SCHEMA_PATTERN = "^[0-9]{4}-(0[1-9]|1[0-2])$";
 
 const NULLABLE_TEXT: JsonSchema = { type: ["string", "null"] };
 const UNCERTAIN: JsonSchema = {
@@ -29,8 +36,8 @@ export const FACT_LIST_PROPERTIES: Record<(typeof FACT_LIST_NAMES)[number], Json
     {
       title: { type: "string", minLength: 1 },
       company: { type: "string", minLength: 1 },
-      start: { type: "string", minLength: 1, description: "Month the position started, as YYYY-MM" },
-      end: { type: ["string", "null"], description: "Month the position ended as YYYY-MM; null for the current position" },
+      start: { type: "string", pattern: MONTH_SCHEMA_PATTERN, description: "Month the position started, as YYYY-MM" },
+      end: { type: ["string", "null"], pattern: MONTH_SCHEMA_PATTERN, description: "Month the position ended as YYYY-MM; null for the current position" },
       summary: { ...NULLABLE_TEXT, description: "One or two sentences that you write, in the answer language; null when the CV says too little" },
       achievements: { type: "array", items: { type: "string", minLength: 1 } },
     },

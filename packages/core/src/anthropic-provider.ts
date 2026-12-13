@@ -60,7 +60,8 @@ function unexpected(what: string): JobRadarError {
  * `additionalProperties: false` on every object and rejects numeric and string bounds (`minimum`, `maximum`,
  * `minLength`, `maxLength`) and array bounds beyond `minItems` of 0 or 1 (documented under "JSON Schema
  * limitations" of the structured outputs page, checked 2026-12-12). Those are dropped from the request only;
- * `minItems` 0 and 1 are kept. The core still validates the answer against the full schema.
+ * `minItems` 0 and 1 are kept, and so is `pattern`, which the page lists as supported for a subset of regular
+ * expressions (no look-around, no back-references; the schemas of the core stay within it). The core still validates the answer against the full schema.
  */
 function toProviderSchema(schema: JsonSchema): Json {
   const { minimum: _min, maximum: _max, minLength: _minLength, maxItems: _maxItems, minItems, ...kept } = schema;
@@ -138,6 +139,13 @@ function searchFailure(blocks: readonly Json[]): JobRadarError | undefined {
     return new JobRadarError("UNEXPECTED_RESPONSE", `Anthropic's web search failed: ${typeof code === "string" ? code : "unknown error"}`);
   }
   return undefined;
+}
+
+/** The searches that ran: those the model started, less those whose result is an error, which Anthropic does not charge for. */
+function searchesRun(blocks: readonly Json[]): number {
+  const started = blocks.filter((block) => block.type === "server_tool_use" && block.name === WEB_SEARCH_TOOL.name).length;
+  const failed = blocks.filter((block) => block.type === "web_search_tool_result" && isRecord(block.content) && block.content.type === "web_search_tool_result_error").length;
+  return Math.max(0, started - failed);
 }
 
 /**
@@ -224,6 +232,7 @@ export function anthropicProvider(options: AnthropicProviderOptions): AiProvider
       const messages: Json[] = [{ role: "user", content: request.query }];
       const blocks: Json[] = [];
       let usage: AiUsage | undefined;
+      let stopReason: unknown;
       for (let continuation = 0; ; continuation++) {
         const body = await send(
           {
@@ -239,16 +248,21 @@ export function anthropicProvider(options: AnthropicProviderOptions): AiProvider
         blocks.push(...turn);
         const turnUsage = usageOf(body);
         if (turnUsage) usage = { inputTokens: (usage?.inputTokens ?? 0) + turnUsage.inputTokens, outputTokens: (usage?.outputTokens ?? 0) + turnUsage.outputTokens };
+        stopReason = body.stop_reason;
         if (body.stop_reason !== "pause_turn") break;
         // The server paused a long search turn: send it back as it is and the model carries on.
         if (continuation >= MAX_PAUSE_CONTINUATIONS) throw unexpected(`the turn was still paused after ${MAX_PAUSE_CONTINUATIONS} continuations`);
         messages.push({ role: "assistant", content: turn });
       }
+      // A cut-off answer would be used with its sentence half written and its citations missing: fail, as a structured answer does.
+      if (stopReason === "max_tokens") {
+        throw new JobRadarError("INVALID_MODEL_OUTPUT", `The model's answer was cut off at the limit of ${maxTokens} tokens; raise the limit or shorten the request`);
+      }
       const citations = citationsOf(blocks);
       // One failed search does not discard an answer that a later search backed with citations.
       const failure = citations.length === 0 ? searchFailure(blocks) : undefined;
       if (failure) throw failure;
-      return { text: textOf(blocks), citations, ...(usage ? { usage } : {}) };
+      return { text: textOf(blocks), citations, searches: searchesRun(blocks), ...(usage ? { usage } : {}) };
     },
   };
 }

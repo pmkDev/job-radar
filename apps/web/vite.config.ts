@@ -61,6 +61,21 @@ function contentSecurityPolicy(): Plugin {
 }
 
 /**
+ * The ONNX runtime of the embedding model carries a second WebAssembly build (the 27 MB asyncify one) that it names by
+ * default. The embedding worker names the build it uses (see `src/browser-embedding.worker.ts`), so the default is never
+ * loaded and is left out of the Pages output.
+ */
+function dropUnusedRuntimeBuild(): Plugin {
+  return {
+    name: "job-radar-drop-unused-runtime-build",
+    apply: "build",
+    generateBundle(_options, bundle) {
+      for (const name of Object.keys(bundle)) if (/ort-wasm-simd-threaded\.asyncify-[^/]*\.wasm$/.test(name)) delete bundle[name];
+    },
+  };
+}
+
+/**
  * Builds the web app as static files. Workspace packages resolve to their TypeScript sources through
  * the "job-radar-source" export condition, so the app needs no package build first. Asset paths are
  * relative (`base: "./"`), so the build works from any folder, for example a GitHub Pages subpath.
@@ -68,6 +83,16 @@ function contentSecurityPolicy(): Plugin {
 export default defineConfig({
   base: "./",
   resolve: { conditions },
+  // The embedding worker carries the runtime in its own chunk, so it is an ES module.
+  worker: {
+    format: "es",
+    rolldownOptions: {
+      output: {
+        // The runtime's WebAssembly loader is a module of the ONNX runtime; it is served as a .js file, a name every static host gives a script type.
+        assetFileNames: (asset) => (asset.names.some((name) => name.endsWith(".mjs")) ? "assets/[name]-[hash].js" : "assets/[name]-[hash][extname]"),
+      },
+    },
+  },
   oxc: { jsx: { runtime: "automatic", importSource: "preact" } },
-  plugins: [contentSecurityPolicy()],
+  plugins: [contentSecurityPolicy(), dropUnusedRuntimeBuild()],
 });

@@ -1,4 +1,4 @@
-import { JobRadarError, parseApplicationDataset, parseDemotionPatterns, parseExplanationDataset, parseLabelDataset, parseOpenPositionDataset, parseResearchDataset, parseTelemetryDataset, type ApplicationStore, type ExplanationStore, type LabelStore, type OpenPositionStore, type ProfileStore, type ResearchStore, type TelemetryStore } from "@job-radar/core";
+import { JobRadarError, parseApplicationDataset, parseDemotionPatterns, parseExplanationDataset, parseLabelDataset, parseOpenPositionDataset, parseResearchDataset, parseRiskWeights, parseTelemetryDataset, type ApplicationStore, type ExplanationStore, type LabelStore, type OpenPositionStore, type ProfileStore, type ResearchStore, type TelemetryStore } from "@job-radar/core";
 import { parseCompanyList } from "@job-radar/sources";
 import { AI_ENDPOINTS_STORAGE_KEY, loadAiEndpoints, saveAiEndpoints } from "./ai-endpoints.js";
 import { AI_TASKS_STORAGE_KEY, loadAiTaskSettings, saveAiTaskSettings } from "./ai-task-settings.js";
@@ -8,6 +8,7 @@ import { localDataStore, type LocalDataStore } from "./local-data.js";
 import { parseMarks, serializeMarks } from "./marks.js";
 import type { MarkStore } from "./marks-store.js";
 import { parseProfileData } from "./profile-file.js";
+import { loadRiskWeights, RISK_WEIGHTS_STORAGE_KEY, saveRiskWeights } from "./risk-weights-store.js";
 import { loadRadarSettings, saveRadarSettings, SETTINGS_STORAGE_KEY } from "./radar-settings.js";
 import { loadViewSettings, saveViewSettings, VIEW_STORAGE_KEY, type KeyValueStore } from "./view-settings.js";
 
@@ -99,7 +100,7 @@ export interface LocalDataSources {
 }
 
 /**
- * Every local store of the web app that an export carries: the profile with its variants, the ratings with their criteria, the open-position history, the applications, the demotion patterns, the fit explanations, the employer research, the telemetry, marks, view settings, source
+ * Every local store of the web app that an export carries: the profile with its variants, the ratings with their criteria, the open-position history, the applications, the demotion patterns, the fit explanations, the employer research, the risk weights, the telemetry, marks, view settings, source
  * settings, AI task settings, custom AI endpoints and the company list. The API keys (source keys and AI keys) are no
  * store and never part of it. A store a later spec adds is registered by adding it here; the file's structure stays.
  */
@@ -200,6 +201,20 @@ export function webLocalDataStores({ storage, markStore, profileStore, labelStor
       }),
     );
   }
+  stores.push(
+    // The user's weight table of the employer risk: a section only while one is stored (an untouched table is the default and is not exported).
+    localDataStore({
+      id: "risk-weights",
+      async read() {
+        if (storage?.getItem(RISK_WEIGHTS_STORAGE_KEY) == null) return undefined;
+        const { table, problem } = loadRiskWeights(storage);
+        if (problem !== undefined) throw new JobRadarError("INVALID_CONFIG", `The risk weights cannot be read: ${problem}`);
+        return table;
+      },
+      parse: parseRiskWeights,
+      write: async (table) => saveRiskWeights(storage, table),
+    }),
+  );
   if (telemetryStore) {
     // One record per AI call: names, numbers and versions only, never a prompt, an answer or a key. The section is read back field by field, so the import replaces all records or none.
     stores.push(
