@@ -241,7 +241,7 @@ The "Telemetry" section of the settings (next to "AI tasks"; it appears where th
 
 ### Colour scheme
 
-"Settings" has a colour scheme switch: Light, Dark, Paper and System. Paper is a warm off-white page with near-black ink and headings and posting text in a serif face from your system's fonts (no web font is loaded). System, the default, follows your operating system's light or dark setting and switches with it while the page is open. The choice is kept in the browser's `localStorage`. The styles take every colour from the tokens in [`src/color-schemes.css`](src/color-schemes.css), one value set per scheme.
+"Settings" has a colour scheme switch: Paper, Dark and System. Paper is a warm off-white page with near-black ink and headings and posting text in a serif face from your system's fonts (no web font is loaded). System, the default, follows your operating system's light or dark setting (light draws Paper) and switches with it while the page is open. A choice of the former Light scheme saved in the browser is read as Paper. The choice is kept in the browser's `localStorage`. The styles take every colour from the tokens in [`src/color-schemes.css`](src/color-schemes.css), one value set per scheme.
 
 ### Language
 
