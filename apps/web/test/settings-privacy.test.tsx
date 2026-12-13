@@ -171,7 +171,7 @@ describe("the Data and privacy page", () => {
 
     expect(text).toContain("The fit explanations you asked for, in the same database");
     expect(text).toContain("shown again without a new request until the posting's text, your profile, the role variant, the prompt or the model changes");
-    expect(text).toContain("your profile and role variants, fit explanations, applications (with their events, excerpts and notes), demotion patterns and ignored suggestions, the records of your AI calls, marks");
+    expect(text).toContain("your profile and role variants, fit explanations, applications (with their events, excerpts and notes), saved CV versions, demotion patterns and ignored suggestions, the records of your AI calls, marks");
   });
 
   it("says that the embedding step stays on the device and names the model download from Hugging Face", async () => {

@@ -1,4 +1,4 @@
-import { applicationFor, hasProgress, withAppliedOn, type Application, type ApplicationStore } from "@job-radar/core";
+import { applicationFor, createApplicationWithCv, hasProgress, withAppliedOn, type Application, type ApplicationStore, type CvVersionStore } from "@job-radar/core";
 import { useRef, useState } from "preact/hooks";
 import { migrateAppliedMarks } from "../application-migration.js";
 import type { TextLoader } from "../full-text.js";
@@ -55,7 +55,7 @@ export interface Applications {
  * method only lets the mark change. Writes and checks run one after another, so a quick apply-then-unmark never leaves an
  * application behind.
  */
-export function useApplications(store: ApplicationStore | undefined, loadText: TextLoader | undefined): Applications {
+export function useApplications(store: ApplicationStore | undefined, loadText: TextLoader | undefined, cvVersionStore?: CvVersionStore): Applications {
   const [textMissing, setTextMissing] = useState<string | undefined>();
   const [problem, setProblem] = useState<string | undefined>();
   const [migrationProblems, setMigrationProblems] = useState<string[]>([]);
@@ -97,7 +97,9 @@ export function useApplications(store: ApplicationStore | undefined, loadText: T
       enqueue(async () => {
         const loaded = await text(row.id, knownText);
         // An application kept from an earlier time stays as it was; the notice follows what is stored.
-        let stored = await store.create(applicationFor({ snapshot: snapshotOf(row, ""), text: loaded, variantId, appliedOn: day }));
+        const created = applicationFor({ snapshot: snapshotOf(row, ""), text: loaded, variantId, appliedOn: day });
+        // A CV saved before applying is linked now.
+        let stored = cvVersionStore ? await createApplicationWithCv(store, cvVersionStore, created) : await store.create(created);
         // Marking applied again after "keep": the kept application takes the new day.
         if (stored.appliedOn !== day) stored = (await store.update(row.id, (current) => withAppliedOn(current, day))) ?? stored;
         setTextMissing(stored.textMissing ? row.title : undefined);
