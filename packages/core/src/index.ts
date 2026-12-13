@@ -456,6 +456,8 @@ export {
 export { checkSimilarityThresholds, compareByEmbedding, DEFAULT_SIMILARITY_THRESHOLDS, similarityVerdict, type SimilarityThresholds, type SimilarityVerdict } from "./explanation-similarity.js";
 export { judgeSupport, JUDGE_PROMPT_VERSION, planJudge, type JudgeCalibration, type JudgedPair, type JudgeReport, type JudgeSkipReason } from "./explanation-judge.js";
 export { checkClaimSupport, checkFactIds, checkTermSupport, type ClaimSupport, type ClaimSupportOptions, type JudgeStage, type SimilarityStage, type SupportVerdict } from "./evidence-support.js";
+export { answerApplicationQuestion, planApplicationAnswer, type AnswerApplicationQuestionOptions, type AnswerSentence, type ApplicationAnswer } from "./application-answer.js";
+export { applicationAnswerSchema, APPLICATION_ANSWER_PROMPT_VERSION, APPLICATION_ANSWER_SCHEMA_VERSION, MAX_ANSWER_SENTENCES, MAX_QUESTION_CHARS } from "./prompts/application-answer.js";
 export { explainFit, planExplanation, type EvidenceProblem, type ExplainedStatement, type ExplainFitOptions, type FitExplanation, type StatementStatus, type SuggestedSkill } from "./explain.js";
 export { confirmSuggestedSkill, type ConfirmedSkill } from "./confirm-skill.js";
 export { EXPLANATION_PROMPT_VERSION, EXPLANATION_ANSWER_SCHEMA_VERSION, explanationSchema, explanationTextCut, MAX_EXPLANATION_POSTING_CHARS, MAX_SUGGESTED_SKILLS } from "./prompts/explanation.js";
@@ -485,7 +487,7 @@ export type {
 } from "./plugin.js";
 export { WORK_MODELS, type JobPosting, type JobSummary, type WorkModel } from "./posting.js";
 export { findRegion, genericRegionId, inRegion, parseRegionDefinitions, REGIONS, type RegionDefinition } from "./regions.js";
-export { parseSkillSynonyms, quoteSupportsClaim, SKILL_SYNONYMS, type SkillSynonymGroup } from "./skill-synonyms.js";
+export { parseSkillSynonyms, quoteSupportsClaim, SKILL_SYNONYMS, unnamedSkills, type SkillSynonymGroup } from "./skill-synonyms.js";
 export {
   DEFAULT_DEMOTION_WEIGHT,
   DEMOTION_WEIGHT_MAX,
