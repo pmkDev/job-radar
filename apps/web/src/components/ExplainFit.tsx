@@ -94,6 +94,11 @@ interface ExplainFitProps {
   weights?: readonly RiskWeightRow[] | undefined;
   /** The user's demotion patterns: those switched on are matched against the posting's text and shown apart from the risk. */
   patterns?: readonly DemotionPattern[] | undefined;
+  /**
+   * A request from elsewhere on the page (the ATS check of the CV editor) to explain the posting for one variant: it counts once
+   * per `count` that is higher than the one this view started with, and does nothing for a variant that already has a valid verdict.
+   */
+  request?: { count: number; variantId: string | undefined } | undefined;
 }
 
 /** What the panel says besides the verdicts. `confirm`: the estimate is above the limit of the task (or has no price), and the user is asked first. */
@@ -299,7 +304,7 @@ function CostQuestion({ messages, plan, onConfirm, onDecline }: { messages: Mess
  * explanation. A task that is switched off, or whose provider is not set up, answers the press with the reason and
  * sends nothing, and a press whose estimate is above the task's limit asks first.
  */
-export function ExplainFit({ posting, text, messages, actions, openPositions, research, weights, patterns }: ExplainFitProps) {
+export function ExplainFit({ posting, text, messages, actions, openPositions, research, weights, patterns, request }: ExplainFitProps) {
   const t = messages.explanation;
   const { variants, master, setting, plan, providerFor, store, profileVersion, rating, confirmSkill, embedder, judge } = actions;
   const [shown, setShown] = useState<Shown | undefined>();
@@ -411,6 +416,15 @@ export function ExplainFit({ posting, text, messages, actions, openPositions, re
     }
     run(shown.variant, provider, text.text, keys?.get(shown.variant.id));
   };
+
+  // A request that was already made before this view opened is not made again.
+  const handled = useRef(request?.count ?? 0);
+  useEffect(() => {
+    if (!request || request.count <= handled.current) return;
+    handled.current = request.count;
+    const variant = variants.find(({ id }) => id === request.variantId) ?? (variants.length === 1 ? variants[0] : undefined);
+    if (variant && verdictOf(variant) === undefined && shown?.name !== "running" && shown?.name !== "confirm") explain(variant);
+  }, [request?.count]);
 
   if (variants.length === 0 || !master) {
     return (

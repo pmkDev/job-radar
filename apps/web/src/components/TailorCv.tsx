@@ -6,6 +6,7 @@ import {
   MAX_CV_POSTING_CHARS,
   planCvGeneration,
   saveCvVersion,
+  storedExplanation,
   type AiProvider,
   type AiTaskSetting,
   type ApplicationStore,
@@ -14,6 +15,7 @@ import {
   type CvLineRef,
   type CvVersion,
   type CvVersionStore,
+  type ExplanationStore,
   type ProfileMaster,
   type ProfileVariant,
   type StructuredCv,
@@ -21,6 +23,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { AiKeyProvider } from "../ai-keys.js";
 import type { AiTaskPlan } from "../ai-task-settings.js";
+import { mustHaveTermsOf } from "../ats-check.js";
 import type { Messages } from "../i18n/en.js";
 import type { Posting } from "../mark-views.js";
 import { CvEditor } from "./CvEditor.js";
@@ -42,6 +45,12 @@ export interface TailorCvActions {
   store?: CvVersionStore | undefined;
   /** Where applications are kept: a saved version is linked at once to the application of the posting, when there is one. */
   applications?: ApplicationStore | undefined;
+  /**
+   * Where the explanation of the posting is kept and how it was asked for (the explanation task's model and the profile version
+   * are part of its key): the ATS check takes the must-have terms from it, without a provider call. `onExplain` starts "Explain
+   * fit" for the selected variant. Without it the ATS check has no terms.
+   */
+  explanations?: { store: ExplanationStore; model: string; profileVersion: number; onExplain?: (() => void) | undefined } | undefined;
 }
 
 interface TailorCvProps {
@@ -259,7 +268,7 @@ function CvView({ held, checked, variant, master, messages, onEdit, versions, on
  */
 export function TailorCv({ posting, text, messages, actions }: TailorCvProps) {
   const t = messages.tailorCv;
-  const { variant, master, setting, plan, providerFor, store, applications } = actions;
+  const { variant, master, setting, plan, providerFor, store, applications, explanations } = actions;
   const [shown, setShown] = useState<Shown | undefined>();
   const [held, setHeld] = useState<Held | undefined>();
   const [checked, setChecked] = useState<CheckedCv | undefined>();
@@ -362,6 +371,18 @@ export function TailorCv({ posting, text, messages, actions }: TailorCvProps) {
     setEditing(false);
   };
 
+  // The must-have terms for the ATS check: read from the stored explanation of this posting and variant at the moment of the check.
+  const ats = useMemo(
+    () =>
+      variant && explanations
+        ? {
+            mustHaveTerms: async () => mustHaveTermsOf(postingText === undefined ? undefined : await storedExplanation({ store: explanations.store, postingId, profileVersion: explanations.profileVersion }, { model: explanations.model, variant, posting: { title: posting.row.title, company: posting.row.company, text: postingText } })),
+            onExplain: explanations.onExplain,
+          }
+        : undefined,
+    [variant, explanations?.store, explanations?.model, explanations?.profileVersion, explanations?.onExplain, postingId, postingText, posting.row.title, posting.row.company],
+  );
+
   const press = () => {
     if (!master || !variant || postingText === undefined) return;
     const provider = plan.ready ? providerFor(plan.provider) : undefined;
@@ -461,7 +482,7 @@ export function TailorCv({ posting, text, messages, actions }: TailorCvProps) {
           {t.failed(shown.message)}
         </p>
       )}
-      {held && variant && editing && <CvEditor cv={held.cv} confirmedLines={held.confirmedLines} master={master} messages={messages} onSave={saveEdit} onCancel={() => setEditing(false)} />}
+      {held && variant && editing && <CvEditor cv={held.cv} confirmedLines={held.confirmedLines} master={master} messages={messages} onSave={saveEdit} onCancel={() => setEditing(false)} ats={ats} />}
       {held && variant && !editing && (
         <CvView
           held={held}

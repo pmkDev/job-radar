@@ -19,12 +19,12 @@
     "docx": "9.16.2",
     "onnxruntime-web": "1.31.1",
     "pdfmake": "0.3.16",
-    "preact": "11.2.0"
+    "preact": "11.2.0",
+    "unpdf": "3.1.0"
   },
   "devDependencies": {
     "fake-indexeddb": "6.2.8",
     "fflate": "0.8.4",
-    "happy-dom": "21.0.4",
-    "unpdf": "3.1.0"
+    "happy-dom": "21.0.4"
   }
 }

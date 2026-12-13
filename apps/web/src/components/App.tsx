@@ -209,6 +209,8 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   const [master, setMaster] = useState<ProfileMaster | undefined>();
   // The version of that profile: a stored explanation is valid only for the version it was made for.
   const [profileVersion, setProfileVersion] = useState(0);
+  // The ATS check in the CV editor asks for the fit explanation of the open posting; a counter, so that each press counts once.
+  const [explainRequest, setExplainRequest] = useState(0);
   const [hasProfile, setHasProfile] = useState(false);
   const settingsClosed = settingsSection === undefined;
   useEffect(() => {
@@ -711,7 +713,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
     : undefined;
   // "Tailor CV" runs on the CV generation task as the user set it up, for the variant selected in the sidebar (the only one when there is one).
   const tailorCv: TailorCvActions | undefined = profileStore
-    ? { variant: listVariant, master, setting: setup.aiTasks.settings["cv-generation"], plan: aiTaskPlan("cv-generation", setup.aiTasks.settings, setup.aiTasks.configured), providerFor: setup.aiTasks.providerFor, store: cvVersionStore, applications: applicationStore }
+    ? { variant: listVariant, master, setting: setup.aiTasks.settings["cv-generation"], plan: aiTaskPlan("cv-generation", setup.aiTasks.settings, setup.aiTasks.configured), providerFor: setup.aiTasks.providerFor, store: cvVersionStore, applications: applicationStore, explanations: explanationStore ? { store: explanationStore, model: setup.aiTasks.settings.explanation.model, profileVersion, onExplain: () => setExplainRequest((now) => now + 1) } : undefined }
     : undefined;
   const answerActions: ApplicationAnswersActions | undefined =
     profileStore && answerStore && applicationStore ? { variant: listVariant, master, setting: setup.aiTasks.settings["cv-generation"], plan: aiTaskPlan("cv-generation", setup.aiTasks.settings, setup.aiTasks.configured), providerFor: setup.aiTasks.providerFor, store: answerStore, applications: applicationStore, now } : undefined;
@@ -864,7 +866,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
             actions={detailActions}
             explanation={
               <>
-                {explain && <ExplainFit key={detail.row.id} posting={detail} text={text} messages={messages} actions={explain} openPositions={openPositions} research={freshResearch} weights={riskWeights.table} patterns={demotionPatterns} />}
+                {explain && <ExplainFit key={detail.row.id} request={explainRequest > 0 ? { count: explainRequest, variantId: tailorCv?.variant?.id } : undefined} posting={detail} text={text} messages={messages} actions={explain} openPositions={openPositions} research={freshResearch} weights={riskWeights.table} patterns={demotionPatterns} />}
                 {tailorCv && <TailorCv key={`cv-${detail.row.id}-${tailorCv.variant?.id ?? ""}`} posting={detail} text={text} messages={messages} actions={tailorCv} />}
                 {answerActions && <ApplicationAnswers key={`answers-${detail.row.id}-${answerActions.variant?.id ?? ""}`} posting={detail} text={text} messages={messages} actions={answerActions} />}
                 {researchActions && <EmployerResearch key={`research-${detail.row.id}`} company={detail.row.company} companyKey={researchKey} messages={messages} actions={researchActions} />}

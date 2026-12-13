@@ -1,5 +1,6 @@
 import { checkCvEvidence, explanationFacts, type CheckedCv, type CvLineRef, type CvSectionKind, type ProfileMaster, type StructuredCv } from "@job-radar/core";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { runAtsCheck, type AtsCheckResult } from "../ats-check.js";
 import { DOCX_MIME_TYPE, renderCvDocx } from "../cv-docx.js";
 import { PDF_MIME_TYPE, renderCvPdf } from "../cv-pdf.js";
 import { downloadFile } from "../download-file.js";
@@ -19,6 +20,14 @@ interface DraftSection {
   lines: DraftLine[];
 }
 
+/** What the ATS check panel needs from the page: the must-have terms of the posting's explanation, and a way to ask for that explanation. */
+export interface CvEditorAts {
+  /** The must-have terms of the stored explanation of this posting for this variant; undefined when there is none. Makes no provider call. */
+  mustHaveTerms: () => Promise<readonly string[] | undefined>;
+  /** Starts "Explain fit" for the posting; undefined where the page cannot. */
+  onExplain?: (() => void) | undefined;
+}
+
 export interface CvEditorProps {
   cv: StructuredCv;
   /** The lines of `cv` the user confirmed earlier. */
@@ -28,6 +37,8 @@ export interface CvEditorProps {
   /** Saves the edited CV as a new version; rejects with the reason when it cannot be saved. */
   onSave: (cv: StructuredCv, confirmedLines: CvLineRef[]) => Promise<void>;
   onCancel: () => void;
+  /** The ATS check panel's link to the posting; without it the panel is not shown. */
+  ats?: CvEditorAts | undefined;
 }
 
 function draftOf(cv: StructuredCv, confirmedLines: CvLineRef[]): DraftSection[] {
@@ -55,7 +66,7 @@ function moved<T>(items: T[], from: number, by: -1 | 1): T[] {
  * confirmation back, and a confirmation is only kept for a line that is still unsupported when it is saved. Saving makes
  * a new version; the earlier ones stay.
  */
-export function CvEditor({ cv, confirmedLines, master, messages, onSave, onCancel }: CvEditorProps) {
+export function CvEditor({ cv, confirmedLines, master, messages, onSave, onCancel, ats }: CvEditorProps) {
   const t = messages.tailorCv.edit;
   const status = messages.tailorCv;
   const facts = useMemo(() => explanationFacts(master), [master]);
@@ -66,6 +77,9 @@ export function CvEditor({ cv, confirmedLines, master, messages, onSave, onCance
   const [exporting, setExporting] = useState(false);
   const [exportProblem, setExportProblem] = useState<string | undefined>();
   const [problem, setProblem] = useState<string | undefined>();
+  const [atsChecking, setAtsChecking] = useState(false);
+  const [atsResult, setAtsResult] = useState<{ for: DraftSection[]; result: AtsCheckResult } | undefined>();
+  const [atsProblem, setAtsProblem] = useState<string | undefined>();
   const [addTo, setAddTo] = useState(0);
   const [addFact, setAddFact] = useState("");
   const [addText, setAddText] = useState("");
@@ -112,6 +126,28 @@ export function CvEditor({ cv, confirmedLines, master, messages, onSave, onCance
         setExportProblem(error instanceof Error ? error.message : String(error));
       },
     );
+  };
+
+  // The check makes the PDF of the draft as shown, reads its text back and compares; it works on this device and makes no request.
+  const checkAts = () => {
+    if (!ats || atsChecking || blank || lineCount === 0) return;
+    const checking = draft;
+    setAtsChecking(true);
+    setAtsProblem(undefined);
+    ats
+      .mustHaveTerms()
+      .catch(() => undefined)
+      .then((terms) => runAtsCheck(asCv(checking), terms))
+      .then(
+        (found) => {
+          setAtsChecking(false);
+          setAtsResult({ for: checking, result: found });
+        },
+        (error: unknown) => {
+          setAtsChecking(false);
+          setAtsProblem(error instanceof Error ? error.message : String(error));
+        },
+      );
   };
 
   const save = () => {
@@ -240,6 +276,69 @@ export function CvEditor({ cv, confirmedLines, master, messages, onSave, onCance
         <p class="problem" role="alert">
           {t.saveFailed(problem)}
         </p>
+      )}
+      {ats && (
+        <section class="explanation-part cv-ats" aria-label={t.ats.heading} data-part="ats-check">
+          <h5>{t.ats.heading}</h5>
+          <p class="detail-note">{t.ats.intro}</p>
+          <div class="explanation-cost-actions">
+            <button type="button" data-action="ats-check" disabled={atsChecking || blank || lineCount === 0} onClick={checkAts}>
+              {atsChecking ? t.ats.running : t.ats.run}
+            </button>
+          </div>
+          {atsProblem !== undefined && (
+            <p class="problem" role="alert" data-part="ats-problem">
+              {t.ats.failed(atsProblem)}
+            </p>
+          )}
+          {atsResult && atsResult.for !== draft && (
+            <p class="detail-note" data-part="ats-stale">
+              {t.ats.stale}
+            </p>
+          )}
+          {atsResult && atsResult.for === draft && (
+            <div data-part="ats-result" role="status">
+              <p class={atsResult.result.layout.passed ? "detail-note" : "notice"} data-part="ats-overall">
+                {t.ats.overall(atsResult.result.layout.passed)}
+              </p>
+              <ul class="statements" data-part="ats-rules">
+                {atsResult.result.layout.rules.map((rule) => (
+                  <li key={rule.rule} class="statement" data-rule={rule.rule} data-passed={rule.passed ? "true" : "false"}>
+                    <span class={`flag ${rule.passed ? "supported" : "unsupported"}`}>{rule.passed ? t.ats.passed : t.ats.failedRule}</span> {t.ats.rules[rule.rule]}
+                    <p class="detail-note">{rule.reason}</p>
+                  </li>
+                ))}
+              </ul>
+              {atsResult.result.coverage.available ? (
+                <div data-part="ats-coverage" data-percent={atsResult.result.coverage.percent}>
+                  <p>{t.ats.coverage(atsResult.result.coverage.percent, atsResult.result.coverage.found.length, atsResult.result.coverage.found.length + atsResult.result.coverage.missing.length)}</p>
+                  <p class="statement-label">{t.ats.missing}</p>
+                  {atsResult.result.coverage.missing.length === 0 ? (
+                    <p class="detail-note">{t.ats.none}</p>
+                  ) : (
+                    <ul data-part="ats-missing">
+                      {atsResult.result.coverage.missing.map((term) => (
+                        <li key={term}>{term}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ) : (
+                <div class="notice" data-part="ats-coverage-unavailable">
+                  <p>{atsResult.result.explained ? t.ats.noTerms : t.ats.unavailable}</p>
+                  {ats.onExplain && !atsResult.result.explained && (
+                    <>
+                      <button type="button" data-action="ats-explain" onClick={ats.onExplain}>
+                        {t.ats.explain}
+                      </button>
+                      <p class="detail-note">{t.ats.explainHint}</p>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </section>
       )}
       <div class="cv-export" data-part="export">
         <div class="explanation-cost-actions">
