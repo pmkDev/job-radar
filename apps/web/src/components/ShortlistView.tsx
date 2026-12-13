@@ -9,10 +9,13 @@ import {
   type AiTaskSettings,
   type BulkOperationPlan,
   type JobSummary,
+  type OpenPositionStore,
   type ProfileMaster,
   type ProfileVariant,
   type RankStage,
   type RerankCache,
+  type ResearchStore,
+  type RiskWeightRow,
   type Shortlist,
   type ShortlistStore,
   type VectorStore,
@@ -27,6 +30,7 @@ import type { Messages } from "../i18n/en.js";
 import type { Posting } from "../mark-views.js";
 import { BrowserModelPanel } from "./BrowserModelPanel.js";
 import { RerankCostConfirmation } from "./RerankCostConfirmation.js";
+import { useShortlistRisk } from "./use-shortlist-risk.js";
 
 /** What the shortlist needs from the app. */
 export interface ShortlistActions {
@@ -50,6 +54,13 @@ export interface ShortlistActions {
   /** The vectors of the embeddings and the rerank results of earlier runs, so that a later run computes only new or changed postings. */
   vectors?: VectorStore | undefined;
   rerankCache?: RerankCache | undefined;
+  /** The employer research kept per company and the history of open positions: the list is ordered by the total score from them. They are only read, so viewing the list never researches; without a research store every posting counts as not researched. */
+  research?: ResearchStore | undefined;
+  openPositions?: OpenPositionStore | undefined;
+  /** The user's weight table of the employer risk; the defaults without one. */
+  riskWeights?: readonly RiskWeightRow[] | undefined;
+  /** The clock in milliseconds, for the age of a research result. */
+  now?: (() => number) | undefined;
 }
 
 interface ShortlistViewProps {
@@ -239,6 +250,7 @@ export function ShortlistView({ variant, messages, actions, size = DEFAULT_SHORT
   const modelPanel = plan === "browser" && actions.browserModel && (run.name === "needs-model" || (progress?.dense.status === "running" && actions.browserModel.state().status !== "ready"));
 
   const entries = useMemo(() => shortlist?.entries ?? [], [shortlist]);
+  const { ready: riskRead, rows } = useShortlistRisk(entries, actions);
 
   return (
     <section class="shortlist" data-variant={variant.id} aria-labelledby={`shortlist-${variant.id}`}>
@@ -299,7 +311,7 @@ export function ShortlistView({ variant, messages, actions, size = DEFAULT_SHORT
       )}
       {reading && <p class="detail-note">{t.loading}</p>}
       {shortlist === undefined && !reading && run.name === "idle" && <p class="empty" data-part="empty">{t.empty}</p>}
-      {shortlist && (
+      {shortlist && riskRead && (
         <>
           <p class="detail-note" data-part="computed">
             {t.computed(when, shortlist.considered, shortlist.passedFilters)}
@@ -318,12 +330,13 @@ export function ShortlistView({ variant, messages, actions, size = DEFAULT_SHORT
                   <th scope="col">{t.columns.rank}</th>
                   <th scope="col">{t.columns.score}</th>
                   <th scope="col">{t.columns.label}</th>
+                  <th scope="col">{t.columns.total}</th>
                   <th scope="col">{t.columns.posting}</th>
                   <th scope="col">{t.columns.link}</th>
                 </tr>
               </thead>
               <tbody>
-                {entries.map((entry, index) => {
+                {rows.map(({ entry, penalty, total, researched }, index) => {
                   const posting = actions.postings.get(entry.postingId);
                   return (
                     <tr key={entry.postingId} data-posting={entry.postingId} data-label={entry.label}>
@@ -335,6 +348,17 @@ export function ShortlistView({ variant, messages, actions, size = DEFAULT_SHORT
                         <span class="flag" data-label={entry.label}>
                           {t.labels[entry.label]}
                         </span>
+                      </td>
+                      <td class="total" data-part="total" data-researched={researched}>
+                        {researched ? (
+                          <>
+                            <strong>{total}</strong> <span class="detail-note">{t.fitLess(entry.score, penalty)}</span>
+                          </>
+                        ) : (
+                          <>
+                            <strong>{total}</strong> <span class="flag" data-part="not-researched" title={t.notResearchedHint}>{t.notResearched}</span>
+                          </>
+                        )}
                       </td>
                       <td class="title">
                         {posting ? (

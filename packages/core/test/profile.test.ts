@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { changeProfile, changeVariant, MAX_PROFILE_VARIANTS, parseProfile, parseProfileText, type Profile, type ProfileVariant } from "@job-radar/core";
+import { changeProfile, changeVariant, InvalidProfileError, MAX_PROFILE_VARIANTS, parseProfile, parseProfileText, type Profile, type ProfileVariant } from "@job-radar/core";
 
 const examplePath = fileURLToPath(new URL("../../../profile.example.json", import.meta.url));
 const exampleText = readFileSync(examplePath, "utf8");
@@ -179,5 +179,36 @@ describe("changeProfile and changeVariant", () => {
     const profile = example();
     const variant = { ...(profile.variants[0] as ProfileVariant), factIds: ["nope"] };
     expect(() => changeVariant(profile, variant)).toThrow(expect.objectContaining({ code: "INVALID_PROFILE" }));
+  });
+});
+
+describe("INVALID_PROFILE errors carry the problem in structured form", () => {
+  const problemOf = (input: unknown) => {
+    try {
+      parseProfile(input);
+    } catch (error) {
+      if (error instanceof InvalidProfileError) return error.problem;
+      throw error;
+    }
+    throw new Error("The profile was accepted");
+  };
+
+  it.each<[string, unknown, object]>([
+    ["a bad month", broken([["master", "positions", 0, "start"], "March 2021"]), { where: "master.positions[0]", field: "start", rule: "month" }],
+    ["an empty text", broken([["master", "skills", 1, "name"], " "]), { where: "master.skills[1]", field: "name", rule: "text" }],
+    ["a bad language level", broken([["master", "languages", 0, "level"], "fluent"]), { where: "master.languages[0]", field: "level", rule: "level" }],
+    ["a number out of range", broken([["master", "skills", 0, "years"], 99]), { where: "master.skills[0]", field: "years", rule: "number", min: 0, max: 80, integer: false }],
+    ["an unknown contact kind", broken([["master", "contact", 0, "kind"], "fax"]), { where: "master.contact[0]", field: "kind", rule: "choice" }],
+    ["a position that ends before it starts", broken([["master", "positions", 1, "end"], "2015-12"]), { where: "master.positions[1]", field: "end", rule: "end-before-start" }],
+    ["a duplicate fact id", broken([["master", "skills", 1, "id"], "skill-typescript"]), { where: "master.skills[1]", field: "id", rule: "fact-id-twice" }],
+  ])("%s", (_name, input, expected) => {
+    expect(problemOf(input)).toMatchObject(expected);
+  });
+
+  it("is still a JobRadarError with the English message, and names no value", () => {
+    const secret = "Zielwert-nicht-im-Problem";
+    const input = broken([["master", "positions", 0, "start"], secret]);
+    expect(() => parseProfile(input)).toThrow(expect.objectContaining({ code: "INVALID_PROFILE", name: "JobRadarError" }));
+    expect(JSON.stringify(problemOf(input))).not.toContain(secret);
   });
 });

@@ -1,4 +1,6 @@
+import { planBulkOperation, type BulkOperationPlan } from "./ai-cost-guard.js";
 import { generateStructured, type AiPdfDocument, type AiProvider } from "./ai-provider.js";
+import type { AiTaskSetting } from "./ai-tasks.js";
 import { JobRadarError } from "./errors.js";
 import { languageName, LANGUAGE_CODE } from "./language.js";
 import { parseProfile, PROFILE_SCHEMA_VERSION, SENIORITY_LEVELS, type ProfileMaster, type SeniorityLevel } from "./profile.js";
@@ -220,6 +222,42 @@ function estimated<T>(raw: unknown, read: (value: unknown) => T | undefined): Es
   return value === undefined ? undefined : { value, ...flag(entry) };
 }
 
+function requireCv({ cvText, document, uiLanguage }: Omit<ExtractProfileOptions, "model">): void {
+  if (cvText !== undefined && document !== undefined) throw new JobRadarError("INVALID_OPTION", "Give the CV as text or as a document, not both");
+  if (document !== undefined ? document.base64 === "" : (cvText ?? "").trim() === "") throw new JobRadarError("INVALID_OPTION", "The CV is empty");
+  if (!LANGUAGE_CODE.test(uiLanguage)) throw new JobRadarError("INVALID_OPTION", "The UI language must be a language code such as en or de");
+}
+
+/** The most characters an answer is assumed to hold: a profile with many positions. An upper bound, not a forecast. */
+const MAX_ANSWER_CHARS = 20_000;
+/** A PDF has no text length before the provider reads it: one page is assumed per 50 kB, and a page counts like 12,000 characters (about 3,000 tokens). */
+const PDF_BYTES_PER_PAGE = 50_000;
+const PDF_CHARS_PER_PAGE = 12_000;
+/** The answer for a CV of unknown text length. */
+const PDF_ANSWER_CHARS = 8_000;
+/** The size in bytes of a document that is base64 encoded. */
+const bytesOf = (base64: string) => Math.floor((base64.length * 3) / 4);
+
+/**
+ * Plans the one call of `extractProfile` for the cost guard: the prompt and the schema for this CV, priced with the model
+ * of the task's setting. A PDF is counted by its size (a page per 50 kB). The caller asks the user when the plan needs
+ * confirmation and does not call `extractProfile` when the task is switched off. Fails with `INVALID_OPTION` for the same
+ * input as `extractProfile`.
+ */
+export function planProfileExtraction(setting: AiTaskSetting, options: Omit<ExtractProfileOptions, "model">): BulkOperationPlan {
+  requireCv(options);
+  const { cvText, document, uiLanguage } = options;
+  const uiLanguageName = languageName(uiLanguage);
+  const prompt = buildCvExtractionPrompt({ ...(cvText !== undefined ? { cvText } : {}), uiLanguage, ...(uiLanguageName ? { uiLanguageName } : {}) });
+  const attached = document ? Math.max(1, Math.ceil(bytesOf(document.base64) / PDF_BYTES_PER_PAGE)) * PDF_CHARS_PER_PAGE : 0;
+  return planBulkOperation(setting, {
+    task: "cv-extraction",
+    calls: 1,
+    inputCharsPerCall: prompt.length + attached + JSON.stringify(CV_EXTRACTION_SCHEMA).length,
+    outputCharsPerCall: Math.min(MAX_ANSWER_CHARS, cvText === undefined ? PDF_ANSWER_CHARS : 2_000 + cvText.length),
+  });
+}
+
 /**
  * Turns the text of a CV into a draft profile with the given provider. The model's answer must follow the output
  * schema of the prompt and the rules of a stored profile; an invalid answer gets one repair attempt, then the call
@@ -232,9 +270,7 @@ function estimated<T>(raw: unknown, read: (value: unknown) => T | undefined): Es
  */
 export async function extractProfile(provider: AiProvider, options: ExtractProfileOptions): Promise<ProfileDraft> {
   const { model, cvText, document, uiLanguage } = options;
-  if (cvText !== undefined && document !== undefined) throw new JobRadarError("INVALID_OPTION", "Give the CV as text or as a document, not both");
-  if (document !== undefined ? document.base64 === "" : (cvText ?? "").trim() === "") throw new JobRadarError("INVALID_OPTION", "The CV is empty");
-  if (!LANGUAGE_CODE.test(uiLanguage)) throw new JobRadarError("INVALID_OPTION", "The UI language must be a language code such as en or de");
+  requireCv(options);
 
   const uiLanguageName = languageName(uiLanguage);
   const prompt = buildCvExtractionPrompt({ ...(cvText !== undefined ? { cvText } : {}), uiLanguage, ...(uiLanguageName ? { uiLanguageName } : {}) });
@@ -292,6 +328,25 @@ function comparable(text: string): string {
   return reduced || text.trim().toLowerCase();
 }
 
+function requireFactsText({ text, uiLanguage }: Pick<ExtractFactsOptions, "text" | "uiLanguage">): void {
+  if (text.trim() === "") throw new JobRadarError("INVALID_OPTION", "The text is empty");
+  if (!LANGUAGE_CODE.test(uiLanguage)) throw new JobRadarError("INVALID_OPTION", "The UI language must be a language code such as en or de");
+}
+
+/** Plans the one call of `extractFacts` for the cost guard, like `planProfileExtraction`; it runs under the CV extraction task. Fails with `INVALID_OPTION` for the same input as `extractFacts`. */
+export function planFactsExtraction(setting: AiTaskSetting, options: Pick<ExtractFactsOptions, "text" | "uiLanguage">): BulkOperationPlan {
+  requireFactsText(options);
+  const { text, uiLanguage } = options;
+  const uiLanguageName = languageName(uiLanguage);
+  const prompt = buildFreeTextFactsPrompt({ text, uiLanguage, ...(uiLanguageName ? { uiLanguageName } : {}) });
+  return planBulkOperation(setting, {
+    task: "cv-extraction",
+    calls: 1,
+    inputCharsPerCall: prompt.length + JSON.stringify(FREE_TEXT_FACTS_SCHEMA).length,
+    outputCharsPerCall: Math.min(MAX_ANSWER_CHARS, 2_000 + text.length),
+  });
+}
+
 /**
  * Structures facts that the user wrote or dictated into new facts with the given provider, for the same review as a
  * CV import. The answer follows the rules of `extractProfile`. Ids are new: none repeats an id of `existing`. A fact
@@ -304,8 +359,7 @@ function comparable(text: string): string {
  */
 export async function extractFacts(provider: AiProvider, options: ExtractFactsOptions): Promise<FactsDraft> {
   const { model, text, uiLanguage, existing } = options;
-  if (text.trim() === "") throw new JobRadarError("INVALID_OPTION", "The text is empty");
-  if (!LANGUAGE_CODE.test(uiLanguage)) throw new JobRadarError("INVALID_OPTION", "The UI language must be a language code such as en or de");
+  requireFactsText(options);
 
   const uiLanguageName = languageName(uiLanguage);
   const prompt = buildFreeTextFactsPrompt({ text, uiLanguage, ...(uiLanguageName ? { uiLanguageName } : {}) });

@@ -9,15 +9,32 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/** The highest cost limit a person can set; a bigger number is a typo, not a limit. */
+export const MAX_COST_LIMIT_USD = 1_000_000;
+
+/**
+ * The cost limit of a text typed in the page: plain decimal digits (`0`, `2.5`, `.5`), from 0 to `MAX_COST_LIMIT_USD`.
+ * `Number()` would also take `0x10`, `1e3`, `Infinity` and an empty text; those give undefined.
+ */
+export function parseCostLimit(text: string): number | undefined {
+  const trimmed = text.trim();
+  if (!/^(\d+(\.\d*)?|\.\d+)$/.test(trimmed)) return undefined;
+  const limit = Number(trimmed);
+  return Number.isFinite(limit) && limit <= MAX_COST_LIMIT_USD ? limit : undefined;
+}
+
 function settingFrom(task: AiTaskId, value: unknown, fallback: AiTaskSetting): AiTaskSetting {
   if (!isRecord(value)) return fallback;
   const provider = AI_PROVIDER_IDS.find((id) => id === value.provider) ?? fallback.provider;
+  // The page's embedding model cannot run a chat task, and a provider with no model for the task has none to pair with: the whole default stays together.
+  // (A key provider that lacks a capability, like Ollama without web search, is kept: the page shows the problem and the task cannot be switched on.)
+  if (provider !== fallback.provider && ((provider === "browser" && aiChoiceCapabilityProblem(task, provider) !== undefined) || suggestedAiModel(task, provider) === undefined)) return fallback;
   // A model belongs to its provider: after a provider that fell back, or a model that is not a fixed version, the default model is used.
   const stored = provider === value.provider && typeof value.model === "string" ? value.model.trim() : "";
   const model = stored !== "" && unpinnedModelProblem(provider, stored) === undefined ? stored : suggestedAiModel(task, provider) ?? fallback.model;
   const enabled = typeof value.enabled === "boolean" ? value.enabled : fallback.enabled;
   const limit = value.costLimitUsd;
-  const costLimitUsd = typeof limit === "number" && Number.isFinite(limit) && limit >= 0 ? limit : fallback.costLimitUsd;
+  const costLimitUsd = typeof limit === "number" && Number.isFinite(limit) && limit >= 0 && limit <= MAX_COST_LIMIT_USD ? limit : fallback.costLimitUsd;
   return { provider, model, enabled, costLimitUsd };
 }
 
@@ -69,10 +86,15 @@ export function capabilitiesOfProvider(provider: AiProviderId): AiCapabilities {
 /** Why a provider cannot be chosen for a task: a capability it lacks (which no setup fixes), or that the user has not set it up. */
 export type AiChoiceProblem = { reason: "missing-capability"; capability: keyof AiCapabilities } | { reason: "not-set-up" };
 
+/** The capability a task needs that `provider` lacks, or undefined. */
+function aiChoiceCapabilityProblem(task: AiTaskId, provider: AiProviderId): keyof AiCapabilities | undefined {
+  const capabilities = capabilitiesOfProvider(provider);
+  return AI_TASKS[task].requires.find((needed) => !capabilities[needed]);
+}
+
 /** Why `provider` cannot serve `task`, or undefined when it can. A missing capability comes first, as setup would not help. */
 export function aiChoiceProblem(task: AiTaskId, provider: AiProviderId, configured: ReadonlySet<AiProviderId>): AiChoiceProblem | undefined {
-  const capabilities = capabilitiesOfProvider(provider);
-  const capability = AI_TASKS[task].requires.find((needed) => !capabilities[needed]);
+  const capability = aiChoiceCapabilityProblem(task, provider);
   if (capability) return { reason: "missing-capability", capability };
   return configured.has(provider) ? undefined : { reason: "not-set-up" };
 }

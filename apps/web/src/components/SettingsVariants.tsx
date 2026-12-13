@@ -1,8 +1,10 @@
-import { EMPLOYMENT_TYPES, JobRadarError, MAX_PROFILE_VARIANTS, changeVariant, REGIONS, ROLE_PRESETS, SALARY_PERIODS, SENIORITY_LEVELS, suggestionFactIds, suggestVariants, type Profile, type ProfileStore, type ProfileVariant } from "@job-radar/core";
+import { EMPLOYMENT_TYPES, JobRadarError, MAX_PROFILE_VARIANTS, changeVariant, planVariantSuggestions, REGIONS, ROLE_PRESETS, SALARY_PERIODS, SENIORITY_LEVELS, suggestionFactIds, suggestVariants, type Profile, type ProfileStore, type ProfileVariant } from "@job-radar/core";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Messages } from "../i18n/en.js";
 import { cvExtractionPlan, FACT_LISTS } from "../profile-import.js";
+import { estimatesFor, type ProfileSession } from "../profile-session.js";
 import { emptyVariantForm, formOfSuggestion, formOfVariant, profileWithoutVariant, referencableFacts, variantFromForm, type VariantForm, type VariantProblem } from "../variant-form.js";
+import { PrivacyLink } from "./PrivacyLink.js";
 import type { useSetup } from "./use-setup.js";
 
 interface SettingsVariantsProps {
@@ -11,6 +13,8 @@ interface SettingsVariantsProps {
   tasks: ReturnType<typeof useSetup>["aiTasks"];
   /** False while the section is hidden but kept mounted; the profile is read again when it becomes visible, and an open form stays. */
   active?: boolean;
+  /** Where the estimates of the last CV import are kept; the suggestions use them for the same profile. */
+  session?: ProfileSession | undefined;
 }
 
 type Stored = { state: "loading" } | { state: "none" } | { state: "profile"; profile: Profile } | { state: "unreadable"; message: string };
@@ -39,7 +43,7 @@ function toggled<T extends string>(list: readonly T[], value: T, on: boolean): T
  * has no field that changes one; every change is applied to the stored profile through the profile functions, checked
  * like a profile file, and raises the profile version.
  */
-export function SettingsVariants({ messages, store, tasks, active = true }: SettingsVariantsProps) {
+export function SettingsVariants({ messages, store, tasks, active = true, session }: SettingsVariantsProps) {
   const text = messages.setup.dialog.variants;
   const profileText = messages.setup.dialog.profile;
   const [stored, setStored] = useState<Stored>({ state: "loading" });
@@ -154,6 +158,18 @@ export function SettingsVariants({ messages, store, tasks, active = true }: Sett
   const suggestText = text.suggest;
   const providerName = messages.setup.dialog.aiTasks.providers[tasks.settings["cv-extraction"].provider];
   const hasFacts = suggestionFactIds(profile.master).size > 0;
+  // What the CV import estimated for this profile goes along with the facts, as a hint for the level only.
+  const estimates = estimatesFor(session, profile.profileId);
+  // The one call is checked against the cost limit of the task: above it, or with no known price, the user is told and the press says so.
+  const costPlan = (() => {
+    if (!plan.ready || suggesting.stage !== "confirm") return undefined;
+    try {
+      return planVariantSuggestions(tasks.settings["cv-extraction"], { master: profile.master, existing: profile.variants, ...(estimates ? { estimates } : {}), uiLanguage: messages.locale });
+    } catch {
+      return undefined;
+    }
+  })();
+  const askCost = costPlan?.status === "needs-confirmation" ? costPlan : undefined;
 
   const suggest = async () => {
     const provider = plan.ready ? tasks.providerFor(plan.provider) : undefined;
@@ -162,7 +178,7 @@ export function SettingsVariants({ messages, store, tasks, active = true }: Sett
     const mine = request.current;
     setSuggesting({ stage: "running" });
     try {
-      const result = await suggestVariants(provider, { model: plan.model, master: profile.master, existing: profile.variants, uiLanguage: messages.locale });
+      const result = await suggestVariants(provider, { model: plan.model, master: profile.master, existing: profile.variants, ...(estimates ? { estimates } : {}), uiLanguage: messages.locale });
       if (alive.current && request.current === mine) setSuggesting({ stage: "shown", variants: result.variants, dropped: result.dropped, removedReferences: result.removedReferences });
     } catch (error) {
       if (alive.current && request.current === mine) setSuggesting({ stage: "shown", variants: [], dropped: 0, removedReferences: 0, failure: messageOf(error) });
@@ -194,9 +210,17 @@ export function SettingsVariants({ messages, store, tasks, active = true }: Sett
       return (
         <div class="notice" role="status" data-suggest="confirm">
           <p>{suggestText.notice(providerName, plan.model)}</p>
+          {estimates && <p data-suggest="estimates">{suggestText.noticeEstimates}</p>}
+          <PrivacyLink messages={messages} />
+          {askCost && (
+            <div class="notice" role="alert" data-suggest="cost">
+              <p>{askCost.estimate.costUsd === undefined ? suggestText.cost.unknown(askCost.estimate.model) : suggestText.cost.above(messages.usd(askCost.estimate.costUsd), messages.usd(askCost.limitUsd))}</p>
+              <p class="setting-hint">{suggestText.cost.hint}</p>
+            </div>
+          )}
           <div class="profile-actions">
-            <button type="button" data-action="send-suggest" onClick={() => void suggest()}>
-              {suggestText.confirmSend(providerName)}
+            <button type="button" data-action="send-suggest" disabled={costPlan === undefined || costPlan.status === "disabled"} onClick={() => void suggest()}>
+              {askCost ? messages.setup.dialog.profile.confirmSendCost(providerName) : suggestText.confirmSend(providerName)}
             </button>
             <button type="button" class="plain" onClick={() => setSuggesting({ stage: "idle" })}>
               {suggestText.back}

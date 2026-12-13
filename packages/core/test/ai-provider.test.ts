@@ -46,6 +46,11 @@ describe("capabilities", () => {
       searches: [{ text: "Answer", citations: [{ url: "https://example.test/a", title: "A" }] }],
     });
     expect(await embed(fake.provider, { model: "m", texts: ["x", "y"] })).toEqual({ vectors: [[0.1, 0.2], [0.3, 0.4]] });
+    const empty = fakeAiProvider({
+      capabilities: { structuredOutput: false, pdfInput: false, embeddings: true, webSearch: false },
+      embeddings: [{ vectors: [[], []] }],
+    });
+    await expect(embed(empty.provider, { model: "m", texts: ["x", "y"] })).rejects.toMatchObject({ code: "UNEXPECTED_RESPONSE" });
     expect((await searchWeb(fake.provider, { model: "m", query: "q" })).citations).toEqual([{ url: "https://example.test/a", title: "A" }]);
   });
 });

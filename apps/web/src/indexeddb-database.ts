@@ -37,7 +37,10 @@ export function completed(transaction: IDBTransaction): Promise<void> {
 
 function databaseVersion(stores: readonly StoreDeclaration[]): number {
   if (stores.length === 0) throw new JobRadarError("INVALID_CONFIG", "A database needs at least one store");
+  const seen = new Set<string>();
   for (const { name, since } of stores) {
+    if (seen.has(name)) throw new JobRadarError("INVALID_CONFIG", `Store ${name} is declared twice`);
+    seen.add(name);
     if (!Number.isInteger(since) || since < 1) {
       throw new JobRadarError("INVALID_CONFIG", `Store ${name} has no valid version to start with`);
     }
@@ -77,7 +80,6 @@ function openDatabase(
         database.close();
         return;
       }
-      // Another tab that opens a newer version must not wait for this one.
       const missing = stores.find(({ name: store }) => !database.objectStoreNames.contains(store));
       if (missing) {
         database.close();
@@ -85,6 +87,7 @@ function openDatabase(
         return;
       }
       database.onversionchange = () => {
+        // Another tab that opens a newer version must not wait for this one.
         database.close();
         onClosed();
       };
@@ -101,9 +104,8 @@ function openDatabase(
 /**
  * A browser database `name` with the declared stores, opened on first use. One database name has one
  * list of declarations that holds every store of the database: opening it with fewer or older ones
- * than are on disk fails with a version error. It fails where IndexedDB
- * is missing or blocked (private mode, blocked site data). After a failed or closed connection, the
- * next call opens the database again.
+ * than are on disk fails with a version error. It fails where IndexedDB is missing or blocked (private
+ * mode, blocked site data). After a failed or closed connection, the next call opens the database again.
  */
 export function indexedDbDatabase(
   name: string,

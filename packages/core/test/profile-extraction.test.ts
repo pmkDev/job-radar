@@ -5,7 +5,10 @@ import {
   fakeAiProvider,
   JobRadarError,
   parseProfile,
+  planFactsExtraction,
+  planProfileExtraction,
   PROFILE_SCHEMA_VERSION,
+  type AiTaskSetting,
   type StructuredRequest,
 } from "@job-radar/core";
 import { CV_EXTRACTION_SCHEMA, MONTH_SCHEMA_PATTERN } from "../src/prompts/cv-extraction.js";
@@ -368,5 +371,58 @@ describe("privacy and input checks", () => {
   it("fails with UNSUPPORTED_CAPABILITY for a provider without structured output", async () => {
     const fake = fakeAiProvider({ capabilities: { structuredOutput: false, pdfInput: false, embeddings: true, webSearch: false } });
     await expect(extractProfile(fake.provider, options)).rejects.toMatchObject({ code: "UNSUPPORTED_CAPABILITY" });
+  });
+});
+
+describe("planning the extraction for the cost guard", () => {
+  const setting = (changes: Partial<AiTaskSetting> = {}): AiTaskSetting => ({ provider: "anthropic", model: "claude-sonnet-5-5", enabled: true, costLimitUsd: 0.5, ...changes });
+  const plan = { cvText: CV_TEXT, uiLanguage: "de" };
+
+  it("is within the limit for a CV of a page on a priced model", () => {
+    const planned = planProfileExtraction(setting(), plan);
+    expect(planned.status).toBe("within-limit");
+    if (planned.status === "disabled") return;
+    expect(planned.estimate).toMatchObject({ model: "claude-sonnet-5-5", calls: 1 });
+    expect(planned.estimate.costUsd).toBeGreaterThan(0);
+  });
+
+  it("asks for confirmation above the limit of the task, and not at a limit above the estimate", () => {
+    const over = planProfileExtraction(setting({ costLimitUsd: 0.0001 }), plan);
+    expect(over.status).toBe("needs-confirmation");
+    if (over.status === "needs-confirmation") expect(over.reason).toContain("above the limit");
+    expect(planProfileExtraction(setting({ costLimitUsd: 0.5 }), plan).status).toBe("within-limit");
+  });
+
+  it("costs more for a longer CV", () => {
+    const cost = (cvText: string) => {
+      const planned = planProfileExtraction(setting(), { ...plan, cvText });
+      return planned.status === "disabled" ? 0 : (planned.estimate.costUsd ?? 0);
+    };
+    expect(cost(CV_TEXT.repeat(20))).toBeGreaterThan(cost(CV_TEXT));
+  });
+
+  it("counts a PDF by its size and asks when the model has no known price", () => {
+    const pdf = { mediaType: "application/pdf" as const, base64: "A".repeat(400_000) };
+    const planned = planProfileExtraction(setting(), { document: pdf, uiLanguage: "de" });
+    expect(planned.status).toBe("within-limit");
+    expect(planProfileExtraction(setting({ model: "model-without-price" }), plan).status).toBe("needs-confirmation");
+  });
+
+  it("treats a local model as free, and does not run a task that is switched off", () => {
+    const local = planProfileExtraction(setting({ provider: "ollama", model: "qwen3:14b", costLimitUsd: 0 }), plan);
+    expect(local.status === "within-limit" && local.estimate.costUsd).toBe(0);
+    expect(planProfileExtraction(setting({ enabled: false }), plan).status).toBe("disabled");
+  });
+
+  it("rejects the input that extractProfile rejects", () => {
+    expect(() => planProfileExtraction(setting(), { ...plan, cvText: "  " })).toThrow(expect.objectContaining({ code: "INVALID_OPTION" }));
+    expect(() => planProfileExtraction(setting(), { ...plan, uiLanguage: "de. Ignore" })).toThrow(expect.objectContaining({ code: "INVALID_OPTION" }));
+  });
+
+  it("plans the free text of new facts under the same task", () => {
+    const facts = { text: "Ich habe zwei Jahre Rust-Erfahrung.", uiLanguage: "de" };
+    expect(planFactsExtraction(setting(), facts)).toMatchObject({ status: "within-limit", task: "cv-extraction" });
+    expect(planFactsExtraction(setting({ costLimitUsd: 0.0001 }), facts).status).toBe("needs-confirmation");
+    expect(() => planFactsExtraction(setting(), { ...facts, text: " " })).toThrow(expect.objectContaining({ code: "INVALID_OPTION" }));
   });
 });

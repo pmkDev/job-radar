@@ -1,6 +1,6 @@
 import { AI_PRESET_IDS, AI_PROVIDER_IDS, AI_TASK_IDS, modelFamily, sameFamilyWarning, suggestedAiModel, type AiPresetId, type AiPresetResult as PresetResult, type AiProviderId, type AiTaskId } from "@job-radar/core";
 import { useState } from "preact/hooks";
-import { aiChoiceProblem, aiModelProblem, type AiChoiceProblem } from "../ai-task-settings.js";
+import { aiChoiceProblem, aiModelProblem, parseCostLimit, type AiChoiceProblem } from "../ai-task-settings.js";
 import type { Messages } from "../i18n/en.js";
 import type { BrowserModel } from "../browser-embedder.js";
 import { AiPresetResult } from "./AiPresetResult.js";
@@ -155,8 +155,8 @@ export function SettingsAiTasks({ messages, tasks, browserModel }: SettingsAiTas
                 value={setting.costLimitUsd}
                 onChange={(event) => {
                   const input = event.currentTarget as HTMLInputElement;
-                  const limit = Number(input.value.trim());
-                  if (input.value.trim() === "" || !Number.isFinite(limit) || limit < 0) {
+                  const limit = parseCostLimit(input.value);
+                  if (limit === undefined) {
                     input.value = String(setting.costLimitUsd);
                     return setError(task, text.invalidLimit);
                   }
