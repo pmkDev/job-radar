@@ -9,7 +9,9 @@ import { factTexts } from "./fact-text.js";
  * the instructions, the schema or the score bands, so that results cached for an older prompt are not reused.
  *
  * The prompt is split in two. The prefix holds the instructions and the profile and is the same for every batch of a
- * run, so a provider can cache it; the batch prompt holds the postings.
+ * run, so a provider can cache it; the batch prompt holds the postings. A provider caches a prefix only above its own
+ * minimum length (Anthropic: 1,024 tokens or more, by model), so a short profile is not cached and every request pays
+ * for it in full; the cost estimate (`planReranking`) assumes no caching for that reason.
  */
 export const RERANKING_PROMPT_VERSION = "reranking@1";
 
