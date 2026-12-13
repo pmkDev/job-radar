@@ -373,7 +373,7 @@ export function TailorCv({ posting, text, messages, actions }: TailorCvProps) {
     );
   };
 
-  // An edited CV is saved as a new version, linked like a generated one; the earlier versions stay. Without a store it is only shown.
+  // An edited CV is saved as a new version, linked like a generated one; the earlier versions stay. Without a store it is only shown. The editor stays open, so that the saved version can be exported.
   const saveEdit = async (cv: StructuredCv, confirmedLines: CvLineRef[]) => {
     if (!variant) return;
     const next: Held = { cv, fromStorage: false, confirmedLines };
@@ -387,7 +387,6 @@ export function TailorCv({ posting, text, messages, actions }: TailorCvProps) {
     }
     latest.current += 1;
     setHeld(next);
-    setEditing(false);
   };
 
   // The must-have terms for the ATS check: read from the stored explanation of this posting and variant at the moment of the check.
@@ -502,7 +501,7 @@ export function TailorCv({ posting, text, messages, actions }: TailorCvProps) {
           {t.failed(shown.message)}
         </p>
       )}
-      {held && variant && editing && <CvEditor cv={held.cv} confirmedLines={held.confirmedLines} master={master} stages={stages} messages={messages} onSave={saveEdit} onCancel={() => setEditing(false)} ats={ats} />}
+      {held && variant && editing && <CvEditor cv={held.cv} confirmedLines={held.confirmedLines} master={master} stages={stages} messages={messages} onSave={saveEdit} onCancel={() => setEditing(false)} ats={ats} stored={held.versionId !== undefined} />}
       {held && variant && !editing && (
         <CvView
           held={held}

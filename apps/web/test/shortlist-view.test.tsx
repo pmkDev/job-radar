@@ -140,6 +140,18 @@ describe.each([
     expect(root.querySelector('[data-part="text-missing"]')?.textContent).toBe(messages.shortlist.textMissing);
   });
 
+  it("marks a posting whose salary stayed unknown, in English and German", async () => {
+    const salaried: ProfileVariant = { ...variant, conditions: { minimumSalary: { amount: 80000, currency: "EUR", period: "year" } } };
+    for (const [text, language] of [[en, "unknown: salary"], [de, "unbekannt: Gehalt"]] as const) {
+      const root = show({ messages: text, variant: salaried, settings: settingsWith(withoutEmbeddings) });
+      press(computeButton(root));
+      await vi.waitFor(() => expect(root.querySelectorAll("tbody tr")).toHaveLength(3));
+      const marks = root.querySelectorAll('[data-part="unknown-conditions"]');
+      expect(marks).toHaveLength(3);
+      expect(marks[0]?.textContent).toBe(language);
+    }
+  });
+
   it("shows the download step instead of failing while the browser model is not downloaded, and runs once it is ready", async () => {
     const embedded: string[][] = [];
     let release: (() => void) | undefined;

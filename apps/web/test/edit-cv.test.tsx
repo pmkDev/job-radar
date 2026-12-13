@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { cvVersionStoreOn, fakeAiProvider, memoryDocumentStore, parseProfile, profileStoreOn, PROFILE_SCHEMA_VERSION, type AiProvider, type CvVersionStore, type ProfileStore } from "@job-radar/core";
 import { render } from "preact";
+import { extractText, getDocumentProxy } from "unpdf";
 import { act } from "preact/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AI_KEY_VARS, type AiProviderFactory } from "../src/ai-keys.js";
@@ -64,6 +65,8 @@ interface Options {
   embeddings?: readonly { vectors: number[][] }[];
   cvVersionStore?: CvVersionStore;
   profileStore?: ProfileStore;
+  /** Mounted without a place for CV versions: a CV is shown but never stored. */
+  withoutVersionStore?: boolean;
 }
 
 async function mount(options: Options = {}) {
@@ -84,7 +87,7 @@ async function mount(options: Options = {}) {
   });
   const profileStore = options.profileStore ?? profileStoreOn(memoryDocumentStore());
   if (!noProfile && !options.profileStore) await profileStore.save(profile());
-  render(<App load={async () => view} messages={messages} storage={storage} markStore={memoryMarkStore()} profileStore={profileStore} cvVersionStore={cvVersionStore} createAiProvider={factory} loadText={async () => POSTING_TEXT} plugins={[]} />, container);
+  render(<App load={async () => view} messages={messages} storage={storage} markStore={memoryMarkStore()} profileStore={profileStore} {...(options.withoutVersionStore ? {} : { cvVersionStore })} createAiProvider={factory} loadText={async () => POSTING_TEXT} plugins={[]} />, container);
   await vi.waitFor(() => expect(container?.querySelector("tbody tr")).not.toBeNull());
   return { root: container, fake, factory, cvVersionStore, profileStore };
 }
@@ -197,6 +200,9 @@ describe("editing the generated CV", () => {
     expect(editor(root).querySelector("[data-part=editor-attention]")?.textContent).toContain("No line is marked unsupported");
 
     press(editor(root), "[data-action=save]");
+    await vi.waitFor(() => expect(editor(root).querySelector("[data-part=export-saved]")).not.toBeNull());
+    expect(editor(root).querySelector<HTMLButtonElement>("[data-action=cancel]")!.textContent).toBe("Close");
+    press(editor(root), "[data-action=cancel]");
     await vi.waitFor(() => expect(root.querySelector(".cv-result .cv-edit-button")).not.toBeNull());
     const versions = await cvVersionStore.forPosting("fakeboard:b1");
     expect(versions).toHaveLength(2);
@@ -223,6 +229,8 @@ describe("editing the generated CV", () => {
     await type(lineItems(root)[0]!.querySelector("textarea")!, "Team Lead, edited.");
     await settled(root);
     press(editor(root), "[data-action=save]");
+    await vi.waitFor(() => expect(editor(root).querySelector("[data-part=export-saved]")).not.toBeNull());
+    press(editor(root), "[data-action=cancel]");
     await vi.waitFor(() => expect(root.querySelector("[data-part=versions]")).not.toBeNull());
     expect(panel(root).textContent).toContain("Team Lead, edited.");
     const versions = await cvVersionStore.forPosting("fakeboard:b1");
@@ -281,9 +289,18 @@ describe("exporting the edited CV", () => {
     expect(editor(root).querySelector("[data-part=export-hint]")?.textContent).toContain("upload it to Google Drive");
 
     press(lineItems(root)[2]!, "[data-action=confirm]");
+    await vi.waitFor(() => expect(editor(root).querySelector("[data-part=export-blocked]")).toBeNull());
+    // The confirmation is a change that is not saved yet, so the export stays off, with its reason.
+    expect(exportButton(root, "docx").disabled).toBe(true);
+    expect(exportButton(root, "pdf").disabled).toBe(true);
+    expect(editor(root).querySelector("[data-part=export-unsaved]")?.textContent).toContain("not saved");
+
+    await settled(root);
+    press(editor(root), "[data-action=save]");
     await vi.waitFor(() => expect(exportButton(root, "docx").disabled).toBe(false));
     expect(exportButton(root, "pdf").disabled).toBe(false);
-    expect(editor(root).querySelector("[data-part=export-blocked]")).toBeNull();
+    expect(editor(root).querySelector("[data-part=export-unsaved]")).toBeNull();
+    expect(editor(root).querySelector("[data-part=export-saved]")).not.toBeNull();
 
     press(editor(root), "[data-action=export-docx]");
     await vi.waitFor(() => expect(saved).toHaveLength(1));
@@ -295,11 +312,67 @@ describe("exporting the edited CV", () => {
     expect(await head(saved[1]!.blob, 5)).toBe("%PDF-");
   });
 
+  it("keeps the export off after an unsaved edit and exports the saved version after saving", async () => {
+    stubDownloads();
+    const { root, cvVersionStore } = await started();
+    await openEditor(root);
+    press(lineItems(root)[2]!, "[data-action=confirm]");
+    await vi.waitFor(() => expect(lineItems(root)[2]?.getAttribute("data-confirmed")).toBe("true"));
+    press(editor(root), "[data-action=save]");
+    await vi.waitFor(() => expect(exportButton(root, "pdf").disabled).toBe(false));
+
+    await type(lineItems(root)[0]!.querySelector("textarea")!, "Team Lead, edited once.");
+    await settled(root);
+    expect(exportButton(root, "docx").disabled).toBe(true);
+    expect(exportButton(root, "pdf").disabled).toBe(true);
+    expect(editor(root).querySelector("[data-part=export-unsaved]")).not.toBeNull();
+    press(editor(root), "[data-action=export-pdf]");
+    expect(saved).toHaveLength(0);
+
+    // Changing it back to the saved text makes the draft the saved version again.
+    await type(lineItems(root)[0]!.querySelector("textarea")!, "Team Lead with six years of TypeScript.");
+    await vi.waitFor(() => expect(exportButton(root, "pdf").disabled).toBe(false));
+
+    await type(lineItems(root)[0]!.querySelector("textarea")!, "Team Lead, edited twice.");
+    await settled(root);
+    press(editor(root), "[data-action=save]");
+    await vi.waitFor(() => expect(exportButton(root, "pdf").disabled).toBe(false));
+    const stored = await cvVersionStore.forPosting("fakeboard:b1");
+    expect(stored[0]?.cv.sections[0]?.lines[0]?.text).toBe("Team Lead, edited twice.");
+    press(editor(root), "[data-action=export-pdf]");
+    await vi.waitFor(() => expect(saved).toHaveLength(1));
+    const { text } = await extractText(await getDocumentProxy(new Uint8Array(await new Response(saved[0]!.blob).arrayBuffer())), { mergePages: true });
+    expect(text).toContain("Team Lead, edited twice.");
+    expect(text).not.toContain("edited once");
+  });
+
+  it("does not export a CV that is shown but not stored", async () => {
+    stubDownloads();
+    const mounted = await mount({ withoutVersionStore: true });
+    await openDetail(mounted.root);
+    await ready(mounted.root);
+    await generated(mounted.root);
+    await settled(mounted.root);
+    await openEditor(mounted.root);
+    press(lineItems(mounted.root)[2]!, "[data-action=confirm]");
+    await vi.waitFor(() => expect(lineItems(mounted.root)[2]?.getAttribute("data-confirmed")).toBe("true"));
+    expect(exportButton(mounted.root, "pdf").disabled).toBe(true);
+    expect(editor(mounted.root).querySelector("[data-part=export-unsaved]")).not.toBeNull();
+    await settled(mounted.root);
+    press(editor(mounted.root), "[data-action=save]");
+    await vi.waitFor(() => expect(editor(mounted.root).querySelector("[data-part=export-not-stored]")?.textContent).toContain("not saved"));
+    expect(exportButton(mounted.root, "pdf").disabled).toBe(true);
+    expect(editor(mounted.root).querySelector("[data-part=export-saved]")).toBeNull();
+  });
+
   it("allows the export again after the line is reworded to a supported text", async () => {
     stubDownloads();
     const { root } = await started();
     await openEditor(root);
     await type(lineItems(root)[2]!.querySelector("textarea")!, "Led a team of engineers.");
+    await vi.waitFor(() => expect(editor(root).querySelector("[data-part=export-blocked]")).toBeNull());
+    expect(exportButton(root, "docx").disabled).toBe(true);
+    press(editor(root), "[data-action=save]");
     await vi.waitFor(() => expect(exportButton(root, "docx").disabled).toBe(false));
   });
 
@@ -323,6 +396,8 @@ describe("exporting the edited CV", () => {
     await type(lineItems(root)[0]!.querySelector("textarea")!, "Team Lead with six years of TypeScript in Łódź.");
     await vi.waitFor(() => expect(lineItems(root)[2]?.querySelector("[data-action=confirm]")).not.toBeNull());
     press(lineItems(root)[2]!, "[data-action=confirm]");
+    await settled(root);
+    press(editor(root), "[data-action=save]");
     await vi.waitFor(() => expect(exportButton(root, "pdf").disabled).toBe(false));
     press(editor(root), "[data-action=export-pdf]");
     await vi.waitFor(() => expect(editor(root).querySelector("[data-part=export] .problem")?.textContent).toContain("could not be exported"));

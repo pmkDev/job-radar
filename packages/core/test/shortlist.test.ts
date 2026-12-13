@@ -110,6 +110,25 @@ describe("computeShortlist", () => {
     expect(shortlist).toMatchObject({ variantId: "backend", profileVersion: 3, considered: 3, passedFilters: 3, reranker: true, failedBatches: 0, computedAt: "2026-12-13T09:30:00.000Z" });
   });
 
+  it("keeps the conditions that stayed unknown on the entry, through the store, and still reads an entry without them", async () => {
+    const salaried = { ...variant, conditions: { minimumSalary: { amount: 80000, currency: "EUR", period: "year" as const } } };
+    const withPay: RankableJob = { ...job("p4", "Backend Engineer", "Backend engineer"), compensation: "EUR 90,000 per year" };
+    const shortlist = await computeShortlist([withPay, job("p5", "Backend Engineer", "Backend engineer")], salaried, { profileVersion: 1, now, bm25: { master } });
+    expect(shortlist.entries.map(({ postingId, unknownConditions }) => [postingId, unknownConditions])).toEqual([
+      ["p4", undefined],
+      ["p5", ["minimum-salary"]],
+    ]);
+    const store = shortlistStoreOn(memoryDocumentStore());
+    await store.put(shortlist);
+    expect(await store.get(variant.id)).toEqual(shortlist);
+    const { entries } = shortlist;
+    const old = { ...shortlist, entries: entries.map(({ unknownConditions: _unknown, ...entry }) => entry) };
+    const oldStore = shortlistStoreOn(memoryDocumentStore());
+    await oldStore.put(old);
+    expect((await oldStore.get(variant.id))?.entries.every((entry) => entry.unknownConditions === undefined)).toBe(true);
+    await expect(oldStore.put({ ...shortlist, entries: [{ ...entries[1]!, unknownConditions: ["mood" as never] }] })).rejects.toBeInstanceOf(JobRadarError);
+  });
+
   it("records that the embeddings were declined and keeps it through the store", async () => {
     const embedder: Embedder = { model: "fake-model", embed: async () => { throw new Error("must not be called"); } };
     const shortlist = await computeShortlist(jobs, variant, { profileVersion: 1, now, bm25: { master }, dense: { embedder, master, approve: async () => false }, fusion: {} });
