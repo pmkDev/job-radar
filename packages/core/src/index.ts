@@ -459,6 +459,8 @@ export { checkClaimSupport, checkFactIds, checkTermSupport, type ClaimSupport, t
 export { explainFit, planExplanation, type EvidenceProblem, type ExplainedStatement, type ExplainFitOptions, type FitExplanation, type StatementStatus, type SuggestedSkill } from "./explain.js";
 export { confirmSuggestedSkill, type ConfirmedSkill } from "./confirm-skill.js";
 export { EXPLANATION_PROMPT_VERSION, EXPLANATION_ANSWER_SCHEMA_VERSION, explanationSchema, explanationTextCut, MAX_EXPLANATION_POSTING_CHARS, MAX_SUGGESTED_SKILLS } from "./prompts/explanation.js";
+export { generateCv, planCvGeneration, CV_HEADINGS, type CvLanguage, type CvLine, type CvSection, type GenerateCvOptions, type StructuredCv } from "./generate-cv.js";
+export { CV_ANSWER_SCHEMA_VERSION, CV_PROMPT_VERSION, CV_SECTION_KINDS, cvSchema, MAX_CV_POSTING_CHARS, type CvSectionKind } from "./prompts/cv-generation.js";
 export { buildRerankingBatchPrompt, labelOfScore, MATCH_BANDS, MATCH_LABELS, RERANKING_PROMPT_VERSION, type MatchLabel } from "./prompts/reranking.js";
 export { checkChunking, chunkText, DEFAULT_CHUNKING, type ChunkingOptions } from "./chunking.js";
 export { planEmbedding } from "./embedding-plan.js";
