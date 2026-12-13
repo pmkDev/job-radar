@@ -56,6 +56,25 @@ describe("the evals workflow", () => {
     expect(workflow).toMatch(/timeout-minutes: \d+/);
   });
 
+  it("also runs the explanation and the mail classification evals, with the key only when it is set and a ceiling for each", () => {
+    expect(workflow).toMatch(/npm run eval -- --task explanation "\$\{real_explanation\[@\]\}" --no-record/);
+    expect(workflow).toMatch(/npm run eval -- --task mail-classification "\$\{real_mail\[@\]\}" --no-record/);
+    expect(workflow).toContain('if [ -n "$JOB_RADAR_ANTHROPIC_API_KEY" ]; then');
+    expect(workflow).toMatch(/--provider anthropic --model "\$EVAL_EXPLANATION_MODEL" --cost-ceiling "\$EVAL_EXPLANATION_COST_CEILING_USD"/);
+    expect(workflow).toMatch(/--provider anthropic --model "\$EVAL_MAIL_MODEL" --cost-ceiling "\$EVAL_MAIL_COST_CEILING_USD"/);
+    const ceilings = [...workflow.matchAll(/EVAL_(?:EXPLANATION_|MAIL_)?COST_CEILING_USD: "(\d+(?:\.\d+)?)"/g)].map((match) => Number(match[1]));
+    expect(ceilings).toHaveLength(3);
+    expect(ceilings.reduce((sum, value) => sum + value, 0)).toBeLessThanOrEqual(1);
+    expect(workflow).toMatch(/EVAL_EXPLANATION_MODEL: claude-[a-z0-9-]+/);
+    expect(workflow).toMatch(/EVAL_MAIL_MODEL: claude-[a-z0-9-]+/);
+  });
+
+  it("starts for a change of the explanation prompt, schema or support check and of the mail classification", () => {
+    const paths = block(workflow, "on").join("\n");
+    for (const path of ["packages/core/src/prompts/**", "packages/core/src/explain.ts", "packages/core/src/explanation-judge.ts", "packages/core/src/explanation-similarity.ts", "packages/core/src/find-quote.ts", "packages/core/src/skill-synonyms.ts", "packages/core/src/mail-classification.ts", "packages/core/src/mail-redaction.ts", "packages/core/src/mail-match.ts"]) expect(paths).toContain(`"${path}"`);
+    for (const path of ["explain.ts", "mail-classification.ts", "mail-redaction.ts", "mail-match.ts", "explanation-judge.ts", "explanation-similarity.ts", "find-quote.ts", "skill-synonyms.ts"]) expect(read(`packages/core/src/${path}`)).toBeTruthy();
+  });
+
   it("updates one comment instead of adding another on a rerun", () => {
     expect(workflow).toContain("<!-- job-radar-evals -->");
     expect(workflow).toContain("-X PATCH");

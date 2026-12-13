@@ -18,7 +18,7 @@ function agreementText(agreement: RankAgreement): string {
 export function formatExplanationReport(result: ExplanationEvalResult, thresholdProblems?: readonly string[]): string {
   const { schemaValidity, statements, scoreSpread, ratingAgreement } = result;
   const lines = [
-    `task: explanation (fake model ${result.model}, prompt ${result.promptVersion}, answer schema version ${result.answerSchemaVersion})`,
+    `task: explanation (${result.fake ? "fake" : "real"} provider ${result.providerId}, model ${result.model}, prompt ${result.promptVersion}, answer schema version ${result.answerSchemaVersion})`,
     `${result.postings} postings, each explained ${result.runsPerPosting} times: ${result.requests} requests`,
     "",
     `Schema validity: ${share(schemaValidity.rate)} (${schemaValidity.valid} valid, ${schemaValidity.repaired} repaired, ${schemaValidity.failed} failed of ${result.requests} requests; only a first answer that follows the schema counts as valid)`,
@@ -28,7 +28,9 @@ export function formatExplanationReport(result: ExplanationEvalResult, threshold
       : `Score spread over the ${result.runsPerPosting} runs of a posting (highest minus lowest, 0 to 100): mean ${scoreSpread.mean.toFixed(1)}, max ${scoreSpread.max} over ${scoreSpread.postings} postings`,
     `Agreement with the user's ratings (Spearman rank correlation of score and 0-to-3 rating, from -1 to 1): ${agreementText(ratingAgreement.overall)}`,
     ...ratingAgreement.variants.map(({ variantId, agreement }) => `  variant ${variantId}: ${agreementText(agreement)}`),
-    "The answers are scripted and the model is fake: the numbers guard the schema check, the evidence check and the metrics, not the quality of a real model.",
+    result.fake
+      ? "The answers are scripted and the model is fake: the numbers guard the schema check, the evidence check and the metrics, not the quality of a real model."
+      : "A real model answered. The invented postings are few, so the numbers are a rough guide, not a benchmark; they hold for this model, this prompt version and this dataset only. The judge's agreement (Cohen's kappa) is not measured.",
   ];
   if (thresholdProblems !== undefined) lines.push(thresholdProblems.length === 0 ? "Thresholds: all met." : `Thresholds: NOT met\n${thresholdProblems.map((problem) => `  ${problem}`).join("\n")}`);
   return `${lines.join("\n")}\n`;

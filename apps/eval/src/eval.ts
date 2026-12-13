@@ -14,6 +14,8 @@ import { evaluateOutcomes } from "./outcomes.js";
 import { formatOutcomeReport } from "./outcomes-report.js";
 import { GOLDEN_EXPLANATION_DATASET, GOLDEN_EXPLANATION_THRESHOLDS, runExplanationTask } from "./explanation-task.js";
 import { chooseRealModels, DEFAULT_COST_CEILING_USD, MODEL_VARIABLES } from "./real-models.js";
+import { costCeiling } from "./cost-ceiling.js";
+import { realExplanationModel } from "./explanation-provider.js";
 import { fakeMailClassifier } from "./mail-eval.js";
 import { MAIL_EVAL_PROVIDERS, realMailClassifier } from "./mail-provider.js";
 import { GOLDEN_MAIL_DATASET, GOLDEN_MAIL_THRESHOLDS, runMailTask } from "./mail-task.js";
@@ -79,11 +81,12 @@ const USAGE = `usage: eval [--task ${EVAL_TASKS.join("|")}] [--dataset <folder o
   --task explanation asks the explanation task for every posting of an explanation dataset (a folder with cases.json and profile.json) three times with a fake explainer that gives scripted answers (no network, no cost),
   and prints the schema validity, the share of unsupported statements and the score spread over the three runs, with the model, prompt version and answer schema version. Without --dataset and --local it measures the
   invented explanation dataset against the committed thresholds (thresholds/explanation-golden.json); --thresholds names another file. It takes no stage, K, query builder, fusion constant, --search or --update-baseline.
+  With --provider and --model a real model explains every posting three times instead (the key is read from JOB_RADAR_<PROVIDER>_API_KEY; Ollama needs none), counted against --cost-ceiling <usd> (default ${DEFAULT_COST_CEILING_USD}); the committed thresholds are then not checked.
   --task mail-classification classifies every invented mail of a mail dataset (a folder with mails.json) through the app's own classifyMail, checks that redaction leaves no address or number in what would be sent, matches the
   answer to the dataset's applications and prints the class accuracy with a confusion table, the company and role accuracy and the match accuracy. Without --provider the classifier is fake (scripted answers, no network, no cost):
   the numbers then guard the checks and measure no model. With --provider and --model a real model answers (the key is read from JOB_RADAR_<PROVIDER>_API_KEY; Ollama needs none); only redacted text is sent, and the run
   record says that it measures a model. Without --dataset and --local it uses the invented mail dataset; the committed thresholds (thresholds/mail-golden.json) are checked for the fake classifier on it only, --thresholds names another file.
-  It takes no stage, K, query builder, fusion constant, --search, --update-baseline or --profile.
+  A real run counts its requests against --cost-ceiling <usd> (default ${DEFAULT_COST_CEILING_USD}) and stops with exit code 3 before a request would pass it. It takes no stage, K, query builder, fusion constant, --search, --update-baseline or --profile.
   Ranks the rated postings of every variant with the stage and prints Recall@K, Precision@K, nDCG@K and MRR.
   The fused stages rank with the Reciprocal Rank Fusion of BM25 and dense and print BM25, dense and fused metrics side by side.
   The reranked stages rerank the fused top 100 with a fake reranker (it scores each posting from its rating; no network, no cost) and add the reranked metrics to that table.
@@ -171,7 +174,7 @@ async function run(args: readonly string[], io: EvalIo): Promise<number> {
   const task = oneOf("task", values.task, EVAL_TASKS, "matching");
   if (task === "explanation") return runExplanation(values, io);
   if (task === "mail-classification") return runMail(values, io);
-  for (const name of MAIL_ONLY_OPTIONS) if (values[name] !== undefined) throw new JobRadarError("INVALID_OPTION", `--${name} is an option of the mail-classification task; drop it`);
+  for (const name of REAL_RUN_OPTIONS) if (values[name] !== undefined) throw new JobRadarError("INVALID_OPTION", `--${name} is an option of the mail-classification task and the explanation task; drop it`);
   const costLimitUsd = costCeilingOf(values["cost-ceiling"]);
   const stage: EvalStage = oneOf("stage", values.stage, EVAL_STAGES, "bm25");
   const queryBuilder: QueryBuilderName = oneOf("query-builder", values["query-builder"], QUERY_BUILDERS, "goals-and-facts");
@@ -369,19 +372,28 @@ async function runComparison(values: Record<string, string | boolean | string[] 
 }
 
 /** The options that only the matching task knows. */
-const MATCHING_ONLY_OPTIONS = ["cost-ceiling", "stage", "recall-k", "precision-k", "ndcg-k", "query-builder", "fusion-constant", "search", "update-baseline"] as const;
+const MATCHING_ONLY_OPTIONS = ["stage", "recall-k", "precision-k", "ndcg-k", "query-builder", "fusion-constant", "search", "update-baseline"] as const;
 
-/** The options that only the mail classification task knows: a real provider and its model. */
-const MAIL_ONLY_OPTIONS = ["provider", "model"] as const;
+/** The options of a real run, for the two tasks that can ask a real model: the provider, its model and the cost ceiling. */
+const REAL_RUN_OPTIONS = ["provider", "model"] as const;
 
 async function runExplanation(values: Record<string, string | boolean | string[] | undefined>, io: EvalIo): Promise<number> {
   const foreign = MATCHING_ONLY_OPTIONS.find((name) => values[name] !== undefined);
   if (foreign !== undefined) throw new JobRadarError("INVALID_OPTION", `--${foreign} is an option of the matching task; drop it for --task explanation`);
-  const mailOnly = MAIL_ONLY_OPTIONS.find((name) => values[name] !== undefined);
-  if (mailOnly !== undefined) throw new JobRadarError("INVALID_OPTION", `--${mailOnly} is an option of the mail-classification task; drop it for --task explanation`);
+  const provider = typeof values["provider"] === "string" ? values["provider"] : undefined;
+  const model = typeof values["model"] === "string" ? values["model"] : undefined;
+  if (provider === undefined && model !== undefined) throw new JobRadarError("INVALID_OPTION", "--model needs --provider: without one the explainer is the fake one");
+  if (provider !== undefined && model === undefined) throw new JobRadarError("INVALID_OPTION", "--provider needs --model, a pinned model id");
+  if (provider === undefined && values["cost-ceiling"] !== undefined) throw new JobRadarError("INVALID_OPTION", "--cost-ceiling needs --provider: the fake explainer costs nothing");
+  const ceiling = costCeiling({ limitUsd: costCeilingOf(typeof values["cost-ceiling"] === "string" ? values["cost-ceiling"] : undefined) });
   const dataset = typeof values["dataset"] === "string" ? values["dataset"] : typeof values["local"] === "string" ? localDatasetPath(io.root ?? REPOSITORY_ROOT, values["local"] === "" ? undefined : values["local"]) : undefined;
-  return runExplanationTask(
+  const explainer =
+    provider === undefined || model === undefined
+      ? undefined
+      : realExplanationModel({ provider: oneOf("provider", provider, MAIL_EVAL_PROVIDERS, "anthropic"), model, ceiling, ...(io.env === undefined ? {} : { env: io.env }), ...(io.transport === undefined ? {} : { transport: io.transport }) });
+  const code = await runExplanationTask(
     {
+      ...(explainer === undefined ? {} : { explainer }),
       ...(dataset === undefined ? {} : { dataset }),
       ...(typeof values["profile"] === "string" ? { profile: values["profile"] } : {}),
       ...(typeof values["thresholds"] === "string" ? { thresholds: values["thresholds"] } : {}),
@@ -392,6 +404,13 @@ async function runExplanation(values: Record<string, string | boolean | string[]
     },
     io.stdout,
   );
+  if (explainer !== undefined) io.stdout(costLine(ceiling));
+  return code;
+}
+
+/** What a real run cost, against its ceiling. */
+function costLine(ceiling: { spentUsd: number; limitUsd: number }): string {
+  return `Cost: about ${ceiling.spentUsd.toFixed(4)} USD of the ceiling of ${ceiling.limitUsd.toFixed(2)} USD (reported tokens at the price table of the core; a model without a price is not sent).\n`;
 }
 
 async function runMail(values: Record<string, string | boolean | string[] | undefined>, io: EvalIo): Promise<number> {
@@ -401,12 +420,14 @@ async function runMail(values: Record<string, string | boolean | string[] | unde
   const model = typeof values["model"] === "string" ? values["model"] : undefined;
   if (provider === undefined && model !== undefined) throw new JobRadarError("INVALID_OPTION", "--model needs --provider: without one the classifier is the fake one");
   if (provider !== undefined && model === undefined) throw new JobRadarError("INVALID_OPTION", "--provider needs --model, a pinned model id");
+  if (provider === undefined && values["cost-ceiling"] !== undefined) throw new JobRadarError("INVALID_OPTION", "--cost-ceiling needs --provider: the fake classifier costs nothing");
+  const ceiling = costCeiling({ limitUsd: costCeilingOf(typeof values["cost-ceiling"] === "string" ? values["cost-ceiling"] : undefined) });
   const dataset = typeof values["dataset"] === "string" ? values["dataset"] : typeof values["local"] === "string" ? localDatasetPath(io.root ?? REPOSITORY_ROOT, values["local"] === "" ? undefined : values["local"]) : undefined;
   const classifier =
     provider === undefined || model === undefined
       ? fakeMailClassifier()
-      : realMailClassifier({ provider: oneOf("provider", provider, MAIL_EVAL_PROVIDERS, "anthropic"), model, ...(io.env === undefined ? {} : { env: io.env }), ...(io.transport === undefined ? {} : { transport: io.transport }) });
-  return runMailTask(
+      : realMailClassifier({ provider: oneOf("provider", provider, MAIL_EVAL_PROVIDERS, "anthropic"), model, ceiling, ...(io.env === undefined ? {} : { env: io.env }), ...(io.transport === undefined ? {} : { transport: io.transport }) });
+  const code = await runMailTask(
     {
       ...(dataset === undefined ? {} : { dataset }),
       ...(typeof values["thresholds"] === "string" ? { thresholds: values["thresholds"] } : {}),
@@ -418,6 +439,8 @@ async function runMail(values: Record<string, string | boolean | string[] | unde
     },
     io.stdout,
   );
+  if (!classifier.fake) io.stdout(costLine(ceiling));
+  return code;
 }
 
 function appVersion(): string {

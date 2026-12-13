@@ -273,11 +273,9 @@ describe("eval command: --task mail-classification", () => {
     }
     expect((await run(["--provider", "ollama", "--no-record"])).stderr).toContain("--provider needs --model");
     expect((await run(["--model", "qwen3:14b", "--no-record"])).stderr).toContain("--model needs --provider");
-    for (const task of ["matching", "explanation"]) {
-      let stderr = "";
-      expect(await runEval(["--task", task, "--provider", "ollama"], { stdout: () => undefined, stderr: (text) => (stderr += text) })).toBe(2);
-      expect(stderr).toContain("option of the mail-classification task");
-    }
+    let matchingError = "";
+    expect(await runEval(["--task", "matching", "--provider", "ollama"], { stdout: () => undefined, stderr: (text) => (matchingError += text) })).toBe(2);
+    expect(matchingError).toContain("option of the mail-classification task and the explanation task");
     let stderr = "";
     expect(await runEval(["--task", "ranking"], { stdout: () => undefined, stderr: (text) => (stderr += text) })).toBe(2);
     expect(stderr).toContain("--task must be one of matching, explanation, mail-classification");
@@ -346,5 +344,25 @@ describe("eval command: a real provider, with a transport that answers from a sc
     expect(latest.exitCode).toBe(2);
     expect(latest.stderr).toContain("--model:");
     expect(requests).toHaveLength(0);
+  });
+
+  it("prints what a real run cost, and stops with exit code 3 before a request would pass the cost ceiling", async () => {
+    const answer = JSON.stringify({ content: [{ type: "text", text: JSON.stringify({ class: "other", company: null, role: null, confidence: 0.5 }) }], stop_reason: "end_turn", usage: { input_tokens: 400, output_tokens: 30 } });
+    const requests: TransportRequest[] = [];
+    const transport: Transport = async (request) => {
+      requests.push(request);
+      return { status: 200, text: answer, headers: {}, bytes: answer.length };
+    };
+    const env = { JOB_RADAR_ANTHROPIC_API_KEY: KEY };
+    const within = await run(["--provider", "anthropic", "--model", "claude-haiku-5-5", "--no-record"], { env, transport });
+    expect(within.exitCode).toBe(0);
+    expect(within.stdout).toContain("Cost: about");
+    requests.length = 0;
+    const over = await run(["--provider", "anthropic", "--model", "claude-haiku-5-5", "--cost-ceiling", "0.0001", "--no-record"], { env, transport });
+    expect(over.exitCode).toBe(3);
+    expect(over.stderr).toContain("COST_LIMIT_EXCEEDED");
+    expect(requests).toHaveLength(0);
+    const fake = await run(["--cost-ceiling", "1", "--no-record"], { transport });
+    expect(fake.exitCode).toBe(2);
   });
 });

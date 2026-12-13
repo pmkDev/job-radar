@@ -1,9 +1,10 @@
 name: evals
-# The real-model eval (reranked stage, Anthropic reranker, the app's browser embedding model) on the
-# invented golden dataset. Weekly, on demand and on pull requests that touch prompts, models or matching.
+# The real-model evals on the invented datasets: the matching eval (reranked stage, Anthropic reranker, the app's
+# browser embedding model), the explanation eval (Anthropic) and the mail classification eval (Anthropic).
+# Weekly, on demand and on pull requests that touch prompts, models, matching, the explanation or the mail classification.
 # Not a required check: it costs money, so a failure here never blocks a merge.
 # The maintainer adds the repository secret JOB_RADAR_ANTHROPIC_API_KEY (a key with a spending limit) before
-# the first live run; without it the run uses the fake reranker and says so in its report.
+# the first live run; without it the three runs use their fake models and say so in their reports.
 # Fork pull requests never run (no secrets, and the job is skipped); the privileged pull-request trigger is not used.
 on:
   schedule:
@@ -18,6 +19,15 @@ on:
       - "packages/core/src/rerank-cache.ts"
       - "packages/core/src/embedding-plan.ts"
       - "packages/core/src/explain.ts"
+      - "packages/core/src/explanation-judge.ts"
+      - "packages/core/src/explanation-similarity.ts"
+      - "packages/core/src/find-quote.ts"
+      - "packages/core/src/skill-synonyms.ts"
+      - "packages/core/src/mail-classification.ts"
+      - "packages/core/src/mail-match.ts"
+      - "packages/core/src/mail-redaction.ts"
+      - "packages/core/test/fixtures/explanation-dataset/**"
+      - "packages/core/test/fixtures/mail-dataset/**"
       - "packages/core/src/shortlist.ts"
       - "packages/core/src/shortlist-order.ts"
       - "packages/core/src/fusion.ts"
@@ -41,8 +51,13 @@ jobs:
       contents: read
       pull-requests: write
     env:
-      # The hard cost ceiling of one run in USD; the runner stops with exit code 3 before a request would pass it.
-      EVAL_COST_CEILING_USD: "1"
+      # The hard cost ceilings in USD, 1 USD in all (0.5 + 0.3 + 0.2); each run stops with exit code 3 before a request would pass its own.
+      EVAL_COST_CEILING_USD: "0.5"
+      EVAL_EXPLANATION_COST_CEILING_USD: "0.3"
+      EVAL_MAIL_COST_CEILING_USD: "0.2"
+      # Pinned model ids of the real explanation and mail runs (the defaults of the "AI tasks" of the app).
+      EVAL_EXPLANATION_MODEL: claude-sonnet-5-5
+      EVAL_MAIL_MODEL: claude-haiku-5-5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -62,7 +77,25 @@ jobs:
         run: |
           set +e
           npm run eval -- --stage reranked --cost-ceiling "$EVAL_COST_CEILING_USD" --no-record > eval-report.txt 2>&1
-          echo "$?" > eval-exit-code.txt
+          code=$?
+          # The explanation and the mail runs ask a real model only when the key is there; without it they run their fake models and say so.
+          real_explanation=()
+          real_mail=()
+          if [ -n "$JOB_RADAR_ANTHROPIC_API_KEY" ]; then
+            real_explanation=(--provider anthropic --model "$EVAL_EXPLANATION_MODEL" --cost-ceiling "$EVAL_EXPLANATION_COST_CEILING_USD")
+            real_mail=(--provider anthropic --model "$EVAL_MAIL_MODEL" --cost-ceiling "$EVAL_MAIL_COST_CEILING_USD")
+          fi
+          { echo; echo "== explanation =="; } >> eval-report.txt
+          npm run eval -- --task explanation "${real_explanation[@]}" --no-record >> eval-report.txt 2>&1
+          second=$?
+          { echo; echo "== mail classification =="; } >> eval-report.txt
+          npm run eval -- --task mail-classification "${real_mail[@]}" --no-record >> eval-report.txt 2>&1
+          third=$?
+          # The worst exit code of the three runs: 3 (ceiling) over 2 (usage) over 1 (threshold) over 0.
+          for next in "$second" "$third"; do
+            if [ "$next" -gt "$code" ]; then code=$next; fi
+          done
+          echo "$code" > eval-exit-code.txt
           cat eval-report.txt
 
       - name: Report
@@ -77,7 +110,7 @@ jobs:
             echo "$marker"
             echo "### evals"
             echo
-            echo "Metrics per stage and variant, the models used and the estimated cost (counted against the ceiling of ${EVAL_COST_CEILING_USD} USD). Exit code of the run: ${code} (0 ok, 1 a threshold is not met, 3 the cost ceiling stopped the run)."
+            echo "Metrics of the matching stages per variant, of the explanation task (schema validity, unsupported statements, score spread, agreement with the labels) and of the mail classification task, the models used and the estimated cost (counted against the ceilings of ${EVAL_COST_CEILING_USD}, ${EVAL_EXPLANATION_COST_CEILING_USD} and ${EVAL_MAIL_COST_CEILING_USD} USD). Worst exit code of the runs: ${code} (0 ok, 1 a threshold is not met, 2 invalid input, 3 a cost ceiling stopped a run)."
             echo
             echo '```text'
             head -c 60000 eval-report.txt

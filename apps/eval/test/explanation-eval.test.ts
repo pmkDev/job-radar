@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { EXPLANATION_ANSWER_SCHEMA_VERSION, EXPLANATION_PROMPT_VERSION, JobRadarError, type AiCallRecord } from "@job-radar/core";
+import { EXPLANATION_ANSWER_SCHEMA_VERSION, EXPLANATION_PROMPT_VERSION, JobRadarError, type AiCallRecord, type Transport, type TransportRequest } from "@job-radar/core";
 import { runEval } from "../src/eval.js";
 import { loadExplanationDataset, parseExplanationCasesText, type ExplanationCase, type ExplanationEvalDataset } from "../src/explanation-dataset.js";
 import { evaluateExplanations, FAKE_EXPLAINER_MODEL } from "../src/explanation-eval.js";
@@ -118,7 +118,7 @@ describe("the explanation task on the invented explanation dataset", () => {
 
   it("says that a metric is undefined instead of passing it", () => {
     const failures = explanationThresholdFailures(
-      { model: "m", promptVersion: "p", answerSchemaVersion: 1, runsPerPosting: 3, postings: 0, requests: 0, schemaValidity: { rate: undefined, valid: 0, repaired: 0, failed: 0 }, statements: { total: 0, supported: 0, unchecked: 0, unsupported: 0, unsupportedRate: undefined }, scoreSpread: undefined, ratingAgreement: { overall: { kind: "too-few-labels", labels: 0, needed: 3 }, variants: [] } },
+      { providerId: "p", fake: true, model: "m", promptVersion: "p", answerSchemaVersion: 1, runsPerPosting: 3, postings: 0, requests: 0, schemaValidity: { rate: undefined, valid: 0, repaired: 0, failed: 0 }, statements: { total: 0, supported: 0, unchecked: 0, unsupported: 0, unsupportedRate: undefined }, scoreSpread: undefined, ratingAgreement: { overall: { kind: "too-few-labels", labels: 0, needed: 3 }, variants: [] } },
       thresholds,
     );
     expect(failures).toHaveLength(3);
@@ -187,7 +187,7 @@ describe("eval command: --task explanation", () => {
   it("prints the four metrics with the model, prompt version and schema version, and checks the committed thresholds", async () => {
     const { exitCode, stdout } = await run(["--no-record"]);
     expect(exitCode).toBe(0);
-    expect(stdout).toContain(`task: explanation (fake model ${FAKE_EXPLAINER_MODEL}, prompt ${EXPLANATION_PROMPT_VERSION}, answer schema version ${EXPLANATION_ANSWER_SCHEMA_VERSION})`);
+    expect(stdout).toContain(`task: explanation (fake provider fake-explainer, model ${FAKE_EXPLAINER_MODEL}, prompt ${EXPLANATION_PROMPT_VERSION}, answer schema version ${EXPLANATION_ANSWER_SCHEMA_VERSION})`);
     expect(stdout).toContain("Schema validity: 0.933 (14 valid, 1 repaired, 0 failed of 15 requests");
     expect(stdout).toContain("Unsupported statements: 0.000 (0 of 33;");
     expect(stdout).toContain("mean 2.6, max 5 over 5 postings");
@@ -261,5 +261,62 @@ describe("eval command: --task explanation", () => {
     let stderr = "";
     expect(await runEval(["--task", "ranking"], { stdout: () => undefined, stderr: (text) => (stderr += text) })).toBe(2);
     expect(stderr).toContain("--task must be one of matching, explanation, mail-classification");
+  });
+});
+
+describe("the explanation task with a real provider", () => {
+  const KEY = "invented-anthropic-test-key";
+
+  function anthropicAnswering(text: string): { transport: Transport; requests: TransportRequest[] } {
+    const requests: TransportRequest[] = [];
+    const body = JSON.stringify({ content: [{ type: "text", text }], stop_reason: "end_turn", usage: { input_tokens: 1200, output_tokens: 150 } });
+    const transport: Transport = async (request) => {
+      requests.push(request);
+      return { status: 200, text: body, headers: {}, bytes: body.length };
+    };
+    return { transport, requests };
+  }
+
+  async function run(args: string[], io: { env?: Record<string, string>; transport?: Transport }) {
+    const recordDirectory = join(temporary(), "runs");
+    let stdout = "";
+    let stderr = "";
+    const exitCode = await runEval(["--task", "explanation", ...args], { stdout: (text) => (stdout += text), stderr: (text) => (stderr += text), recordDirectory, now: () => new Date("2026-12-12T08:30:00.000Z"), ...io });
+    return { exitCode, stdout, stderr, recordDirectory };
+  }
+
+  it("asks the model for every posting three times, says that a model answered, checks no committed thresholds and keeps the key out of the record", async () => {
+    const { transport, requests } = anthropicAnswering(JSON.stringify(verdict()));
+    const { exitCode, stdout, recordDirectory } = await run(["--provider", "anthropic", "--model", "claude-sonnet-5-5"], { env: { JOB_RADAR_ANTHROPIC_API_KEY: KEY }, transport });
+    expect(exitCode).toBe(0);
+    expect(requests).toHaveLength(15);
+    expect(requests.every((request) => request.headers["x-api-key"] === KEY)).toBe(true);
+    expect(stdout).toContain("real provider anthropic, model claude-sonnet-5-5");
+    expect(stdout).toContain("A real model answered.");
+    expect(stdout).not.toContain("the model is fake");
+    expect(stdout).not.toContain("Thresholds:");
+    expect(stdout).toContain("Cost: about");
+    const names = readdirSync(recordDirectory);
+    const record = JSON.parse(readFileSync(join(recordDirectory, "2026-12-12T08-30-00-000Z-explanation.json"), "utf8")) as ExplanationRunRecord;
+    expect(record).toMatchObject({ provider: "anthropic", model: "claude-sonnet-5-5", measuresModel: true, requests: 15 });
+    for (const name of names) expect(readFileSync(join(recordDirectory, name), "utf8")).not.toContain(KEY);
+  });
+
+  it("stops with exit code 3 before a request would pass the cost ceiling", async () => {
+    const { transport, requests } = anthropicAnswering(JSON.stringify(verdict()));
+    const { exitCode, stderr } = await run(["--provider", "anthropic", "--model", "claude-sonnet-5-5", "--cost-ceiling", "0.0001", "--no-record"], { env: { JOB_RADAR_ANTHROPIC_API_KEY: KEY }, transport });
+    expect(exitCode).toBe(3);
+    expect(stderr).toContain("COST_LIMIT_EXCEEDED");
+    expect(requests).toHaveLength(0);
+  });
+
+  it("stops before anything is sent when the key is missing or the model is not pinned, and refuses half a choice", async () => {
+    const { transport, requests } = anthropicAnswering("{}");
+    expect((await run(["--provider", "anthropic", "--model", "claude-sonnet-5-5", "--no-record"], { env: {}, transport })).exitCode).toBe(2);
+    expect((await run(["--provider", "ollama", "--model", "qwen3", "--no-record"], { transport })).exitCode).toBe(2);
+    expect((await run(["--provider", "ollama", "--no-record"], { transport })).exitCode).toBe(2);
+    expect((await run(["--model", "claude-sonnet-5-5", "--no-record"], { transport })).exitCode).toBe(2);
+    expect((await run(["--cost-ceiling", "1", "--no-record"], { transport })).exitCode).toBe(2);
+    expect(requests).toHaveLength(0);
   });
 });

@@ -1,5 +1,6 @@
 import { JobRadarError, unpinnedModelProblem, type Transport } from "@job-radar/core";
 import { nodeTransport } from "@job-radar/core/node";
+import type { CostCeiling } from "./cost-ceiling.js";
 import { evalAdapter, keyFromEnvironment, type EvalProvider } from "./eval-provider.js";
 import type { MailClassifier } from "./mail-eval.js";
 
@@ -13,6 +14,8 @@ export interface RealMailClassifierOptions {
   env?: Readonly<Record<string, string | undefined>>;
   /** Replaces the network; defaults to the Node transport. */
   transport?: Transport;
+  /** The hard cost ceiling of the run: every request counts against it. */
+  ceiling?: CostCeiling;
 }
 
 /** A thinking model spends part of the answer limit on thinking; the answer itself is four short fields. */
@@ -23,10 +26,11 @@ const MAX_TOKENS = 4096;
  * Ollama needs none) and a pinned model id. The only place of the eval app that touches the network. Throws
  * `INVALID_OPTION` for a model that is not pinned, and `UNAUTHORIZED` for a missing key, before anything is sent.
  */
-export function realMailClassifier({ provider, model, env = process.env, transport = nodeTransport() }: RealMailClassifierOptions): MailClassifier {
+export function realMailClassifier({ provider, model, env = process.env, transport = nodeTransport(), ceiling }: RealMailClassifierOptions): MailClassifier {
   // The registry's check knows no OpenAI; its only provider-specific rule is the tag of an Ollama id.
   const problem = unpinnedModelProblem(provider === "openai" ? "anthropic" : provider, model);
   if (problem !== undefined) throw new JobRadarError("INVALID_OPTION", `--model: ${problem}`);
   const adapter = evalAdapter(provider, keyFromEnvironment(provider, env), transport, MAX_TOKENS);
-  return { providerId: provider, model, fake: false, providerFor: () => adapter };
+  const guarded = ceiling === undefined ? adapter : ceiling.guard(adapter, { local: provider === "ollama" });
+  return { providerId: provider, model, fake: false, providerFor: () => guarded };
 }

@@ -38,14 +38,35 @@ export function fakeExplainerProvider(answers: readonly ScriptedAnswer[]): AiPro
   };
 }
 
+/** What one run of the explanation task asks: the fake explainer with the dataset's scripted answers, or a real model. */
+export interface ExplanationModel {
+  /** `fake-explainer` or a real provider's id such as `anthropic`. */
+  providerId: string;
+  model: string;
+  /** True for the fake explainer: its numbers guard the checks, they do not measure a model. */
+  fake: boolean;
+  /** The provider for one request: the fake one gives the scripted answers of the run, a real one is shared. */
+  providerFor(answers: readonly ScriptedAnswer[]): AiProvider;
+}
+
+/** The fake explainer: gives the scripted answers of every run. */
+export function fakeExplanationModel(): ExplanationModel {
+  return { providerId: "fake-explainer", model: FAKE_EXPLAINER_MODEL, fake: true, providerFor: fakeExplainerProvider };
+}
+
 export interface ExplanationEvalOptions {
   /** Receives one record per explanation request, like the app's telemetry sink. */
   telemetry?: AiTelemetrySink;
+  /** Who answers; the fake explainer when absent. */
+  explainer?: ExplanationModel;
 }
 
 /** What the explanation task measured. Counts and numbers only: no posting, quote or statement text. */
 export interface ExplanationEvalResult {
+  providerId: string;
   model: string;
+  /** True when the fake explainer answered: the numbers then measure no model. */
+  fake: boolean;
   promptVersion: string;
   /** The version of the model's answer schema. */
   answerSchemaVersion: number;
@@ -69,6 +90,7 @@ export interface ExplanationEvalResult {
  * counts as `failed` and adds no statements and no score. Any other failure (for example an exhausted script) is thrown.
  */
 export async function evaluateExplanations({ cases, profile }: ExplanationEvalDataset, options: ExplanationEvalOptions = {}): Promise<ExplanationEvalResult> {
+  const explainer = options.explainer ?? fakeExplanationModel();
   const outcomes: ExplanationOutcome[] = [];
   const statuses: StatementStatus[] = [];
   const scoresPerPosting: number[][] = [];
@@ -85,10 +107,10 @@ export async function evaluateExplanations({ cases, profile }: ExplanationEvalDa
           options.telemetry?.record(record);
         },
       };
-      const provider = instrumentAiProvider(fakeExplainerProvider(answers), sink, { task: "explanation", promptVersion: EXPLANATION_PROMPT_VERSION });
+      const provider = instrumentAiProvider(explainer.providerFor(answers), sink, { task: "explanation", promptVersion: EXPLANATION_PROMPT_VERSION });
       let verdict: FitExplanation;
       try {
-        verdict = await explainFit(provider, { model: FAKE_EXPLAINER_MODEL, variant, master: profile.master, posting: entry.posting, uiLanguage: EVAL_UI_LANGUAGE });
+        verdict = await explainFit(provider, { model: explainer.model, variant, master: profile.master, posting: entry.posting, uiLanguage: EVAL_UI_LANGUAGE });
       } catch (error) {
         if (!(error instanceof JobRadarError && error.code === "INVALID_MODEL_OUTPUT")) throw error;
         outcomes.push("failed");
@@ -107,7 +129,9 @@ export async function evaluateExplanations({ cases, profile }: ExplanationEvalDa
   const count = (status: StatementStatus): number => statuses.filter((candidate) => candidate === status).length;
   const countOutcome = (outcome: ExplanationOutcome): number => outcomes.filter((candidate) => candidate === outcome).length;
   return {
-    model: FAKE_EXPLAINER_MODEL,
+    providerId: explainer.providerId,
+    model: explainer.model,
+    fake: explainer.fake,
     promptVersion: EXPLANATION_PROMPT_VERSION,
     answerSchemaVersion: EXPLANATION_ANSWER_SCHEMA_VERSION,
     runsPerPosting: EXPLANATION_RUNS,

@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { EXPLANATION_ANSWER_SCHEMA_VERSION, JobRadarError, PROFILE_SCHEMA_VERSION, summarizeAiCalls, type AiCallRecord, type AiTelemetrySink } from "@job-radar/core";
 import { jsonlTelemetrySink } from "@job-radar/core/node";
 import { loadExplanationDataset } from "./explanation-dataset.js";
-import { evaluateExplanations } from "./explanation-eval.js";
+import { evaluateExplanations, fakeExplanationModel, type ExplanationModel } from "./explanation-eval.js";
 import { buildExplanationRecord } from "./explanation-record.js";
 import { formatExplanationReport } from "./explanation-report.js";
 import { explanationThresholdFailures, parseExplanationThresholdsText } from "./explanation-thresholds.js";
@@ -22,6 +22,8 @@ export interface ExplanationTaskOptions {
   profile?: string;
   /** Thresholds to check; the committed ones when absent and the dataset is the invented one. */
   thresholds?: string;
+  /** Who answers; the fake explainer when absent. */
+  explainer?: ExplanationModel;
   writeRecord: boolean;
   recordDirectory: string;
   date: Date;
@@ -30,6 +32,7 @@ export interface ExplanationTaskOptions {
 
 /** Runs the explanation task, prints its report, writes the run record, and returns the exit code (1 when a threshold is missed). */
 export async function runExplanationTask(options: ExplanationTaskOptions, stdout: (text: string) => void): Promise<number> {
+  const explainer = options.explainer ?? fakeExplanationModel();
   const useGolden = options.dataset === undefined;
   const loaded = loadExplanationDataset(options.dataset ?? GOLDEN_EXPLANATION_DATASET, options.profile);
   const calls: AiCallRecord[] = [];
@@ -47,9 +50,9 @@ export async function runExplanationTask(options: ExplanationTaskOptions, stdout
       fileSink?.record(call);
     },
   };
-  const result = await evaluateExplanations(loaded, { telemetry });
+  const result = await evaluateExplanations(loaded, { telemetry, explainer });
 
-  const thresholdFile = options.thresholds ?? (useGolden ? GOLDEN_EXPLANATION_THRESHOLDS : undefined);
+  const thresholdFile = options.thresholds ?? (useGolden && explainer.fake ? GOLDEN_EXPLANATION_THRESHOLDS : undefined);
   let problems: string[] | undefined;
   if (thresholdFile !== undefined) {
     let text: string;

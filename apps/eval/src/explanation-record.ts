@@ -29,7 +29,11 @@ export interface ExplanationRunRecord {
   /** ISO 8601, UTC. */
   date: string;
   versions: ExplanationRunVersions;
+  /** `fake-explainer` or the real provider's id. */
+  provider: string;
   model: string;
+  /** False when the explainer is the fake one: the numbers then say nothing about a model. */
+  measuresModel: boolean;
   promptVersion: string;
   runsPerPosting: number;
   requests: number;
@@ -50,7 +54,9 @@ export function buildExplanationRecord({ result, date, versions, profile, datase
     task: "explanation",
     date: date.toISOString(),
     versions,
+    provider: result.providerId,
     model: result.model,
+    measuresModel: !result.fake,
     promptVersion: result.promptVersion,
     runsPerPosting: result.runsPerPosting,
     requests: result.requests,
