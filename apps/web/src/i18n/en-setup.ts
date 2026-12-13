@@ -8,7 +8,7 @@ export type CapabilityReasons = Record<"anthropic" | "gemini" | "openai" | "olla
 
 /** The name of a local data store in the text of an import. */
 function enStoreName(id: string): string {
-  const names: Record<string, string> = { labels: "ratings and criteria", profile: "profile and variants", marks: "marks", view: "filters and sort order", settings: "source settings", "ai-tasks": "AI task settings", "ai-endpoints": "AI endpoints", companies: "company list" };
+  const names: Record<string, string> = { labels: "ratings and criteria", profile: "profile and variants", marks: "marks", view: "filters and sort order", settings: "source settings", "ai-tasks": "AI task settings", "ai-endpoints": "AI endpoints", companies: "company list", "risk-weights": "risk weights" };
   return names[id] ?? id;
 }
 
@@ -187,7 +187,7 @@ export const enSetup = {
     /** The accessible name of the list of sections. */
     sectionsLabel: "Settings sections",
     noMatch: "No settings match.",
-    sections: { appearance: "Appearance", sources: "Sources", keys: "API keys", ai: "AI providers", aiTasks: "AI tasks", telemetry: "Telemetry", profile: "Profile", variants: "Role variants", applications: "Applications", patterns: "Demotion patterns", companies: "Companies", data: "Data & setup", privacy: "Data and privacy" },
+    sections: { appearance: "Appearance", sources: "Sources", keys: "API keys", ai: "AI providers", aiTasks: "AI tasks", telemetry: "Telemetry", profile: "Profile", variants: "Role variants", applications: "Applications", patterns: "Demotion patterns", riskWeights: "Risk weights", companies: "Companies", data: "Data & setup", privacy: "Data and privacy" },
     /** Words the search also finds a section by, besides its name and the names inside it. */
     keywords: {
       appearance: "colour color theme scheme light dark paper system language",
@@ -200,6 +200,7 @@ export const enSetup = {
       variants: "role variants variant target role presets skill weights conditions region work model salary hours part-time employment languages seniority wish limit",
       applications: "applications application log no answer overdue silence period days reply response",
       patterns: "demotion patterns penalty requirements demote regular expression regex pattern list weight test highlight people management founder head of years",
+      riskWeights: "risk weights employer risk penalty cap size class company size weight points dispute customers employees competitors authorities layoffs funding rating growth shrinking default reset edit",
       companies: "company companies list find add remove import export",
       data: "data setup assistant settings file export import backup profile restore persistent storage reminder",
       privacy: "data privacy server browser storage localstorage indexeddb key keys sent provider cv export content security policy csp tracking analytics",
@@ -494,6 +495,37 @@ export const enSetup = {
         found: (count: number) => `${formats.counted(count, { one: "match", other: "matches" })}.`,
         skipped: (patterns: readonly string[]) => `Too slow on this text, so not used: ${patterns.map((pattern) => `"${pattern}"`).join(", ")}. The other patterns still apply.`,
         truncated: (limit: number) => `The text is longer than ${limit} characters; only the start was searched.`,
+      },
+    },
+    riskWeights: {
+      intro: "The employer risk takes points off a posting's fit, by the size of the company and by the kind of finding. Each cell is the points one finding costs at that size; the default is shown beside it. A change applies at once to every posting and every stored research result, without a new research and without a request to a provider. While the company size is unknown, the column 50 to 250 employees applies. The penalty never exceeds the cap, however the weights are set.",
+      cap: (cap: number) => `Cap: ${cap} %. A weight is a whole number of points from 0 to ${cap}; the cap cannot be raised.`,
+      tableLabel: "Risk weights by company size",
+      finding: "Finding",
+      findings: {
+        "growth.shrinking": "Open positions shrinking",
+        "funding.strained": "Funding strained",
+        "legal.customers": "Legal dispute with customers",
+        "legal.employees": "Legal dispute with employees",
+        "legal.competitors": "Legal dispute with competitors",
+        "legal.authorities": "Legal dispute with authorities",
+        "layoffs.recent": "Recent layoffs",
+        "rating.low": "Low employer rating",
+      },
+      cellLabel: (finding: string, sizeClass: string) => `${finding}, ${sizeClass}`,
+      defaultValue: (points: number) => `default ${points}`,
+      saved: "Weight saved.",
+      reset: "Reset to defaults",
+      resetDone: "The weights are back at their defaults.",
+      isDefault: "The table shows the defaults.",
+      saveFailed: (message: string) => `The weight was not saved: ${message}`,
+      resetFailed: (message: string) => `The weights were not reset: ${message}`,
+      unreadable: (message: string) => `The saved weights cannot be read: ${message} The defaults apply. Changing a weight or resetting replaces the saved text.`,
+      problems: {
+        "not-a-number": "That is not a number. Enter a whole number of points.",
+        negative: "A weight cannot be negative.",
+        fraction: "A weight is a whole number of points.",
+        "too-large": (cap: number) => `A weight cannot be more than ${cap}, the cap of the penalty.`,
       },
     },
     variants: {

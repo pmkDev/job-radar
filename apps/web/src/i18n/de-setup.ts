@@ -6,7 +6,7 @@ const formats = formatsFor("de");
 
 /** Der Name eines lokalen Datenspeichers im Text eines Imports. */
 function deStoreName(id: string): string {
-  const names: Record<string, string> = { labels: "Bewertungen und Kriterien", profile: "Profil und Varianten", marks: "Markierungen", view: "Filter und Sortierung", settings: "Quelleneinstellungen", "ai-tasks": "KI-Aufgabeneinstellungen", "ai-endpoints": "KI-Endpunkte", companies: "Firmenliste" };
+  const names: Record<string, string> = { labels: "Bewertungen und Kriterien", profile: "Profil und Varianten", marks: "Markierungen", view: "Filter und Sortierung", settings: "Quelleneinstellungen", "ai-tasks": "KI-Aufgabeneinstellungen", "ai-endpoints": "KI-Endpunkte", companies: "Firmenliste", "risk-weights": "Risiko-Gewichte" };
   return names[id] ?? id;
 }
 
@@ -187,7 +187,7 @@ export const deSetup: typeof enSetup = {
     searchPlaceholder: "Einstellungen durchsuchen",
     sectionsLabel: "Bereiche der Einstellungen",
     noMatch: "Keine Einstellung passt.",
-    sections: { appearance: "Darstellung", sources: "Quellen", keys: "API-Schlüssel", ai: "KI-Anbieter", aiTasks: "KI-Aufgaben", telemetry: "Telemetrie", profile: "Profil", variants: "Rollenvarianten", applications: "Bewerbungen", patterns: "Abwertungsmuster", companies: "Firmen", data: "Daten & Einrichtung", privacy: "Daten und Datenschutz" },
+    sections: { appearance: "Darstellung", sources: "Quellen", keys: "API-Schlüssel", ai: "KI-Anbieter", aiTasks: "KI-Aufgaben", telemetry: "Telemetrie", profile: "Profil", variants: "Rollenvarianten", applications: "Bewerbungen", patterns: "Abwertungsmuster", riskWeights: "Risiko-Gewichte", companies: "Firmen", data: "Daten & Einrichtung", privacy: "Daten und Datenschutz" },
     keywords: {
       appearance: "farbe farbschema design thema hell dunkel papier system sprache",
       sources: "jobbörsen jobseiten stellenbörsen schalter an aus aktualität neu laden höchstalter seitenlimit",
@@ -199,6 +199,7 @@ export const deSetup: typeof enSetup = {
       variants: "rollenvarianten variante zielrolle rollenvorlagen kenntnisse gewichtung bedingungen region arbeitsmodell gehalt mindestgehalt stunden teilzeit beschäftigung sprachen seniorität wunsch grenze",
       applications: "bewerbungen bewerbung protokoll keine antwort überfällig schweigen frist zeitraum tage rückmeldung",
       patterns: "abwertungsmuster abwerten muster anforderungen strafe regulärer ausdruck regex liste gewicht test hervorheben personalverantwortung gründer head of jahre",
+      riskWeights: "risiko gewichte arbeitgeberrisiko abzug obergrenze firmengröße größe gewicht punkte rechtsstreit kunden beschäftigte wettbewerber behörden entlassungen finanzierung bewertung wachstum schrumpfen standard zurücksetzen bearbeiten",
       companies: "firma firmen unternehmen liste suchen hinzufügen entfernen import export",
       data: "daten einrichtung assistent einstellungen datei export import sicherung backup profil wiederherstellen dauerhaft speicher erinnerung",
       privacy: "daten datenschutz privatsphäre server browser speicher localstorage indexeddb schlüssel gesendet anbieter lebenslauf export content security policy csp tracking analyse",
@@ -490,6 +491,37 @@ export const deSetup: typeof enSetup = {
         found: (count: number) => `${formats.counted(count, { one: "Treffer", other: "Treffer" })}.`,
         skipped: (patterns: readonly string[]) => `Zu langsam bei diesem Text, daher nicht verwendet: ${patterns.map((pattern) => `„${pattern}“`).join(", ")}. Die anderen Muster gelten weiter.`,
         truncated: (limit: number) => `Der Text ist länger als ${limit} Zeichen; nur der Anfang wurde durchsucht.`,
+      },
+    },
+    riskWeights: {
+      intro: "Das Arbeitgeberrisiko zieht Punkte von der Passung einer Stelle ab, je nach Größe der Firma und Art des Befunds. Jede Zelle nennt die Punkte, die ein Befund bei dieser Größe kostet; daneben steht der Standardwert. Eine Änderung gilt sofort für jede Stelle und jedes gespeicherte Recherche-Ergebnis, ohne neue Recherche und ohne Anfrage an einen Anbieter. Solange die Firmengröße unbekannt ist, gilt die Spalte 50 bis 250 Beschäftigte. Der Abzug übersteigt die Obergrenze nie, egal wie die Gewichte stehen.",
+      cap: (cap: number) => `Obergrenze: ${cap} %. Ein Gewicht ist eine ganze Zahl von Punkten von 0 bis ${cap}; die Obergrenze lässt sich nicht erhöhen.`,
+      tableLabel: "Risiko-Gewichte nach Firmengröße",
+      finding: "Befund",
+      findings: {
+        "growth.shrinking": "Offene Stellen schrumpfen",
+        "funding.strained": "Finanzierung angespannt",
+        "legal.customers": "Rechtsstreit mit Kunden",
+        "legal.employees": "Rechtsstreit mit Beschäftigten",
+        "legal.competitors": "Rechtsstreit mit Wettbewerbern",
+        "legal.authorities": "Rechtsstreit mit Behörden",
+        "layoffs.recent": "Kürzliche Entlassungen",
+        "rating.low": "Niedrige Arbeitgeberbewertung",
+      },
+      cellLabel: (finding: string, sizeClass: string) => `${finding}, ${sizeClass}`,
+      defaultValue: (points: number) => `Standard ${points}`,
+      saved: "Gewicht gespeichert.",
+      reset: "Auf Standard zurücksetzen",
+      resetDone: "Die Gewichte stehen wieder auf ihren Standardwerten.",
+      isDefault: "Die Tabelle zeigt die Standardwerte.",
+      saveFailed: (message: string) => `Das Gewicht wurde nicht gespeichert: ${message}`,
+      resetFailed: (message: string) => `Die Gewichte wurden nicht zurückgesetzt: ${message}`,
+      unreadable: (message: string) => `Die gespeicherten Gewichte sind nicht lesbar: ${message} Es gelten die Standardwerte. Eine Änderung oder das Zurücksetzen ersetzt den gespeicherten Text.`,
+      problems: {
+        "not-a-number": "Das ist keine Zahl. Geben Sie eine ganze Zahl von Punkten ein.",
+        negative: "Ein Gewicht darf nicht negativ sein.",
+        fraction: "Ein Gewicht ist eine ganze Zahl von Punkten.",
+        "too-large": (cap: number) => `Ein Gewicht darf höchstens ${cap} sein, die Obergrenze des Abzugs.`,
       },
     },
     variants: {
