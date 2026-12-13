@@ -385,6 +385,7 @@ export {
   type ShortlistOptions,
   type ShortlistStore,
 } from "./shortlist.js";
+export { orderShortlistByTotal, shortlistCompanyKey, shortlistRiskSignals, type RankedShortlistEntry, type ShortlistRiskOptions } from "./shortlist-order.js";
 export {
   DEFAULT_RERANK_BATCH_SIZE,
   DEFAULT_RERANK_TOP,

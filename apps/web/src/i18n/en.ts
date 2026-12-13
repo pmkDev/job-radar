@@ -444,7 +444,7 @@ export const en = {
     title: "Shortlist",
     heading: (variant: string) => `Shortlist: ${variant}`,
     intro: (size: number) =>
-      `Runs the whole matching for this role variant on the postings loaded now: hard filters, full texts, keyword search, embeddings, fusion and reranking. It shows the top ${formats.number(size)} with a score from 0 to 100 and a label, without an explanation. Nothing runs until you press the button, and a later run only computes new or changed postings.`,
+      `Runs the whole matching for this role variant on the postings loaded now: hard filters, full texts, keyword search, embeddings, fusion and reranking. It shows the top ${formats.number(size)} with a fit from 0 to 100 and a label, without an explanation. Where an employer research is kept for the company, the list is ordered by the total (the fit less the risk penalty, at most 30 %); a posting without one is marked "not researched" and counts by its fit. The list never researches by itself. Nothing runs until you press the button, and a later run only computes new or changed postings.`,
     chooseVariant: "Choose a role variant in the sidebar to see or compute its shortlist.",
     noPostings: "No postings are loaded, so there is nothing to rank.",
     compute: "Compute shortlist",
@@ -491,7 +491,11 @@ export const en = {
       declined: "You declined the cost estimate.",
     },
     failedBatches: (count: number) => `${formats.counted(count, { one: "reranking request", other: "reranking requests" })} failed. Their postings carry a score from the ranking, not from the model.`,
-    columns: { rank: "Rank", score: "Score", label: "Label", posting: "Posting", link: "Link" },
+    columns: { rank: "Rank", score: "Fit", label: "Label", total: "Total", posting: "Posting", link: "Link" },
+    /** The total of a posting with employer research: the fit less the risk penalty. */
+    fitLess: (fit: number, penalty: number) => `fit ${formats.number(fit)} less ${formats.number(penalty)} % risk`,
+    notResearched: "not researched",
+    notResearchedHint: "No employer research is kept for this company, so the total is the fit. Open the posting and press \"Research employer\" to include the risk; the shortlist never researches by itself.",
     tableLabel: "Shortlist",
     labels: { strong: "strong", partial: "partial", weak: "weak" },
     scoreOf: (score: number) => `${formats.number(score)} of 100`,
