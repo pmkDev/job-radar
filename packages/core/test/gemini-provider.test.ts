@@ -238,8 +238,8 @@ describe("grounded web search", () => {
     expect(result).toEqual({
       text: "Example Co is hiring engineers. It is based in Exampletown.",
       citations: [
-        { url: "https://redirect.example.test/grounding/AAAA", title: "example.test" },
-        { url: "https://redirect.example.test/grounding/BBBB", title: "jobs.example.test" },
+        { url: "https://redirect.example.test/grounding/AAAA", title: "example.test", quote: "Example Co is hiring engineers." },
+        { url: "https://redirect.example.test/grounding/BBBB", title: "jobs.example.test", quote: "Example Co is hiring engineers." },
       ],
       usage: { inputTokens: 900, outputTokens: 210 },
     });
@@ -247,6 +247,67 @@ describe("grounded web search", () => {
       contents: [{ role: "user", parts: [{ text: "Is Example Co hiring?" }] }],
       tools: [{ google_search: {} }],
       generationConfig: { maxOutputTokens: 8192 },
+    });
+  });
+
+  describe("quotes from the grounding supports", () => {
+    const sentence = (text: string, indices: number[]) => ({ segment: { startIndex: 0, endIndex: text.length, text }, groundingChunkIndices: indices });
+    const searched = async (groundingMetadata: unknown) => {
+      const { transport } = scripted(ok(answer([{ text: "Finding: 50-250\nExample Co has about 180 staff." }], { groundingMetadata })));
+      return searchWeb(geminiProvider({ transport, apiKey: KEY }), { model: "m", query: "q" });
+    };
+    const chunks = [
+      { web: { uri: "https://redirect.example.test/grounding/AAAA", title: "example.test" } },
+      { web: { uri: "https://redirect.example.test/grounding/BBBB", title: "jobs.example.test" } },
+    ];
+
+    it("sets the segment a source backs as its quote, one for each source the segment names", async () => {
+      const result = await searched({ groundingChunks: chunks, groundingSupports: [sentence("Example Co has about 180 staff.", [0, 1])] });
+      expect(result.citations).toEqual([
+        { url: "https://redirect.example.test/grounding/AAAA", title: "example.test", quote: "Example Co has about 180 staff." },
+        { url: "https://redirect.example.test/grounding/BBBB", title: "jobs.example.test", quote: "Example Co has about 180 staff." },
+      ]);
+    });
+
+    it("joins the segments of one source in order, once each, also when the source is listed twice", async () => {
+      const result = await searched({
+        groundingChunks: [chunks[0], chunks[1], chunks[0]],
+        groundingSupports: [sentence("It has two sites.", [0]), sentence("It has two sites.", [2]), sentence("It was founded in Exampletown.", [2]), sentence("Only the other source says this.", [1])],
+      });
+      expect(result.citations).toEqual([
+        { url: "https://redirect.example.test/grounding/AAAA", title: "example.test", quote: "It has two sites. It was founded in Exampletown." },
+        { url: "https://redirect.example.test/grounding/BBBB", title: "jobs.example.test", quote: "Only the other source says this." },
+      ]);
+    });
+
+    it("keeps a source no segment links to, without a quote", async () => {
+      const result = await searched({ groundingChunks: chunks, groundingSupports: [sentence("Example Co has about 180 staff.", [1])] });
+      expect(result.citations).toEqual([
+        { url: "https://redirect.example.test/grounding/AAAA", title: "example.test" },
+        { url: "https://redirect.example.test/grounding/BBBB", title: "jobs.example.test", quote: "Example Co has about 180 staff." },
+      ]);
+    });
+
+    it("ignores supports that are malformed, empty, or point to no source", async () => {
+      const result = await searched({
+        groundingChunks: chunks,
+        groundingSupports: [
+          "text",
+          { groundingChunkIndices: [0] },
+          { segment: { text: "   " }, groundingChunkIndices: [0] },
+          { segment: { text: 5 }, groundingChunkIndices: [0] },
+          { segment: { text: "Points nowhere." }, groundingChunkIndices: [7, -1, 0.5, "0"] },
+          { segment: { text: "No indices." } },
+        ],
+      });
+      expect(result.citations).toEqual([
+        { url: "https://redirect.example.test/grounding/AAAA", title: "example.test" },
+        { url: "https://redirect.example.test/grounding/BBBB", title: "jobs.example.test" },
+      ]);
+    });
+
+    it("returns no citation when there are supports but no sources", async () => {
+      expect((await searched({ groundingSupports: [sentence("Example Co has about 180 staff.", [0])] })).citations).toEqual([]);
     });
   });
 

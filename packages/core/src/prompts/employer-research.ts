@@ -5,9 +5,10 @@ import { RISK_FINDINGS, type LegalDisputeKind } from "../employer-risk.js";
  * change to the questions, the allowed answers or the way an answer is read, so that results kept for an older version
  * are not reused. One question per signal. The provider's web search answers it in text that starts with one line
  * `Finding: <label>`; the sources come from the provider's citations, never from the text. `employer-research@3` added the
- * employer rating, which counts only when the search cites the page that shows it: job-radar never requests a rating site itself.
+ * employer rating, which counts only when the search cites the page that shows it: job-radar never requests a rating site itself. `employer-research@4` marks the change to how Gemini's citations are read: a source now carries the
+ * answer's text segment it backs as its quote, so a Gemini result kept as unknown for lack of a quote is asked again.
  */
-export const EMPLOYER_RESEARCH_PROMPT_VERSION = "employer-research@3";
+export const EMPLOYER_RESEARCH_PROMPT_VERSION = "employer-research@4";
 
 /** What a search for one kind of legal dispute can find: a dispute with a cited source, or a cited statement that there is none. */
 export const DISPUTE_FINDINGS = ["dispute", "none"] as const;
