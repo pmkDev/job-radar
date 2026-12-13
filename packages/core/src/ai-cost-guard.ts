@@ -18,6 +18,11 @@ export interface BulkOperation {
   outputCharsPerCall: number;
   /** Searches one call may run at most, for tasks that use web search. Defaults to the adapter's limit of 5, also for a value that is not a finite number. */
   searchesPerCall?: number;
+  /**
+   * Set by a caller that knows the task's endpoint is not this machine's own (a custom address of an OpenAI-compatible
+   * service): a provider that normally runs locally is then not assumed to be free: its cost is unknown and the user is asked.
+   */
+  remoteEndpoint?: boolean;
 }
 
 interface PlanBase {
@@ -60,6 +65,8 @@ function estimateBulk(setting: AiTaskSetting, operation: BulkOperation): BulkCos
   const one = estimateAiCost({ model: setting.model, inputChars: operation.inputCharsPerCall, outputChars: operation.outputCharsPerCall });
   const tokens = { inputTokens: one.tokens.inputTokens * calls * attempts, outputTokens: one.tokens.outputTokens * calls * attempts };
   const base = { model: setting.model, calls, tokens, searches, priceTableVersion: AI_PRICE_TABLE_VERSION };
+  // A local provider's models are priced 0 in the table, which holds for this machine only: a remote endpoint's price is unknown.
+  if (AI_PROVIDERS[setting.provider].local && operation.remoteEndpoint === true) return base;
   if (AI_PROVIDERS[setting.provider].local) return { ...base, searches: 0, costUsd: 0 };
   if (one.status !== "priced") return base;
   // The charge per search is the provider's: Gemini's grounding is not Anthropic's price. Searches without a price leave the cost unknown.

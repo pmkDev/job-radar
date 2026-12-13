@@ -126,6 +126,7 @@ export const deSetup: typeof enSetup = {
     importFailed: (message: string) => `Die Datei konnte nicht importiert werden: ${message}`,
     fileUnreadable: "Die Datei konnte nicht gelesen werden.",
     notSaved: (message: string) => `Deine Einstellungen konnten nicht gespeichert werden: ${message}`,
+    storageUnavailable: "der Browser-Speicher ist nicht verfügbar oder voll",
     keysNotSaved: (message: string) => `Deine Schlüssel konnten nicht gespeichert werden und gehen beim Neuladen der Seite verloren: ${message}`,
     close: "Einstellungen schließen",
     language: "Sprache",
@@ -651,7 +652,7 @@ export const deSetup: typeof enSetup = {
       lacks: (provider: string, capability: string) => `${provider} unterstützt „${capability}“ nicht, was diese Aufgabe braucht`,
       unavailable: (provider: string, reason: string) => `${provider} (nicht verfügbar: ${reason})`,
       currentProblem: (reason: string) => `Diese Aufgabe kann so nicht laufen: ${reason}`,
-      invalidLimit: "Das Kostenlimit muss eine Zahl ab 0 sein.",
+      invalidLimit: "Das Kostenlimit muss eine einfache Dezimalzahl von 0 bis 1.000.000 sein (zum Beispiel 2.5).",
       invalidModel: { empty: "Gib eine Modell-ID ein.", latest: "Nimm eine feste Modellversion, nicht „latest“.", tag: "Ein Ollama-Modell braucht ein Tag, zum Beispiel qwen3:14b." },
       familyWarning: (judge: string, explanation: string, family: string) =>
         `Der Prüfer (${judge}) und die Erklärung (${explanation}) nutzen dieselbe Modellfamilie (${family}). Der Prüfer kann Antworten seiner eigenen Familie bevorzugen; nimm einen Prüfer aus einer anderen.`,

@@ -1,8 +1,9 @@
-import { AI_PROVIDERS, applyAiPreset, type AiPresetId, type AiPresetResult, type AiSetupProviderSpec, type SourcePlugin } from "@job-radar/core";
+import { AI_PROVIDERS, AI_TASK_IDS, applyAiPreset, type AiPresetId, type AiPresetResult, type AiSetupProviderSpec, type SourcePlugin } from "@job-radar/core";
 import { useMemo, useRef, useState } from "preact/hooks";
 import { checkAiEndpoint, type AiEndpointCheck, type AiTaskId, type AiTaskSetting, type AiTaskSettings } from "@job-radar/core";
 import { aiCapabilitiesOf, AI_KEY_PROVIDERS, hasEndpoint, isKeyOptional, splitStoredKeys, storedKeysOf, withRemembered, type AiEndpointProvider, type AiKeys, type AiKeyProvider, type AiKeyTester, type AiKeyTestResult, type AiProviderFactory } from "../ai-keys.js";
 import { DEFAULT_AI_ENDPOINTS, endpointOf, loadAiEndpoints, saveAiEndpoints, type AiEndpoints } from "../ai-endpoints.js";
+import { loadOllamaSetUp, saveOllamaSetUp } from "../ollama-set-up-flag.js";
 import { aiAvailability, aiTasksChanged, configuredAiProviders, loadAiTaskSettings, saveAiTaskSettings } from "../ai-task-settings.js";
 import { loadKeys, saveKeys } from "../key-store.js";
 import type { Messages } from "../i18n/en.js";
@@ -52,7 +53,12 @@ export function useSetup({ plugins, storage, messages, roles, saveFile, reach, t
   const [endpoints, setEndpoints] = useState<AiEndpoints>(() => loadAiEndpoints(storage, customEndpoints));
   const [aiTasks, setAiTasks] = useState<AiTaskSettings>(() => loadAiTaskSettings(storage));
   // Providers whose key test worked in this visit: for Ollama, which needs no key, the proof that it is set up.
-  const [verified, setVerified] = useState<ReadonlySet<AiKeyProvider>>(new Set());
+  // The set-up of Ollama is kept in the browser (a flag, no key), so a reload does not undo it.
+  const [verified, setVerified] = useState<ReadonlySet<AiKeyProvider>>(() => (loadOllamaSetUp(storage) ? new Set<AiKeyProvider>(["ollama"]) : new Set()));
+  const markVerified = (provider: AiKeyProvider) => {
+    if (provider === "ollama") saveOllamaSetUp(storage, true);
+    setVerified((current) => new Set(current).add(provider));
+  };
   const latest = useRef({ settings, keys, aiKeys, endpoints, aiTasks });
   const [view, setView] = useState<SetupView>(() => (plugins && storage && !settings.setupDone ? "assistant" : "closed"));
   // `origin` says which action the notice is about, so that a later success clears only its own problem.
@@ -65,7 +71,7 @@ export function useSetup({ plugins, storage, messages, roles, saveFile, reach, t
     latest.current = { ...latest.current, settings: next };
     setSettings(next);
     if (saveRadarSettings(storage, next)) clearNotice("settings");
-    else setNotice({ kind: "problem", text: (t) => t.settings.notSaved("browser storage is not available or full"), origin: "settings" });
+    else setNotice({ kind: "problem", text: (t) => t.settings.notSaved(t.settings.storageUnavailable), origin: "settings" });
   };
   const changeKeys = (change: (current: Record<string, string>) => Record<string, string>) => {
     const next = change(latest.current.keys);
@@ -98,7 +104,7 @@ export function useSetup({ plugins, storage, messages, roles, saveFile, reach, t
     latest.current = { ...latest.current, aiTasks: next };
     setAiTasks(next);
     if (saveAiTaskSettings(storage, next)) clearNotice("settings");
-    else setNotice({ kind: "problem", text: (t) => t.settings.notSaved("browser storage is not available or full"), origin: "settings" });
+    else setNotice({ kind: "problem", text: (t) => t.settings.notSaved(t.settings.storageUnavailable), origin: "settings" });
   };
   /** Changes some fields of one task and keeps the result in the browser. */
   const changeAiTask = (task: AiTaskId, change: Partial<AiTaskSetting>) =>
@@ -169,11 +175,18 @@ export function useSetup({ plugins, storage, messages, roles, saveFile, reach, t
       saveKey: (provider: AiKeyProvider, value: string) => changeAiKeys((current) => ({ ...current, keys: { ...current.keys, [provider]: value } })),
       /** Removes the key from memory and from the browser, and with it the wish to remember. */
       removeKey: (provider: AiKeyProvider) => {
-        setVerified((now) => new Set([...now].filter((id) => id !== provider)));
-        changeAiKeys((current) => {
-          const { [provider]: _removed, ...others } = current.keys;
-          return { keys: others, remembered: withRemembered(current.remembered, provider, false) };
-        });
+        if (provider === "ollama") saveOllamaSetUp(storage, false);
+        const stillVerified = new Set([...verified].filter((id) => id !== provider));
+        setVerified(stillVerified);
+        const { [provider]: _removed, ...others } = latest.current.aiKeys.keys;
+        changeAiKeys((current) => ({ keys: others, remembered: withRemembered(current.remembered, provider, false) }));
+        // A task whose provider is no longer set up is switched off, so that nothing runs on a key that is gone; the row names the reason.
+        const setUp = new Set<AiKeyProvider>([...Object.keys(others).filter((id): id is AiKeyProvider => AI_KEY_PROVIDERS.includes(id as AiKeyProvider)), ...stillVerified]);
+        if (latest.current.endpoints.ollama !== undefined) setUp.add("ollama");
+        const configured = configuredAiProviders(setUp);
+        const current = latest.current.aiTasks;
+        const orphaned = AI_TASK_IDS.filter((task) => current[task].enabled && !configured.has(current[task].provider));
+        if (orphaned.length > 0) replaceAiTasks(Object.fromEntries(AI_TASK_IDS.map((task) => [task, orphaned.includes(task) ? { ...current[task], enabled: false } : current[task]])) as AiTaskSettings);
       },
       /** Turning it off removes the stored key and keeps the one in memory. */
       remember: (provider: AiKeyProvider, on: boolean) =>
@@ -185,7 +198,7 @@ export function useSetup({ plugins, storage, messages, roles, saveFile, reach, t
         const result = hasEndpoint(provider) ? await testAiKey(provider, key, endpointOf(latest.current.endpoints, provider)) : await testAiKey(provider, key);
         // A key removed while the test ran no longer counts.
         const still = (latest.current.aiKeys.keys[provider] ?? "") === key;
-        if (result.result === "working" && still) setVerified((current) => new Set(current).add(provider));
+        if (result.result === "working" && still) markVerified(provider);
         return result;
       },
     },
@@ -230,7 +243,7 @@ export function useSetup({ plugins, storage, messages, roles, saveFile, reach, t
         if (entries.length > 0) changeAiKeys((current) => ({ ...current, keys: { ...current.keys, ...Object.fromEntries(entries) } }));
         // A provider without a key (Ollama) counts as set up for this visit once the user chose it.
         const keyless = ai.providers.filter(({ key }) => key === "none-needed").map(({ id }) => id);
-        if (keyless.length > 0) setVerified((current) => new Set([...current, ...keyless]));
+        for (const provider of keyless) markVerified(provider);
         // A preset the user declined to apply (their own task settings were kept) leaves the settings alone.
         if (!ai.keepTasks) replaceAiTasks(ai.result.settings);
       }

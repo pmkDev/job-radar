@@ -125,6 +125,7 @@ export const enSetup = {
     importFailed: (message: string) => `The file could not be imported: ${message}`,
     fileUnreadable: "The file could not be read.",
     notSaved: (message: string) => `Your settings could not be saved: ${message}`,
+    storageUnavailable: "browser storage is not available or full",
     keysNotSaved: (message: string) => `Your keys could not be saved and are lost when you reload the page: ${message}`,
     close: "Close settings",
     language: "Language",
@@ -656,7 +657,7 @@ export const enSetup = {
       lacks: (provider: string, capability: string) => `${provider} has no ${capability.toLowerCase()}, which this task needs`,
       unavailable: (provider: string, reason: string) => `${provider} (not available: ${reason})`,
       currentProblem: (reason: string) => `This task cannot run as set: ${reason}`,
-      invalidLimit: "The cost limit must be a number of 0 or more.",
+      invalidLimit: "The cost limit must be a plain decimal number from 0 to 1,000,000 (for example 2.5).",
       invalidModel: { empty: "Enter a model id.", latest: "Use a fixed model version, not \"latest\".", tag: "An Ollama model needs a tag, for example qwen3:14b." },
       familyWarning: (judge: string, explanation: string, family: string) =>
         `The judge (${judge}) and the explanation (${explanation}) use the same model family (${family}). The judge may favour answers of its own family; choose a judge from another one.`,

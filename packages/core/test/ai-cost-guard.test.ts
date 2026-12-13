@@ -68,6 +68,13 @@ describe("planBulkOperation", () => {
     if (plan.status !== "disabled") expect(plan.estimate.costUsd).toBe(0);
   });
 
+  it("does not treat a local provider as free when the caller says the endpoint is remote", () => {
+    const paid: AiTaskSetting = { provider: "ollama", model: "qwen3:14b", enabled: true, costLimitUsd: 0.01 };
+    const plan = planBulkOperation(paid, { ...rerank, calls: 10, remoteEndpoint: true });
+    expect(plan.status).toBe("needs-confirmation");
+    if (plan.status !== "disabled") expect(plan.estimate.costUsd).toBeUndefined();
+  });
+
   it("tolerates float rounding at the limit", () => {
     const rounded: AiTaskSetting = { ...settings.reranking, costLimitUsd: perCall - 1e-12 };
     expect(planBulkOperation(rounded, { ...rerank, calls: 1 }).status).toBe("within-limit");
