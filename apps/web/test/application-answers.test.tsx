@@ -66,6 +66,8 @@ interface Options {
   task?: object;
   applied?: boolean;
   messages?: Messages;
+  /** Scripted embedding results; with them the embedding task is on (Ollama, so that its key is set up too). */
+  embeddings?: readonly { vectors: number[][] }[];
   stores?: Stores;
 }
 
@@ -79,7 +81,7 @@ async function mount(options: Options = {}) {
       await stores.applicationStore.create(applicationFor({ snapshot, text: "Frozen text", appliedOn: "2026-12-01" }));
     }
   }
-  const fake = fakeAiProvider({ structured: answers });
+  const fake = fakeAiProvider({ structured: answers, ...(options.embeddings ? { embeddings: options.embeddings } : {}) });
   const factory = vi.fn<AiProviderFactory>((): AiProvider => fake.provider);
   window.history.replaceState(null, "", "/");
   if (container) render(null, container);
@@ -89,8 +91,8 @@ async function mount(options: Options = {}) {
   const storage = memoryStorage({
     [VIEW_STORAGE_KEY]: JSON.stringify({ sort: { key: "title", direction: "asc" }, filters: { region: "" } }),
     [SETTINGS_STORAGE_KEY]: JSON.stringify({ setupDone: true }),
-    [KEYS_STORAGE_KEY]: JSON.stringify({ [AI_KEY_VARS.anthropic]: PLACEHOLDER }),
-    ...(task ? { [AI_TASKS_STORAGE_KEY]: JSON.stringify({ "cv-generation": task }) } : {}),
+    [KEYS_STORAGE_KEY]: JSON.stringify({ [AI_KEY_VARS.anthropic]: PLACEHOLDER, ...(options.embeddings ? { [AI_KEY_VARS.ollama]: PLACEHOLDER } : {}) }),
+    ...(task || options.embeddings ? { [AI_TASKS_STORAGE_KEY]: JSON.stringify({ ...(task ? { "cv-generation": task } : {}), ...(options.embeddings ? { embedding: { provider: "ollama", model: "fake-embed", enabled: true, costLimitUsd: 0 } } : {}) }) } : {}),
   });
   render(<App load={async () => view} messages={messages} storage={storage} markStore={memoryMarkStore()} {...stores} createAiProvider={factory} loadText={async () => POSTING_TEXT} plugins={[]} />, container);
   await vi.waitFor(() => expect(container?.querySelector("tbody tr")).not.toBeNull());
@@ -221,7 +223,7 @@ describe("answering an application question", () => {
     await vi.waitFor(() => expect(saveButton(root)?.disabled).toBe(false));
     // The edited sentence names TypeScript, which its only fact (the position) does not: it is checked again and marked.
     await click(saveButton(root));
-    expect(part(root).querySelector("[data-part=blocked]")?.textContent).toContain("1 sentence is still marked unsupported");
+    await vi.waitFor(() => expect(part(root).querySelector("[data-part=blocked]")?.textContent).toContain("1 sentence is still marked unsupported"));
     expect(sentences(root)[1]?.getAttribute("data-status")).toBe("unsupported");
 
     await type(sentences(root)[1]!.querySelector("textarea")!, "I led a team of engineers.");
@@ -288,5 +290,40 @@ describe("answering an application question", () => {
     await paste(root);
     await vi.waitFor(() => expect(draftButton(root)?.disabled).toBe(false));
     expect(draftButton(root)?.textContent).toBe("Antwort entwerfen");
+  });
+});
+
+describe("the embedding stage in an application answer", () => {
+  const outside = JSON.stringify({ sentences: [{ text: "I mentored junior engineers.", factIds: ["pos-lead"] }, { text: "I organised quarterly planning.", factIds: ["pos-lead"] }] });
+
+  it("marks sentences outside the skill list similar or unsupported when the embedding task is on", async () => {
+    const embeddings = [{ vectors: [[1, 0], [1, 0], [1, 0], [0, 1]] }];
+    const { root } = await mount({ answers: [outside], embeddings });
+    await openDetail(root);
+    await drafted(root);
+    expect(sentences(root).map((row) => row.getAttribute("data-status"))).toEqual(["similar", "unsupported"]);
+    expect(sentences(root)[1]?.textContent).toContain("Unsupported");
+  });
+
+  it("leaves them unchecked without it", async () => {
+    const { root } = await mount({ answers: [outside] });
+    await openDetail(root);
+    await drafted(root);
+    expect(sentences(root).map((row) => row.getAttribute("data-status"))).toEqual(["unchecked", "unchecked"]);
+  });
+
+  it("checks an edited sentence by similarity on save, and marks a borderline one not fully checked", async () => {
+    // The draft: both sentences similar. The recheck of the edited one: cosine 0.8, between the default thresholds 0.78 and 0.88.
+    const embeddings = [{ vectors: [[1, 0], [1, 0], [1, 0], [1, 0]] }, { vectors: [[1, 0], [4, 3]] }];
+    const { root } = await mount({ answers: [outside], embeddings });
+    await openDetail(root);
+    await drafted(root);
+    await vi.waitFor(() => expect(saveButton(root)?.disabled).toBe(false));
+    await type(sentences(root)[0]!.querySelector("textarea")!, "I coached junior engineers.");
+    await click(saveButton(root));
+    await vi.waitFor(() => expect(part(root).querySelector("[data-part=saved-new]")).not.toBeNull());
+    const edited = sentences(root)[0];
+    expect(edited?.getAttribute("data-status")).toBe("similar");
+    expect(edited?.querySelector("[data-part=note]")?.textContent).toBe("not fully checked");
   });
 });

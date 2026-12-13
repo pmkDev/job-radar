@@ -37,6 +37,7 @@ import { RatingControl, type RatingActions } from "./RatingControl.js";
 import type { AiKeyTester, AiProviderFactory } from "../ai-keys.js";
 import { aiTaskPlan } from "../ai-task-settings.js";
 import { similarityEmbedder } from "../embedding-task.js";
+import { type EvidenceStages } from "../evidence-stages.js";
 import { judgeStage } from "../judge-task.js";
 import { ExplainFit, type ExplainActions } from "./ExplainFit.js";
 import { ApplicationAnswers, type ApplicationAnswersActions } from "./ApplicationAnswers.js";
@@ -708,15 +709,20 @@ export function App({ load, messages, language, storage, markStore, starterCompa
         return confirmed;
       }
     : undefined;
+  // The embedding and judge stages of the evidence check: the same for the explanation, the CV and the application answers.
+  const evidenceStages: EvidenceStages = {
+    embedder: () => similarityEmbedder(setup.aiTasks.settings.embedding, setup.aiTasks.providerFor, browserModel),
+    judge: () => judgeStage(setup.aiTasks.settings.judge, setup.aiTasks.providerFor),
+  };
   const explain: ExplainActions | undefined = profileStore
-    ? { confirmSkill, variants, master, setting: setup.aiTasks.settings.explanation, plan: aiTaskPlan("explanation", setup.aiTasks.settings, setup.aiTasks.configured), providerFor: setup.aiTasks.providerFor, store: explanationStore, profileVersion, rating, embedder: () => similarityEmbedder(setup.aiTasks.settings.embedding, setup.aiTasks.providerFor, browserModel), judge: () => judgeStage(setup.aiTasks.settings.judge, setup.aiTasks.providerFor) }
+    ? { confirmSkill, variants, master, setting: setup.aiTasks.settings.explanation, plan: aiTaskPlan("explanation", setup.aiTasks.settings, setup.aiTasks.configured), providerFor: setup.aiTasks.providerFor, store: explanationStore, profileVersion, rating, ...evidenceStages }
     : undefined;
   // "Tailor CV" runs on the CV generation task as the user set it up, for the variant selected in the sidebar (the only one when there is one).
   const tailorCv: TailorCvActions | undefined = profileStore
-    ? { variant: listVariant, master, setting: setup.aiTasks.settings["cv-generation"], plan: aiTaskPlan("cv-generation", setup.aiTasks.settings, setup.aiTasks.configured), providerFor: setup.aiTasks.providerFor, store: cvVersionStore, applications: applicationStore, explanations: explanationStore ? { store: explanationStore, model: setup.aiTasks.settings.explanation.model, profileVersion, onExplain: () => setExplainRequest((now) => now + 1) } : undefined }
+    ? { variant: listVariant, master, setting: setup.aiTasks.settings["cv-generation"], plan: aiTaskPlan("cv-generation", setup.aiTasks.settings, setup.aiTasks.configured), providerFor: setup.aiTasks.providerFor, store: cvVersionStore, applications: applicationStore, stages: evidenceStages, explanations: explanationStore ? { store: explanationStore, model: setup.aiTasks.settings.explanation.model, profileVersion, onExplain: () => setExplainRequest((now) => now + 1) } : undefined }
     : undefined;
   const answerActions: ApplicationAnswersActions | undefined =
-    profileStore && answerStore && applicationStore ? { variant: listVariant, master, setting: setup.aiTasks.settings["cv-generation"], plan: aiTaskPlan("cv-generation", setup.aiTasks.settings, setup.aiTasks.configured), providerFor: setup.aiTasks.providerFor, store: answerStore, applications: applicationStore, now } : undefined;
+    profileStore && answerStore && applicationStore ? { variant: listVariant, master, setting: setup.aiTasks.settings["cv-generation"], plan: aiTaskPlan("cv-generation", setup.aiTasks.settings, setup.aiTasks.configured), providerFor: setup.aiTasks.providerFor, store: answerStore, applications: applicationStore, now, stages: evidenceStages } : undefined;
   // The research runs on the research task as the user set it up, for the one company of the open posting.
   const researchActions: ResearchActions | undefined =
     createAiProvider && detail

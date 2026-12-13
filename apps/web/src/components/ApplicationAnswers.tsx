@@ -3,6 +3,7 @@ import {
   answerApplicationQuestion,
   MAX_QUESTION_CHARS,
   planApplicationAnswer,
+  planJudgeBand,
   type AiProvider,
   type AiTaskSetting,
   type AnswerSentence,
@@ -17,6 +18,8 @@ import {
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { AiKeyProvider } from "../ai-keys.js";
 import type { AiTaskPlan } from "../ai-task-settings.js";
+import { JudgeEstimate } from "./JudgeEstimate.js";
+import { stageKey, stageOptions, type EvidenceStages } from "../evidence-stages.js";
 import { recheckSentence } from "../application-answer-recheck.js";
 import type { Messages } from "../i18n/en.js";
 import type { Posting } from "../mark-views.js";
@@ -38,6 +41,8 @@ export interface ApplicationAnswersActions {
   /** Makes the id of a new answer; a random one when left out. */
   newId?: (() => string) | undefined;
   now?: (() => number) | undefined;
+  /** The embedding and judge stages of the evidence check, as "Explain fit" uses them; without them the check is the weaker one. */
+  stages?: EvidenceStages | undefined;
 }
 
 interface Props {
@@ -79,6 +84,9 @@ interface Draft {
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
+
+/** The most sentences of an answer the judge estimate assumes to be borderline: an upper bound, not a forecast. */
+const ANSWER_SENTENCE_BOUND = 12;
 
 function estimateOf(setting: AiTaskSetting, options: Parameters<typeof planApplicationAnswer>[1]): BulkOperationPlan | undefined {
   try {
@@ -134,9 +142,16 @@ function Flag({ sentence, messages }: { sentence: AnswerSentence; messages: Mess
   const t = messages.tailorCv;
   const reasons = sentence.status === "unsupported" ? sentence.problems.map((problem) => t.unsupportedReasons[problem]).join(" ") : undefined;
   return (
-    <span class={`flag ${sentence.status}`} title={reasons ?? t.statusReasons[sentence.status]}>
-      {t.status[sentence.status]}
-    </span>
+    <>
+      <span class={`flag ${sentence.status}`} title={reasons ?? t.statusReasons[sentence.status]}>
+        {t.status[sentence.status]}
+      </span>
+      {sentence.note !== undefined && (
+        <span class="flag not-fully-checked" data-part="note" title={messages.explanation.notFullyCheckedReason}>
+          {messages.explanation.notFullyChecked}
+        </span>
+      )}
+    </>
   );
 }
 
@@ -189,7 +204,7 @@ function SavedAnswer({ answer, messages, onReuse }: { answer: StoredApplicationA
  */
 export function ApplicationAnswers({ posting, text, messages, actions }: Props) {
   const t = messages.applicationAnswers;
-  const { variant, master, setting, plan, providerFor, store, applications, newId, now } = actions;
+  const { variant, master, setting, plan, providerFor, store, applications, newId, now, stages } = actions;
   const [question, setQuestion] = useState("");
   const [shown, setShown] = useState<Shown | undefined>();
   const [draft, setDraft] = useState<Draft | undefined>();
@@ -242,11 +257,14 @@ export function ApplicationAnswers({ posting, text, messages, actions }: Props) 
   }, [master, variant, postingText, question, posting.row.title, posting.row.company]);
   const estimate = useMemo(() => (plan.ready && options && question.length <= MAX_QUESTION_CHARS ? estimateOf(setting, options) : undefined), [plan.ready, options, setting, question.length]);
 
+  // The judge stage's call for borderline sentences, when it can be made: planned here, so that it is part of the estimate shown before drafting.
+  const judgePlan = useMemo(() => planJudgeBand(stages?.judge?.(), ANSWER_SENTENCE_BOUND), [stageKey(stages)]);
+
   const run = (provider: AiProvider) => {
     if (!options) return;
     const mine = (latest.current += 1);
     setShown({ name: "running" });
-    answerApplicationQuestion(provider, { ...options, model: setting.model }).then(
+    answerApplicationQuestion(provider, { ...options, model: setting.model, ...stageOptions(stages) }).then(
       (answer) => {
         if (mine !== latest.current) return;
         setDraft({ question: options.question.trim(), original: answer, items: answer.sentences.map((sentence) => ({ key: (keys.current += 1), sentence, dirty: false, confirmed: false })), storedTexts: [] });
@@ -303,7 +321,8 @@ export function ApplicationAnswers({ posting, text, messages, actions }: Props) 
     if (!draft || !master) return;
     setSaveProblem(undefined);
     // The edited sentences are checked again against the profile as saved now; the others keep the verdict of the draft.
-    const checked = draft.items.filter((item) => item.sentence.text.trim() !== "").map((item): Item => (item.dirty ? { ...item, dirty: false, confirmed: false, sentence: recheckSentence(master, item.sentence.text.trim(), item.sentence.factIds) } : item));
+    const kept = draft.items.filter((item) => item.sentence.text.trim() !== "");
+    const checked = await Promise.all(kept.map(async (item): Promise<Item> => (item.dirty ? { ...item, dirty: false, confirmed: false, sentence: await recheckSentence(master, item.sentence.text.trim(), item.sentence.factIds, stages) } : item)));
     const open = checked.filter((item) => item.sentence.status === "unsupported" && !item.confirmed).length;
     setDraft({ ...draft, items: checked, blockedCount: open > 0 ? open : undefined });
     if (open > 0 || checked.length === 0) return;
@@ -390,6 +409,7 @@ export function ApplicationAnswers({ posting, text, messages, actions }: Props) 
         </p>
       )}
       {reason === undefined && !local && estimate && <Estimate messages={messages} plan={estimate} />}
+      {reason === undefined && judgePlan && <JudgeEstimate plan={judgePlan} text={t.cost} messages={messages} />}
       {hasApplication === false && (
         <p class="detail-note" data-part="no-application">
           {t.noApplication}
