@@ -12,12 +12,14 @@ import {
   type AiProvider,
   type AiTaskSetting,
   type BulkOperationPlan,
+  type DemotionPattern,
   type EmployerAssessment,
   type Embedder,
   type ConfirmedSkill,
   type ExplainedStatement,
   type ExplanationStore,
   type FitExplanation,
+  type JudgeCalibration,
   type ProfileMaster,
   type ProfileVariant,
   type RiskWeightRow,
@@ -34,6 +36,13 @@ import { SuggestedSkills } from "./SuggestedSkills.js";
 import type { TextState } from "./use-full-text.js";
 import type { OpenPositionsState } from "./use-open-positions.js";
 import { PrivacyLink } from "./PrivacyLink.js";
+
+/** What `explainFit` needs for the judge stage. */
+export interface JudgeStage {
+  provider: AiProvider;
+  setting: AiTaskSetting;
+  calibration: JudgeCalibration;
+}
 
 /** What the explanation needs from the app: the profile and the explanation task as the user set it up. */
 export interface ExplainActions {
@@ -63,6 +72,12 @@ export interface ExplainActions {
    * the synonym list cannot decide are then compared by similarity; without it they stay unmarked.
    */
   embedder?: (() => Embedder | undefined) | undefined;
+  /**
+   * The judge stage for borderline statements, asked at the moment of a press: the judge task's provider and setting and
+   * the calibration state, or undefined when the task is off or its provider is not set up. While the judge is not
+   * calibrated no call is made, and borderline statements are "similar" with a note.
+   */
+  judge?: (() => JudgeStage | undefined) | undefined;
 }
 
 interface ExplainFitProps {
@@ -77,6 +92,8 @@ interface ExplainFitProps {
   research?: EmployerAssessment | undefined;
   /** The weight table of the employer risk in force (the user's, or the defaults when none is given). */
   weights?: readonly RiskWeightRow[] | undefined;
+  /** The user's demotion patterns: those switched on are matched against the posting's text and shown apart from the risk. */
+  patterns?: readonly DemotionPattern[] | undefined;
 }
 
 /** What the panel says besides the verdicts. `confirm`: the estimate is above the limit of the task (or has no price), and the user is asked first. */
@@ -123,6 +140,11 @@ function Statement({ statement, messages }: { statement: ExplainedStatement; mes
         {statement.status === "similar" && (
           <span class="flag similar" title={text.similarReason}>
             {text.similar}
+          </span>
+        )}
+        {statement.note === "not-fully-checked" && (
+          <span class="flag not-fully-checked" data-part="note" title={text.notFullyCheckedReason}>
+            {text.notFullyChecked}
           </span>
         )}
         {statement.status === "unsupported" && (
@@ -184,13 +206,16 @@ interface VerdictPanelProps {
   rating: RatingActions | undefined;
   research: EmployerAssessment | undefined;
   weights: readonly RiskWeightRow[] | undefined;
+  patterns: readonly DemotionPattern[] | undefined;
+  /** The posting's text the verdict was made on. */
+  postingText: string | undefined;
   /** The skills the profile lists now; a suggested skill among them is not offered. */
   master: ProfileMaster;
   onConfirmSkill: ((skill: string) => Promise<void>) | undefined;
   messages: Messages;
 }
 
-function VerdictPanel({ posting, variant, verdict, openPositions, rating, research, weights, master, onConfirmSkill, messages }: VerdictPanelProps) {
+function VerdictPanel({ posting, variant, verdict, openPositions, rating, research, weights, patterns, postingText, master, onConfirmSkill, messages }: VerdictPanelProps) {
   const text = messages.explanation;
   const { explanation } = verdict;
   return (
@@ -200,7 +225,7 @@ function VerdictPanel({ posting, variant, verdict, openPositions, rating, resear
         <h4>{text.fitScore}</h4>
         <p class="explanation-score">{text.score(explanation.score)}</p>
       </section>
-      <RiskBreakdown fit={explanation.score} openPositions={openPositions} research={research} weights={weights} messages={messages} />
+      <RiskBreakdown fit={explanation.score} openPositions={openPositions} research={research} weights={weights} patterns={patterns ? { list: patterns, text: postingText } : undefined} messages={messages} />
       <StatementList title={text.mustHavesMet} statements={explanation.mustHavesMet} messages={messages} />
       <MissingList title={text.mustHavesMissing} items={explanation.mustHavesMissing} messages={messages} />
       <StatementList title={text.niceToHavesMet} statements={explanation.niceToHavesMet} messages={messages} />
@@ -274,9 +299,9 @@ function CostQuestion({ messages, plan, onConfirm, onDecline }: { messages: Mess
  * explanation. A task that is switched off, or whose provider is not set up, answers the press with the reason and
  * sends nothing, and a press whose estimate is above the task's limit asks first.
  */
-export function ExplainFit({ posting, text, messages, actions, openPositions, research, weights }: ExplainFitProps) {
+export function ExplainFit({ posting, text, messages, actions, openPositions, research, weights, patterns }: ExplainFitProps) {
   const t = messages.explanation;
-  const { variants, master, setting, plan, providerFor, store, profileVersion, rating, confirmSkill, embedder } = actions;
+  const { variants, master, setting, plan, providerFor, store, profileVersion, rating, confirmSkill, embedder, judge } = actions;
   const [shown, setShown] = useState<Shown | undefined>();
   // The skill the user confirmed last: the verdict it was suggested in is out of date from then on, and this says why.
   const [added, setAdded] = useState<{ skill: string; version: number; listed: boolean } | undefined>();
@@ -338,7 +363,8 @@ export function ExplainFit({ posting, text, messages, actions, openPositions, re
     setAdded(undefined);
     setShown({ name: "running" });
     const similarEmbedder = embedder?.();
-    const options = { model, variant, master, posting: { title: posting.row.title, company: posting.row.company, text: sentText }, uiLanguage: messages.locale, ...(similarEmbedder ? { similarity: { embedder: similarEmbedder } } : {}) };
+    const judgeStage = judge?.();
+    const options = { model, variant, master, posting: { title: posting.row.title, company: posting.row.company, text: sentText }, uiLanguage: messages.locale, ...(similarEmbedder ? { similarity: { embedder: similarEmbedder } } : {}), ...(judgeStage ? { judge: judgeStage } : {}) };
     const made = cache ? explainFitCached(provider, options, cache) : explainFit(provider, options).then((explanation) => ({ explanation, cached: false, cacheFailed: undefined }));
     made.then(
       ({ explanation, cached, cacheFailed }) => {
@@ -456,7 +482,7 @@ export function ExplainFit({ posting, text, messages, actions, openPositions, re
         </p>
       )}
       {shownVerdicts.map(({ variant, verdict }) => (
-        <VerdictPanel key={variant.id} posting={posting} variant={variant} verdict={verdict} openPositions={openPositions} rating={rating} research={research} weights={weights} master={master} onConfirmSkill={confirmSuggested} messages={messages} />
+        <VerdictPanel key={variant.id} posting={posting} variant={variant} verdict={verdict} openPositions={openPositions} rating={rating} research={research} weights={weights} patterns={patterns} postingText={postingText} master={master} onConfirmSkill={confirmSuggested} messages={messages} />
       ))}
     </section>
   );

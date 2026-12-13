@@ -11,6 +11,7 @@ import type { Messages } from "../i18n/en.js";
 import type { LanguageSwitch } from "../i18n/language.js";
 import { effectiveFilters, filterJobs, filterOptions, matchesCompany, toggleSource, type JobFilters } from "../job-filters.js";
 import { sortJobs, toggleSort, type SortKey } from "../job-sort.js";
+import { loadDemotionPatterns } from "../demotion-pattern-store.js";
 import { loadRiskWeights, saveRiskWeights } from "../risk-weights-store.js";
 import { MARK_VIEWS, postingsInView, refinePostings, type MarkView, type Posting } from "../mark-views.js";
 import type { KeyTester } from "../key-tester.js";
@@ -36,6 +37,7 @@ import { RatingControl, type RatingActions } from "./RatingControl.js";
 import type { AiKeyTester, AiProviderFactory } from "../ai-keys.js";
 import { aiTaskPlan } from "../ai-task-settings.js";
 import { similarityEmbedder } from "../embedding-task.js";
+import { judgeStage } from "../judge-task.js";
 import { ExplainFit, type ExplainActions } from "./ExplainFit.js";
 import { ExportReminder } from "./ExportReminder.js";
 import { newProfileSession } from "../profile-session.js";
@@ -177,6 +179,9 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   const [settings, setSettings] = useState<ViewSettings>(() => loadViewSettings(storage));
   // The weight table of the employer risk: every explanation is calculated from it, so a change applies at once.
   const [riskWeights, setRiskWeights] = useState(() => loadRiskWeights(storage));
+  // The demotion patterns, read again whenever the settings dialog closes; unreadable stored patterns count as none.
+  const [patternsRead, setPatternsRead] = useState(0);
+  const demotionPatterns = useMemo(() => (applicationStore ? (loadDemotionPatterns(storage).list ?? []) : undefined), [storage, applicationStore, patternsRead]);
   const changeRiskWeights = (table: readonly RiskWeightRow[]) => {
     saveRiskWeights(storage, table);
     setRiskWeights({ table: parseRiskWeights(table) });
@@ -696,7 +701,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
       }
     : undefined;
   const explain: ExplainActions | undefined = profileStore
-    ? { confirmSkill, variants, master, setting: setup.aiTasks.settings.explanation, plan: aiTaskPlan("explanation", setup.aiTasks.settings, setup.aiTasks.configured), providerFor: setup.aiTasks.providerFor, store: explanationStore, profileVersion, rating, embedder: () => similarityEmbedder(setup.aiTasks.settings.embedding, setup.aiTasks.providerFor, browserModel) }
+    ? { confirmSkill, variants, master, setting: setup.aiTasks.settings.explanation, plan: aiTaskPlan("explanation", setup.aiTasks.settings, setup.aiTasks.configured), providerFor: setup.aiTasks.providerFor, store: explanationStore, profileVersion, rating, embedder: () => similarityEmbedder(setup.aiTasks.settings.embedding, setup.aiTasks.providerFor, browserModel), judge: () => judgeStage(setup.aiTasks.settings.judge, setup.aiTasks.providerFor) }
     : undefined;
   // The research runs on the research task as the user set it up, for the one company of the open posting.
   const researchActions: ResearchActions | undefined =
@@ -847,7 +852,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
             actions={detailActions}
             explanation={
               <>
-                {explain && <ExplainFit key={detail.row.id} posting={detail} text={text} messages={messages} actions={explain} openPositions={openPositions} research={freshResearch} weights={riskWeights.table} />}
+                {explain && <ExplainFit key={detail.row.id} posting={detail} text={text} messages={messages} actions={explain} openPositions={openPositions} research={freshResearch} weights={riskWeights.table} patterns={demotionPatterns} />}
                 {researchActions && <EmployerResearch key={`research-${detail.row.id}`} company={detail.row.company} companyKey={researchKey} messages={messages} actions={researchActions} />}
               </>
             }
@@ -871,7 +876,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
                 size={shortlistSize}
                 onSize={changeShortlistSize}
                 onOrder={setShortlistOrder}
-                actions={{ jobs: rankable, postings: postingsById, onOpen: openDetail, master, profileVersion, settings: setup.aiTasks.settings, configured: setup.aiTasks.configured, providerFor: setup.aiTasks.providerFor, browserModel, loadText, store: shortlistStore, vectors: vectorStore, rerankCache, refine: refineShortlist, marking, rating: rating && listVariant ? rating : undefined, research: shortlistResearch, openPositions: openPositionStore, riskWeights: riskWeights.table, now }}
+                actions={{ jobs: rankable, postings: postingsById, onOpen: openDetail, master, profileVersion, settings: setup.aiTasks.settings, configured: setup.aiTasks.configured, providerFor: setup.aiTasks.providerFor, browserModel, loadText, store: shortlistStore, vectors: vectorStore, rerankCache, refine: refineShortlist, marking, rating: rating && listVariant ? rating : undefined, research: shortlistResearch, openPositions: openPositionStore, riskWeights: riskWeights.table, patterns: demotionPatterns, now }}
               />
             ) : (
               <p class="empty" data-part="choose-variant">{messages.shortlist.chooseVariant}</p>
@@ -924,7 +929,10 @@ export function App({ load, messages, language, storage, markStore, starterCompa
           riskWeights={{ weights: riskWeights, onChange: changeRiskWeights }}
           telemetry={telemetryStore ? { store: telemetryStore, saveFile, now } : undefined}
           onReopenSetup={reopenSetup}
-          onClose={() => setSettingsSection(undefined)}
+          onClose={() => {
+            setPatternsRead((count) => count + 1);
+            setSettingsSection(undefined);
+          }}
         />
       )}
       {plugins && setup.view === "assistant" && (

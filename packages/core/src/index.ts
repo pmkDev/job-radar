@@ -408,7 +408,7 @@ export {
   type Suggestion,
   type SuggestionReason,
 } from "./dataset-coverage.js";
-export { orderShortlistByTotal, shortlistCompanyKey, shortlistRiskSignals, type RankedShortlistEntry, type ShortlistRiskOptions } from "./shortlist-order.js";
+export { orderShortlistByTotal, shortlistCompanyKey, shortlistRiskSignals, type RankedShortlistEntry, type ShortlistPatterns, type ShortlistRiskOptions } from "./shortlist-order.js";
 export {
   DEFAULT_RERANK_BATCH_SIZE,
   DEFAULT_RERANK_TOP,
@@ -451,6 +451,7 @@ export {
   type StoredExplanation,
 } from "./explanation-cache.js";
 export { checkSimilarityThresholds, compareByEmbedding, DEFAULT_SIMILARITY_THRESHOLDS, similarityVerdict, type SimilarityThresholds, type SimilarityVerdict } from "./explanation-similarity.js";
+export { judgeSupport, JUDGE_PROMPT_VERSION, planJudge, type JudgeCalibration, type JudgedPair, type JudgeReport, type JudgeSkipReason } from "./explanation-judge.js";
 export { explainFit, planExplanation, type EvidenceProblem, type ExplainedStatement, type ExplainFitOptions, type FitExplanation, type StatementStatus, type SuggestedSkill } from "./explain.js";
 export { confirmSuggestedSkill, type ConfirmedSkill } from "./confirm-skill.js";
 export { EXPLANATION_PROMPT_VERSION, EXPLANATION_ANSWER_SCHEMA_VERSION, explanationSchema, explanationTextCut, MAX_EXPLANATION_POSTING_CHARS, MAX_SUGGESTED_SKILLS } from "./prompts/explanation.js";
@@ -497,6 +498,7 @@ export {
   type PatternProblem,
   type TextRange,
 } from "./demotion-patterns.js";
+export { assessPatterns, combinedTotal, MAX_EXCERPTS_PER_PATTERN, MAX_MATCH_EXCERPT_CHARS, PATTERN_PENALTY_CAP, type PatternAssessment, type PatternMatchLine } from "./pattern-penalty.js";
 export { matchesRole, matchingRoles, parseRolePresets, ROLE_PRESETS, searchTermsOf, type RolePreset } from "./roles.js";
 export { resolveWith, type ResolveOptions } from "./resolve.js";
 export { dataQuality, type DataQuality } from "./data-quality.js";

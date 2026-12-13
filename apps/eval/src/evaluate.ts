@@ -11,6 +11,7 @@ import {
   rankJobs,
   RERANKING_PROMPT_VERSION,
   instrumentAiProvider,
+  type AiProvider,
   type AiTelemetrySink,
   type RerankRun,
   type Bm25Parameters,
@@ -63,6 +64,19 @@ export const isFusedStage = (stage: EvalStage): boolean => stage === "fused" || 
 /** Whether a stage reranks the fused ranking with the fake reranker. */
 export const isRerankedStage = (stage: EvalStage): boolean => stage === "reranked" || stage === "hard-filters+reranked";
 
+/** Whether a stage of a run used a real model or the runner's fake one. */
+export type ModelKind = "real" | "fake";
+
+/** What the run says about a stage that uses a model: whether it ran a real or the fake one, and which. */
+export interface StageModel {
+  stage: "dense" | "reranking";
+  kind: ModelKind;
+  /** The provider (`anthropic`, `gemini`, `ollama`, `browser`), or `fake`. */
+  provider: string;
+  /** The model's pinned id; for a browser model its id and the first 12 digits of its commit. */
+  model: string;
+}
+
 /** The settings of the dense stage that a run can vary. */
 export interface DenseSettings {
   chunking?: ChunkingOptions;
@@ -79,8 +93,18 @@ export interface EvalOptions {
   dense?: DenseSettings;
   /** For the fused stages; the core's default constant when left out. */
   fusion?: { constant: number };
-  /** The embedding model of the dense stages; the runner's fake hashing model when left out (real providers come later). */
+  /** The embedding model of the dense stages; the runner's fake hashing model when left out. */
   embedder?: Embedder;
+  /** Whether `embedder` is real or fake, and the provider behind it; a model whose name starts with `fake-` is fake, any other is real. */
+  embedderKind?: ModelKind;
+  embedderProvider?: string;
+  /**
+   * The reranker of the reranked stages; the runner's fake reranker, which reads the ratings, when left out. The
+   * provider is used as given: the caller wraps it for telemetry and the cost ceiling.
+   */
+  reranker?: { provider: AiProvider; model: string; providerId: string };
+  /** Called after each variant is ranked; it throws to stop the run (the cost ceiling does, because a stage swallows a refused request). */
+  abortCheck?: () => void;
   /** Receives one record per AI call of the run (the fake reranker's requests); nothing is recorded when left out. */
   telemetry?: AiTelemetrySink;
 }
@@ -139,6 +163,8 @@ export interface EvalResult {
   reranking?: { promptVersion: string; model: string; sent: number; batches: number; failedBatches: number; repairedBatches: number };
   /** Set for the dense and fused stages: the model and the settings the ranking was made with. */
   dense?: { embeddingModel: string; chunkSize: number; chunkOverlap: number; bestChunks: number };
+  /** The stages of the run that use a model, each marked real or fake. Empty for BM25 alone. */
+  models: StageModel[];
   /** The variants measured with the stage's own ranking (for a fused stage, the fused one). */
   variants: VariantResult[];
   /** The mean of every metric over the variants (the mean of the reciprocal ranks is the MRR). */
@@ -191,8 +217,9 @@ export async function evaluateDataset(dataset: LabelDataset, profile: Profile, o
     if (labels === undefined) continue;
     const judgments: Judgments = new Map(labels.map((label) => [label.snapshot.id, label.rating]));
     const jobs = labels.map((label) => jobOf(label.snapshot));
-    const rerank = reranked ? { reranker: { provider: instrumentAiProvider(fakeRerankerProvider(labels.map((label, index) => ({ job: jobs[index] as RankableJob, rating: label.rating }))), options.telemetry, { task: "reranking", promptVersion: RERANKING_PROMPT_VERSION }), model: FAKE_RERANKER_MODEL }, master: profile.master } : undefined;
+    const rerank = reranked ? { reranker: rerankerOf(options.reranker, labels, jobs, options.telemetry), master: profile.master } : undefined;
     const result = await rankJobs(jobs, variant, { ...rankOptions, ...(rerank === undefined ? {} : { rerank }) });
+    options.abortCheck?.();
     if (result.reranking !== undefined) rerankRuns.push(result.reranking);
     const measure = (ranking: readonly string[]): VariantResult => measureVariant(variant.id, labels, judgments, ranking, ks);
     variants.push(measure(result.jobs.map((entry) => entry.job.id)));
@@ -218,8 +245,9 @@ export async function evaluateDataset(dataset: LabelDataset, profile: Profile, o
     queryBuilder,
     bm25: { k1: options.bm25?.k1 ?? DEFAULT_BM25_K1, b: options.bm25?.b ?? DEFAULT_BM25_B },
     ...(fused ? { fusion: { constant: fusionConstant } } : {}),
-    ...(reranked ? { reranking: rerankingOf(rerankRuns) } : {}),
+    ...(reranked ? { reranking: rerankingOf(rerankRuns, options.reranker?.model ?? FAKE_RERANKER_MODEL) } : {}),
     ...(dense ? { dense: { embeddingModel: embedder.model, chunkSize: chunking.size, chunkOverlap: chunking.overlap, bestChunks } } : {}),
+    models: [...(dense ? [denseModelOf(embedder, options)] : []), ...(reranked ? [rerankerModelOf(options.reranker)] : [])],
     variants,
     mean: meanOfVariants(variants),
     ...(fused
@@ -234,10 +262,27 @@ export async function evaluateDataset(dataset: LabelDataset, profile: Profile, o
   };
 }
 
+/** The reranker of one variant: the real provider as given, or the fake one that scores each posting from its rating (with its calls reported to the telemetry). */
+function rerankerOf(real: EvalOptions["reranker"], labels: LabelDataset["labels"], jobs: readonly RankableJob[], telemetry: AiTelemetrySink | undefined): { provider: AiProvider; model: string } {
+  if (real !== undefined) return { provider: real.provider, model: real.model };
+  const fake = fakeRerankerProvider(labels.map((label, index) => ({ job: jobs[index] as RankableJob, rating: label.rating })));
+  return { provider: instrumentAiProvider(fake, telemetry, { task: "reranking", promptVersion: RERANKING_PROMPT_VERSION }), model: FAKE_RERANKER_MODEL };
+}
+
+function denseModelOf(embedder: Embedder, options: EvalOptions): StageModel {
+  const kind = options.embedderKind ?? (embedder.model.startsWith("fake-") ? "fake" : "real");
+  const provider = options.embedderProvider ?? (kind === "fake" ? "fake" : embedder.model.startsWith("browser/") ? "browser" : "unknown");
+  return { stage: "dense", kind, provider, model: embedder.model };
+}
+
+function rerankerModelOf(real: EvalOptions["reranker"]): StageModel {
+  return real === undefined ? { stage: "reranking", kind: "fake", provider: "fake", model: FAKE_RERANKER_MODEL } : { stage: "reranking", kind: "real", provider: real.providerId, model: real.model };
+}
+
 /** The reranking of the whole run: the prompt version and model, and the counts of all variants added. A failed or repaired batch shows in the counts. */
-function rerankingOf(runs: readonly RerankRun[]): NonNullable<EvalResult["reranking"]> {
+function rerankingOf(runs: readonly RerankRun[], model: string): NonNullable<EvalResult["reranking"]> {
   const total = (pick: (run: RerankRun) => number): number => runs.reduce((sum, run) => sum + pick(run), 0);
-  return { promptVersion: RERANKING_PROMPT_VERSION, model: FAKE_RERANKER_MODEL, sent: total((run) => run.sent), batches: total((run) => run.batches), failedBatches: total((run) => run.failedBatches), repairedBatches: total((run) => run.repairedBatches) };
+  return { promptVersion: RERANKING_PROMPT_VERSION, model, sent: total((run) => run.sent), batches: total((run) => run.batches), failedBatches: total((run) => run.failedBatches), repairedBatches: total((run) => run.repairedBatches) };
 }
 
 /** The metrics and the success target of one variant for a ranking of its rated postings. */

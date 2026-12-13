@@ -63,7 +63,7 @@ const successTargetLine = `Success target per variant: at least half of the top 
 function settingsOf(result: EvalResult): string {
   const { dense, fusion, reranking } = result;
   if (reranking !== undefined && fusion !== undefined && dense !== undefined) {
-    return `query builder ${result.queryBuilder}, BM25 k1 ${result.bm25.k1}, b ${result.bm25.b}, embedding model ${dense.embeddingModel}, chunks of ${dense.chunkSize} words overlapping by ${dense.chunkOverlap}, best ${dense.bestChunks} chunks, Reciprocal Rank Fusion constant ${fusion.constant}, fake reranker ${reranking.model} with prompt ${reranking.promptVersion} (${reranking.sent} postings in ${reranking.batches} requests, ${reranking.failedBatches} failed, ${reranking.repairedBatches} repaired)`;
+    return `query builder ${result.queryBuilder}, BM25 k1 ${result.bm25.k1}, b ${result.bm25.b}, embedding model ${dense.embeddingModel}, chunks of ${dense.chunkSize} words overlapping by ${dense.chunkOverlap}, best ${dense.bestChunks} chunks, Reciprocal Rank Fusion constant ${fusion.constant}, ${result.models.some((entry) => entry.stage === "reranking" && entry.kind === "real") ? "reranker" : "fake reranker"} ${reranking.model} with prompt ${reranking.promptVersion} (${reranking.sent} postings in ${reranking.batches} requests, ${reranking.failedBatches} failed, ${reranking.repairedBatches} repaired)`;
   }
   if (fusion !== undefined && dense !== undefined) {
     return `query builder ${result.queryBuilder}, BM25 k1 ${result.bm25.k1}, b ${result.bm25.b}, embedding model ${dense.embeddingModel}, chunks of ${dense.chunkSize} words overlapping by ${dense.chunkOverlap}, best ${dense.bestChunks} chunks, Reciprocal Rank Fusion constant ${fusion.constant}`;
@@ -72,10 +72,25 @@ function settingsOf(result: EvalResult): string {
   return `query builder ${result.queryBuilder}, embedding model ${dense.embeddingModel}, chunks of ${dense.chunkSize} words overlapping by ${dense.chunkOverlap}, best ${dense.bestChunks} chunks`;
 }
 
+/** Which stages ran a real model and which the fake one, so that a reader never takes fake numbers for a model's. */
+function modelLines(result: EvalResult, notes: readonly string[]): string[] {
+  if (result.models.length === 0) return [];
+  const lines = result.models.map((entry) => `${entry.stage === "dense" ? "embeddings" : "reranking"}: ${entry.kind === "real" ? `REAL model ${entry.model} (${entry.provider})` : `fake model ${entry.model}`}`);
+  const fake = result.models.some((entry) => entry.kind === "fake");
+  const real = result.models.some((entry) => entry.kind === "real");
+  return [
+    ...lines.map((line) => `  ${line}`),
+    ...notes.map((note) => `  ${note}`),
+    ...(fake && !real ? ["  Only fake models ran: the numbers guard the stages and say nothing about a real model."] : []),
+    ...(fake && real ? ["  A stage ran a fake model: its numbers say nothing about a real model."] : []),
+  ];
+}
+
 /** The report of a run as text: the metrics per variant, the mapping of the rating scale and the success target. */
-export function formatReport(result: EvalResult, thresholdProblems?: readonly string[] | "not applicable"): string {
+export function formatReport(result: EvalResult, thresholdProblems?: readonly string[] | "not applicable", modelNotes: readonly string[] = []): string {
   const lines = [
     `stage: ${result.stage} (${settingsOf(result)})`,
+    ...modelLines(result, modelNotes),
     "",
     resultTable(result),
     "",
@@ -84,7 +99,7 @@ export function formatReport(result: EvalResult, thresholdProblems?: readonly st
       : [
           result.reranking === undefined
             ? "The fused ranking is the stage's result; BM25 and dense are measured on the same postings and ranks, so the table shows what fusion adds."
-            : "The reranked ranking is the stage's result; BM25, dense and fused are measured on the same postings and ranks, so the table shows what reranking adds. The fake reranker scores every posting from its rating, so the reranked numbers guard the stage, not the quality of a real model.",
+            : `The reranked ranking is the stage's result; BM25, dense and fused are measured on the same postings and ranks, so the table shows what reranking adds. ${result.models.some((entry) => entry.stage === "reranking" && entry.kind === "real") ? "The reranker is a real model, so the reranked numbers measure it on this dataset." : "The fake reranker scores every posting from its rating, so the reranked numbers guard the stage, not the quality of a real model."}`,
           "",
         ]),
     ratingScaleLine,
