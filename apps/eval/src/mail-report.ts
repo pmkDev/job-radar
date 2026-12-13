@@ -1,4 +1,5 @@
 import { MAIL_CLASSES } from "@job-radar/core";
+import { CLAUDE_CODE_CAVEAT } from "./eval-provider.js";
 import type { MailEvalResult, NamedValueResult } from "./mail-eval.js";
 import { PREDICTED_CLASSES } from "./mail-metrics.js";
 
@@ -27,6 +28,7 @@ export function formatMailReport(result: MailEvalResult, thresholdProblems?: rea
   const languages = Object.entries(result.languages).map(([language, count]) => `${count} ${language}`).join(", ");
   const lines = [
     `task: mail-classification (${result.fake ? "fake" : "real"} provider ${result.providerId}, model ${result.model}, prompt ${result.promptVersion})`,
+    `transport: ${result.transport}`,
     `${result.mails} invented mails (${languages}); answers: ${result.outcomes.valid} valid, ${result.outcomes.repaired} repaired, ${result.outcomes.failed} failed`,
     "",
     `Class accuracy: ${share(result.classAccuracy.rate)} (${result.classAccuracy.correct} of ${result.classAccuracy.total}; a failed answer counts as wrong)`,
@@ -39,6 +41,7 @@ export function formatMailReport(result: MailEvalResult, thresholdProblems?: rea
     result.fake
       ? "The classifier is fake: its answers are scripted from the dataset, with a few scripted errors. These numbers guard the redaction, the schema check, the matching and the metrics; they say nothing about a real model. Measure a model with --provider and --model."
       : "A real model answered. The invented mails are few, so the numbers are a rough guide, not a benchmark; they hold for this model, this prompt version and this dataset only.",
+    ...(result.transport === "claude-code" ? [CLAUDE_CODE_CAVEAT] : []),
   ];
   if (thresholdProblems !== undefined) lines.push(thresholdProblems.length === 0 ? "Thresholds: all met." : `Thresholds: NOT met\n${thresholdProblems.map((problem) => `  ${problem}`).join("\n")}`);
   return `${lines.join("\n")}\n`;

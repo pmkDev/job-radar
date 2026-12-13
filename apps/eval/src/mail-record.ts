@@ -32,6 +32,8 @@ export interface MailRunRecord {
   model: string;
   /** False when the classifier is the fake one: the numbers then say nothing about a model. */
   measuresModel: boolean;
+  /** How the model was reached: `api`, `claude-code` (Claude Code headless with a subscription token; not comparable 1:1 with an API run) or `fake`. */
+  transport: string;
   promptVersion: string;
   dataset: MailRecordInput["dataset"];
   languages: MailEvalResult["languages"];
@@ -55,6 +57,7 @@ export function buildMailRecord({ result, date, versions, dataset, ai }: MailRec
     provider: result.providerId,
     model: result.model,
     measuresModel: !result.fake,
+    transport: result.transport,
     promptVersion: result.promptVersion,
     dataset,
     languages: result.languages,

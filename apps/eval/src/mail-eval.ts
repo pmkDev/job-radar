@@ -1,3 +1,4 @@
+import type { ModelTransport } from "./eval-provider.js";
 import {
   classifyMail,
   instrumentAiProvider,
@@ -57,13 +58,15 @@ export interface MailClassifier {
   model: string;
   /** True for the fake classifier: its numbers guard the checks, they do not measure a model. */
   fake: boolean;
+  /** How the model is reached: `api`, `claude-code` (not comparable 1:1 with an API run) or `fake`. */
+  transport: ModelTransport;
   /** The provider for one mail (the fake one is scripted per mail; a real one is shared). */
   providerFor(mail: EvalMail): AiProvider;
 }
 
 /** The fake classifier: answers every mail as `fakeMailAnswer` says. */
 export function fakeMailClassifier(): MailClassifier {
-  return { providerId: "fake-mail-classifier", model: FAKE_MAIL_CLASSIFIER_MODEL, fake: true, providerFor: (mail) => fakeMailClassifierProvider([fakeMailAnswer(mail)]) };
+  return { providerId: "fake-mail-classifier", model: FAKE_MAIL_CLASSIFIER_MODEL, fake: true, transport: "fake", providerFor: (mail) => fakeMailClassifierProvider([fakeMailAnswer(mail)]) };
 }
 
 export interface MailEvalOptions {
@@ -88,6 +91,7 @@ export interface MailEvalResult {
   providerId: string;
   model: string;
   fake: boolean;
+  transport: ModelTransport;
   promptVersion: string;
   mails: number;
   languages: Record<string, number>;
@@ -182,6 +186,7 @@ export async function evaluateMails({ mails, applications }: MailEvalDataset, op
     providerId: classifier.providerId,
     model: classifier.model,
     fake: classifier.fake,
+    transport: classifier.transport,
     promptVersion: MAIL_CLASSIFICATION_PROMPT_VERSION,
     mails: mails.length,
     languages,

@@ -1,0 +1,148 @@
+name: evals
+# The real-model evals on the invented datasets: the matching eval (reranked stage, Anthropic reranker, the app's
+# browser embedding model), the explanation eval (Anthropic) and the mail classification eval (Anthropic).
+# Weekly, on demand and on pull requests that touch prompts, models, matching, the explanation or the mail classification.
+# Not a required check: it costs money, so a failure here never blocks a merge.
+# The maintainer adds the repository secret JOB_RADAR_ANTHROPIC_API_KEY (a key with a spending limit) before
+# the first live run; without it the three runs use their fake models and say so in their reports.
+# Second way to reach Claude: without the API key but with the secret CLAUDE_CODE_OAUTH_TOKEN (a subscription token made
+# with `claude setup-token`), the runs ask Claude through Claude Code headless (`claude -p`). That consumes the subscription's
+# quota, not USD, and its numbers are not comparable 1:1 with an API run; the reports say so. The API key wins when both are set.
+# Fork pull requests never run (no secrets, and the job is skipped); the privileged pull-request trigger is not used.
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "packages/core/src/prompts/**"
+      - "packages/core/src/ai-tasks.ts"
+      - "packages/core/src/ai-prices.ts"
+      - "packages/core/src/rerank.ts"
+      - "packages/core/src/rerank-cache.ts"
+      - "packages/core/src/embedding-plan.ts"
+      - "packages/core/src/explain.ts"
+      - "packages/core/src/explanation-judge.ts"
+      - "packages/core/src/explanation-similarity.ts"
+      - "packages/core/src/find-quote.ts"
+      - "packages/core/src/skill-synonyms.ts"
+      - "packages/core/src/mail-classification.ts"
+      - "packages/core/src/mail-match.ts"
+      - "packages/core/src/mail-redaction.ts"
+      - "packages/core/test/fixtures/explanation-dataset/**"
+      - "packages/core/test/fixtures/mail-dataset/**"
+      - "packages/core/src/shortlist.ts"
+      - "packages/core/src/shortlist-order.ts"
+      - "packages/core/src/fusion.ts"
+      - "packages/core/src/bm25.ts"
+      - "packages/core/src/browser-model*.ts"
+      - "apps/eval/src/**"
+      - "apps/eval/thresholds/**"
+
+concurrency:
+  group: evals-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  evals:
+    name: evals
+    # A pull request from a fork never runs this job.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      # The hard cost ceilings in USD, 1 USD in all (0.5 + 0.3 + 0.2); each run stops with exit code 3 before a request would pass its own.
+      EVAL_COST_CEILING_USD: "0.5"
+      EVAL_EXPLANATION_COST_CEILING_USD: "0.3"
+      EVAL_MAIL_COST_CEILING_USD: "0.2"
+      # Pinned model ids of the real explanation and mail runs (the defaults of the "AI tasks" of the app).
+      EVAL_EXPLANATION_MODEL: claude-sonnet-5-5
+      EVAL_MAIL_MODEL: claude-haiku-5-5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: Install Claude Code
+        # Only when the runs will use it: no API key, but the OAuth token. The step sees whether each secret is set, never its value.
+        env:
+          HAS_API_KEY: ${{ secrets.JOB_RADAR_ANTHROPIC_API_KEY != '' }}
+          HAS_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
+          CLAUDE_CODE_VERSION: 2.1.346
+        run: |
+          if [ "$HAS_API_KEY" != "true" ] && [ "$HAS_OAUTH_TOKEN" = "true" ]; then
+            npm install --global "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION"
+            claude --version
+          else
+            echo "Claude Code is not needed: the API key is set, or the OAuth token is not."
+          fi
+
+      - name: Run the eval
+        # The only step that reads the values of the secrets. The eval hands the OAuth token to the Claude Code CLI only, never to the API.
+        env:
+          JOB_RADAR_ANTHROPIC_API_KEY: ${{ secrets.JOB_RADAR_ANTHROPIC_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          JOB_RADAR_EVAL_RERANK_PROVIDER: anthropic
+          JOB_RADAR_EVAL_EMBEDDING_PROVIDER: browser
+        run: |
+          set +e
+          npm run eval -- --stage reranked --cost-ceiling "$EVAL_COST_CEILING_USD" --no-record > eval-report.txt 2>&1
+          code=$?
+          # The explanation and the mail runs ask a real model only when the key or the OAuth token is there; without both they run their fake models and say so.
+          real_explanation=()
+          real_mail=()
+          if [ -n "$JOB_RADAR_ANTHROPIC_API_KEY" ] || [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ]; then
+            real_explanation=(--provider anthropic --model "$EVAL_EXPLANATION_MODEL" --cost-ceiling "$EVAL_EXPLANATION_COST_CEILING_USD")
+            real_mail=(--provider anthropic --model "$EVAL_MAIL_MODEL" --cost-ceiling "$EVAL_MAIL_COST_CEILING_USD")
+          fi
+          { echo; echo "== explanation =="; } >> eval-report.txt
+          npm run eval -- --task explanation "${real_explanation[@]}" --no-record >> eval-report.txt 2>&1
+          second=$?
+          { echo; echo "== mail classification =="; } >> eval-report.txt
+          npm run eval -- --task mail-classification "${real_mail[@]}" --no-record >> eval-report.txt 2>&1
+          third=$?
+          # The worst exit code of the three runs: 3 (ceiling) over 2 (usage) over 1 (threshold) over 0.
+          for next in "$second" "$third"; do
+            if [ "$next" -gt "$code" ]; then code=$next; fi
+          done
+          echo "$code" > eval-exit-code.txt
+          cat eval-report.txt
+
+      - name: Report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          code=$(cat eval-exit-code.txt)
+          marker='<!-- job-radar-evals -->'
+          {
+            echo "$marker"
+            echo "### evals"
+            echo
+            echo "Metrics of the matching stages per variant, of the explanation task (schema validity, unsupported statements, score spread, agreement with the labels) and of the mail classification task, the models used and how they were reached (transport api or claude-code), and the estimated cost (counted against the ceilings of ${EVAL_COST_CEILING_USD}, ${EVAL_EXPLANATION_COST_CEILING_USD} and ${EVAL_MAIL_COST_CEILING_USD} USD). Worst exit code of the runs: ${code} (0 ok, 1 a threshold is not met, 2 invalid input, 3 a cost ceiling stopped a run)."
+            echo
+            echo '```text'
+            head -c 60000 eval-report.txt
+            echo
+            echo '```'
+          } > comment.md
+          cat comment.md >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$PR_NUMBER" ]; then
+            # A rerun updates the earlier comment instead of adding one.
+            id=$(gh api --paginate "repos/$REPO/issues/$PR_NUMBER/comments" --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | head -n 1)
+            if [ -n "$id" ]; then
+              gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@comment.md > /dev/null
+            else
+              gh api -X POST "repos/$REPO/issues/$PR_NUMBER/comments" -F body=@comment.md > /dev/null
+            fi
+          fi
+          exit "$code"

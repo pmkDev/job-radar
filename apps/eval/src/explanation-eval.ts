@@ -1,3 +1,4 @@
+import type { ModelTransport } from "./eval-provider.js";
 import {
   EXPLANATION_ANSWER_SCHEMA_VERSION,
   EXPLANATION_PROMPT_VERSION,
@@ -41,15 +42,37 @@ export function fakeExplainerProvider(answers: readonly ScriptedAnswer[], id = "
   };
 }
 
+/** What one run of the explanation task asks: the fake explainer with the dataset's scripted answers, or a real model. */
+export interface ExplanationModel {
+  /** `fake-explainer` or a real provider's id such as `anthropic`. */
+  providerId: string;
+  model: string;
+  /** True for the fake explainer: its numbers guard the checks, they do not measure a model. */
+  fake: boolean;
+  /** How the model is reached: `api`, `claude-code` (not comparable 1:1 with an API run) or `fake`. */
+  transport: ModelTransport;
+  /** The provider for one request: the fake one gives the scripted answers of the run, a real one is shared. */
+  providerFor(answers: readonly ScriptedAnswer[]): AiProvider;
+}
+
+/** The fake explainer: gives the scripted answers of every run. */
+export function fakeExplanationModel(): ExplanationModel {
+  return { providerId: "fake-explainer", model: FAKE_EXPLAINER_MODEL, fake: true, transport: "fake", providerFor: fakeExplainerProvider };
+}
+
 /** The judge of a run: the model it is named by and a provider for each use, so that a scripted fake answers the calibration and the explanation runs separately. */
 export interface EvalJudge {
   model: string;
   provider: () => AiProvider;
+  /** How the judge is reached: `api`, `claude-code` (not comparable 1:1 with an API run) or `fake`. */
+  transport?: ModelTransport;
 }
 
 export interface ExplanationEvalOptions {
   /** Receives one record per explanation request, like the app's telemetry sink. */
   telemetry?: AiTelemetrySink;
+  /** Who answers; the fake explainer when absent. */
+  explainer?: ExplanationModel;
   /** The judge to calibrate against the statements. Without one (or without statements) the judge is off. */
   judge?: EvalJudge;
   /** The embedding stage of the explanations; without it no statement is borderline and the judge has nothing to decide. */
@@ -61,13 +84,18 @@ export interface ExplanationEvalOptions {
 }
 
 /** What the judge did in the run: off with the reason, or calibrated against the labelled statements. */
-export type JudgeEvalResult = { state: "off"; reason: string } | { state: "measured"; calibration: JudgeCalibrationResult };
+export type JudgeEvalResult = { state: "off"; reason: string } | { state: "measured"; calibration: JudgeCalibrationResult; transport?: ModelTransport };
 
 const JUDGE_STAGE_LIMIT_USD = 1;
 
 /** What the explanation task measured. Counts and numbers only: no posting, quote or statement text. */
 export interface ExplanationEvalResult {
+  providerId: string;
   model: string;
+  /** True when the fake explainer answered: the numbers then measure no model. */
+  fake: boolean;
+  /** How the model is reached: `api`, `claude-code` (not comparable 1:1 with an API run) or `fake`. */
+  transport: ModelTransport;
   promptVersion: string;
   /** The version of the model's answer schema. */
   answerSchemaVersion: number;
@@ -97,9 +125,10 @@ export interface ExplanationEvalResult {
  * counts as `failed` and adds no statements and no score. Any other failure (for example an exhausted script) is thrown.
  */
 export async function evaluateExplanations({ cases, profile, statements }: ExplanationEvalDataset, options: ExplanationEvalOptions = {}): Promise<ExplanationEvalResult> {
+  const explainer = options.explainer ?? fakeExplanationModel();
   const { judge, embedder } = options;
   const judgeResult: JudgeEvalResult =
-    judge === undefined ? { state: "off", reason: "no judge was given" } : statements === undefined ? { state: "off", reason: "the dataset has no labelled statements" } : { state: "measured", calibration: await calibrateJudge(judge.provider(), judge.model, statements, options.date ?? new Date()) };
+    judge === undefined ? { state: "off", reason: "no judge was given" } : statements === undefined ? { state: "off", reason: "the dataset has no labelled statements" } : { state: "measured", calibration: await calibrateJudge(judge.provider(), judge.model, statements, options.date ?? new Date()), ...(judge.transport === undefined ? {} : { transport: judge.transport }) };
   // The judge is part of the explanation runs only when its verdicts count; otherwise it is not passed and makes no call.
   const judgeStage: JudgeStage | undefined =
     judge !== undefined && judgeResult.state === "measured" && judgeResult.calibration.counted
@@ -121,10 +150,10 @@ export async function evaluateExplanations({ cases, profile, statements }: Expla
           options.telemetry?.record(record);
         },
       };
-      const provider = instrumentAiProvider(fakeExplainerProvider(answers), sink, { task: "explanation", promptVersion: EXPLANATION_PROMPT_VERSION });
+      const provider = instrumentAiProvider(explainer.providerFor(answers), sink, { task: "explanation", promptVersion: EXPLANATION_PROMPT_VERSION });
       let verdict: FitExplanation;
       try {
-        verdict = await explainFit(provider, { model: FAKE_EXPLAINER_MODEL, variant, master: profile.master, posting: entry.posting, uiLanguage: EVAL_UI_LANGUAGE, ...(embedder ? { similarity: { embedder } } : {}), ...(judgeStage ? { judge: judgeStage } : {}) });
+        verdict = await explainFit(provider, { model: explainer.model, variant, master: profile.master, posting: entry.posting, uiLanguage: EVAL_UI_LANGUAGE, ...(embedder ? { similarity: { embedder } } : {}), ...(judgeStage ? { judge: judgeStage } : {}) });
       } catch (error) {
         if (!(error instanceof JobRadarError && error.code === "INVALID_MODEL_OUTPUT")) throw error;
         outcomes.push("failed");
@@ -143,7 +172,10 @@ export async function evaluateExplanations({ cases, profile, statements }: Expla
   const count = (status: StatementStatus): number => statuses.filter((candidate) => candidate === status).length;
   const countOutcome = (outcome: ExplanationOutcome): number => outcomes.filter((candidate) => candidate === outcome).length;
   return {
-    model: FAKE_EXPLAINER_MODEL,
+    providerId: explainer.providerId,
+    model: explainer.model,
+    fake: explainer.fake,
+    transport: explainer.transport,
     promptVersion: EXPLANATION_PROMPT_VERSION,
     answerSchemaVersion: EXPLANATION_ANSWER_SCHEMA_VERSION,
     runsPerPosting: EXPLANATION_RUNS,

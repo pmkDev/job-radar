@@ -60,8 +60,8 @@ describe("eval command: real models chosen from the environment", () => {
     expect(stdout).toContain("embeddings: fake model fake-hashing-v1");
     expect(stdout).toContain("Only fake models ran");
     expect(record?.stageModels).toEqual([
-      { stage: "dense", kind: "fake", provider: "fake", model: "fake-hashing-v1" },
-      { stage: "reranking", kind: "fake", provider: "fake", model: "fake-reranker-v1" },
+      { stage: "dense", kind: "fake", provider: "fake", model: "fake-hashing-v1", transport: "fake" },
+      { stage: "reranking", kind: "fake", provider: "fake", model: "fake-reranker-v1", transport: "fake" },
     ]);
     expect(record?.costCeilingUsd).toBeNull();
   });
@@ -71,7 +71,7 @@ describe("eval command: real models chosen from the environment", () => {
     const { exitCode, stdout, record } = await run(["--stage", "reranked"], { env: { JOB_RADAR_EVAL_RERANK_PROVIDER: "anthropic" }, transport });
     expect(exitCode).toBe(0);
     expect(requests).toHaveLength(0);
-    expect(stdout).toContain("reranking: fake model (JOB_RADAR_ANTHROPIC_API_KEY is not set)");
+    expect(stdout).toContain("reranking: fake model (JOB_RADAR_ANTHROPIC_API_KEY is not set, nor CLAUDE_CODE_OAUTH_TOKEN)");
     expect(record?.stageModels.find((entry) => entry.stage === "reranking")).toMatchObject({ kind: "fake" });
     expect(stdout).toContain("Thresholds: all met.");
   });
@@ -94,8 +94,8 @@ describe("eval command: real models chosen from the environment", () => {
       promptVersion: "reranking@1",
       costCeilingUsd: 1,
       stageModels: [
-        { stage: "dense", kind: "fake", provider: "fake", model: "fake-hashing-v1" },
-        { stage: "reranking", kind: "real", provider: "anthropic", model: "claude-haiku-5-5" },
+        { stage: "dense", kind: "fake", provider: "fake", model: "fake-hashing-v1", transport: "fake" },
+        { stage: "reranking", kind: "real", provider: "anthropic", model: "claude-haiku-5-5", transport: "api" },
       ],
     });
     expect(record?.reranking?.failedBatches).toBe(0);
@@ -166,7 +166,7 @@ describe("eval command: real models chosen from the environment", () => {
     expect(requests.every((request) => request.headers["authorization"] === undefined)).toBe(true);
     expect(stdout).toContain("embeddings: REAL model nomic-embed-text:v1.5 (ollama)");
     expect(stdout).not.toContain("Thresholds:");
-    expect(record?.stageModels).toEqual([{ stage: "dense", kind: "real", provider: "ollama", model: "nomic-embed-text:v1.5" }]);
+    expect(record?.stageModels).toEqual([{ stage: "dense", kind: "real", provider: "ollama", model: "nomic-embed-text:v1.5", transport: "api" }]);
     expect(record?.costCeilingUsd).toBe(0);
   });
 
@@ -183,7 +183,7 @@ describe("eval command: real models chosen from the environment", () => {
     expect(requests.length).toBeGreaterThan(0);
     expect(stdout).toContain("embeddings: REAL model gemini-embedding-2 (gemini)");
     expect(everything()).not.toContain(GEMINI_KEY);
-    expect(record?.stageModels).toEqual([{ stage: "dense", kind: "real", provider: "gemini", model: "gemini-embedding-2" }]);
+    expect(record?.stageModels).toEqual([{ stage: "dense", kind: "real", provider: "gemini", model: "gemini-embedding-2", transport: "api" }]);
   });
 
   it("embeds with the app's browser model through the Node embedder, with a fake extractor instead of weights", async () => {

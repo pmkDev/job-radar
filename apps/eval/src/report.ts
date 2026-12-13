@@ -75,7 +75,7 @@ function settingsOf(result: EvalResult): string {
 /** Which stages ran a real model and which the fake one, so that a reader never takes fake numbers for a model's. */
 function modelLines(result: EvalResult, notes: readonly string[]): string[] {
   if (result.models.length === 0) return [];
-  const lines = result.models.map((entry) => `${entry.stage === "dense" ? "embeddings" : "reranking"}: ${entry.kind === "real" ? `REAL model ${entry.model} (${entry.provider})` : `fake model ${entry.model}`}`);
+  const lines = result.models.map((entry) => `${entry.stage === "dense" ? "embeddings" : "reranking"}: ${entry.kind === "real" ? `REAL model ${entry.model} (${entry.provider}${entry.transport === "claude-code" ? " through Claude Code" : ""})` : `fake model ${entry.model}`}`);
   const fake = result.models.some((entry) => entry.kind === "fake");
   const real = result.models.some((entry) => entry.kind === "real");
   return [
