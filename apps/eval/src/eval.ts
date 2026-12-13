@@ -69,6 +69,7 @@ const USAGE = `usage: eval [--task ${EVAL_TASKS.join("|")}] [--dataset <folder o
             [--recall-k <n>] [--precision-k <n>] [--ndcg-k <n>] [--query-builder ${QUERY_BUILDERS.join("|")}]
             [--fusion-constant <n>] [--thresholds <file>] [--search] [--no-record] [--update-baseline <file>]
             [--provider ${MAIL_EVAL_PROVIDERS.join("|")} --model <pinned model id>] [--cost-ceiling <usd>]
+            [--judge-provider ${MAIL_EVAL_PROVIDERS.join("|")} --judge-model <pinned model id> | --no-judge]
        eval --compare-models [--dataset <folder or file> | --local <name>] [--profile <file>] [--stage ${COMPARISON_STAGES.join("|")}] [--recall-k <n>] [--precision-k <n>] [--ndcg-k <n>]
             [--fake-models] [--revision <model id>=<commit>]... [--no-record]
        eval --export-outcomes <applications file or backup> --local-outcomes <name> [--today <YYYY-MM-DD>] [--no-answer-days <n>]
@@ -80,6 +81,9 @@ const USAGE = `usage: eval [--task ${EVAL_TASKS.join("|")}] [--dataset <folder o
   --task explanation asks the explanation task for every posting of an explanation dataset (a folder with cases.json and profile.json) three times with a fake explainer that gives scripted answers (no network, no cost),
   and prints the schema validity, the share of unsupported statements and the score spread over the three runs, with the model, prompt version and answer schema version. Without --dataset and --local it measures the
   invented explanation dataset against the committed thresholds (thresholds/explanation-golden.json); --thresholds names another file. It takes no stage, K, query builder, fusion constant, --search or --update-baseline.
+  The report also shows the judge's agreement with the hand-labelled statements of the dataset (statements.json beside cases.json) as Cohen's kappa and whether its verdicts count (kappa at or above the threshold of the core;
+  below it no metric depends on a judge verdict), and how often the embedding stage's statuses agree with the labels. By default a fake judge with scripted verdicts is calibrated (no network, no cost); --judge-provider and --judge-model
+  (a pinned model id; key from JOB_RADAR_<PROVIDER>_API_KEY) calibrate a real judge, and the run record's judge.calibration.record is the entry to commit for it; --no-judge measures none and the report says so.
   --task cv generates a CV for every invented posting of a CV dataset (a folder with cases.json and profile.json) with a fake CV model that gives scripted answers (no network, no cost), checks every line with the evidence check
   and the layout with the ATS rules, and prints per variant and overall the share of unsupported lines (the target is 0), the result of each ATS rule and the keyword coverage of the posting's must-have terms. A control case with a
   deliberately unsupported line must be caught by the check; it is reported apart and not counted in the share. Without --dataset and --local it measures the invented CV dataset against the committed thresholds
@@ -156,6 +160,9 @@ async function run(args: readonly string[], io: EvalIo): Promise<number> {
       provider: { type: "string" },
       model: { type: "string" },
       "cost-ceiling": { type: "string" },
+      "judge-provider": { type: "string" },
+      "judge-model": { type: "string" },
+      "no-judge": { type: "boolean" },
       outcomes: { type: "string" },
       "local-outcomes": { type: "string" },
       "export-outcomes": { type: "string" },
@@ -174,6 +181,10 @@ async function run(args: readonly string[], io: EvalIo): Promise<number> {
   if (values["compare-models"] === true) return runComparison(values, io);
   if (values["fake-models"] !== undefined || values.revision !== undefined) throw new JobRadarError("INVALID_OPTION", "--fake-models and --revision belong to --compare-models");
   const task = oneOf("task", values.task, EVAL_TASKS, "matching");
+  if (task !== "explanation") {
+    const judgeOnly = (["judge-provider", "judge-model", "no-judge"] as const).find((name) => values[name] !== undefined);
+    if (judgeOnly !== undefined) throw new JobRadarError("INVALID_OPTION", `--${judgeOnly} is an option of the explanation task; drop it`);
+  }
   if (task === "explanation") return runExplanation(values, io);
   if (task === "mail-classification") return runMail(values, io);
   if (task === "cv") return runCv(values, io);
@@ -386,8 +397,16 @@ async function runExplanation(values: Record<string, string | boolean | string[]
   const mailOnly = MAIL_ONLY_OPTIONS.find((name) => values[name] !== undefined);
   if (mailOnly !== undefined) throw new JobRadarError("INVALID_OPTION", `--${mailOnly} is an option of the mail-classification task; drop it for --task explanation`);
   const dataset = typeof values["dataset"] === "string" ? values["dataset"] : typeof values["local"] === "string" ? localDatasetPath(io.root ?? REPOSITORY_ROOT, values["local"] === "" ? undefined : values["local"]) : undefined;
+  const judgeProvider = values["judge-provider"];
+  const judgeModel = values["judge-model"];
+  if (typeof judgeProvider === "string" !== (typeof judgeModel === "string")) throw new JobRadarError("INVALID_OPTION", "--judge-provider and --judge-model go together");
+  if (typeof judgeProvider === "string" && values["no-judge"] === true) throw new JobRadarError("INVALID_OPTION", "--no-judge takes no --judge-provider or --judge-model");
+  const judge = typeof judgeProvider === "string" && typeof judgeModel === "string" ? { provider: oneOf("judge-provider", judgeProvider, MAIL_EVAL_PROVIDERS, "anthropic"), model: judgeModel } : values["no-judge"] === true ? ("off" as const) : undefined;
   return runExplanationTask(
     {
+      ...(judge === undefined ? {} : { judge }),
+      ...(io.env === undefined ? {} : { env: io.env }),
+      ...(io.transport === undefined ? {} : { transport: io.transport }),
       ...(dataset === undefined ? {} : { dataset }),
       ...(typeof values["profile"] === "string" ? { profile: values["profile"] } : {}),
       ...(typeof values["thresholds"] === "string" ? { thresholds: values["thresholds"] } : {}),

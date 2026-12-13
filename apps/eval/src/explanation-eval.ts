@@ -8,9 +8,12 @@ import {
   type AiProvider,
   type FitExplanation,
   type AiTelemetrySink,
+  type Embedder,
+  type JudgeStage,
   type StatementStatus,
   type StructuredRequest,
 } from "@job-radar/core";
+import { calibrateJudge, embeddingAgreement, type EmbeddingAgreement, type JudgeCalibrationResult } from "./judge-calibration.js";
 import { EXPLANATION_RUNS, type ExplanationEvalDataset, type ScriptedAnswer } from "./explanation-dataset.js";
 import { rankAgreement, schemaValidityRate, scoreSpread, unsupportedStatementRate, type ExplanationOutcome, type RankAgreement, type ScoredLabel, type ScoreSpread } from "./explanation-metrics.js";
 
@@ -38,10 +41,29 @@ export function fakeExplainerProvider(answers: readonly ScriptedAnswer[], id = "
   };
 }
 
+/** The judge of a run: the model it is named by and a provider for each use, so that a scripted fake answers the calibration and the explanation runs separately. */
+export interface EvalJudge {
+  model: string;
+  provider: () => AiProvider;
+}
+
 export interface ExplanationEvalOptions {
   /** Receives one record per explanation request, like the app's telemetry sink. */
   telemetry?: AiTelemetrySink;
+  /** The judge to calibrate against the statements. Without one (or without statements) the judge is off. */
+  judge?: EvalJudge;
+  /** The embedding stage of the explanations; without it no statement is borderline and the judge has nothing to decide. */
+  embedder?: Embedder;
+  /** The embedding model whose statuses are compared with the labelled statements; the run's own `embedder` when absent. */
+  statementEmbedder?: Embedder;
+  /** The date of the calibration record. */
+  date?: Date;
 }
+
+/** What the judge did in the run: off with the reason, or calibrated against the labelled statements. */
+export type JudgeEvalResult = { state: "off"; reason: string } | { state: "measured"; calibration: JudgeCalibrationResult };
+
+const JUDGE_STAGE_LIMIT_USD = 1;
 
 /** What the explanation task measured. Counts and numbers only: no posting, quote or statement text. */
 export interface ExplanationEvalResult {
@@ -55,20 +77,34 @@ export interface ExplanationEvalResult {
   requests: number;
   schemaValidity: { rate: number | undefined; valid: number; repaired: number; failed: number };
   /** The statements of the verdicts that were answered (met must-haves and met nice-to-haves, every run). */
-  statements: { total: number; supported: number; unchecked: number; unsupported: number; unsupportedRate: number | undefined };
+  statements: { total: number; supported: number; similar: number; unchecked: number; unsupported: number; unsupportedRate: number | undefined };
   scoreSpread: ScoreSpread | undefined;
   /** Agreement of the score with the user's ratings (rank correlation), over all labelled postings and per variant, in the order of the profile's variants. */
   ratingAgreement: { overall: RankAgreement; variants: { variantId: string; agreement: RankAgreement }[] };
+  /** The judge's agreement with the labelled statements (Cohen's kappa) and whether its verdicts count in this run. */
+  judge: JudgeEvalResult;
+  /** How often the embedding stage's statuses agree with the labelled statements; undefined without an embedder or statements. */
+  embeddingAgreement: EmbeddingAgreement | undefined;
 }
 
 /**
  * Asks the explanation task for every posting of the dataset three times, with a fake provider that gives the scripted
  * answers, and measures the schema validity (first answers that followed the schema), the share of unsupported
  * statements and the spread of the score over the runs of a posting. The mean score of each posting that has a rating is compared with the
- * rating by rank correlation, over all postings and per variant. A request whose answers never follow the schema
+ * rating by rank correlation, over all postings and per variant. With labelled statements and a judge, the judge is first
+ * calibrated against the labels (Cohen's kappa); the explanations use its verdicts for borderline statements only when
+ * the kappa reaches the threshold, so below it no metric depends on a judge verdict. A request whose answers never follow the schema
  * counts as `failed` and adds no statements and no score. Any other failure (for example an exhausted script) is thrown.
  */
-export async function evaluateExplanations({ cases, profile }: ExplanationEvalDataset, options: ExplanationEvalOptions = {}): Promise<ExplanationEvalResult> {
+export async function evaluateExplanations({ cases, profile, statements }: ExplanationEvalDataset, options: ExplanationEvalOptions = {}): Promise<ExplanationEvalResult> {
+  const { judge, embedder } = options;
+  const judgeResult: JudgeEvalResult =
+    judge === undefined ? { state: "off", reason: "no judge was given" } : statements === undefined ? { state: "off", reason: "the dataset has no labelled statements" } : { state: "measured", calibration: await calibrateJudge(judge.provider(), judge.model, statements, options.date ?? new Date()) };
+  // The judge is part of the explanation runs only when its verdicts count; otherwise it is not passed and makes no call.
+  const judgeStage: JudgeStage | undefined =
+    judge !== undefined && judgeResult.state === "measured" && judgeResult.calibration.counted
+      ? { provider: judge.provider(), setting: { provider: "ollama", model: judge.model, enabled: true, costLimitUsd: JUDGE_STAGE_LIMIT_USD }, calibration: "calibrated" }
+      : undefined;
   const outcomes: ExplanationOutcome[] = [];
   const statuses: StatementStatus[] = [];
   const scoresPerPosting: number[][] = [];
@@ -88,7 +124,7 @@ export async function evaluateExplanations({ cases, profile }: ExplanationEvalDa
       const provider = instrumentAiProvider(fakeExplainerProvider(answers), sink, { task: "explanation", promptVersion: EXPLANATION_PROMPT_VERSION });
       let verdict: FitExplanation;
       try {
-        verdict = await explainFit(provider, { model: FAKE_EXPLAINER_MODEL, variant, master: profile.master, posting: entry.posting, uiLanguage: EVAL_UI_LANGUAGE });
+        verdict = await explainFit(provider, { model: FAKE_EXPLAINER_MODEL, variant, master: profile.master, posting: entry.posting, uiLanguage: EVAL_UI_LANGUAGE, ...(embedder ? { similarity: { embedder } } : {}), ...(judgeStage ? { judge: judgeStage } : {}) });
       } catch (error) {
         if (!(error instanceof JobRadarError && error.code === "INVALID_MODEL_OUTPUT")) throw error;
         outcomes.push("failed");
@@ -114,7 +150,7 @@ export async function evaluateExplanations({ cases, profile }: ExplanationEvalDa
     postings: cases.length,
     requests: outcomes.length,
     schemaValidity: { rate: schemaValidityRate(outcomes), valid: countOutcome("valid"), repaired: countOutcome("repaired"), failed: countOutcome("failed") },
-    statements: { total: statuses.length, supported: count("supported"), unchecked: count("unchecked"), unsupported: count("unsupported"), unsupportedRate: unsupportedStatementRate(statuses) },
+    statements: { total: statuses.length, supported: count("supported"), similar: count("similar"), unchecked: count("unchecked"), unsupported: count("unsupported"), unsupportedRate: unsupportedStatementRate(statuses) },
     scoreSpread: scoreSpread(scoresPerPosting),
     ratingAgreement: {
       overall: rankAgreement(labelled.map((entry) => entry.label)),
@@ -122,5 +158,7 @@ export async function evaluateExplanations({ cases, profile }: ExplanationEvalDa
         .filter((variant) => cases.some((entry) => entry.variantId === variant.id))
         .map((variant) => ({ variantId: variant.id, agreement: rankAgreement(labelled.filter((entry) => entry.variantId === variant.id).map((entry) => entry.label)) })),
     },
+    judge: judgeResult,
+    embeddingAgreement: (options.statementEmbedder ?? embedder) !== undefined && statements !== undefined ? await embeddingAgreement((options.statementEmbedder ?? embedder) as Embedder, statements) : undefined,
   };
 }
