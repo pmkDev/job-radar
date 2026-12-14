@@ -231,7 +231,7 @@ struct AppModelTests {
 /// A bridge whose description call waits until the test lets it answer, so a refresh can happen in between.
 actor SlowTextBridge: JobBridge {
     private var results: [LoadResult]
-    private var waiting: CheckedContinuation<String, Never>?
+    private var waiting: [CheckedContinuation<String, Never>] = []
 
     init(_ results: LoadResult...) {
         self.results = results
@@ -242,14 +242,14 @@ actor SlowTextBridge: JobBridge {
     }
 
     func loadDescription(of posting: Posting) async throws -> String {
-        await withCheckedContinuation { waiting = $0 }
+        await withCheckedContinuation { waiting.append($0) }
     }
 
-    var isWaiting: Bool { waiting != nil }
+    var waitingCount: Int { waiting.count }
 
+    /// Answers the oldest waiting request.
     func answer(_ text: String) {
-        waiting?.resume(returning: text)
-        waiting = nil
+        waiting.removeFirst().resume(returning: text)
     }
 }
 
@@ -265,12 +265,35 @@ struct DescriptionRaceTests {
         await model.load()
 
         let opening = Task { await model.loadDescription(of: before) }
-        while await !bridge.isWaiting { await Task.yield() }
+        while await bridge.waitingCount < 1 { await Task.yield() }
         await model.load()
         await bridge.answer("Old text.")
         await opening.value
 
         #expect(model.descriptions[after.id] == nil)
+    }
+
+    @Test func keepsTheTextOfTheRequestStartedAfterARefreshNotTheOlderOne() async {
+        var before = exampleJob
+        before.changeStamp = "v1"
+        var after = exampleJob
+        after.changeStamp = "v2"
+        let bridge = SlowTextBridge(LoadResult(postings: [before], statuses: []), LoadResult(postings: [after], statuses: []))
+        let model = AppModel(bridge: bridge)
+        await model.load()
+
+        let first = Task { await model.loadDescription(of: before) }
+        while await bridge.waitingCount < 1 { await Task.yield() }
+        await model.load()
+        let second = Task { await model.loadDescription(of: after) }
+        while await bridge.waitingCount < 2 { await Task.yield() }
+        await bridge.answer("Old text.")
+        await first.value
+        #expect(model.descriptions[after.id] == .loading)
+
+        await bridge.answer("New text.")
+        await second.value
+        #expect(model.descriptions[after.id] == .loaded("New text."))
     }
 }
 

@@ -31,6 +31,9 @@ public final class AppModel {
 
     private let bridge: any JobBridge
     private let request: LoadRequest
+    /// The latest text request per posting; an older one that finishes later is not stored.
+    private var textRequests: [Posting.ID: Int] = [:]
+    private var lastTextRequest = 0
 
     /// By default the core's default sources run for its starter company list.
     public init(bridge: any JobBridge, request: LoadRequest = .defaults) {
@@ -68,19 +71,24 @@ public final class AppModel {
     }
 
     /// Loads the full text of a posting through the bridge, unless it is loaded or loading already. A text that a refresh
-    /// dropped while it was loading is not stored.
+    /// dropped while it was loading is not stored, nor one that a later request replaced.
     public func loadDescription(of posting: Posting) async {
         switch descriptions[posting.id] {
         case .loading, .loaded: return
         case .failed, nil: break
         }
         descriptions[posting.id] = .loading
+        lastTextRequest += 1
+        let token = lastTextRequest
+        textRequests[posting.id] = token
         let outcome: DescriptionState
         do {
             outcome = .loaded(try await bridge.loadDescription(of: posting))
         } catch {
             outcome = .failed(Self.message(of: error))
         }
+        guard textRequests[posting.id] == token else { return }
+        textRequests[posting.id] = nil
         if descriptions[posting.id] == .loading { descriptions[posting.id] = outcome }
     }
 
