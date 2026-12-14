@@ -932,6 +932,8 @@ export const en = {
     /** How old the loaded data is. */
     updated: (ms: number) => (ms < 60_000 ? "updated just now" : `updated ${formats.ago(ms)}`),
     close: "Close",
+    /** Shown while the browser has no connection: the app starts from its stored data and cannot refresh. */
+    offline: "You are offline. The list shows your last refresh and cannot be refreshed until you are back online.",
   },
   /** A notice that stays next to a source; see `source-notices.ts`. */
   sourceNotices: {

@@ -54,13 +54,14 @@ describe("content security policy", () => {
     expect(policy).not.toMatch(/unsafe-|\bhttps?:(?!\/\/)|\*(?!\.)/);
   });
 
-  it("admits the web app manifest from the page's own origin and nothing else got looser", () => {
+  it("admits the web app manifest and workers from the page's own origin and nothing else got looser", () => {
     expect(directive(policy, "manifest-src")).toEqual(["'self'"]);
+    expect(directive(policy, "worker-src")).toEqual(["'self'"]);
     expect(directive(policy, "img-src")).toEqual(["'self'", "data:"]);
     expect(directive(policy, "style-src")).toEqual(["'self'"]);
     expect(directive(policy, "base-uri")).toEqual(["'none'"]);
     expect(directive(policy, "form-action")).toEqual(["'none'"]);
-    expect(policy.split(";").map((part) => part.trim().split(/\s+/)[0]).sort()).toEqual(["base-uri", "connect-src", "default-src", "form-action", "img-src", "manifest-src", "script-src", "style-src"]);
+    expect(policy.split(";").map((part) => part.trim().split(/\s+/)[0]).sort()).toEqual(["base-uri", "connect-src", "default-src", "form-action", "img-src", "manifest-src", "script-src", "style-src", "worker-src"]);
   });
 
   it("admits every address a source that runs in the browser calls", () => {
