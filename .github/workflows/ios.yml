@@ -1,0 +1,51 @@
+name: ios
+
+# Builds the iOS app (apps/ios) for iOS on a GitHub-hosted macOS runner and runs its Swift tests. Not a required check
+# yet; see apps/ios/README.md for when it becomes one. Runs only when the app, the core, the sources or this workflow
+# change, because the app bundles the core and the sources.
+on:
+  pull_request:
+    paths:
+      - "apps/ios/**"
+      - "packages/core/**"
+      - "packages/sources/**"
+      - "package-lock.json"
+      - ".github/workflows/ios.yml"
+  push:
+    branches: [main]
+    paths:
+      - "apps/ios/**"
+      - "packages/core/**"
+      - "packages/sources/**"
+      - "package-lock.json"
+      - ".github/workflows/ios.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    name: ios
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Writes the bundle of the TypeScript core into the app's resources.
+      - run: npm run build --workspace @job-radar/ios
+      - run: xcodebuild -version && swift --version
+      # Builds the whole package, the JavaScriptCore bridge and the SwiftUI views included, for iOS devices; no signing.
+      - name: build for iOS
+        working-directory: apps/ios
+        run: xcodebuild -scheme JobRadar -destination 'generic/platform=iOS' -skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO build
+      - name: swift test
+        working-directory: apps/ios
+        run: swift test

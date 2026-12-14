@@ -24,6 +24,13 @@ one status line per source. The plan for the rest is in issue #503.
 - `swift test` (in this folder) runs the app-model tests against a fake bridge. It runs on Linux too, for example with
   `docker run --rm -v "$PWD/../..":/w -w /w/apps/ios swift:6.2-noble swift test`.
 
+## CI
+
+The `ios` workflow (`.github/workflows/ios.yml`) runs on a GitHub-hosted macOS runner when the app, the core, the
+sources or the workflow change. It builds the bundle, builds the whole package for iOS with `xcodebuild` (no signing),
+which is the only check that the JavaScriptCore bridge and the SwiftUI views compile, and runs `swift test`. It is not
+a required check yet: it becomes one once it has run green on several pull requests in a row without flaky failures.
+
 ## Build and install on an iPhone
 
 Needs xtool set up for iOS (see its documentation; `xtool setup`) and an iPhone connected over USB.
@@ -32,4 +39,4 @@ Needs xtool set up for iOS (see its documentation; `xtool setup`) and an iPhone 
 2. In `xtool.yml`, replace the placeholder `bundleID` with an identifier of your own; keep that change local.
 3. In `apps/ios`: `xtool dev`.
 
-The app has not been verified on a device by CI; installing it is a manual check.
+CI builds the app for iOS but does not install it; installing it on a device is a manual check.
