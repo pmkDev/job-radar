@@ -35,24 +35,37 @@ public final class AppModel {
     public private(set) var marksProblem: String?
     /// The full texts by posting id.
     public private(set) var descriptions: [Posting.ID: DescriptionState] = [:]
+    /// When the shown jobs were loaded, or nil before the first load that brought jobs.
+    public private(set) var loadedAt: Date?
+    /// True while the shown jobs are not fresh: they are the ones kept from an earlier launch, or the last refresh
+    /// failed. A refresh that brings fresh jobs makes it false.
+    public private(set) var isStale = false
+    /// Why the jobs kept for offline use could not be read or saved, or nil while they are kept as shown.
+    public private(set) var lastLoadProblem: String?
 
     private let bridge: any JobBridge
     private let request: LoadRequest
     private let marksStore: any DataStore<Marks>
     /// False when the stored marks could not be read, so that the file is not overwritten with fewer marks.
     private let canSaveMarks: Bool
+    private let lastLoadStore: any DataStore<LastLoad>
     private let today: () -> String
+    private let now: () -> Date
     /// The latest text request per posting; an older one that finishes later is not stored.
     private var textRequests: [Posting.ID: Int] = [:]
     private var lastTextRequest = 0
 
     /// By default the core's default sources run for its starter company list. The marks are read from `marksStore` at
-    /// once; without one they last as long as the model. `today` gives the date of an application, `YYYY-MM-DD`.
-    public init(bridge: any JobBridge, request: LoadRequest = .defaults, marksStore: any DataStore<Marks> = InMemoryStore<Marks>(), today: @escaping () -> String = AppModel.localDay) {
+    /// once; without one they last as long as the model. The jobs of the last load are read from `lastLoadStore` at once
+    /// and shown, as not fresh, until a refresh brings fresh ones; every such refresh replaces them there. `today` gives
+    /// the date of an application, `YYYY-MM-DD`; `now` the time of a load.
+    public init(bridge: any JobBridge, request: LoadRequest = .defaults, marksStore: any DataStore<Marks> = InMemoryStore<Marks>(), lastLoadStore: any DataStore<LastLoad> = InMemoryStore<LastLoad>(), today: @escaping () -> String = AppModel.localDay, now: @escaping () -> Date = Date.init) {
         self.bridge = bridge
         self.request = request
         self.marksStore = marksStore
+        self.lastLoadStore = lastLoadStore
         self.today = today
+        self.now = now
         do {
             marks = try marksStore.load() ?? Marks()
             canSaveMarks = true
@@ -60,6 +73,16 @@ public final class AppModel {
             marks = Marks()
             canSaveMarks = false
             marksProblem = "Marks cannot be read, so changes are not saved: \(Self.message(of: error))"
+        }
+        do {
+            if let lastLoad = try lastLoadStore.load() {
+                postings = lastLoad.postings
+                statuses = lastLoad.statuses
+                loadedAt = lastLoad.loadedAt
+                isStale = true
+            }
+        } catch {
+            lastLoadProblem = "The jobs kept for offline use cannot be read; the next load replaces them: \(Self.message(of: error))"
         }
     }
 
@@ -130,22 +153,47 @@ public final class AppModel {
     }
 
     /// Loads the jobs of the configured sources through the bridge, and updates the copy kept with the mark of every job
-    /// it returns. A failed load keeps the jobs of the last one. A full text loaded before is kept for a job that is
-    /// still there with the same change stamp; without a stamp the text counts as changed and is loaded again when the
-    /// job is opened.
+    /// it returns. A full text loaded before is kept for a job that is still there with the same change stamp; without a
+    /// stamp the text counts as changed and is loaded again when the job is opened.
+    ///
+    /// A refresh fails when the bridge throws or when it brings nothing fresh: no jobs, and every source that ran failed
+    /// (offline, every source fails). A failed refresh keeps the shown jobs and their load time and marks them not
+    /// fresh; one that the bridge answered still shows the new source statuses, so that the user sees why. A refresh in
+    /// which some sources failed and others answered counts as fresh: it replaces the jobs, as every fresh refresh does,
+    /// and the jobs kept for offline use.
     public func load() async {
         phase = .loading
         do {
             let result = try await bridge.loadJobs(request)
+            guard !result.deliveredNothing else {
+                statuses = result.statuses
+                isStale = loadedAt != nil
+                phase = .loaded
+                return
+            }
+            let loadTime = now()
             let stampsBefore = Dictionary(postings.map { ($0.id, $0.changeStamp) }, uniquingKeysWith: { first, _ in first })
             let unchanged = Set(result.postings.filter { $0.changeStamp != nil && stampsBefore[$0.id] == .some($0.changeStamp) }.map(\.id))
             descriptions = descriptions.filter { unchanged.contains($0.key) }
             postings = result.postings
             statuses = result.statuses
+            loadedAt = loadTime
+            isStale = false
             phase = .loaded
             changeMarks(marks.refreshing(from: result.postings))
+            saveLastLoad(LastLoad(loadedAt: loadTime, postings: result.postings, statuses: result.statuses))
         } catch {
+            isStale = loadedAt != nil
             phase = .failed(Self.message(of: error))
+        }
+    }
+
+    private func saveLastLoad(_ lastLoad: LastLoad) {
+        do {
+            try lastLoadStore.save(lastLoad)
+            lastLoadProblem = nil
+        } catch {
+            lastLoadProblem = "The jobs cannot be kept for offline use: \(Self.message(of: error))"
         }
     }
 

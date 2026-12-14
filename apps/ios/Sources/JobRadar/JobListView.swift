@@ -3,7 +3,7 @@ import JobRadarModel
 import SwiftUI
 
 /// The jobs of the last load in a searchable list, with one row per source above them and a filter by mark. A job opens
-/// its detail view; a swipe or a long press marks it.
+/// its detail view; a swipe or a long press marks it. Jobs that are not fresh carry a note with their load time.
 struct JobListView: View {
     @Bindable var model: AppModel
 
@@ -13,6 +13,17 @@ struct JobListView: View {
                 if case .failed(let message) = model.phase {
                     Section("Could not load") {
                         Text(message).foregroundStyle(.red)
+                    }
+                }
+                if model.isStale, let loadedAt = model.loadedAt {
+                    Section("Not fresh") {
+                        Label("These jobs were loaded \(loadedAt.formatted(date: .abbreviated, time: .shortened)). Pull to refresh.", systemImage: "clock.arrow.circlepath")
+                            .foregroundStyle(.orange)
+                    }
+                }
+                if let problem = model.lastLoadProblem {
+                    Section("Offline copy") {
+                        Text(problem).foregroundStyle(.red)
                     }
                 }
                 if let problem = model.marksProblem {
