@@ -44,6 +44,9 @@ import { ApplicationAnswers, type ApplicationAnswersActions } from "./Applicatio
 import { TailorCv, type TailorCvActions } from "./TailorCv.js";
 import { ExportReminder } from "./ExportReminder.js";
 import { OfflineNote } from "./OfflineNote.js";
+import { UpdateNote } from "./UpdateNote.js";
+import { useAppUpdate } from "./use-app-update.js";
+import type { AppUpdate } from "../service-worker-update.js";
 import { useOnline } from "./use-online.js";
 import { newProfileSession } from "../profile-session.js";
 import { loadShortlistSize, saveShortlistSize } from "../shortlist-size.js";
@@ -140,6 +143,8 @@ interface AppProps {
   requestPersistence?: () => Promise<PersistentStorage>;
   /** Reloads the page after data was restored from a file; defaults to the browser's reload. */
   reload?: () => void;
+  /** A new version of the installed app that waits for the user; absent where no service worker is registered. */
+  appUpdate?: AppUpdate;
   /** The clock for the posting age filter and the application date; defaults to `Date.now`. */
   now?: () => number;
   /** Which sources the app's transport can call (`browser`: only those with CORS); defaults to `browser`. */
@@ -164,13 +169,14 @@ class TextUnavailable extends Error {
 }
 
 /** The radar: the sidebar (lists, sources, companies, settings), the top bar with the search and the filter card, the active filters and the job table. */
-export function App({ load, messages, language, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, plugins, loadText, testKey = untested, testAiKey, customEndpoints = false, createAiProvider, browserModel, profileStore, labelStore, openPositionStore, applicationStore, answerStore, cvVersionStore, explanationStore, researchStore, telemetryStore, telemetrySink, shortlistStore, vectorStore, rerankCache, newProfileId, credits = [], now = Date.now, reach = "browser", banner, requestPersistence, reload }: AppProps) {
+export function App({ load, messages, language, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, plugins, loadText, testKey = untested, testAiKey, customEndpoints = false, createAiProvider, browserModel, profileStore, labelStore, openPositionStore, applicationStore, answerStore, cvVersionStore, explanationStore, researchStore, telemetryStore, telemetrySink, shortlistStore, vectorStore, rerankCache, newProfileId, credits = [], now = Date.now, reach = "browser", banner, requestPersistence, reload, appUpdate }: AppProps) {
   const colorScheme = useColorScheme(storage);
   const [phase, setPhase] = useState<Phase>({ name: "loading" });
   // When the data on screen is from: for a live load, now less the age of its oldest cached page; for a snapshot, when it was taken.
   const [dataFrom, setDataFrom] = useState<number | undefined>();
   const dataAge = useDataAge(dataFrom, now);
   const online = useOnline();
+  const updateReady = useAppUpdate(appUpdate);
   const [filtersOpen, setFiltersOpen] = useState(false);
   // Whether the shortlist of the chosen role variant shows in place of the table.
   const [shortlistOpen, setShortlistOpen] = useState(false);
@@ -845,6 +851,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
         )}
         {banner}
         {!online && <OfflineNote messages={messages} />}
+        {updateReady && appUpdate && <UpdateNote messages={messages} onReload={() => appUpdate.apply()} />}
         {!detail && backup.reminder && <ExportReminder messages={messages} days={backup.reminder.days} onExport={() => void backup.exportAll()} />}
         {settingsClosed && backup.notice?.kind === "problem" && (
           <p class="problem" role="alert">

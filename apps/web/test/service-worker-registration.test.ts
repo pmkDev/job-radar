@@ -20,6 +20,13 @@ describe("registering the service worker", () => {
     expect(register).not.toHaveBeenCalled();
   });
 
+  it("hands the registration to the app so that it can watch for a new version", async () => {
+    const registration = { scope: "x" };
+    const onRegistered = vi.fn();
+    await registerServiceWorker({ production: true, claude: undefined, serviceWorker: { register: async () => registration }, onRegistered });
+    expect(onRegistered).toHaveBeenCalledWith(registration);
+  });
+
   it("does nothing where the browser has no service workers, and survives a failed registration", async () => {
     expect(await registerServiceWorker({ production: true, claude: undefined, serviceWorker: undefined })).toBe(false);
     const register = vi.fn(async () => {
