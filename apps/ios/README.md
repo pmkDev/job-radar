@@ -30,8 +30,14 @@ store keys yet; both show up as skipped with that reason.
   in a native HTTP call.
 - `Sources/JobRadarModel` holds the bridge protocol (`JobBridge`), the JSON types and the app model (`AppModel`), which
   owns loading, the search, the marks, the jobs kept for offline use and the full texts. It imports no Apple-only framework.
-- `Sources/JobRadar` holds the JavaScriptCore implementation of the bridge (HTTP through `URLSession`) and the SwiftUI
-  views. Its code only builds for Apple platforms.
+- `Sources/JobRadar` holds the JavaScriptCore implementation of the bridge and the SwiftUI views. Its code only builds
+  for Apple platforms. The bridge sends its requests through an ephemeral `URLSession` of its own, without cookies or a
+  URL cache, so every request reaches the source. A JavaScript exception fails the call it belongs to: one left from an
+  earlier call is cleared before each call, and one thrown while a native answer is handed back fails the call whose
+  request it was.
+- When loads overlap (a pull to refresh while a load runs), only the latest one counts: an older one that finishes later
+  changes neither the list nor the jobs kept for offline use. An open detail view shows the posting as the last load
+  returned it.
 
 ## Marks
 

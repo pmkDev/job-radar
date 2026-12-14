@@ -54,6 +54,8 @@ public final class AppModel {
     /// The latest text request per posting; an older one that finishes later is not stored.
     private var textRequests: [Posting.ID: Int] = [:]
     private var lastTextRequest = 0
+    /// The latest load; an older one that finishes later changes nothing.
+    private var lastLoadRequest = 0
 
     /// By default the core's default sources run for its starter company list. The marks are read from `marksStore` at
     /// once; without one they last as long as the model. The jobs of the last load are read from `lastLoadStore` at once
@@ -161,10 +163,16 @@ public final class AppModel {
     /// fresh; one that the bridge answered still shows the new source statuses, so that the user sees why. A refresh in
     /// which some sources failed and others answered counts as fresh: it replaces the jobs, as every fresh refresh does,
     /// and the jobs kept for offline use.
+    ///
+    /// Only the latest of overlapping loads counts: an older one that finishes later, with jobs or an error, changes
+    /// nothing, neither what is shown nor the jobs kept for offline use.
     public func load() async {
         phase = .loading
+        lastLoadRequest += 1
+        let token = lastLoadRequest
         do {
             let result = try await bridge.loadJobs(request)
+            guard token == lastLoadRequest else { return }
             guard !result.deliveredNothing else {
                 statuses = result.statuses
                 isStale = loadedAt != nil
@@ -183,9 +191,16 @@ public final class AppModel {
             changeMarks(marks.refreshing(from: result.postings))
             saveLastLoad(LastLoad(loadedAt: loadTime, postings: result.postings, statuses: result.statuses))
         } catch {
+            guard token == lastLoadRequest else { return }
             isStale = loadedAt != nil
             phase = .failed(Self.message(of: error))
         }
+    }
+
+    /// `posting` as the last load returned it, or as given when the last load did not return it, so that a view opened
+    /// before a refresh shows the refreshed posting.
+    public func current(_ posting: Posting) -> Posting {
+        postings.first { $0.id == posting.id } ?? posting
     }
 
     private func saveLastLoad(_ lastLoad: LastLoad) {

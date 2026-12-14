@@ -235,7 +235,7 @@ struct AppModelTests {
 /// A bridge whose description call waits until the test lets it answer, so a refresh can happen in between.
 actor SlowTextBridge: JobBridge {
     private var results: [LoadResult]
-    private var waiting: [CheckedContinuation<String, Never>] = []
+    private var waiting: [CheckedContinuation<String, any Error>] = []
 
     init(_ results: LoadResult...) {
         self.results = results
@@ -246,7 +246,7 @@ actor SlowTextBridge: JobBridge {
     }
 
     func loadDescription(of posting: Posting) async throws -> String {
-        await withCheckedContinuation { waiting.append($0) }
+        try await withCheckedThrowingContinuation { waiting.append($0) }
     }
 
     var waitingCount: Int { waiting.count }
@@ -254,6 +254,116 @@ actor SlowTextBridge: JobBridge {
     /// Answers the oldest waiting request.
     func answer(_ text: String) {
         waiting.removeFirst().resume(returning: text)
+    }
+
+    /// Fails the oldest waiting request.
+    func fail(_ message: String) {
+        waiting.removeFirst().resume(throwing: BridgeError(message: message))
+    }
+}
+
+/// A bridge whose load call waits until the test lets it answer, so that loads can overlap and finish in any order.
+actor SlowLoadBridge: JobBridge {
+    private var waiting: [Int: CheckedContinuation<LoadResult, any Error>] = [:]
+    private var started = 0
+
+    func loadJobs(_ request: LoadRequest) async throws -> LoadResult {
+        started += 1
+        let number = started
+        return try await withCheckedThrowingContinuation { waiting[number] = $0 }
+    }
+
+    func loadDescription(of posting: Posting) async throws -> String {
+        throw BridgeError(message: "No text in this test")
+    }
+
+    var startedCount: Int { started }
+
+    /// Answers the load that started as `number`, counted from 1.
+    func answer(_ number: Int, with result: Result<LoadResult, BridgeError>) {
+        waiting.removeValue(forKey: number)?.resume(with: result.mapError { $0 as any Error })
+    }
+}
+
+/// Starts a load and returns once the bridge got it.
+@MainActor
+private func startLoad(_ model: AppModel, on bridge: SlowLoadBridge) async -> Task<Void, Never> {
+    let before = await bridge.startedCount
+    let loading = Task { await model.load() }
+    while await bridge.startedCount == before { await Task.yield() }
+    return loading
+}
+
+@MainActor
+struct LoadRaceTests {
+    private let olderJob = Posting(id: "greenhouse:1", source: "greenhouse", company: "ExampleCo", title: "Old Title")
+    private let newerJob = Posting(id: "greenhouse:1", source: "greenhouse", company: "ExampleCo", title: "New Title")
+
+    @Test func anOlderLoadThatFinishesLastDoesNotReplaceTheNewerJobsNorTheKeptOnes() async {
+        let bridge = SlowLoadBridge()
+        let store = InMemoryStore<LastLoad>()
+        let model = AppModel(bridge: bridge, lastLoadStore: store)
+
+        let older = await startLoad(model, on: bridge)
+        let newer = await startLoad(model, on: bridge)
+        await bridge.answer(2, with: .success(LoadResult(postings: [newerJob], statuses: [okStatus])))
+        await newer.value
+        await bridge.answer(1, with: .success(LoadResult(postings: [olderJob], statuses: [])))
+        await older.value
+
+        #expect(model.phase == .loaded)
+        #expect(model.postings == [newerJob])
+        #expect(model.statuses == [okStatus])
+        #expect(store.value?.postings == [newerJob])
+    }
+
+    @Test func anOlderLoadThatFinishesFirstChangesNothingWhileTheNewerOneRuns() async {
+        let bridge = SlowLoadBridge()
+        let store = InMemoryStore<LastLoad>()
+        let model = AppModel(bridge: bridge, lastLoadStore: store)
+
+        let older = await startLoad(model, on: bridge)
+        let newer = await startLoad(model, on: bridge)
+        await bridge.answer(1, with: .success(LoadResult(postings: [olderJob], statuses: [])))
+        await older.value
+
+        #expect(model.phase == .loading)
+        #expect(model.postings.isEmpty)
+        #expect(store.value == nil)
+
+        await bridge.answer(2, with: .success(LoadResult(postings: [newerJob], statuses: [okStatus])))
+        await newer.value
+        #expect(model.postings == [newerJob])
+        #expect(store.value?.postings == [newerJob])
+    }
+
+    @Test func anOlderLoadThatFailsLastDoesNotFailTheNewerOne() async {
+        let bridge = SlowLoadBridge()
+        let model = AppModel(bridge: bridge)
+
+        let older = await startLoad(model, on: bridge)
+        let newer = await startLoad(model, on: bridge)
+        await bridge.answer(2, with: .success(LoadResult(postings: [newerJob], statuses: [okStatus])))
+        await newer.value
+        await bridge.answer(1, with: .failure(BridgeError(message: "offline")))
+        await older.value
+
+        #expect(model.phase == .loaded)
+        #expect(model.isStale == false)
+        #expect(model.postings == [newerJob])
+    }
+
+    @Test func givesTheOpenedPostingAsTheLastLoadReturnedIt() async {
+        let bridge = SlowLoadBridge()
+        let model = AppModel(bridge: bridge)
+        let gone = Posting(id: "greenhouse:9", source: "greenhouse", company: "ExampleCo", title: "Gone")
+
+        let loading = await startLoad(model, on: bridge)
+        await bridge.answer(1, with: .success(LoadResult(postings: [newerJob], statuses: [])))
+        await loading.value
+
+        #expect(model.current(olderJob) == newerJob)
+        #expect(model.current(gone) == gone)
     }
 }
 
@@ -298,6 +408,24 @@ struct DescriptionRaceTests {
         await bridge.answer("New text.")
         await second.value
         #expect(model.descriptions[after.id] == .loaded("New text."))
+    }
+
+    @Test func doesNotStoreTheFailureOfATextRequestThatARefreshDropped() async {
+        var before = exampleJob
+        before.changeStamp = "v1"
+        var after = exampleJob
+        after.changeStamp = "v2"
+        let bridge = SlowTextBridge(LoadResult(postings: [before], statuses: []), LoadResult(postings: [after], statuses: []))
+        let model = AppModel(bridge: bridge)
+        await model.load()
+
+        let opening = Task { await model.loadDescription(of: before) }
+        while await bridge.waitingCount < 1 { await Task.yield() }
+        await model.load()
+        await bridge.fail("offline")
+        await opening.value
+
+        #expect(model.descriptions[after.id] == nil)
     }
 }
 

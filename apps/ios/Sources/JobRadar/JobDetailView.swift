@@ -3,10 +3,18 @@ import JobRadarModel
 import SwiftUI
 
 /// One job: what the list shows, its marks, the posting's full text (loaded when the view opens) and a link to the
-/// original.
+/// original. After a refresh it shows the posting as the refresh returned it.
 struct JobDetailView: View {
     let model: AppModel
-    let posting: Posting
+    /// The posting as it was when the view opened.
+    let opened: Posting
+
+    init(model: AppModel, posting: Posting) {
+        self.model = model
+        self.opened = posting
+    }
+
+    private var posting: Posting { model.current(opened) }
 
     var body: some View {
         ScrollView {
