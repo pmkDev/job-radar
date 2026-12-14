@@ -8,6 +8,10 @@ struct BridgeJSONTests {
         #expect(try BridgeJSON.text(of: exampleRequest) == #"{"companies":[{"name":"ExampleCo","slug":"exampleco","system":"greenhouse"}],"sources":["greenhouse"]}"#)
     }
 
+    @Test func leavesOutWhatTheCoreShouldPick() throws {
+        #expect(try BridgeJSON.text(of: LoadRequest.defaults) == "{}")
+    }
+
     @Test func readsTheBridgesAnswer() throws {
         let text = """
         {"postings":[{"id":"greenhouse:1000000002","source":"greenhouse","company":"ExampleCo","title":"Example Support Specialist","locations":["Remote, Example Country"],"workModel":"remote","remote":true,"postedOn":"2026-08-03","url":"https://job-boards.greenhouse.io/exampleco/jobs/1000000002"}],

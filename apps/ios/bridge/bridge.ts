@@ -12,7 +12,7 @@ import {
   type TransportResponse,
   type WorkModel,
 } from "@job-radar/core";
-import { defaultPlugins } from "@job-radar/sources";
+import { defaultPlugins, starterCompanies } from "@job-radar/sources";
 
 /**
  * The JavaScript side of the iOS app's bridge. The build bundles this module with the browser entry points of
@@ -28,10 +28,13 @@ export interface BridgeCompany {
   name?: string;
 }
 
-/** What the app asks for: the ids of the sources to run and the companies of the board sources. */
+/**
+ * What the app asks for: the ids of the sources to run and the companies of the board sources. Without `sources`, the
+ * sources that run natively by default run (see `runsNativelyByDefault`); without `companies`, the core's starter list.
+ */
 export interface BridgeRequest {
-  sources: string[];
-  companies: BridgeCompany[];
+  sources?: string[];
+  companies?: BridgeCompany[];
 }
 
 /** One job, normalized: what the app's list shows and what it opens. */
@@ -90,13 +93,20 @@ function company(value: unknown): BridgeCompany {
   return { system: value.system, slug: value.slug, ...(typeof value.name === "string" ? { name: value.name } : {}) };
 }
 
+function isStringList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((id) => typeof id === "string");
+}
+
 /** Reads the app's request; anything else is an `INVALID_OPTION` error. */
 export function parseRequest(text: string): BridgeRequest {
   const value = parseJson(text, "request");
-  if (!isRecord(value) || !Array.isArray(value.sources) || !value.sources.every((id) => typeof id === "string") || !Array.isArray(value.companies)) {
-    throw new JobRadarError("INVALID_OPTION", "The request needs a list of source ids and a list of companies");
+  if (!isRecord(value) || (value.sources !== undefined && !isStringList(value.sources)) || (value.companies !== undefined && !Array.isArray(value.companies))) {
+    throw new JobRadarError("INVALID_OPTION", "The request's sources must be a list of source ids and its companies a list of companies");
   }
-  return { sources: value.sources as string[], companies: value.companies.map(company) };
+  return {
+    ...(value.sources === undefined ? {} : { sources: value.sources }),
+    ...(value.companies === undefined ? {} : { companies: value.companies.map(company) }),
+  };
 }
 
 function stringRecord(value: unknown): Record<string, string> {
@@ -142,6 +152,22 @@ function keyless(plugin: SourcePlugin): boolean {
   return plugin.credentials.every(({ required }) => !required);
 }
 
+/**
+ * Why a source does not run when the app asks for the default sources, or undefined when it runs. The rule follows the
+ * plugin's metadata, as the web app and the CLI do: official sources run, unofficial ones stay off until a user turns
+ * them on. Native requests are not bound by CORS, so a source that a browser cannot call runs here too; a source that
+ * needs a key does not, since the app cannot store keys yet.
+ */
+function whyNotByDefault(plugin: SourcePlugin): string | undefined {
+  if (!keyless(plugin)) return "Needs an API key, which the app cannot store yet";
+  if (!plugin.official) return "Unofficial source, off by default";
+  return undefined;
+}
+
+function skippedStatus(plugin: SourcePlugin, note: string): BridgeStatus {
+  return { source: plugin.id, label: plugin.label, state: "skipped", jobs: 0, errors: [], note };
+}
+
 function runConfig(companies: readonly BridgeCompany[]): RunConfig {
   // A map, so that an id such as "__proto__" stays a plain key.
   const config = new Map<string, { slug: string; name?: string }[]>();
@@ -175,20 +201,30 @@ function bridgeStatus({ source, label, state, jobs, errors, note }: SourceStatus
   return { source, label, state, jobs, errors, ...(note === undefined ? {} : { note }) };
 }
 
-/**
- * Loads the jobs of the requested keyless sources for the requested companies and returns the normalized postings and
- * one status per source, as JSON text. An unknown source or one that needs a key is an error; a source that fails
- * while loading is not, its status says why.
- */
-export async function loadJobs(request: string, nativeFetch: NativeFetch): Promise<string> {
-  const { sources, companies } = parseRequest(request);
-  const plugins = sources.map((id) => {
+function requestedPlugins(ids: readonly string[]): SourcePlugin[] {
+  return ids.map((id) => {
     const plugin = defaultPlugins.find((candidate) => candidate.id === id);
     if (!plugin) throw new JobRadarError("UNKNOWN_SOURCE", `Unknown source: ${id}`);
     if (!keyless(plugin)) throw new JobRadarError("INVALID_CONFIG", `${plugin.label} needs a key, which the app cannot set yet`);
     return plugin;
   });
+}
+
+/**
+ * Loads the jobs of the requested keyless sources for the requested companies and returns the normalized postings and
+ * one status per source, as JSON text. An unknown source or one that needs a key is an error; a source that fails
+ * while loading is not, its status says why. Without a list of sources, the default ones run and every other source
+ * gets a skipped status that says why it did not run, in the order of the plugins.
+ */
+export async function loadJobs(request: string, nativeFetch: NativeFetch): Promise<string> {
+  const { sources, companies = starterCompanies } = parseRequest(request);
+  const plugins = sources === undefined ? defaultPlugins.filter((plugin) => whyNotByDefault(plugin) === undefined) : requestedPlugins(sources);
   const result = await runSources(plugins, runConfig(companies), nativeTransport(nativeFetch));
-  const answer: BridgeResult = { postings: result.jobs.map(posting), statuses: result.sources.map(bridgeStatus) };
+  const ran = new Map(result.sources.map((status) => [status.source, bridgeStatus(status)]));
+  const statuses =
+    sources === undefined
+      ? defaultPlugins.map((plugin) => ran.get(plugin.id) ?? skippedStatus(plugin, whyNotByDefault(plugin) ?? "Did not run"))
+      : [...ran.values()];
+  const answer: BridgeResult = { postings: result.jobs.map(posting), statuses };
   return JSON.stringify(answer);
 }

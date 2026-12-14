@@ -2,7 +2,7 @@
 import JobRadarModel
 import SwiftUI
 
-/// The jobs of the last load in a plain list, with one line per source above them.
+/// The jobs of the last load in a plain list, with one row per source above them.
 struct JobListView: View {
     let model: AppModel
 
@@ -16,12 +16,7 @@ struct JobListView: View {
                 }
                 Section("Sources") {
                     ForEach(model.statuses) { status in
-                        VStack(alignment: .leading) {
-                            Text("\(status.label): \(status.state), \(status.jobs) jobs")
-                            ForEach(Array(status.errors.enumerated()), id: \.offset) { _, error in
-                                Text("\(error.target): \(error.message)").font(.caption).foregroundStyle(.secondary)
-                            }
-                        }
+                        SourceRow(label: status.label, outcome: status.outcome)
                     }
                 }
                 Section("Jobs") {
@@ -42,6 +37,43 @@ struct JobListView: View {
             .navigationTitle("job-radar")
             .task { await model.load() }
             .refreshable { await model.load() }
+        }
+    }
+}
+/// One source: its name and outcome on one line, the reasons it was skipped or failed below.
+private struct SourceRow: View {
+    let label: String
+    let outcome: SourceOutcome
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                Image(systemName: symbol).foregroundStyle(color)
+                Text(label)
+                Spacer()
+                Text(outcome.summary).foregroundStyle(.secondary)
+            }
+            ForEach(Array(outcome.reasons.enumerated()), id: \.offset) { _, reason in
+                Text(reason).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var symbol: String {
+        switch outcome {
+        case .ok: return "checkmark.circle"
+        case .partial: return "exclamationmark.circle"
+        case .skipped: return "minus.circle"
+        case .failed: return "xmark.circle"
+        }
+    }
+
+    private var color: Color {
+        switch outcome {
+        case .ok: return .green
+        case .partial: return .orange
+        case .skipped: return .secondary
+        case .failed: return .red
         }
     }
 }

@@ -13,15 +13,19 @@ public struct Company: Codable, Equatable, Sendable {
     }
 }
 
-/// What the app asks the core for: the ids of the sources to run and the companies of the board sources.
+/// What the app asks the core for: the ids of the sources to run and the companies of the board sources. Left out, the
+/// core picks them: the sources that run natively by default (by their plugin metadata) and its starter company list.
 public struct LoadRequest: Codable, Equatable, Sendable {
-    public var sources: [String]
-    public var companies: [Company]
+    public var sources: [String]?
+    public var companies: [Company]?
 
-    public init(sources: [String], companies: [Company]) {
+    public init(sources: [String]? = nil, companies: [Company]? = nil) {
         self.sources = sources
         self.companies = companies
     }
+
+    /// The core's default sources for the starter company list.
+    public static let defaults = LoadRequest()
 }
 
 /// One job, normalized by the core.
