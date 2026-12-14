@@ -34,13 +34,13 @@ jobs:
       - run: npm ci
       # Asset paths are relative (base "./" in apps/web/vite.config.ts), so the build works under /job-radar/.
       - run: npm run build --workspace @job-radar/web
-      # The artifact may hold index.html, assets/, the web app manifest and its icons only: no job data, snapshot or cache.
+      # The artifact may hold index.html, assets/, the web app manifest, its icons and the service worker only: no job data, snapshot or cache.
       - name: check the artifact folder
         run: |
           cd apps/web/dist
           find . -type f | sort
           unexpected=$(find . -type f ! -path './index.html' ! -path './assets/*' \
-            ! -path './manifest.webmanifest' ! -path './icon-192.png' ! -path './icon-512.png' ! -path './apple-touch-icon.png')
+            ! -path './manifest.webmanifest' ! -path './icon-192.png' ! -path './icon-512.png' ! -path './apple-touch-icon.png' ! -path './service-worker.js')
           if [ -n "$unexpected" ]; then
             echo "::error::unexpected files in the Pages artifact:"
             echo "$unexpected"
@@ -48,6 +48,7 @@ jobs:
           fi
           test -f index.html
           test -f manifest.webmanifest
+          test -f service-worker.js
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: apps/web/dist

@@ -16,8 +16,8 @@ function filesUnder(folder: string): string[] {
     .map((entry) => relative(outDir, join(entry.parentPath, entry.name)).replaceAll("\\", "/"));
 }
 
-/** The web app manifest and its icons, the only files besides index.html and assets/ (the Pages workflow allows exactly these). */
-const PWA_FILES = ["manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
+/** The web app manifest, its icons and the service worker, the only files besides index.html and assets/ (the Pages workflow allows exactly these). */
+const PWA_FILES = ["manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "service-worker.js"];
 
 afterAll(() => rmSync(outDir, { recursive: true, force: true }));
 
@@ -32,7 +32,7 @@ describe("production build", () => {
     const files = filesUnder(outDir);
     expect(files).toContain("index.html");
     expect(files.filter((file) => !/\.(?:html|js|css|wasm)$/.test(file) && !PWA_FILES.includes(file))).toEqual([]);
-    // What the Pages workflow allows in the artifact: index.html, assets/ and the manifest with its icons.
+    // What the Pages workflow allows in the artifact: index.html, assets/, the manifest with its icons and the service worker.
     expect(files.filter((file) => file !== "index.html" && !file.startsWith("assets/") && !PWA_FILES.includes(file))).toEqual([]);
     const html = readFileSync(join(outDir, "index.html"), "utf8");
     expect(html).toMatch(/src="\.\/assets\/[^"]+\.js"/);
@@ -110,12 +110,35 @@ describe("production build", () => {
     expect(readFileSync(join(outDir, "assets", readdirSync(join(outDir, "assets")).find((f) => f.endsWith(".css")) ?? ""), "utf8")).toContain("#14171f");
   });
 
+  it("has a service worker at the root that precaches the app shell, and no model weights, data or lazy chunks", { timeout: 60_000 }, async () => {
+    await built();
+    const code = readFileSync(join(outDir, "service-worker.js"), "utf8");
+    const precache = JSON.parse(/^const PRECACHE=(\[.*?\]);/.exec(code)?.[1] ?? "null") as string[] | null;
+    const files = filesUnder(outDir);
+    expect(precache).not.toBeNull();
+    expect(precache).toContain("index.html");
+    for (const file of precache ?? []) {
+      expect(file, file).toMatch(/^(?:index\.html|assets\/[^/]+\.(?:js|css))$/);
+      expect(files, file).toContain(file);
+    }
+    expect(precache?.some((file) => /^assets\/index-[^/]+\.js$/.test(file))).toBe(true);
+    expect(precache?.some((file) => /^assets\/index-[^/]+\.css$/.test(file))).toBe(true);
+    // The browser model's runtime and weights, and the chunks that load on demand, stay out of the shell.
+    expect(precache?.filter((file) => /wasm|onnx|ort-|embedding|pdf|\.map$/.test(file))).toEqual([]);
+    // Relative paths only, so that it works under the Pages subpath.
+    expect(code).not.toMatch(/PRECACHE=\[[^\]]*"\//);
+    expect(code).toMatch(/const CACHE="job-radar-shell-[0-9a-f]{16}"/);
+    // The page and the worker never reach for a foreign address.
+    expect(code).not.toMatch(/https?:\/\//);
+  });
+
   it("sets no policy in the development server, where a freely chosen AI endpoint must work", async () => {
     const server = await createServer({ root: appRoot, configFile: join(appRoot, "vite.config.ts"), logLevel: "silent", server: { middlewareMode: true } });
     try {
       const html = await server.transformIndexHtml("/index.html", readFileSync(join(appRoot, "index.html"), "utf8"));
       expect(html).not.toContain("Content-Security-Policy");
       expect(html).not.toContain("manifest.webmanifest");
+      expect(html).not.toContain("service-worker");
     } finally {
       await server.close();
     }

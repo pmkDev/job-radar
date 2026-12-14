@@ -8,6 +8,7 @@ import { pageBrowserModel } from "./browser-model-runtime.js";
 import { indexedDbApplicationAnswerStore, indexedDbApplicationStore, indexedDbCvVersionStore, indexedDbExplanationStore, indexedDbLabelStore, indexedDbOpenPositionStore, indexedDbProfileStore, indexedDbRerankCache, indexedDbResearchStore, indexedDbShortlistStore, indexedDbTelemetryStore, indexedDbVectorStore } from "./indexeddb-profile-store.js";
 import { requestPersistentStorage } from "./persistent-storage.js";
 import { claudeRuntimeOf } from "./runtime.js";
+import { registerServiceWorker } from "./service-worker-registration.js";
 import "./styles.css";
 
 /** Offers a text as a download. */
@@ -94,3 +95,6 @@ if (root) {
     root,
   );
 }
+
+// The installed web app starts offline from a service worker; the development server and the claude.ai artifact have none.
+void registerServiceWorker({ production: import.meta.env.PROD, claude: "claude" in window ? window.claude : undefined, serviceWorker: "serviceWorker" in navigator ? navigator.serviceWorker : undefined });
