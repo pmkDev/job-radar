@@ -1,0 +1,35 @@
+# job-radar iOS app
+
+A native iOS app in SwiftUI that runs the TypeScript core in JavaScriptCore. It is a Swift package built with
+[xtool](https://github.com/xtool-org/xtool) (SwiftPM, no Xcode project). This is the first, thinnest version: it loads
+the jobs of one keyless source (Greenhouse, for one company of the starter list) and shows them in a plain list with
+one status line per source. The plan for the rest is in issue #503.
+
+## How it fits together
+
+- `bridge/` is the JavaScript side of the bridge. `npm run build` bundles it with the browser entry points of
+  `@job-radar/core` and `@job-radar/sources` into one script, `Sources/JobRadar/Resources/job-radar-core.js` (not
+  committed). The build fails if any module of the bundle imports a Node-only module. The script defines
+  `jobRadar.loadJobs(request, nativeFetch)`: JSON text in (source ids and companies), JSON text out (normalized
+  postings and one status per source). JavaScriptCore has no `fetch`, so the app passes in a native HTTP call.
+- `Sources/JobRadarModel` holds the bridge protocol (`JobBridge`), the JSON types and the app model (`AppModel`). It
+  imports no Apple-only framework.
+- `Sources/JobRadar` holds the JavaScriptCore implementation of the bridge (HTTP through `URLSession`) and the SwiftUI
+  views. Its code only builds for Apple platforms.
+
+## Tests
+
+- `npm test` runs the bridge contract tests: the built bundle in a context without web APIs, fed recorded source
+  answers through a fake native `fetch`.
+- `swift test` (in this folder) runs the app-model tests against a fake bridge. It runs on Linux too, for example with
+  `docker run --rm -v "$PWD/../..":/w -w /w/apps/ios swift:6.2-noble swift test`.
+
+## Build and install on an iPhone
+
+Needs xtool set up for iOS (see its documentation; `xtool setup`) and an iPhone connected over USB.
+
+1. At the repository root: `npm ci` and `npm run build` (writes the bundle into the app's resources).
+2. In `xtool.yml`, replace the placeholder `bundleID` with an identifier of your own; keep that change local.
+3. In `apps/ios`: `xtool dev`.
+
+The app has not been verified on a device by CI; installing it is a manual check.
