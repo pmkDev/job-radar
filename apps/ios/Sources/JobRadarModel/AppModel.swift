@@ -1,6 +1,7 @@
 import Observation
 
-/// What the app shows: the jobs and the state of every source after the last load. Views stay thin and read this.
+/// What the app shows: the jobs and the state of every source after the last load, the search over them and the full
+/// texts opened so far. Views stay thin and read this.
 @MainActor
 @Observable
 public final class AppModel {
@@ -12,9 +13,21 @@ public final class AppModel {
         case failed(String)
     }
 
+    /// The full text of one posting, as far as it has been loaded.
+    public enum DescriptionState: Equatable, Sendable {
+        case loading
+        case loaded(String)
+        /// The text could not be loaded; the message says why. Opening the posting again tries again.
+        case failed(String)
+    }
+
     public private(set) var phase: Phase = .idle
     public private(set) var postings: [Posting] = []
     public private(set) var statuses: [SourceStatus] = []
+    /// What the user searches for; see `visiblePostings`.
+    public var query = ""
+    /// The full texts by posting id.
+    public private(set) var descriptions: [Posting.ID: DescriptionState] = [:]
 
     private let bridge: any JobBridge
     private let request: LoadRequest
@@ -25,18 +38,49 @@ public final class AppModel {
         self.request = request
     }
 
-    /// Loads the jobs of the configured sources. A failed load keeps the jobs of the last one.
+    /// The jobs the list shows: those of the last load that fit the search by title and company.
+    public var visiblePostings: [Posting] {
+        postings.filter { $0.matches(query) }
+    }
+
+    /// Loads the jobs once, when the app opens; a later call does nothing. Pull to refresh calls `load()`.
+    public func loadIfNeeded() async {
+        guard phase == .idle else { return }
+        await load()
+    }
+
+    /// Loads the jobs of the configured sources through the bridge. A failed load keeps the jobs of the last one. A full
+    /// text loaded before is kept for a job that is still there and unchanged.
     public func load() async {
         phase = .loading
         do {
             let result = try await bridge.loadJobs(request)
+            let stampsBefore = Dictionary(postings.map { ($0.id, $0.changeStamp) }, uniquingKeysWith: { first, _ in first })
+            let unchanged = Set(result.postings.filter { stampsBefore[$0.id] == .some($0.changeStamp) }.map(\.id))
+            descriptions = descriptions.filter { unchanged.contains($0.key) }
             postings = result.postings
             statuses = result.statuses
             phase = .loaded
-        } catch let error as BridgeError {
-            phase = .failed(error.message)
         } catch {
-            phase = .failed(String(describing: error))
+            phase = .failed(Self.message(of: error))
         }
+    }
+
+    /// Loads the full text of a posting through the bridge, unless it is loaded or loading already.
+    public func loadDescription(of posting: Posting) async {
+        switch descriptions[posting.id] {
+        case .loading, .loaded: return
+        case .failed, nil: break
+        }
+        descriptions[posting.id] = .loading
+        do {
+            descriptions[posting.id] = .loaded(try await bridge.loadDescription(of: posting))
+        } catch {
+            descriptions[posting.id] = .failed(Self.message(of: error))
+        }
+    }
+
+    private static func message(of error: any Error) -> String {
+        (error as? BridgeError)?.message ?? String(describing: error)
     }
 }

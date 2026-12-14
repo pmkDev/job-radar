@@ -1,6 +1,8 @@
 import {
   JobRadarError,
+  loadDescriptionWith,
   runSources,
+  WORK_MODELS,
   type JobSummary,
   type RunConfig,
   type SourceError,
@@ -16,9 +18,10 @@ import { defaultPlugins, starterCompanies } from "@job-radar/sources";
 
 /**
  * The JavaScript side of the iOS app's bridge. The build bundles this module with the browser entry points of
- * `@job-radar/core` and `@job-radar/sources` into one script for JavaScriptCore (see `vite.config.ts`). It exposes one
- * call: load the jobs of some sources for some companies. Everything crosses the bridge as JSON text, so the native
- * side only passes strings; JavaScriptCore has no `fetch`, so the native side passes one in.
+ * `@job-radar/core` and `@job-radar/sources` into one script for JavaScriptCore (see `vite.config.ts`). It exposes two
+ * calls: load the jobs of some sources for some companies, and load the full text of one of them. Everything crosses
+ * the bridge as JSON text, so the native side only passes strings; JavaScriptCore has no `fetch`, so the native side
+ * passes one in.
  */
 
 /** One company to load, as in the web app's company list. */
@@ -50,6 +53,15 @@ export interface BridgePosting {
   postedOn?: string;
   /** The original posting; left out unless it is an http or https URL. */
   url?: string;
+  /** The board (company slug or host) the job came from, for sources that need it to load the full text. */
+  board?: string;
+  /** Changes when the source changes the posting. */
+  changeStamp?: string;
+}
+
+/** The full text of one posting. */
+export interface BridgeDescription {
+  text: string;
 }
 
 /** How one source did: the state, how many jobs it returned and why it failed. */
@@ -194,6 +206,8 @@ function posting(job: JobSummary): BridgePosting {
     remote: job.remote,
     ...(job.postedOn === undefined ? {} : { postedOn: job.postedOn }),
     ...(isWebUrl(job.url) ? { url: job.url } : {}),
+    ...(job.board === undefined ? {} : { board: job.board }),
+    ...(job.changeStamp === undefined ? {} : { changeStamp: job.changeStamp }),
   };
 }
 
@@ -201,13 +215,16 @@ function bridgeStatus({ source, label, state, jobs, errors, note }: SourceStatus
   return { source, label, state, jobs, errors, ...(note === undefined ? {} : { note }) };
 }
 
+/** The keyless plugin with this id; an unknown source or one that needs a key is an error. */
+function keylessPlugin(id: string): SourcePlugin {
+  const plugin = defaultPlugins.find((candidate) => candidate.id === id);
+  if (!plugin) throw new JobRadarError("UNKNOWN_SOURCE", `Unknown source: ${id}`);
+  if (!keyless(plugin)) throw new JobRadarError("INVALID_CONFIG", `${plugin.label} needs a key, which the app cannot set yet`);
+  return plugin;
+}
+
 function requestedPlugins(ids: readonly string[]): SourcePlugin[] {
-  return ids.map((id) => {
-    const plugin = defaultPlugins.find((candidate) => candidate.id === id);
-    if (!plugin) throw new JobRadarError("UNKNOWN_SOURCE", `Unknown source: ${id}`);
-    if (!keyless(plugin)) throw new JobRadarError("INVALID_CONFIG", `${plugin.label} needs a key, which the app cannot set yet`);
-    return plugin;
-  });
+  return ids.map(keylessPlugin);
 }
 
 /**
@@ -226,5 +243,58 @@ export async function loadJobs(request: string, nativeFetch: NativeFetch): Promi
       ? defaultPlugins.map((plugin) => ran.get(plugin.id) ?? skippedStatus(plugin, whyNotByDefault(plugin) ?? "Did not run"))
       : [...ran.values()];
   const answer: BridgeResult = { postings: result.jobs.map(posting), statuses };
+  return JSON.stringify(answer);
+}
+
+function optionalString(value: Record<string, unknown>, key: string): string | undefined {
+  const field = value[key];
+  if (field !== undefined && typeof field !== "string") throw new JobRadarError("INVALID_OPTION", `The posting's ${key} must be text`);
+  return field;
+}
+
+function isWorkModel(value: unknown): value is WorkModel {
+  return typeof value === "string" && (WORK_MODELS as readonly string[]).includes(value);
+}
+
+/**
+ * Reads a posting as `loadJobs` returned it, back into the job the core loads the full text of. Anything else is an
+ * `INVALID_OPTION` error. A posting without a web URL had one the app could not open; the sources do not need it.
+ */
+export function parsePosting(text: string): JobSummary {
+  const value = parseJson(text, "posting");
+  if (!isRecord(value) || typeof value.id !== "string" || typeof value.source !== "string" || typeof value.company !== "string" || typeof value.title !== "string") {
+    throw new JobRadarError("INVALID_OPTION", "The posting needs an id, a source, a company and a title");
+  }
+  const locations = value.locations ?? [];
+  if (!isStringList(locations)) throw new JobRadarError("INVALID_OPTION", "The posting's locations must be a list of texts");
+  const postedOn = optionalString(value, "postedOn");
+  const board = optionalString(value, "board");
+  const changeStamp = optionalString(value, "changeStamp");
+  return {
+    id: value.id,
+    source: value.source,
+    company: value.company,
+    title: value.title,
+    locations,
+    workModel: isWorkModel(value.workModel) ? value.workModel : "unknown",
+    remote: value.remote === true,
+    url: optionalString(value, "url") ?? "",
+    ...(postedOn === undefined ? {} : { postedOn }),
+    ...(board === undefined ? {} : { board }),
+    ...(changeStamp === undefined ? {} : { changeStamp }),
+  };
+}
+
+/**
+ * Loads the full text of a posting that `loadJobs` returned (sent back as JSON text) through its source, and returns
+ * it as JSON text (`{ text }`). Some sources load it with a request of its own, others from their listing again. An
+ * unknown source or one that needs a key is an error, and so is a posting the source no longer has
+ * (`POSTING_NOT_FOUND`) or a request that fails.
+ */
+export async function loadDescription(posting: string, nativeFetch: NativeFetch): Promise<string> {
+  const job = parsePosting(posting);
+  const plugin = keylessPlugin(job.source);
+  const text = await loadDescriptionWith(job, { plugins: [plugin], transport: nativeTransport(nativeFetch) });
+  const answer: BridgeDescription = { text };
   return JSON.stringify(answer);
 }

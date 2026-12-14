@@ -30,7 +30,8 @@ export function noNodeModules(): Plugin {
 
 /**
  * Builds the JavaScript side of the iOS bridge (`bridge/javascriptcore.ts`) with the browser entry points of the core and the
- * sources into one classic script that JavaScriptCore evaluates. It defines the global `jobRadar` with `loadJobs`.
+ * sources into one classic script that JavaScriptCore evaluates. It defines the global `jobRadar` with `loadJobs` and
+ * `loadDescription`.
  * Workspace packages resolve to their TypeScript sources through the "job-radar-source" condition, so no package build
  * is needed first.
  */
