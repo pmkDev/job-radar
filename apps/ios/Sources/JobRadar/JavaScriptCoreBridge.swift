@@ -16,21 +16,28 @@ public final class JavaScriptCoreBridge: JobBridge, @unchecked Sendable {
     }
 
     public func loadJobs(_ request: LoadRequest) async throws -> LoadResult {
-        let requestText = try BridgeJSON.text(of: request)
-        let answer: String = try await withCheckedThrowingContinuation { continuation in
+        try BridgeJSON.result(from: await call("loadJobs", with: try BridgeJSON.text(of: request)))
+    }
+
+    public func loadDescription(of posting: Posting) async throws -> String {
+        try BridgeJSON.description(from: await call("loadDescription", with: try BridgeJSON.text(of: posting)))
+    }
+
+    /// Calls `jobRadar.<method>(argument, nativeFetch)` and returns the JSON text its promise resolves with.
+    private func call(_ method: String, with argument: String) async throws -> String {
+        try await withCheckedThrowingContinuation { continuation in
             queue.async {
                 do {
-                    try self.start(requestText) { continuation.resume(with: $0) }
+                    try self.start(method, argument) { continuation.resume(with: $0) }
                 } catch {
                     continuation.resume(throwing: error)
                 }
             }
         }
-        return try BridgeJSON.result(from: answer)
     }
 
-    /// Calls `jobRadar.loadJobs` and hands its outcome to `finish` once. Runs on `queue`.
-    private func start(_ requestText: String, finish: @escaping (Result<String, Error>) -> Void) throws {
+    /// Calls `jobRadar.<method>` and hands its outcome to `finish` once. Runs on `queue`.
+    private func start(_ method: String, _ argument: String, finish: @escaping (Result<String, Error>) -> Void) throws {
         let context = try loadedContext()
         let fetch: @convention(block) (String, JSValue) -> Void = { [weak self] text, done in
             self?.send(text, done: done)
@@ -42,8 +49,8 @@ public final class JavaScriptCoreBridge: JobBridge, @unchecked Sendable {
             finish(.failure(Self.bridgeError(value)))
         }
         guard let promise = context.objectForKeyedSubscript("jobRadar")?.invokeMethod(
-            "loadJobs",
-            withArguments: [requestText, JSValue(object: fetch, in: context) as Any]
+            method,
+            withArguments: [argument, JSValue(object: fetch, in: context) as Any]
         ), context.exception == nil else {
             let error = Self.bridgeError(context.exception)
             context.exception = nil

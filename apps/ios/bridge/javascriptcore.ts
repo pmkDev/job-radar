@@ -6,4 +6,4 @@
 import "core-js/actual/url";
 import "core-js/actual/url-search-params";
 
-export { loadJobs } from "./bridge.js";
+export { loadDescription, loadJobs } from "./bridge.js";

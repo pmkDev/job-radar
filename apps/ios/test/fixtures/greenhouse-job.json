@@ -1,0 +1,10 @@
+{
+  "absolute_url": "https://job-boards.greenhouse.io/exampleco/jobs/1000000001",
+  "location": { "name": "Example City | Example Town" },
+  "id": 1000000001,
+  "updated_at": "2026-11-20T10:15:30-05:00",
+  "title": "Senior  Example Engineer",
+  "company_name": "ExampleCo",
+  "first_published": "2026-11-02T11:17:24-05:00",
+  "content": "&lt;h2&gt;About the role&lt;/h2&gt;&lt;p&gt;Example text about the role &amp;amp; the team.&lt;/p&gt;&lt;h3&gt;Requirements&lt;/h3&gt;&lt;ul&gt;&lt;li&gt;Example requirement one.&lt;/li&gt;&lt;li&gt;Example requirement two.&lt;/li&gt;&lt;/ul&gt;"
+}

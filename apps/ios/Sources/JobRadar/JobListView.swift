@@ -2,9 +2,9 @@
 import JobRadarModel
 import SwiftUI
 
-/// The jobs of the last load in a plain list, with one row per source above them.
+/// The jobs of the last load in a searchable list, with one row per source above them. A job opens its detail view.
 struct JobListView: View {
-    let model: AppModel
+    @Bindable var model: AppModel
 
     var body: some View {
         NavigationStack {
@@ -14,29 +14,52 @@ struct JobListView: View {
                         Text(message).foregroundStyle(.red)
                     }
                 }
-                Section("Sources") {
-                    ForEach(model.statuses) { status in
-                        SourceRow(label: status.label, outcome: status.outcome)
+                if model.query.isEmpty {
+                    Section("Sources") {
+                        ForEach(model.statuses) { status in
+                            SourceRow(label: status.label, outcome: status.outcome)
+                        }
                     }
                 }
                 Section("Jobs") {
-                    ForEach(model.postings) { posting in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(posting.title).font(.headline)
-                            Text(posting.company).font(.subheadline)
-                            Text(([posting.locations.joined(separator: ", ")] + [posting.postedOn].compactMap { $0 }).filter { !$0.isEmpty }.joined(separator: " · "))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                    ForEach(model.visiblePostings) { posting in
+                        NavigationLink(value: posting) {
+                            JobRow(posting: posting)
                         }
                     }
                 }
             }
             .overlay {
-                if model.phase == .loading && model.postings.isEmpty { ProgressView() }
+                if model.phase == .loading && model.postings.isEmpty {
+                    ProgressView()
+                } else if !model.query.isEmpty && model.visiblePostings.isEmpty {
+                    ContentUnavailableView.search(text: model.query)
+                }
             }
             .navigationTitle("job-radar")
-            .task { await model.load() }
+            .navigationDestination(for: Posting.self) { posting in
+                JobDetailView(model: model, posting: posting)
+            }
+            .searchable(text: $model.query, prompt: "Title or company")
+            .task { await model.loadIfNeeded() }
             .refreshable { await model.load() }
+        }
+    }
+}
+
+/// One job in the list: title, company, then locations and date.
+private struct JobRow: View {
+    let posting: Posting
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(posting.title).font(.headline)
+            Text(posting.company).font(.subheadline)
+            if !posting.details.isEmpty {
+                Text(posting.details)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 }

@@ -29,7 +29,7 @@ public struct LoadRequest: Codable, Equatable, Sendable {
 }
 
 /// One job, normalized by the core.
-public struct Posting: Codable, Equatable, Identifiable, Sendable {
+public struct Posting: Codable, Hashable, Identifiable, Sendable {
     public var id: String
     public var source: String
     public var company: String
@@ -42,8 +42,12 @@ public struct Posting: Codable, Equatable, Identifiable, Sendable {
     public var postedOn: String?
     /// The original posting; absent unless it is an http or https URL.
     public var url: String?
+    /// The board (company slug or host) the job came from, which some sources need to load the full text.
+    public var board: String?
+    /// Changes when the source changes the posting.
+    public var changeStamp: String?
 
-    public init(id: String, source: String, company: String, title: String, locations: [String] = [], workModel: String = "unknown", remote: Bool = false, postedOn: String? = nil, url: String? = nil) {
+    public init(id: String, source: String, company: String, title: String, locations: [String] = [], workModel: String = "unknown", remote: Bool = false, postedOn: String? = nil, url: String? = nil, board: String? = nil, changeStamp: String? = nil) {
         self.id = id
         self.source = source
         self.company = company
@@ -53,6 +57,8 @@ public struct Posting: Codable, Equatable, Identifiable, Sendable {
         self.remote = remote
         self.postedOn = postedOn
         self.url = url
+        self.board = board
+        self.changeStamp = changeStamp
     }
 }
 
@@ -103,10 +109,21 @@ public struct LoadResult: Codable, Equatable, Sendable {
     }
 }
 
-/// The app's way into the TypeScript core: load the jobs of some sources for some companies. The app runs it in
-/// JavaScriptCore; tests use a fake.
+/// The full text of one posting, as the core returns it.
+public struct Description: Codable, Equatable, Sendable {
+    public var text: String
+
+    public init(text: String) {
+        self.text = text
+    }
+}
+
+/// The app's way into the TypeScript core: load the jobs of some sources for some companies, and the full text of one
+/// of those jobs. The app runs it in JavaScriptCore; tests use a fake.
 public protocol JobBridge: Sendable {
     func loadJobs(_ request: LoadRequest) async throws -> LoadResult
+    /// The full text of a posting that `loadJobs` returned, loaded through its source.
+    func loadDescription(of posting: Posting) async throws -> String
 }
 
 /// A load that the core refused or that could not run, with the core's error code where there is one.
@@ -128,6 +145,15 @@ public enum BridgeJSON {
 
     public static func result(from text: String) throws -> LoadResult {
         try JSONDecoder().decode(LoadResult.self, from: Data(text.utf8))
+    }
+
+    /// The posting as `loadDescription` reads it: as `loadJobs` returned it.
+    public static func text(of posting: Posting) throws -> String {
+        try text(of: posting as any Encodable)
+    }
+
+    public static func description(from text: String) throws -> String {
+        try JSONDecoder().decode(Description.self, from: Data(text.utf8)).text
     }
 
     static func text(of value: any Encodable) throws -> String {

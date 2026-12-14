@@ -12,6 +12,8 @@ const boardText = readFileSync(new URL("./fixtures/greenhouse-board.json", impor
 const BOARD_API = "https://boards-api.greenhouse.io/v1/boards/exampleco/jobs?pay_transparency=true";
 const leverText = readFileSync(new URL("./fixtures/lever-board.json", import.meta.url), "utf8");
 const LEVER_API = "https://api.lever.co/v0/postings/exampleco?mode=json";
+const jobText = readFileSync(new URL("./fixtures/greenhouse-job.json", import.meta.url), "utf8");
+const JOB_API = "https://boards-api.greenhouse.io/v1/boards/exampleco/jobs/1000000001";
 const REMOTIVE_API = "https://remotive.com/api/remote-jobs?limit=200";
 
 interface NativeAnswer {
@@ -22,8 +24,11 @@ interface NativeAnswer {
 
 type Route = NativeAnswer | { failure: string };
 
+type NativeFetch = (request: string, done: (failure: string | null, response?: string) => void) => void;
+
 interface Bridge {
-  loadJobs(request: string, nativeFetch: (request: string, done: (failure: string | null, response?: string) => void) => void): Promise<string>;
+  loadJobs(request: string, nativeFetch: NativeFetch): Promise<string>;
+  loadDescription(posting: string, nativeFetch: NativeFetch): Promise<string>;
 }
 
 let code: string;
@@ -38,14 +43,18 @@ function loadBridge(routes: Readonly<Record<string, Route>>) {
   runInContext(code, context);
   const bridge = runInContext("jobRadar", context) as Bridge;
   const sent: unknown[] = [];
-  const nativeFetch = (request: string, done: (failure: string | null, response?: string) => void) => {
+  const nativeFetch: NativeFetch = (request, done) => {
     const parsed = JSON.parse(request) as { url: string };
     sent.push(parsed);
     const route = routes[parsed.url] ?? { status: 404, text: "" };
     if ("failure" in route) done(route.failure);
     else done(null, JSON.stringify({ headers: {}, ...route, bytes: route.text.length }));
   };
-  return { load: async (request: unknown) => JSON.parse(await bridge.loadJobs(JSON.stringify(request), nativeFetch)) as unknown, sent };
+  return {
+    load: async (request: unknown) => JSON.parse(await bridge.loadJobs(JSON.stringify(request), nativeFetch)) as unknown,
+    describe: async (posting: unknown) => JSON.parse(await bridge.loadDescription(JSON.stringify(posting), nativeFetch)) as unknown,
+    sent,
+  };
 }
 
 const exampleCo = { sources: ["greenhouse"], companies: [{ system: "greenhouse", slug: "exampleco", name: "ExampleCo" }] };
@@ -78,6 +87,8 @@ describe("iOS bridge: loadJobs", () => {
           remote: false,
           postedOn: "2026-11-02",
           url: "https://job-boards.greenhouse.io/exampleco/jobs/1000000001",
+          board: "exampleco",
+          changeStamp: "2026-11-20T10:15:30-05:00",
         },
         {
           id: "greenhouse:1000000002",
@@ -89,6 +100,8 @@ describe("iOS bridge: loadJobs", () => {
           remote: true,
           postedOn: "2026-08-03",
           url: "https://job-boards.greenhouse.io/exampleco/jobs/1000000002",
+          board: "exampleco",
+          changeStamp: "2026-10-01T09:00:00-04:00",
         },
         {
           id: "greenhouse:1000000003",
@@ -100,6 +113,8 @@ describe("iOS bridge: loadJobs", () => {
           remote: false,
           postedOn: "2026-09-01",
           url: "https://job-boards.greenhouse.io/exampleco/jobs/1000000003",
+          board: "exampleco",
+          changeStamp: "2026-09-15T08:30:00-04:00",
         },
       ],
       statuses: [{ source: "greenhouse", label: "Greenhouse", state: "ok", jobs: 3, errors: [] }],
@@ -196,5 +211,55 @@ describe("iOS bridge: loadJobs", () => {
     expect(await rejection(load({ sources: "greenhouse" }))).toMatchObject({ code: "INVALID_OPTION" });
     expect(await rejection(load({ companies: {} }))).toMatchObject({ code: "INVALID_OPTION" });
     expect(await rejection(load({ sources: ["greenhouse"], companies: [{ system: "greenhouse" }] }))).toMatchObject({ code: "INVALID_OPTION" });
+  });
+});
+
+describe("iOS bridge: loadDescription", () => {
+  /** A posting as `loadJobs` returns it for the first job of the Greenhouse board. */
+  async function firstPosting(): Promise<Record<string, unknown>> {
+    const { load } = loadBridge({ [BOARD_API]: { status: 200, text: boardText } });
+    const { postings } = (await load(exampleCo)) as { postings: Record<string, unknown>[] };
+    const [first] = postings;
+    if (!first) throw new Error("expected a posting");
+    return first;
+  }
+
+  it("loads the full text of a posting that loadJobs returned, with the source's own request", async () => {
+    const posting = await firstPosting();
+    const { describe: describePosting, sent } = loadBridge({ [JOB_API]: { status: 200, text: jobText } });
+
+    const result = await describePosting(posting);
+
+    expect(sent).toEqual([{ url: JOB_API, method: "GET", headers: {} }]);
+    expect(result).toEqual({ text: expect.stringContaining("Example text about the role & the team.") as unknown });
+    expect((result as { text: string }).text).not.toContain("<");
+  });
+
+  it("loads the text of a source that has it in its listing by loading the listing again", async () => {
+    const { load } = loadBridge({ [LEVER_API]: { status: 200, text: leverText } });
+    const { postings } = (await load({ sources: ["lever"], companies: [{ system: "lever", slug: "exampleco" }] })) as { postings: Record<string, unknown>[] };
+    const { describe: describePosting, sent } = loadBridge({ [LEVER_API]: { status: 200, text: leverText } });
+
+    const result = await describePosting(postings[0]);
+
+    expect(sent).toEqual([{ url: LEVER_API, method: "GET", headers: {} }]);
+    expect(result).toEqual({ text: expect.stringContaining("Example text about the role.") as unknown });
+  });
+
+  it("fails with POSTING_NOT_FOUND when the source no longer has the posting, and with NETWORK when it cannot be reached", async () => {
+    const posting = await firstPosting();
+
+    expect(await rejection(loadBridge({}).describe(posting))).toMatchObject({ code: "POSTING_NOT_FOUND" });
+    expect(await rejection(loadBridge({ [JOB_API]: { failure: "The Internet connection appears to be offline." } }).describe(posting))).toMatchObject({ code: "NETWORK" });
+  });
+
+  it("refuses a posting of an unknown source, of a source that needs a key, or that is not the bridge's shape", async () => {
+    const { describe: describePosting } = loadBridge({});
+    const posting = { id: "x:1", source: "nowhere", company: "ExampleCo", title: "Example" };
+
+    expect(await rejection(describePosting(posting))).toMatchObject({ code: "UNKNOWN_SOURCE" });
+    expect(await rejection(describePosting({ ...posting, source: "adzuna" }))).toMatchObject({ code: "INVALID_CONFIG" });
+    expect(await rejection(describePosting({ id: "greenhouse:1", source: "greenhouse" }))).toMatchObject({ code: "INVALID_OPTION" });
+    expect(await rejection(describePosting({ ...posting, source: "greenhouse", board: 7 }))).toMatchObject({ code: "INVALID_OPTION" });
   });
 });
