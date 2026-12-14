@@ -1,17 +1,24 @@
 # job-radar iOS app
 
 A native iOS app in SwiftUI that runs the TypeScript core in JavaScriptCore. It is a Swift package built with
-[xtool](https://github.com/xtool-org/xtool) (SwiftPM, no Xcode project). This is the first, thinnest version: it loads
-the jobs of one keyless source (Greenhouse, for one company of the starter list) and shows them in a plain list with
-one status line per source. The plan for the rest is in issue #503.
+[xtool](https://github.com/xtool-org/xtool) (SwiftPM, no Xcode project). It loads the jobs of every source that runs
+natively by default for the core's starter company list and shows them in a plain list, with one row per source: how
+many jobs it returned, or why it was skipped or failed. One failing source does not keep the others from loading. The
+plan for the rest is in issue #503.
+
+Which sources run follows the plugin metadata, not a list in the app: every official source that needs no key, as in
+the web app and the CLI. Native requests are not bound by CORS, so a source that a browser cannot call is not left out
+for that reason. Unofficial sources stay off by default and sources that need a key are skipped, since the app cannot
+store keys yet; both show up as skipped with that reason.
 
 ## How it fits together
 
 - `bridge/` is the JavaScript side of the bridge. `npm run build` bundles it with the browser entry points of
   `@job-radar/core` and `@job-radar/sources` into one script, `Sources/JobRadar/Resources/job-radar-core.js` (not
   committed). The build fails if any module of the bundle imports a Node-only module. The script defines
-  `jobRadar.loadJobs(request, nativeFetch)`: JSON text in (source ids and companies), JSON text out (normalized
-  postings and one status per source). JavaScriptCore has no `fetch`, so the app passes in a native HTTP call.
+  `jobRadar.loadJobs(request, nativeFetch)`: JSON text in (source ids and companies, each optional: without them the
+  default sources and the starter list), JSON text out (normalized postings and one status per source). JavaScriptCore
+  has no `fetch`, so the app passes in a native HTTP call.
 - `Sources/JobRadarModel` holds the bridge protocol (`JobBridge`), the JSON types and the app model (`AppModel`). It
   imports no Apple-only framework.
 - `Sources/JobRadar` holds the JavaScriptCore implementation of the bridge (HTTP through `URLSession`) and the SwiftUI

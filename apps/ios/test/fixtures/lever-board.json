@@ -1,0 +1,69 @@
+[
+  {
+    "id": "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+    "text": "Senior  Example Engineer",
+    "categories": {
+      "commitment": "Full-time",
+      "department": "Engineering",
+      "location": "Example City",
+      "team": "Platform",
+      "allLocations": ["Example City", "Remote - Example Country"]
+    },
+    "country": "XX",
+    "workplaceType": "hybrid",
+    "createdAt": 1793000000000,
+    "hostedUrl": "https://jobs.lever.co/exampleco/aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+    "applyUrl": "https://jobs.lever.co/exampleco/aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa/apply",
+    "opening": "<div>Example opening.</div>",
+    "openingPlain": "Example opening.",
+    "description": "<div>Example text about the role.</div>",
+    "descriptionPlain": "Example text about the role.",
+    "descriptionBody": "<div>Example text about the role.</div>",
+    "descriptionBodyPlain": "Example text about the role.",
+    "lists": [
+      { "text": "Requirements", "content": "<li>Example requirement one.</li><li>Example &amp; requirement two.</li>" },
+      { "text": "Benefits", "content": "<li>Example benefit.</li>" }
+    ],
+    "additional": "<div>Example closing words.</div>",
+    "additionalPlain": "Example closing words.",
+    "salaryRange": { "min": 80000, "max": 100000, "currency": "EUR", "interval": "per-year-salary" }
+  },
+  {
+    "id": "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb",
+    "text": "Example Support Specialist",
+    "categories": {
+      "commitment": "Part-time",
+      "department": "Operations",
+      "location": "Remote - Example Region",
+      "team": "Support"
+    },
+    "country": "XX",
+    "workplaceType": "remote",
+    "createdAt": 1785000000000,
+    "hostedUrl": "https://jobs.lever.co/exampleco/bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb",
+    "applyUrl": "https://jobs.lever.co/exampleco/bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb/apply",
+    "description": "<div>Example text without lists.</div>",
+    "descriptionPlain": "Example text without lists.",
+    "lists": [],
+    "salaryDescriptionPlain": "Example pay note."
+  },
+  {
+    "id": "cccccccc-3333-4333-8333-cccccccccccc",
+    "text": "Example Site Technician",
+    "categories": {
+      "commitment": "Full-time",
+      "department": "Operations",
+      "location": "Example Town",
+      "team": "Site",
+      "allLocations": ["Example Town"]
+    },
+    "country": "XX",
+    "workplaceType": "unspecified",
+    "createdAt": 1790000000000,
+    "hostedUrl": "https://jobs.lever.co/exampleco/cccccccc-3333-4333-8333-cccccccccccc",
+    "applyUrl": "https://jobs.lever.co/exampleco/cccccccc-3333-4333-8333-cccccccccccc/apply",
+    "description": "<div>Example site text.</div>",
+    "descriptionPlain": "Example site text.",
+    "lists": []
+  }
+]

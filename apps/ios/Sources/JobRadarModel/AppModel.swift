@@ -19,7 +19,8 @@ public final class AppModel {
     private let bridge: any JobBridge
     private let request: LoadRequest
 
-    public init(bridge: any JobBridge, request: LoadRequest) {
+    /// By default the core's default sources run for its starter company list.
+    public init(bridge: any JobBridge, request: LoadRequest = .defaults) {
         self.bridge = bridge
         self.request = request
     }

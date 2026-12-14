@@ -10,6 +10,9 @@ import { bundleCode } from "./support/bundle.js";
 
 const boardText = readFileSync(new URL("./fixtures/greenhouse-board.json", import.meta.url), "utf8");
 const BOARD_API = "https://boards-api.greenhouse.io/v1/boards/exampleco/jobs?pay_transparency=true";
+const leverText = readFileSync(new URL("./fixtures/lever-board.json", import.meta.url), "utf8");
+const LEVER_API = "https://api.lever.co/v0/postings/exampleco?mode=json";
+const REMOTIVE_API = "https://remotive.com/api/remote-jobs?limit=200";
 
 interface NativeAnswer {
   status: number;
@@ -121,6 +124,65 @@ describe("iOS bridge: loadJobs", () => {
     expect(result.statuses[0]?.errors[0]?.message).toContain("offline");
   });
 
+  it("loads several sources together, and a source that fails does not keep the others from loading", async () => {
+    const { load } = loadBridge({
+      [BOARD_API]: { status: 200, text: boardText },
+      [LEVER_API]: { status: 200, text: leverText },
+      [REMOTIVE_API]: { failure: "The request timed out." },
+    });
+
+    const result = (await load({
+      sources: ["greenhouse", "lever", "remotive"],
+      companies: [
+        { system: "greenhouse", slug: "exampleco", name: "ExampleCo" },
+        { system: "lever", slug: "exampleco", name: "ExampleCo Lever" },
+      ],
+    })) as { postings: { source: string; company: string }[]; statuses: unknown[] };
+
+    expect(new Set(result.postings.map(({ source, company }) => `${source}/${company}`))).toEqual(new Set(["greenhouse/ExampleCo", "lever/ExampleCo Lever"]));
+    expect(result.statuses).toMatchObject([
+      { source: "greenhouse", label: "Greenhouse", state: "ok", jobs: 3, errors: [] },
+      { source: "lever", label: "Lever", state: "ok", errors: [] },
+      { source: "remotive", label: "Remotive", state: "error", jobs: 0, errors: [{ code: "NETWORK" }] },
+    ]);
+  });
+
+  it("without a list of sources, runs the official keyless sources for the starter companies and says why the others are skipped", async () => {
+    const { load, sent } = loadBridge({});
+
+    const result = (await load({})) as { statuses: { source: string; state: string; note?: string }[] };
+
+    const hosts = new Set(sent.map((request) => new URL((request as { url: string }).url).host));
+    expect(hosts).toContain("boards-api.greenhouse.io");
+    expect(hosts).toContain("remotive.com");
+    expect(hosts).not.toContain("www.workable.com");
+    expect(sent.map((request) => (request as { url: string }).url)).toContain("https://boards-api.greenhouse.io/v1/boards/airbnb/jobs?pay_transparency=true");
+    expect(result.statuses.map(({ source }) => source)).toEqual([
+      "ashby",
+      "arbeitnow",
+      "lever",
+      "greenhouse",
+      "smartrecruiters",
+      "personio",
+      "recruitee",
+      "ba",
+      "jobicy",
+      "himalayas",
+      "remotive",
+      "adzuna",
+      "workable",
+    ]);
+    const skipped = Object.fromEntries(result.statuses.filter(({ state }) => state === "skipped").map(({ source, note }) => [source, note]));
+    expect(skipped).toEqual({
+      recruitee: "Unofficial source, off by default",
+      ba: "Needs an API key, which the app cannot store yet",
+      himalayas: "Unofficial source, off by default",
+      adzuna: "Needs an API key, which the app cannot store yet",
+      workable: "Unofficial source, off by default",
+    });
+    expect(result.statuses.filter(({ state }) => state !== "skipped").every(({ state }) => state === "error")).toBe(true);
+  });
+
   it("refuses an unknown source and a source that needs a key", async () => {
     const { load } = loadBridge({});
 
@@ -132,6 +194,7 @@ describe("iOS bridge: loadJobs", () => {
     const { load } = loadBridge({});
 
     expect(await rejection(load({ sources: "greenhouse" }))).toMatchObject({ code: "INVALID_OPTION" });
+    expect(await rejection(load({ companies: {} }))).toMatchObject({ code: "INVALID_OPTION" });
     expect(await rejection(load({ sources: ["greenhouse"], companies: [{ system: "greenhouse" }] }))).toMatchObject({ code: "INVALID_OPTION" });
   });
 });
