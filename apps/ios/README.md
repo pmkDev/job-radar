@@ -9,7 +9,9 @@ opens a detail view with the posting's full text, loaded through its source when
 the original posting in the browser. A job can be marked interesting, applied or hidden, by a swipe or a long press in
 the list or with the buttons in the detail view; pressing a mark again takes it off. The marks are kept on the device
 (see "Marks" below). Hidden and applied jobs leave the default list, and a menu in the toolbar switches between the lists
-Open, Interesting, Applied, Hidden and All, as in the web app. The plan for the rest is in issue #503.
+Open, Interesting, Applied, Hidden and All, as in the web app. The jobs of the last load are kept on the device too and
+shown when the app starts and while it is offline, with a note that they are not fresh and when they were loaded (see
+"Offline" below). The plan for the rest is in issue #503.
 
 Which sources run follows the plugin metadata, not a list in the app: every official source that needs no key, as in
 the web app and the CLI. Native requests are not bound by CORS, so a source that a browser cannot call is not left out
@@ -27,7 +29,7 @@ store keys yet; both show up as skipped with that reason.
   (`{ "text": … }`), through the source's own request or its listing. JavaScriptCore has no `fetch`, so the app passes
   in a native HTTP call.
 - `Sources/JobRadarModel` holds the bridge protocol (`JobBridge`), the JSON types and the app model (`AppModel`), which
-  owns loading, the search and the full texts. It imports no Apple-only framework.
+  owns loading, the search, the marks, the jobs kept for offline use and the full texts. It imports no Apple-only framework.
 - `Sources/JobRadar` holds the JavaScriptCore implementation of the bridge (HTTP through `URLSession`) and the SwiftUI
   views. Its code only builds for Apple platforms.
 
@@ -36,8 +38,8 @@ store keys yet; both show up as skipped with that reason.
 The app model keeps the marks behind a store protocol, `DataStore`, in `Sources/JobRadarModel/DataStore.swift`: one
 Codable value, read once when the app starts and replaced on every change. `JSONFileStore` writes it as a JSON file
 (atomically), `InMemoryStore` keeps it in memory for tests. The app stores the marks in `marks.json` in its Application
-Support folder. The protocol is generic over the value, so that the planned cache of the last loaded jobs can be
-another `JSONFileStore`, and SQLite could replace the files later without the views changing.
+Support folder. The protocol is generic over the value, so that the jobs of the last load are another `JSONFileStore`
+(see "Offline" below), and SQLite could replace the files later without the views changing.
 
 - **Open** lists the loaded jobs that are neither applied nor hidden; **Interesting**, **Applied** and **Hidden** list
   the jobs with that mark; **All** lists every loaded job. A marked job that the last load did not return stays in its
@@ -71,12 +73,41 @@ label); the app adds `board` and `changeStamp` where the source has them; it has
 `employmentType`, `compensation` or `sourceUrl`. Neither app reads the other's file yet; an import or export would have
 to map the posting copy (not planned yet, syncing marks is out of scope of #503).
 
+## Offline
+
+Every refresh that brings fresh jobs stores them, with the source statuses and the time it finished, through a second
+`DataStore`: the app keeps them in `last-load.json` in its Caches folder (iOS may delete that folder when the device runs
+out of space; the app then starts empty until the next load). When the app starts, it shows these jobs at once, before
+its first load finishes, with a note "Not fresh" and their load time above the list. The note goes when a refresh brings
+fresh jobs.
+
+- A refresh fails when the core cannot run at all, or when it brings nothing fresh: no jobs, and every source that ran
+  failed (offline, every source fails with a network error; skipped sources do not count). A failed refresh keeps the
+  jobs shown, with their load time and the note; when the core answered, the source rows show why each source failed.
+  The stored jobs stay as they were.
+- A refresh in which some sources failed and others answered counts as fresh, even if the others found no jobs: it
+  replaces the jobs and the stored copy, and the rows show which sources failed. The jobs of a source that failed are
+  not carried over from the last load.
+- A file the app cannot read (not JSON, an unknown version, a load time that is not an ISO 8601 time) is not shown; the
+  list says so, and the next fresh refresh replaces it. A failed save keeps the jobs shown and says so.
+
+```json
+{
+  "version": 1,
+  "loadedAt": "2026-12-01T08:00:00Z",
+  "postings": [
+    { "id": "greenhouse:1", "source": "greenhouse", "company": "ExampleCo", "title": "Example Engineer", "locations": ["Example City"], "workModel": "on-site", "remote": false }
+  ],
+  "statuses": [{ "source": "greenhouse", "label": "Greenhouse", "state": "ok", "jobs": 1, "errors": [] }]
+}
+```
+
 ## Tests
 
 - `npm test` runs the bridge contract tests: the built bundle in a context without web APIs, fed recorded source
   answers through a fake native `fetch`.
-- `swift test` (in this folder) runs the app-model tests against a fake bridge and an in-memory store, and the tests of
-  the marks file against a temporary folder. It runs on Linux too, for example with
+- `swift test` (in this folder) runs the app-model tests against a fake bridge, in-memory stores and a fixed clock, and
+  the tests of the marks file and of the file of the last load against a temporary folder. It runs on Linux too, for example with
   `docker run --rm -v "$PWD/../..":/w -w /w/apps/ios swift:6.2-noble swift test`.
 
 ## CI

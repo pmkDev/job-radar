@@ -180,8 +180,8 @@ struct MarksTests {
 }
 
 /// A path in a new temporary folder; nothing is there yet.
-func temporaryFile() throws -> URL {
+func temporaryFile(named name: String = "marks.json") throws -> URL {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    return folder.appendingPathComponent("marks.json")
+    return folder.appendingPathComponent(name)
 }
