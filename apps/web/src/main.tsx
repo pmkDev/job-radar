@@ -9,6 +9,7 @@ import { indexedDbApplicationAnswerStore, indexedDbApplicationStore, indexedDbCv
 import { requestPersistentStorage } from "./persistent-storage.js";
 import { claudeRuntimeOf } from "./runtime.js";
 import { registerServiceWorker } from "./service-worker-registration.js";
+import { createAppUpdate, type UpdateRegistration } from "./service-worker-update.js";
 import "./styles.css";
 
 /** Offers a text as a download. */
@@ -47,6 +48,9 @@ function isLocalPage(): boolean {
 function browserLanguages(): readonly string[] {
   return navigator.languages.length > 0 ? navigator.languages : [navigator.language];
 }
+
+// A new version of the installed app waits until the user reloads; then the page reloads once.
+const appUpdate = createAppUpdate(() => window.location.reload());
 
 const root = document.getElementById("app");
 if (root) {
@@ -89,6 +93,7 @@ if (root) {
       rerankCache={indexedDbRerankCache()}
       // Asks the browser not to delete the profile and the other local data when space runs low.
       requestPersistence={() => requestPersistentStorage()}
+      appUpdate={appUpdate}
       // The weights of the embedding model are downloaded only when the user starts it; the runtime loads then too.
       browserModel={pageBrowserModel()}
     />,
@@ -97,4 +102,4 @@ if (root) {
 }
 
 // The installed web app starts offline from a service worker; the development server and the claude.ai artifact have none.
-void registerServiceWorker({ production: import.meta.env.PROD, claude: "claude" in window ? window.claude : undefined, serviceWorker: "serviceWorker" in navigator ? navigator.serviceWorker : undefined });
+void registerServiceWorker({ production: import.meta.env.PROD, claude: "claude" in window ? window.claude : undefined, serviceWorker: "serviceWorker" in navigator ? navigator.serviceWorker : undefined, onRegistered: (registration) => appUpdate.watch(registration as UpdateRegistration, navigator.serviceWorker) });
