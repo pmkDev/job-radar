@@ -1,7 +1,8 @@
+import Foundation
 import Observation
 
-/// What the app shows: the jobs and the state of every source after the last load, the search over them and the full
-/// texts opened so far. Views stay thin and read this.
+/// What the app shows: the jobs and the state of every source after the last load, the search and the mark filter over
+/// them, the marks and the full texts opened so far. Views stay thin and read this.
 @MainActor
 @Observable
 public final class AppModel {
@@ -26,24 +27,100 @@ public final class AppModel {
     public private(set) var statuses: [SourceStatus] = []
     /// What the user searches for; see `visiblePostings`.
     public var query = ""
+    /// Which list the user looks at; see `visiblePostings`.
+    public var filter: MarkFilter = .open
+    /// The marks, as stored.
+    public private(set) var marks: Marks
+    /// Why the marks could not be read or saved, or nil while they are stored as shown.
+    public private(set) var marksProblem: String?
     /// The full texts by posting id.
     public private(set) var descriptions: [Posting.ID: DescriptionState] = [:]
 
     private let bridge: any JobBridge
     private let request: LoadRequest
+    private let marksStore: any DataStore<Marks>
+    /// False when the stored marks could not be read, so that the file is not overwritten with fewer marks.
+    private let canSaveMarks: Bool
+    private let today: () -> String
     /// The latest text request per posting; an older one that finishes later is not stored.
     private var textRequests: [Posting.ID: Int] = [:]
     private var lastTextRequest = 0
 
-    /// By default the core's default sources run for its starter company list.
-    public init(bridge: any JobBridge, request: LoadRequest = .defaults) {
+    /// By default the core's default sources run for its starter company list. The marks are read from `marksStore` at
+    /// once; without one they last as long as the model. `today` gives the date of an application, `YYYY-MM-DD`.
+    public init(bridge: any JobBridge, request: LoadRequest = .defaults, marksStore: any DataStore<Marks> = InMemoryStore<Marks>(), today: @escaping () -> String = AppModel.localDay) {
         self.bridge = bridge
         self.request = request
+        self.marksStore = marksStore
+        self.today = today
+        do {
+            marks = try marksStore.load() ?? Marks()
+            canSaveMarks = true
+        } catch {
+            marks = Marks()
+            canSaveMarks = false
+            marksProblem = "Marks cannot be read, so changes are not saved: \(Self.message(of: error))"
+        }
     }
 
-    /// The jobs the list shows: those of the last load that fit the search by title and company.
+    /// The jobs the list shows: those of the chosen list that fit the search by title and company. A list of marked jobs
+    /// shows the loaded ones first, then the copies kept with the marks of jobs the last load did not return.
     public var visiblePostings: [Posting] {
-        postings.filter { $0.matches(query) }
+        let loaded = Set(postings.map(\.id))
+        let kept = marks.marks.filter { !loaded.contains($0.id) }.map(\.posting)
+        let listed: [Posting]
+        switch filter {
+        case .open:
+            listed = postings.filter { posting in
+                let kind = mark(of: posting)
+                return kind != .applied && kind != .hidden
+            }
+        case .all:
+            listed = postings + kept
+        case .interesting, .applied, .hidden:
+            listed = (postings + kept).filter { mark(of: $0) == filter.kind }
+        }
+        return listed.filter { $0.matches(query) }
+    }
+
+    /// How the user marked `posting`, if at all.
+    public func mark(of posting: Posting) -> MarkKind? {
+        marks.mark(of: posting.id)?.kind
+    }
+
+    /// The day the user applied for `posting`, if they marked it applied.
+    public func appliedOn(_ posting: Posting) -> String? {
+        marks.mark(of: posting.id)?.appliedOn
+    }
+
+    /// Marks `posting` as `kind`, in place of an earlier mark, and saves the marks. Marking it applied records today.
+    /// Marking it hidden takes it out of every list but Hidden and All.
+    public func mark(_ posting: Posting, as kind: MarkKind) {
+        changeMarks(marks.marking(posting, as: kind, day: today()))
+    }
+
+    /// Takes the mark off `posting` and saves the marks.
+    public func unmark(_ posting: Posting) {
+        guard marks.mark(of: posting.id) != nil else { return }
+        changeMarks(marks.unmarking(posting.id))
+    }
+
+    /// Today in the device's time zone, `YYYY-MM-DD`.
+    public nonisolated static func localDay() -> String {
+        let day = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: Date())
+        return String(format: "%04d-%02d-%02d", day.year ?? 0, day.month ?? 0, day.day ?? 0)
+    }
+
+    private func changeMarks(_ changed: Marks) {
+        guard changed != marks else { return }
+        marks = changed
+        guard canSaveMarks else { return }
+        do {
+            try marksStore.save(changed)
+            marksProblem = nil
+        } catch {
+            marksProblem = "Marks cannot be saved: \(Self.message(of: error))"
+        }
     }
 
     /// Loads the jobs once, when the app opens; a later call does nothing. Pull to refresh calls `load()`.
@@ -52,9 +129,10 @@ public final class AppModel {
         await load()
     }
 
-    /// Loads the jobs of the configured sources through the bridge. A failed load keeps the jobs of the last one. A full
-    /// text loaded before is kept for a job that is still there with the same change stamp; without a stamp the text
-    /// counts as changed and is loaded again when the job is opened.
+    /// Loads the jobs of the configured sources through the bridge, and updates the copy kept with the mark of every job
+    /// it returns. A failed load keeps the jobs of the last one. A full text loaded before is kept for a job that is
+    /// still there with the same change stamp; without a stamp the text counts as changed and is loaded again when the
+    /// job is opened.
     public func load() async {
         phase = .loading
         do {
@@ -65,6 +143,7 @@ public final class AppModel {
             postings = result.postings
             statuses = result.statuses
             phase = .loaded
+            changeMarks(marks.refreshing(from: result.postings))
         } catch {
             phase = .failed(Self.message(of: error))
         }
@@ -93,6 +172,6 @@ public final class AppModel {
     }
 
     private static func message(of error: any Error) -> String {
-        (error as? BridgeError)?.message ?? String(describing: error)
+        (error as? BridgeError)?.message ?? (error as? StoreError)?.message ?? String(describing: error)
     }
 }

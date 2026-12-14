@@ -9,6 +9,10 @@ actor FakeBridge: JobBridge {
     private(set) var described: [Posting] = []
 
     init(_ answers: Result<LoadResult, BridgeError>..., texts: [Result<String, BridgeError>] = []) {
+        self.init(answers: answers, texts: texts)
+    }
+
+    init(answers: [Result<LoadResult, BridgeError>], texts: [Result<String, BridgeError>] = []) {
         self.answers = answers
         self.texts = texts
     }
