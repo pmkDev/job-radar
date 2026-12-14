@@ -2,7 +2,8 @@
 import JobRadarModel
 import SwiftUI
 
-/// The jobs of the last load in a searchable list, with one row per source above them. A job opens its detail view.
+/// The jobs of the last load in a searchable list, with one row per source above them and a filter by mark. A job opens
+/// its detail view; a swipe or a long press marks it.
 struct JobListView: View {
     @Bindable var model: AppModel
 
@@ -14,17 +15,32 @@ struct JobListView: View {
                         Text(message).foregroundStyle(.red)
                     }
                 }
-                if model.query.isEmpty {
+                if let problem = model.marksProblem {
+                    Section("Marks") {
+                        Text(problem).foregroundStyle(.red)
+                    }
+                }
+                if model.query.isEmpty && model.filter == .open {
                     Section("Sources") {
                         ForEach(model.statuses) { status in
                             SourceRow(label: status.label, outcome: status.outcome)
                         }
                     }
                 }
-                Section("Jobs") {
+                Section(model.filter == .open ? "Jobs" : model.filter.title) {
                     ForEach(model.visiblePostings) { posting in
                         NavigationLink(value: posting) {
-                            JobRow(posting: posting)
+                            JobRow(posting: posting, mark: model.mark(of: posting))
+                        }
+                        .swipeActions(edge: .leading) {
+                            MarkButton(model: model, posting: posting, kind: .interesting)
+                            MarkButton(model: model, posting: posting, kind: .applied)
+                        }
+                        .swipeActions(edge: .trailing) {
+                            MarkButton(model: model, posting: posting, kind: .hidden)
+                        }
+                        .contextMenu {
+                            MarkButtons(model: model, posting: posting)
                         }
                     }
                 }
@@ -34,6 +50,18 @@ struct JobListView: View {
                     ProgressView()
                 } else if !model.query.isEmpty && model.visiblePostings.isEmpty {
                     ContentUnavailableView.search(text: model.query)
+                } else if model.filter.kind != nil && model.visiblePostings.isEmpty {
+                    ContentUnavailableView("No jobs marked \(model.filter.title.lowercased())", systemImage: "tray")
+                }
+            }
+            .toolbar {
+                ToolbarItem {
+                    Picker("List", selection: $model.filter) {
+                        ForEach(MarkFilter.allCases, id: \.self) { filter in
+                            Text(filter.title).tag(filter)
+                        }
+                    }
+                    .pickerStyle(.menu)
                 }
             }
             .navigationTitle("job-radar")
@@ -47,13 +75,22 @@ struct JobListView: View {
     }
 }
 
-/// One job in the list: title, company, then locations and date.
+/// One job in the list: title with its mark, company, then locations and date.
 private struct JobRow: View {
     let posting: Posting
+    let mark: MarkKind?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(posting.title).font(.headline)
+            HStack(alignment: .firstTextBaseline) {
+                Text(posting.title).font(.headline)
+                if let mark {
+                    Spacer()
+                    Image(systemName: "\(mark.symbol).fill")
+                        .foregroundStyle(mark.tint)
+                        .accessibilityLabel(mark.label)
+                }
+            }
             Text(posting.company).font(.subheadline)
             if !posting.details.isEmpty {
                 Text(posting.details)
