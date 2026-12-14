@@ -17,7 +17,8 @@ store keys yet; both show up as skipped with that reason.
   `@job-radar/core` and `@job-radar/sources` into one script, `Sources/JobRadar/Resources/job-radar-core.js` (not
   committed). The build fails if any module of the bundle imports a Node-only module. The script defines
   `jobRadar.loadJobs(request, nativeFetch)`: JSON text in (source ids and companies, each optional: without them the
-  default sources and the starter list), JSON text out (normalized postings and one status per source). JavaScriptCore has no `fetch`, so the app passes in a native HTTP call.
+  default sources and the starter list), JSON text out (normalized postings and one status per source). JavaScriptCore
+  has no `fetch`, so the app passes in a native HTTP call.
 - `Sources/JobRadarModel` holds the bridge protocol (`JobBridge`), the JSON types and the app model (`AppModel`). It
   imports no Apple-only framework.
 - `Sources/JobRadar` holds the JavaScriptCore implementation of the bridge (HTTP through `URLSession`) and the SwiftUI

@@ -40,6 +40,7 @@ struct JobListView: View {
         }
     }
 }
+
 /// One source: its name and outcome on one line, the reasons it was skipped or failed below.
 private struct SourceRow: View {
     let label: String
