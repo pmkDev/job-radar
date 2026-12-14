@@ -208,20 +208,69 @@ struct AppModelTests {
         let other = Posting(id: "greenhouse:2", source: "greenhouse", company: "ExampleCo", title: "Example Designer", changeStamp: "v1")
         var otherChanged = other
         otherChanged.changeStamp = "v2"
+        let unstamped = Posting(id: "remotive:3", source: "remotive", company: "ExampleCo", title: "Example Writer")
         let bridge = FakeBridge(
-            .success(LoadResult(postings: [stamped, other], statuses: [])),
-            .success(LoadResult(postings: [stamped, otherChanged], statuses: [])),
-            texts: [.success("Text one."), .success("Text two.")]
+            .success(LoadResult(postings: [stamped, other, unstamped], statuses: [])),
+            .success(LoadResult(postings: [stamped, otherChanged, unstamped], statuses: [])),
+            texts: [.success("Text one."), .success("Text two."), .success("Text three.")]
         )
         let model = AppModel(bridge: bridge)
         await model.load()
         await model.loadDescription(of: stamped)
         await model.loadDescription(of: other)
+        await model.loadDescription(of: unstamped)
 
         await model.load()
 
         #expect(model.descriptions[stamped.id] == .loaded("Text one."))
         #expect(model.descriptions[other.id] == nil)
+        #expect(model.descriptions[unstamped.id] == nil)
+    }
+}
+
+/// A bridge whose description call waits until the test lets it answer, so a refresh can happen in between.
+actor SlowTextBridge: JobBridge {
+    private var results: [LoadResult]
+    private var waiting: CheckedContinuation<String, Never>?
+
+    init(_ results: LoadResult...) {
+        self.results = results
+    }
+
+    func loadJobs(_ request: LoadRequest) async throws -> LoadResult {
+        results.removeFirst()
+    }
+
+    func loadDescription(of posting: Posting) async throws -> String {
+        await withCheckedContinuation { waiting = $0 }
+    }
+
+    var isWaiting: Bool { waiting != nil }
+
+    func answer(_ text: String) {
+        waiting?.resume(returning: text)
+        waiting = nil
+    }
+}
+
+@MainActor
+struct DescriptionRaceTests {
+    @Test func doesNotStoreTheTextOfAPostingThatChangedWhileItLoaded() async {
+        var before = exampleJob
+        before.changeStamp = "v1"
+        var after = exampleJob
+        after.changeStamp = "v2"
+        let bridge = SlowTextBridge(LoadResult(postings: [before], statuses: []), LoadResult(postings: [after], statuses: []))
+        let model = AppModel(bridge: bridge)
+        await model.load()
+
+        let opening = Task { await model.loadDescription(of: before) }
+        while await !bridge.isWaiting { await Task.yield() }
+        await model.load()
+        await bridge.answer("Old text.")
+        await opening.value
+
+        #expect(model.descriptions[after.id] == nil)
     }
 }
 

@@ -50,13 +50,14 @@ public final class AppModel {
     }
 
     /// Loads the jobs of the configured sources through the bridge. A failed load keeps the jobs of the last one. A full
-    /// text loaded before is kept for a job that is still there and unchanged.
+    /// text loaded before is kept for a job that is still there with the same change stamp; without a stamp the text
+    /// counts as changed and is loaded again when the job is opened.
     public func load() async {
         phase = .loading
         do {
             let result = try await bridge.loadJobs(request)
             let stampsBefore = Dictionary(postings.map { ($0.id, $0.changeStamp) }, uniquingKeysWith: { first, _ in first })
-            let unchanged = Set(result.postings.filter { stampsBefore[$0.id] == .some($0.changeStamp) }.map(\.id))
+            let unchanged = Set(result.postings.filter { $0.changeStamp != nil && stampsBefore[$0.id] == .some($0.changeStamp) }.map(\.id))
             descriptions = descriptions.filter { unchanged.contains($0.key) }
             postings = result.postings
             statuses = result.statuses
@@ -66,18 +67,21 @@ public final class AppModel {
         }
     }
 
-    /// Loads the full text of a posting through the bridge, unless it is loaded or loading already.
+    /// Loads the full text of a posting through the bridge, unless it is loaded or loading already. A text that a refresh
+    /// dropped while it was loading is not stored.
     public func loadDescription(of posting: Posting) async {
         switch descriptions[posting.id] {
         case .loading, .loaded: return
         case .failed, nil: break
         }
         descriptions[posting.id] = .loading
+        let outcome: DescriptionState
         do {
-            descriptions[posting.id] = .loaded(try await bridge.loadDescription(of: posting))
+            outcome = .loaded(try await bridge.loadDescription(of: posting))
         } catch {
-            descriptions[posting.id] = .failed(Self.message(of: error))
+            outcome = .failed(Self.message(of: error))
         }
+        if descriptions[posting.id] == .loading { descriptions[posting.id] = outcome }
     }
 
     private static func message(of error: any Error) -> String {
