@@ -265,7 +265,7 @@ export function SettingsDialog({ messages, initial, plugins, setup, language, co
                   </button>
                 </p>
               )}
-              {shown === "privacy" && <SettingsPrivacy messages={messages} />}
+              {shown === "privacy" && <SettingsPrivacy messages={messages} persistence={backup?.persistence} />}
             </section>
           )}
           {/* Stays mounted while another section is shown, so that a review in progress is not lost on the way to check a key. */}

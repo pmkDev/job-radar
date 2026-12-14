@@ -318,7 +318,14 @@ export const deSetup: typeof enSetup = {
           "Die Antworten der Jobquellen als Zwischenspeicher, in der IndexedDB (Datenbank job-radar-cache).",
           "Markierungen, Filter, Sortierung, Quelleneinstellungen, KI-Aufgabeneinstellungen, die Wahl des KI-Endpunkts, deine Firmenliste und der Zeitpunkt deines letzten Exports, im localStorage des Browsers. Im claude.ai-Artifact liegen die Markierungen stattdessen in der eigenen Datenbank des Artifacts.",
         ],
-        keep: "Diese Daten liegen nur in diesem Browser auf diesem Gerät, unter dieser Adresse: die veröffentlichte Seite und eine lokale Kopie haben getrennte Daten. Löschst du die Websitedaten im Browser, sind sie weg. Die App bittet den Browser, sie zu behalten (dauerhafter Speicher); die Antwort steht unter „Daten & Einrichtung“, wo du auch alles exportieren kannst. Ist ein Profil gespeichert und hast du noch nie exportiert oder liegt dein letzter Export mehr als 14 Tage zurück, erinnert dich die App an den Export.",
+        keep: "Diese Daten liegen nur in diesem Browser auf diesem Gerät, unter dieser Adresse: die veröffentlichte Seite und eine lokale Kopie haben getrennte Daten. Löschst du die Websitedaten im Browser, sind sie weg. Nach dem ersten Laden bittet die App den Browser, sie zu behalten (dauerhafter Speicher); die Antwort steht unten und unter „Daten & Einrichtung“, wo du auch alles exportieren kannst. Ist ein Profil gespeichert und hast du noch nie exportiert oder liegt dein letzter Export mehr als 14 Tage zurück, erinnert dich die App an den Export.",
+        persistence: {
+          title: "Dauerhafter Speicher",
+          pending: "Noch nicht angefragt. Die App fragt den Browser, sobald die erste Ladung fertig ist.",
+          granted: "Gewährt: Der Browser behält deine Daten, bis du sie löschst.",
+          denied: "Nicht gewährt: Der Browser kann deine Daten löschen, wenn der Platz knapp wird. Exportiere sie regelmäßig.",
+          unsupported: "Nicht verfügbar: Dieser Browser kann nicht gebeten werden, deine Daten zu behalten. Exportiere sie regelmäßig.",
+        },
       },
       sent: {
         title: "Was an andere Dienste geht",

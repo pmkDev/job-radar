@@ -322,7 +322,14 @@ export const enSetup = {
           "The answers of the job sources, as a cache, in IndexedDB (database job-radar-cache).",
           "Marks, filters, sort order, source settings, AI task settings, the AI endpoint choice, your company list and the time of your last export, in the browser's localStorage. In the claude.ai artifact, marks go to the artifact's own database instead.",
         ],
-        keep: "This data lives only in this browser on this device, under this address: the published page and a local copy keep separate data. Clearing the site's data in the browser deletes it. The app asks the browser to keep it (persistent storage); the answer is shown under \"Data & setup\", where you can also export everything. When a profile is saved and you have never exported, or your last export is more than 14 days old, the app reminds you to export.",
+        keep: "This data lives only in this browser on this device, under this address: the published page and a local copy keep separate data. Clearing the site's data in the browser deletes it. Once the first load has finished, the app asks the browser to keep it (persistent storage); the answer is shown below and under \"Data & setup\", where you can also export everything. When a profile is saved and you have never exported, or your last export is more than 14 days old, the app reminds you to export.",
+        persistence: {
+          title: "Persistent storage",
+          pending: "Not asked yet. The app asks the browser once the first load has finished.",
+          granted: "Granted: the browser keeps your data until you clear it.",
+          denied: "Not granted: the browser may delete your data when space runs low. Export it regularly.",
+          unsupported: "Not available: this browser cannot be asked to keep your data. Export it regularly.",
+        },
       },
       sent: {
         title: "What is sent to other services",

@@ -58,7 +58,7 @@ Out of scope: cover letters, a direct export to Google Docs (the DOCX opens ther
 
 ## Backup and persistent storage
 
-"Settings > Data & setup" exports all local data (profile, variants, ratings, open-position history, applications, saved CV versions, saved answers to application questions, demotion patterns, fit explanations, employer research, telemetry records, marks, filters, settings, AI task settings and company list; never keys) as one file and imports it again after checking it. The app asks the browser to keep its data (persistent storage), shows the answer, and reminds you to export when a profile is saved and the last export is more than 14 days old.
+"Settings > Data & setup" exports all local data (profile, variants, ratings, open-position history, applications, saved CV versions, saved answers to application questions, demotion patterns, fit explanations, employer research, telemetry records, marks, filters, settings, AI task settings and company list; never keys) as one file and imports it again after checking it. The app asks the browser to keep its data (persistent storage), shows the answer (also on "Data and privacy"; asked once after the first load), and reminds you to export when a profile is saved and the last export is more than 14 days old.
 
 ## Applications
 
