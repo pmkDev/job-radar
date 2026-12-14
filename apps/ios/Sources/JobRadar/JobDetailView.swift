@@ -32,7 +32,8 @@ struct JobDetailView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .task { await model.loadDescription(of: posting) }
+        // Runs again when a refresh drops the text while the view is open.
+        .task(id: model.descriptions[posting.id] == nil) { await model.loadDescription(of: posting) }
     }
 
     @ViewBuilder private var description: some View {
