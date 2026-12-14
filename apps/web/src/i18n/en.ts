@@ -934,6 +934,8 @@ export const en = {
     close: "Close",
     /** Shown while the browser has no connection: the app starts from its stored data and cannot refresh. */
     offline: "You are offline. The list shows your last refresh and cannot be refreshed until you are back online.",
+    /** Shown when a new version of the installed app has downloaded and waits; the app never reloads on its own. */
+    update: { text: "A new version is ready.", action: "Reload" },
   },
   /** A notice that stays next to a source; see `source-notices.ts`. */
   sourceNotices: {

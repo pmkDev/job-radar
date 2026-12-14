@@ -863,6 +863,7 @@ export const de: Messages = {
     updated: (ms: number) => (ms < 60_000 ? "gerade aktualisiert" : `aktualisiert ${formats.ago(ms)}`),
     close: "Schließen",
     offline: "Du bist offline. Die Liste zeigt deine letzte Aktualisierung und lässt sich erst wieder aktualisieren, wenn du online bist.",
+    update: { text: "Eine neue Version ist bereit.", action: "Neu laden" },
   },
   sourceNotices: {
     recruitee: "Funktioniert ab dem 10.02.2027 nicht mehr: Recruitee verlangt dann ein Token des Arbeitgebers, das job-radar nicht beschaffen kann. Standardmäßig aus.",

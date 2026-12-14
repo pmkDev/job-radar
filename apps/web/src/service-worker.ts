@@ -1,3 +1,4 @@
+import { isSkipWaiting } from "./service-worker-messages.js";
 import { routeOf } from "./service-worker-routing.js";
 
 /**
@@ -20,6 +21,8 @@ interface FetchEvent extends WorkerEvent {
 interface WorkerScope {
   registration: { scope: string };
   caches: CacheStorage;
+  skipWaiting(): Promise<void>;
+  addEventListener(type: "message", listener: (event: Event & { data: unknown }) => void): void;
   addEventListener(type: "install" | "activate", listener: (event: WorkerEvent) => void): void;
   addEventListener(type: "fetch", listener: (event: FetchEvent) => void): void;
 }
@@ -28,6 +31,11 @@ const worker = self as unknown as WorkerScope;
 worker.addEventListener("install", (event) => {
   // `reload` so that a stale copy in the browser's own HTTP cache never ends up in the shell.
   event.waitUntil(worker.caches.open(CACHE).then((cache) => cache.addAll(PRECACHE.map((file) => new Request(new URL(file, worker.registration.scope), { cache: "reload" })))));
+});
+
+// A new version waits until the user asks for it (see `service-worker-update.ts`); it never takes over on its own.
+worker.addEventListener("message", (event) => {
+  if (isSkipWaiting(event.data)) void worker.skipWaiting();
 });
 
 worker.addEventListener("activate", (event) => {
