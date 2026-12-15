@@ -191,6 +191,16 @@ describe("the profile editor", () => {
     expect(save(dialog).disabled).toBe(true);
   });
 
+  it("keeps unsaved changes while the user looks at the import", async () => {
+    const dialog = await openEditor(await savedStore());
+    await type(fieldOf(dialog, "contact-mail", "value"), "changed@example.com");
+    await press(dialog.querySelector<HTMLButtonElement>('[data-mode-button="cv"]')!);
+    expect(stage(dialog)).toBe("paste");
+    await press(dialog.querySelector<HTMLButtonElement>('[data-mode-button="edit"]')!);
+    expect(fieldOf(dialog, "contact-mail", "value").value).toBe("changed@example.com");
+    expect(save(dialog).disabled).toBe(false);
+  });
+
   it("has its texts in German as well", async () => {
     const dialog = await openEditor(await savedStore(), de);
     expect(dialog.querySelector('[data-mode-button="edit"]')?.textContent).toBe("Profil bearbeiten");

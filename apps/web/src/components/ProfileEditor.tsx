@@ -234,4 +234,3 @@ export function ProfileEditor({ messages, store, profile, onSaved, onReload, new
     </div>
   );
 }
-
