@@ -40,6 +40,7 @@ import { similarityEmbedder } from "../embedding-task.js";
 import { type EvidenceStages } from "../evidence-stages.js";
 import { judgeStage } from "../judge-task.js";
 import { ExplainFit, type ExplainActions } from "./ExplainFit.js";
+import { ExplanationBatch } from "./ExplanationBatch.js";
 import { ApplicationAnswers, type ApplicationAnswersActions } from "./ApplicationAnswers.js";
 import { TailorCv, type TailorCvActions } from "./TailorCv.js";
 import { ExportReminder } from "./ExportReminder.js";
@@ -214,6 +215,9 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   const [profileVersion, setProfileVersion] = useState(0);
   // The ATS check in the CV editor asks for the fit explanation of the open posting; a counter, so that each press counts once.
   const [explainRequest, setExplainRequest] = useState(0);
+  // The fit scores known in this visit (explained by the batch, or found stored by it), by posting and variant, and the postings ticked for the batch.
+  const [fitScores, setFitScores] = useState<ReadonlyMap<string, number>>(new Map());
+  const [batchTicked, setBatchTicked] = useState<ReadonlySet<string>>(new Set());
   const [hasProfile, setHasProfile] = useState(false);
   const settingsClosed = settingsSection === undefined;
   useEffect(() => {
@@ -674,6 +678,25 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   const rating: RatingActions | undefined = labelStore && labels && labelsUnreadable === undefined ? { variants, labels, canStart: loadText !== undefined, onRate: rate, onRemove: removeRating } : undefined;
   // The list rates for the variant the user chose, or for the only one; with several and none chosen it offers no rating.
   const listVariant = selectedVariant ?? (variants.length === 1 ? variants[0] : undefined);
+  const scoreKey = (postingId: string, variantId: string) => `${postingId}\n${variantId}`;
+  const explanationModel = setup.aiTasks.settings.explanation.model;
+  // A score belongs to the profile version and the model it was made with; a new one makes the known scores out of date.
+  useEffect(() => setFitScores(new Map()), [profileVersion, explanationModel]);
+  const fitInList = (posting: Posting) => {
+    const known = variants.flatMap((variant) => {
+      const score = fitScores.get(scoreKey(posting.row.id, variant.id));
+      return score === undefined ? [] : [{ variant, score }];
+    });
+    return known.length === 0 ? null : (
+      <span class="fit-scores" data-part="fit-scores">
+        {known.map(({ variant, score }) => (
+          <span key={variant.id} class="fit-score-chip" data-variant={variant.id} title={messages.explanationBatch.fitInListLabel(variant.label, score)}>
+            {messages.explanationBatch.fitInList(variant.label, score)}
+          </span>
+        ))}
+      </span>
+    );
+  };
   const listActions =
     marking || (rating && listVariant)
       ? (posting: Posting) => (
@@ -723,6 +746,10 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   const explain: ExplainActions | undefined = profileStore
     ? { confirmSkill, variants, master, setting: setup.aiTasks.settings.explanation, plan: aiTaskPlan("explanation", setup.aiTasks.settings, setup.aiTasks.configured), providerFor: setup.aiTasks.providerFor, telemetry: telemetrySink, store: explanationStore, profileVersion, rating, ...evidenceStages }
     : undefined;
+  // The batch explanation of the interesting view: the ticked postings of the list, or all listed ones when none is ticked.
+  const batchOpen = settings.markView === "interesting" && explain !== undefined && loadText !== undefined;
+  const batchPostings = batchTicked.size === 0 ? shown : shown.filter(({ row }) => batchTicked.has(row.id));
+  const batchTickedCount = batchPostings.length === shown.length && batchTicked.size === 0 ? 0 : batchPostings.length;
   // "Tailor CV" runs on the CV generation task as the user set it up, for the variant selected in the sidebar (the only one when there is one).
   const tailorCv: TailorCvActions | undefined = profileStore
     ? { variant: listVariant, master, setting: setup.aiTasks.settings["cv-generation"], plan: aiTaskPlan("cv-generation", setup.aiTasks.settings, setup.aiTasks.configured), providerFor: setup.aiTasks.providerFor, store: cvVersionStore, applications: applicationStore, stages: evidenceStages, explanations: explanationStore ? { store: explanationStore, model: setup.aiTasks.settings.explanation.model, profileVersion, onExplain: () => setExplainRequest((now) => now + 1) } : undefined }
@@ -911,6 +938,19 @@ export function App({ load, messages, language, storage, markStore, starterCompa
             )}
           </div>
         )}
+        {batchOpen && explain && loadText && known && (
+          // Stays mounted behind the detail page, so that a running batch goes on while the user reads a posting.
+          <div hidden={detail !== undefined || shortlistOpen}>
+            <ExplanationBatch
+              messages={messages}
+              postings={batchPostings.map(({ row }) => ({ id: row.id, title: row.title, company: row.company }))}
+              ticked={batchTickedCount}
+              actions={explain}
+              loadText={loadText}
+              onScore={(postingId, variantId, score) => setFitScores((current) => new Map(current).set(scoreKey(postingId, variantId), score))}
+            />
+          </div>
+        )}
         {!detail && !shortlistOpen && known && everything.length === 0 && <p class="empty">{messages.noJobs}</p>}
         {!detail && !shortlistOpen && known && everything.length > 0 && (
           shown.length === 0 ? (
@@ -923,6 +963,8 @@ export function App({ load, messages, language, storage, markStore, starterCompa
               actions={listActions}
               onOpen={openDetail}
               onSort={(key: SortKey) => changeSettings((current) => ({ ...current, sort: toggleSort(current.sort, key) }))}
+              fit={fitInList}
+              selection={batchOpen ? { selected: batchTicked, onToggle: (id) => setBatchTicked((current) => new Set(current.has(id) ? [...current].filter((other) => other !== id) : [...current, id])), label: ({ row }) => messages.explanationBatch.selectLabel(row.title) } : undefined}
             />
           )
         )}

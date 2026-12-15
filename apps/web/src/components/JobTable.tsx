@@ -13,6 +13,10 @@ interface JobTableProps {
   actions?: ((posting: Posting) => ComponentChildren) | undefined;
   /** Opens the posting's detail page; a click on a row does, except one on a link, a button or the date field in it. */
   onOpen: (posting: Posting) => void;
+  /** Tick boxes for choosing postings (the batch explanation); without it the rows have none. */
+  selection?: { selected: ReadonlySet<string>; onToggle: (id: string) => void; label: (posting: Posting) => string } | undefined;
+  /** What the list shows of a posting's explained fit (the score per role variant); nothing for a posting without one. */
+  fit?: ((posting: Posting) => ComponentChildren) | undefined;
 }
 
 /** The sortable columns in table order; the link and mark columns have nothing to sort by. */
@@ -27,7 +31,7 @@ const OWN_CLICK = "a, button, input, label, select, textarea";
  * as cards by styles.css: the column headers give way to one select of the columns with a button for the direction, and
  * every row is a card.
  */
-export function JobTable({ postings, sort, messages, onSort, actions, onOpen }: JobTableProps) {
+export function JobTable({ postings, sort, messages, onSort, actions, onOpen, selection, fit }: JobTableProps) {
   const { columns } = messages;
   const narrow = useNarrowScreen();
   return (
@@ -89,7 +93,11 @@ export function JobTable({ postings, sort, messages, onSort, actions, onOpen }: 
               >
                 <td class="company">{row.company}</td>
                 <td class="title">
+                  {selection && (
+                    <input type="checkbox" class="batch-select" aria-label={selection.label(posting)} checked={selection.selected.has(row.id)} onChange={() => selection.onToggle(row.id)} />
+                  )}
                   <span class="name">{row.title}</span>
+                  {fit?.(posting)}
                   {row.sourceUrl !== undefined && (
                     <span class="via">
                       {messages.via}{" "}

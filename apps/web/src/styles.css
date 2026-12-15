@@ -1980,3 +1980,44 @@ button.rate[aria-pressed="true"] {
   box-sizing: border-box;
   font: inherit;
 }
+
+/* The batch explanation above the interesting list, the tick boxes in its rows and the fit scores shown once explained. */
+.explanation-batch {
+  margin-block: 0 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.explanation-batch-variants {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-block: 8px;
+  border: 0;
+  padding: 0;
+}
+
+.explanation-batch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.batch-select {
+  margin-inline-end: 8px;
+}
+
+.fit-scores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-block-start: 2px;
+}
+
+.fit-score-chip {
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-size: 0.85em;
+}
