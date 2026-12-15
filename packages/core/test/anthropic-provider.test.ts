@@ -280,8 +280,10 @@ describe("web search", () => {
       model: "claude-haiku-5-5",
       messages: [{ role: "user", content: "Is Example Co hiring?" }],
       tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 5 }],
-      tool_choice: { type: "tool", name: "web_search" },
     });
+    // Current models answer a forced tool choice with HTTP 400: the search is steered by the system prompt instead.
+    expect(body).not.toHaveProperty("tool_choice");
+    expect(body.system).toMatch(/web_search/);
     expect(requests[0]?.headers["anthropic-dangerous-direct-browser-access"]).toBe("true");
   });
 
@@ -399,6 +401,20 @@ describe("errors", () => {
     expect(credit.message).toContain("credit balance");
     expect((await codeFor(withBody("max_tokens: field required"))).code).toBe("UNEXPECTED_RESPONSE");
     expect((await codeFor({ status: 400, text: "<html>", headers: {}, bytes: 6 })).code).toBe("UNEXPECTED_RESPONSE");
+  });
+
+  it("shows Anthropic's own error message of a 400 answer, shortened and without the key", async () => {
+    const withBody = (message: string): TransportResponse => {
+      const text = JSON.stringify({ type: "error", error: { type: "invalid_request_error", message } });
+      return { status: 400, text, headers: {}, bytes: text.length };
+    };
+    const forced = await codeFor(withBody("tool_choice: type \"tool\" and \"any\" are not supported for this model."));
+    expect(forced.message).toBe('Anthropic answered with HTTP 400: tool_choice: type "tool" and "any" are not supported for this model.');
+    const long = await codeFor(withBody("x".repeat(1000)));
+    expect(long.message.length).toBeLessThan(400);
+    const leaked = await codeFor(withBody(`invalid x-api-key ${KEY}`));
+    expect(leaked.message).not.toContain(KEY);
+    expect((await codeFor({ status: 400, text: "<html>", headers: {}, bytes: 6 })).message).toBe("Anthropic answered with HTTP 400");
   });
 
   it("asks the transport for the body of an error answer", async () => {

@@ -18,6 +18,13 @@ import type { Transport, TransportResponse } from "./transport.js";
 export const ANTHROPIC_VERSION = "2023-06-01";
 
 const WEB_SEARCH_TOOL = { type: "web_search_20250305", name: "web_search" } as const;
+/**
+ * Current models (Claude Sonnet 5.5, Opus 5.5, Fable 5.1 and later) answer a forced `tool_choice` of type `tool` or `any`
+ * with HTTP 400, so the search is requested with the default `auto` choice and steered by this system prompt instead.
+ */
+const WEB_SEARCH_SYSTEM = "Answer the user's question from the results of the web_search tool. Always search the web before you answer; never answer from memory alone.";
+/** The longest part of an error answer's message that goes into an error, so a page of HTML never fills the screen. */
+const MAX_ERROR_DETAIL_CHARS = 300;
 const DEFAULT_MAX_TOKENS = 8192;
 const DEFAULT_MAX_SEARCHES = DEFAULT_SEARCHES_PER_CALL;
 /** A paused web search turn is continued at most this many times. */
@@ -84,27 +91,35 @@ function usageOf(body: Json): AiUsage | undefined {
   return { inputTokens: input, outputTokens: output };
 }
 
-/** Anthropic reports an exhausted credit balance as HTTP 400 with an `invalid_request_error`. */
-function isCreditBalanceError(text: string): boolean {
+/** The `error.message` of an error answer (`{"type":"error","error":{"type":...,"message":...}}`), or undefined. */
+function errorMessageOf(text: string): string | undefined {
   try {
     const parsed: unknown = JSON.parse(text);
     const error = isRecord(parsed) ? parsed.error : undefined;
-    return isRecord(error) && typeof error.message === "string" && /credit balance/i.test(error.message);
+    return isRecord(error) && typeof error.message === "string" && error.message.trim() ? error.message.trim() : undefined;
   } catch {
-    return false;
+    return undefined;
   }
 }
 
+function withDetail(message: string, detail: string | undefined): string {
+  if (!detail) return message;
+  const short = detail.length > MAX_ERROR_DETAIL_CHARS ? `${detail.slice(0, MAX_ERROR_DETAIL_CHARS)}…` : detail;
+  return `${message}: ${short}`;
+}
+
 function statusError(status: number, text: string): JobRadarError {
-  if (status === 400 && isCreditBalanceError(text)) {
+  const detail = errorMessageOf(text);
+  // Anthropic reports an exhausted credit balance as HTTP 400 with an `invalid_request_error`.
+  if (status === 400 && detail && /credit balance/i.test(detail)) {
     return new JobRadarError("UNAUTHORIZED", "Anthropic answered with HTTP 400: the credit balance of the account is used up, add credit in the Anthropic console");
   }
   if (status === 401 || status === 402 || status === 403) {
-    return new JobRadarError("UNAUTHORIZED", `Anthropic answered with HTTP ${status}: the API key is missing, not accepted or has no credit`);
+    return new JobRadarError("UNAUTHORIZED", withDetail(`Anthropic answered with HTTP ${status}: the API key is missing, not accepted or has no credit`, detail));
   }
   if (status === 429) return new JobRadarError("RATE_LIMITED", "Anthropic answered with HTTP 429: rate limit reached, try again later");
   if (status >= 500) return new JobRadarError("NETWORK", `Anthropic answered with HTTP ${status}: the service is unavailable or overloaded`);
-  return new JobRadarError("UNEXPECTED_RESPONSE", `Anthropic answered with HTTP ${status}`);
+  return new JobRadarError("UNEXPECTED_RESPONSE", withDetail(`Anthropic answered with HTTP ${status}`, detail));
 }
 
 function contentBlocks(body: Json): Json[] {
@@ -185,7 +200,10 @@ export function anthropicProvider(options: AnthropicProviderOptions): AiProvider
       if (error instanceof JobRadarError) throw new JobRadarError(error.code, scrub(error.message));
       throw new JobRadarError("NETWORK", scrub(`Could not reach Anthropic: ${String(error)}`));
     }
-    if (response.status < 200 || response.status >= 300) throw statusError(response.status, response.text);
+    if (response.status < 200 || response.status >= 300) {
+      const error = statusError(response.status, response.text);
+      throw new JobRadarError(error.code, scrub(error.message));
+    }
     let parsed: unknown;
     try {
       parsed = JSON.parse(response.text);
@@ -238,9 +256,9 @@ export function anthropicProvider(options: AnthropicProviderOptions): AiProvider
           {
             model: request.model,
             max_tokens: maxTokens,
+            system: WEB_SEARCH_SYSTEM,
             messages,
             tools: [{ ...WEB_SEARCH_TOOL, max_uses: maxSearches }],
-            tool_choice: { type: "tool", name: WEB_SEARCH_TOOL.name },
           },
           timeouts.search,
         );
