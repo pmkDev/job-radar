@@ -268,9 +268,6 @@ export const en = {
     source: (provider: string, model: string) => `${provider} · ${model}`,
     collapse: "Collapse",
     expand: "Expand",
-    /** The marker of a must-have or nice-to-have in the fit explanation, next to the colour. */
-    met: "Met",
-    missing: "Missing",
   },
   explanation: {
     heading: "Fit explanation",

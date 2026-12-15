@@ -51,4 +51,29 @@ describe("AiPart", () => {
     expect(body.hidden).toBe(false);
     expect(root.querySelector(".ai-part-body")).toBe(body);
   });
+
+  it("keeps the body open and the toggle off while a status, question or error is showing", () => {
+    container = document.createElement("div");
+    document.body.append(container);
+    const view = (forceOpen: boolean) => (
+      <AiPart heading="Fit explanation" provider="Anthropic" model="model-x" forceOpen={forceOpen} messages={en}>
+        <p role="status">Running</p>
+      </AiPart>
+    );
+    act(() => render(view(false), container!));
+    act(() => container!.querySelector<HTMLButtonElement>(".ai-toggle")!.click());
+    expect(container.querySelector<HTMLElement>(".ai-part-body")!.hidden).toBe(true);
+    act(() => render(view(true), container!));
+    expect(container.querySelector<HTMLElement>(".ai-part-body")!.hidden).toBe(false);
+    expect(container.querySelector<HTMLButtonElement>(".ai-toggle")!.disabled).toBe(true);
+    act(() => render(view(false), container!));
+    expect(container.querySelector<HTMLElement>(".ai-part-body")!.hidden).toBe(true);
+  });
+
+  it("shows no provider and model when no call is possible", () => {
+    container = document.createElement("div");
+    document.body.append(container);
+    act(() => render(<AiPart heading="Employer research" messages={en}><p>No company</p></AiPart>, container!));
+    expect(container.querySelector("[data-part=ai-source]")).toBeNull();
+  });
 });

@@ -1517,7 +1517,9 @@ button.rate[aria-pressed="true"] {
 
 /* The shared container of the AI parts on the detail page (see AiPart): its own surface and an accent edge, so a generated answer never reads as part of the posting. */
 .ai-part {
+  display: grid;
   gap: 12px;
+  margin-block: 16px;
   padding: 12px 16px;
   border: 1px solid var(--line);
   border-inline-start: 4px solid var(--accent);
@@ -1581,7 +1583,7 @@ button.rate[aria-pressed="true"] {
   text-transform: uppercase;
 }
 
-/* Met must-haves green, missing ones red, nice-to-haves in a softer variant (thin edge, no fill). The word and the icon in the heading carry the state as well, so colour is never the only sign. */
+/* Met must-haves green, missing ones red, nice-to-haves in a softer variant (thin edge, no fill). The icon and the heading text carry the state as well, so colour is never the only sign; a list holding an unsupported statement gets a neutral marker and that statement stays uncoloured. */
 .requirements h4 {
   display: flex;
   flex-wrap: wrap;
@@ -1596,16 +1598,20 @@ button.rate[aria-pressed="true"] {
   color: var(--green-100);
 }
 
+.requirements[data-kind="check"] .req-marker {
+  color: var(--muted);
+}
+
 .requirements[data-kind="missing"] .req-marker {
   color: var(--red-100);
 }
 
-.requirements[data-kind="met"][data-tier="must"] .statement:not([data-status="unsupported"]) {
+.requirements:not([data-kind="missing"])[data-tier="must"] .statement:not([data-status="unsupported"]) {
   border-inline-start: 4px solid var(--green-50);
   background: var(--green-20);
 }
 
-.requirements[data-kind="met"][data-tier="nice"] .statement:not([data-status="unsupported"]) {
+.requirements:not([data-kind="missing"])[data-tier="nice"] .statement:not([data-status="unsupported"]) {
   border-inline-start: 2px solid var(--green-50);
 }
 

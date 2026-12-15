@@ -269,8 +269,6 @@ export const de: Messages = {
     source: (provider: string, model: string) => `${provider} · ${model}`,
     collapse: "Einklappen",
     expand: "Ausklappen",
-    met: "Erfüllt",
-    missing: "Fehlt",
   },
   explanation: {
     heading: "Erklärung der Passung",

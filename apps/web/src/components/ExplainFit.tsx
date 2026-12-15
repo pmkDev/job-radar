@@ -181,20 +181,22 @@ function Statement({ statement, messages }: { statement: ExplainedStatement; mes
 /** Must-haves count fully, nice-to-haves in a softer variant of the same coding. */
 type Tier = "must" | "nice";
 
-/** The mark in front of a met or missing list: an icon for the eye and the word for everything else, so the colour is never the only sign. */
-function Marker({ kind, messages }: { kind: "met" | "missing"; messages: Messages }) {
+/** The mark in front of a met or missing list: an icon for the eye. The heading's own words say what it is, so the icon is decorative and screen readers hear nothing twice. */
+function Marker({ kind }: { kind: "met" | "missing" | "check" }) {
   return (
-    <span class="req-marker" data-kind={kind}>
-      <span aria-hidden="true">{kind === "met" ? "✓" : "✗"}</span> {kind === "met" ? messages.aiPart.met : messages.aiPart.missing}
+    <span class="req-marker" data-kind={kind} aria-hidden="true">
+      {kind === "met" ? "✓" : kind === "missing" ? "✗" : "!"}
     </span>
   );
 }
 
 function StatementList({ title, tier, statements, messages }: { title: string; tier: Tier; statements: readonly ExplainedStatement[]; messages: Messages }) {
+  // A list holding a statement the profile does not support is not shown as met: neutral marker, and the statement itself is not green.
+  const kind = statements.some((statement) => statement.status === "unsupported") ? "check" : "met";
   return (
-    <section class="explanation-part requirements" data-kind="met" data-tier={tier}>
+    <section class="explanation-part requirements" data-kind={kind} data-tier={tier}>
       <h4>
-        <Marker kind="met" messages={messages} /> {title}
+        <Marker kind={kind} /> {title}
       </h4>
       {statements.length === 0 ? (
         <p class="detail-note">{messages.explanation.none}</p>
@@ -213,7 +215,7 @@ function MissingList({ title, tier, items, messages }: { title: string; tier: Ti
   return (
     <section class="explanation-part requirements" data-kind="missing" data-tier={tier}>
       <h4>
-        <Marker kind="missing" messages={messages} /> {title}
+        <Marker kind="missing" /> {title}
       </h4>
       {items.length === 0 ? (
         <p class="detail-note">{messages.explanation.none}</p>
@@ -490,7 +492,7 @@ export function ExplainFit({ posting, text, messages, actions, openPositions, re
 
   if (variants.length === 0 || !master) {
     return (
-      <AiPart heading={t.heading} provider={providerName} model={setting.model} messages={messages}>
+      <AiPart class="explanation" heading={t.heading} messages={messages}>
         <p class="detail-note">{!master ? t.noProfile : t.noVariants}</p>
       </AiPart>
     );
@@ -506,7 +508,7 @@ export function ExplainFit({ posting, text, messages, actions, openPositions, re
   // A variant with a valid verdict needs no button: pressing it again would pay for the same answer.
   const pending = variants.filter((variant) => verdictOf(variant) === undefined);
   return (
-    <AiPart heading={t.heading} provider={providerName} model={setting.model} messages={messages}>
+    <AiPart class="explanation" forceOpen={shown !== undefined} heading={t.heading} provider={providerName} model={setting.model} messages={messages}>
       <div class="explanation-actions">
         {pending.map((variant) => (
           <button

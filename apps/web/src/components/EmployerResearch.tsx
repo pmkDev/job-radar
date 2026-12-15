@@ -262,7 +262,7 @@ export function EmployerResearch({ company, companyKey, messages, actions }: Emp
   const unknown = result ? result.signals.filter((signal) => signal.state === "unknown").length : 0;
   const risk = messages.explanation.risk;
   return (
-    <AiPart class="employer-research" heading={t.heading} provider={providerName} model={setting.model} messages={messages}>
+    <AiPart class="employer-research" forceOpen={shown !== undefined || unavailable !== undefined} heading={t.heading} provider={named && !unavailable ? providerName : undefined} model={named && !unavailable ? setting.model : undefined} messages={messages}>
       {!named ? (
         <p class="detail-note">{t.noCompany}</p>
       ) : (
