@@ -23,6 +23,7 @@ import { SettingsPrivacy } from "./SettingsPrivacy.js";
 import { SettingsTelemetry } from "./SettingsTelemetry.js";
 import { SettingsRiskWeights } from "./SettingsRiskWeights.js";
 import { SettingsProfile } from "./SettingsProfile.js";
+import { ProfileEditorPrototype, profilePrototypeVariant } from "./prototype/ProfileEditorPrototype.js";
 import { SettingsVariants } from "./SettingsVariants.js";
 import { SettingsKeys } from "./SettingsKeys.js";
 import { SettingsSources } from "./SettingsSources.js";
@@ -289,7 +290,12 @@ export function SettingsDialog({ messages, initial, plugins, setup, language, co
                   {notice.text}
                 </p>
               )}
-              <SettingsProfile messages={messages} store={profile.store} tasks={setup.aiTasks} session={profile.session} {...(profile.newId ? { newId: profile.newId } : {})} />
+              {/* PROTOTYPE: `?variant=` on the development server swaps in the profile editor variants. */}
+              {profilePrototypeVariant() !== undefined ? (
+                <ProfileEditorPrototype store={profile.store} initial={profilePrototypeVariant() ?? "A"} />
+              ) : (
+                <SettingsProfile messages={messages} store={profile.store} tasks={setup.aiTasks} session={profile.session} {...(profile.newId ? { newId: profile.newId } : {})} />
+              )}
             </section>
           )}
         </div>

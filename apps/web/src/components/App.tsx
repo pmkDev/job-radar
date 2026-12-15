@@ -48,6 +48,7 @@ import { loadShortlistSize, saveShortlistSize } from "../shortlist-size.js";
 import { ShortlistView, type ShortlistOrder, type ShortlistRow } from "./ShortlistView.js";
 import { PrivacyProvider } from "./PrivacyLink.js";
 import { SettingsDialog, type SettingsSection } from "./SettingsDialog.js";
+import { profilePrototypeVariant } from "./prototype/ProfileEditorPrototype.js";
 import { SetupPanels } from "./SetupPanels.js";
 import { Sidebar } from "./Sidebar.js";
 import { SidePanel } from "./SidePanel.js";
@@ -180,7 +181,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   // The postings the shortlist view shows now, in its order, so that the detail page steps through them.
   const [shortlistOrder, setShortlistOrder] = useState<ShortlistOrder | undefined>();
   // The section the settings dialog is open on; undefined while it is closed.
-  const [settingsSection, setSettingsSection] = useState<SettingsSection | undefined>();
+  const [settingsSection, setSettingsSection] = useState<SettingsSection | undefined>(() => (profilePrototypeVariant() !== undefined ? "profile" : undefined)); // PROTOTYPE: opens on the profile editor variants
   const filtersId = useId();
   const sidebarId = useId();
   // The sidebar as a drawer on narrow screens.
