@@ -112,7 +112,10 @@ public final class JavaScriptCoreBridge: JobBridge, @unchecked Sendable {
     private func send(_ text: String, done: JSValue, outcome: Outcome) {
         let reply = { [queue] (failure: String?, response: String?) in
             queue.async {
-                guard let context = done.context else { return }
+                guard let context = done.context else {
+                    outcome.finish(.failure(BridgeError(message: "The core is gone before the answer arrived")))
+                    return
+                }
                 context.exception = nil
                 done.call(withArguments: [failure.map { $0 as Any } ?? NSNull(), response.map { $0 as Any } ?? NSNull()])
                 if context.exception != nil { outcome.finish(.failure(Self.takeException(of: context))) }
