@@ -441,6 +441,8 @@ export function ExplainFit({ posting, text, messages, actions, openPositions, re
   }
   const running = shown?.name === "running";
   const asking = shown?.name === "confirm";
+  // Said before any press, and the buttons are off: a press could only repeat it (a reload forgets a key that is not remembered).
+  const unavailable = !plan.ready ? (plan.reason === "off" ? t.off : plan.reason === "not-set-up" ? t.notSetUp(providerName) : t.missingCapability(providerName)) : undefined;
   const shownVerdicts = variants.flatMap((variant) => {
     const verdict = verdictOf(variant);
     return verdict ? [{ variant, verdict }] : [];
@@ -457,14 +459,19 @@ export function ExplainFit({ posting, text, messages, actions, openPositions, re
             key={variant.id}
             class="explain-fit"
             data-variant={variant.id}
-            disabled={!ready || running || asking}
-            title={noText ? t.noText : ready ? undefined : t.needsText}
+            disabled={unavailable !== undefined || !ready || running || asking}
+            title={unavailable ?? (noText ? t.noText : ready ? undefined : t.needsText)}
             onClick={() => explain(variant)}
           >
             {variants.length > 1 ? t.buttonFor(variant.label) : t.button}
           </button>
         ))}
       </div>
+      {unavailable !== undefined && (
+        <p class="notice" data-part="unavailable">
+          {unavailable}
+        </p>
+      )}
       {noText && <p class="detail-note">{t.noText}</p>}
       {plan.ready && <p class="detail-note">{t.sends(providerName, model)}</p>}
       {plan.ready && <PrivacyLink messages={messages} />}
@@ -490,7 +497,7 @@ export function ExplainFit({ posting, text, messages, actions, openPositions, re
         </p>
       )}
       {shown?.name === "confirm" && <CostQuestion messages={messages} plan={shown.plan} onConfirm={confirm} onDecline={() => setShown(undefined)} />}
-      {shown?.name === "blocked" && (
+      {shown?.name === "blocked" && shown.message !== unavailable && (
         <p class="notice" role="status">
           {shown.message}
         </p>

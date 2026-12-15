@@ -137,7 +137,7 @@ export const en = {
     noProfile: "Save a profile in the settings first: the CV is written from its facts.",
     noVariant: "Choose a role variant in the sidebar first: the CV is written from its facts.",
     off: 'The CV generation task is switched off. Switch it on under "AI tasks" in the settings.',
-    notSetUp: (provider: string) => `${provider} is not set up. Add its key under "AI providers" in the settings.`,
+    notSetUp: (provider: string) => `${provider} is not set up in this visit. Add its key under "AI providers" in the settings; a reload forgets it unless "Remember the key in this browser" is on.`,
     noKey: (provider: string) => `${provider} has no key in this visit. Enter it again under "AI providers" in the settings.`,
     missingCapability: (provider: string) => `${provider} cannot do structured output, which the CV needs. Choose another provider under "AI tasks".`,
     /** Said before the first result: what is sent where. */
@@ -273,7 +273,7 @@ export const en = {
     noProfile: "Save a profile in the settings first: the explanation relies on its facts.",
     /** Why the explanation does not run; the first one is said when the user presses the button. */
     off: 'The explanation task is switched off. Switch it on under "AI tasks" in the settings.',
-    notSetUp: (provider: string) => `${provider} is not set up. Add its key under "AI providers" in the settings.`,
+    notSetUp: (provider: string) => `${provider} is not set up in this visit. Add its key under "AI providers" in the settings; a reload forgets it unless "Remember the key in this browser" is on.`,
     noKey: (provider: string) => `${provider} has no key in this visit. Enter it again under "AI providers" in the settings.`,
     missingCapability: (provider: string) => `${provider} cannot do structured output, which the explanation needs. Choose another provider under "AI tasks".`,
     /** Said before the first result: what is sent where. */
@@ -1081,7 +1081,7 @@ export const en = {
     noProfile: "Save a profile in the settings first: the answer is written from its facts.",
     noVariant: "Choose a role variant in the sidebar first: the answer is written from its facts.",
     off: 'The CV generation task, which also drafts answers, is switched off. Switch it on under "AI tasks" in the settings.',
-    notSetUp: (provider: string) => `${provider} is not set up. Add its key under "AI providers" in the settings.`,
+    notSetUp: (provider: string) => `${provider} is not set up in this visit. Add its key under "AI providers" in the settings; a reload forgets it unless "Remember the key in this browser" is on.`,
     noKey: (provider: string) => `${provider} has no key in this visit. Enter it again under "AI providers" in the settings.`,
     missingCapability: (provider: string) => `${provider} cannot do structured output, which the answer needs. Choose another provider under "AI tasks".`,
     sends: (provider: string, model: string, variant: string) => `Pressing the button sends the question, this posting's text and the facts of the role variant "${variant}" to ${provider} (${model}). Your name and contact details are not sent.`,

@@ -128,6 +128,8 @@ const openDetail = async (root: HTMLElement, title: string) => {
 };
 const explainButtons = (root: HTMLElement) => [...root.querySelectorAll<HTMLButtonElement>("button.explain-fit")];
 const waitForText = (root: HTMLElement) => vi.waitFor(() => expect(explainButtons(root)[0]?.disabled).toBe(false));
+/** For a task that cannot run: the buttons stay off, and the reason is said once the text is there. */
+const waitForReason = (root: HTMLElement) => vi.waitFor(() => expect(root.querySelector(".explanation [data-part='unavailable']")).not.toBeNull());
 
 describe("explaining the fit of a posting", () => {
   it("shows all parts of the verdict with the quote and fact of every met statement, marking only what the skill list confirms as supported", async () => {
@@ -271,25 +273,31 @@ describe("explaining the fit of a posting", () => {
   it("explains why instead of failing when the task is switched off, and sends nothing", async () => {
     const { root, fake, factory } = await mount({ task: { provider: "anthropic", model: "claude-sonnet-5-5", enabled: false, costLimitUsd: 0.25 } });
     await openDetail(root, "Fleet Tools Lead");
-    await waitForText(root);
+    await waitForReason(root);
+    expect(explainButtons(root)[0]!.disabled).toBe(true);
 
     act(() => explainButtons(root)[0]!.click());
 
-    await vi.waitFor(() => expect(root.querySelector(".explanation .notice")?.textContent).toContain("The explanation task is switched off"));
+    expect(root.querySelector(".explanation .notice")?.textContent).toContain("The explanation task is switched off");
     expect(root.querySelector(".explanation-result")).toBeNull();
     expect(root.querySelector(".explanation .problem")).toBeNull();
     expect(fake.requests).toHaveLength(0);
     expect(factory).not.toHaveBeenCalled();
   });
 
-  it("says that the provider has no key in this visit and sends nothing", async () => {
-    const { root, fake } = await mount({ withKey: false });
+  it("says before any press that the provider has no key in this visit, turns the buttons off and sends nothing", async () => {
+    const { root, fake } = await mount({ withKey: false, loadText: async () => `${POSTING_TEXT}\n${"More about the company. ".repeat(800)}` });
     await openDetail(root, "Fleet Tools Lead");
-    await waitForText(root);
+    await waitForReason(root);
+    await vi.waitFor(() => expect(root.querySelector(".explanation")?.textContent).toContain("only its first"));
+
+    const unavailable = root.querySelector(".explanation [data-part='unavailable']");
+    expect(unavailable?.textContent).toContain("Anthropic is not set up in this visit");
+    expect(unavailable?.textContent).toContain("a reload forgets it");
+    expect(explainButtons(root).every((button) => button.disabled)).toBe(true);
 
     act(() => explainButtons(root)[0]!.click());
-
-    await vi.waitFor(() => expect(root.querySelector(".explanation .notice")?.textContent).toContain("Anthropic is not set up"));
+    expect(root.querySelectorAll(".explanation .notice")).toHaveLength(1);
     expect(fake.requests).toHaveLength(0);
   });
 
@@ -675,11 +683,11 @@ describe("the estimate before the press", () => {
   it("shows no estimate when the task cannot run, a stored verdict, or no key", async () => {
     const off = await mount({ task: { ...dear, enabled: false } });
     await openDetail(off.root, "Fleet Tools Lead");
-    await waitForText(off.root);
+    await waitForReason(off.root);
     expect(estimateOf(off.root)).toBeNull();
     const noKey = await mount({ withKey: false });
     await openDetail(noKey.root, "Fleet Tools Lead");
-    await waitForText(noKey.root);
+    await waitForReason(noKey.root);
     expect(estimateOf(noKey.root)).toBeNull();
   });
 
