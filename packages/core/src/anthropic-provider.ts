@@ -19,8 +19,8 @@ export const ANTHROPIC_VERSION = "2023-06-01";
 
 const WEB_SEARCH_TOOL = { type: "web_search_20250305", name: "web_search" } as const;
 /**
- * Current models (Claude Sonnet 5.5, Opus 5.5, Fable 5.1 and later) answer a forced `tool_choice` of type `tool` or `any`
- * with HTTP 400, so the search is requested with the default `auto` choice and steered by this system prompt instead.
+ * Claude Sonnet 5.5, the default model of the research task, answers a forced `tool_choice` of type `tool` or `any`
+ * with HTTP 400 (observed 2026-12-15), so the search is requested with the default `auto` choice and steered by this system prompt instead.
  */
 const WEB_SEARCH_SYSTEM = "Answer the user's question from the results of the web_search tool. Always search the web before you answer; never answer from memory alone.";
 /** The longest part of an error answer's message that goes into an error, so a page of HTML never fills the screen. */
@@ -117,8 +117,8 @@ function statusError(status: number, text: string): JobRadarError {
   if (status === 401 || status === 402 || status === 403) {
     return new JobRadarError("UNAUTHORIZED", withDetail(`Anthropic answered with HTTP ${status}: the API key is missing, not accepted or has no credit`, detail));
   }
-  if (status === 429) return new JobRadarError("RATE_LIMITED", "Anthropic answered with HTTP 429: rate limit reached, try again later");
-  if (status >= 500) return new JobRadarError("NETWORK", `Anthropic answered with HTTP ${status}: the service is unavailable or overloaded`);
+  if (status === 429) return new JobRadarError("RATE_LIMITED", withDetail("Anthropic answered with HTTP 429: rate limit reached, try again later", detail));
+  if (status >= 500) return new JobRadarError("NETWORK", withDetail(`Anthropic answered with HTTP ${status}: the service is unavailable or overloaded`, detail));
   return new JobRadarError("UNEXPECTED_RESPONSE", withDetail(`Anthropic answered with HTTP ${status}`, detail));
 }
 
@@ -201,7 +201,8 @@ export function anthropicProvider(options: AnthropicProviderOptions): AiProvider
       throw new JobRadarError("NETWORK", scrub(`Could not reach Anthropic: ${String(error)}`));
     }
     if (response.status < 200 || response.status >= 300) {
-      const error = statusError(response.status, response.text);
+      // Scrub before the detail is shortened: a key cut in two by the limit would no longer match.
+      const error = statusError(response.status, scrub(response.text));
       throw new JobRadarError(error.code, scrub(error.message));
     }
     let parsed: unknown;

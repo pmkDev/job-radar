@@ -414,6 +414,9 @@ describe("errors", () => {
     expect(long.message.length).toBeLessThan(400);
     const leaked = await codeFor(withBody(`invalid x-api-key ${KEY}`));
     expect(leaked.message).not.toContain(KEY);
+    // A key that straddles the length limit must not leak in part either.
+    const straddling = await codeFor(withBody(`${"x".repeat(290)} ${KEY}`));
+    expect(straddling.message).not.toContain(KEY.slice(0, 5));
     expect((await codeFor({ status: 400, text: "<html>", headers: {}, bytes: 6 })).message).toBe("Anthropic answered with HTTP 400");
   });
 
