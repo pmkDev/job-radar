@@ -32,6 +32,7 @@ import { mustHaveTermsOf } from "../ats-check.js";
 import type { Messages } from "../i18n/en.js";
 import type { Posting } from "../mark-views.js";
 import { CvEditor } from "./CvEditor.js";
+import { AiPart } from "./AiPart.js";
 import { PrivacyLink } from "./PrivacyLink.js";
 import type { TextState } from "./use-full-text.js";
 import { AI_CALLS } from "../ai-calls.js";
@@ -448,20 +449,18 @@ export function TailorCv({ posting, text, messages, actions }: TailorCvProps) {
 
   if (!master) {
     return (
-      <section class="explanation tailor-cv" aria-label={t.heading}>
-        <h3>{t.heading}</h3>
+      <AiPart class="tailor-cv" heading={t.heading} provider={providerName} model={setting.model} messages={messages}>
         <p class="detail-note" data-part="unavailable">
           {t.noProfile}
         </p>
-      </section>
+      </AiPart>
     );
   }
   const noText = text.name === "unavailable";
   const reason = !plan.ready ? (plan.reason === "off" ? t.off : plan.reason === "not-set-up" ? t.notSetUp(providerName) : t.missingCapability(providerName)) : !variant ? t.noVariant : undefined;
   const busy = shown?.name === "running" || shown?.name === "confirm";
   return (
-    <section class="explanation tailor-cv" aria-label={t.heading}>
-      <h3>{t.heading}</h3>
+    <AiPart class="tailor-cv" heading={t.heading} provider={providerName} model={setting.model} messages={messages}>
       {variant && (
         <div class="explanation-actions">
           <button type="button" class="tailor-cv-button" data-variant={variant.id} disabled={reason !== undefined || text.name !== "ready" || busy} title={reason ?? (noText ? t.noText : text.name === "ready" ? undefined : t.needsText)} onClick={press}>
@@ -524,6 +523,6 @@ export function TailorCv({ posting, text, messages, actions }: TailorCvProps) {
           onShowVersion={(version) => setHeld({ cv: version.cv, savedAt: version.savedAt, fromStorage: true, versionId: version.id, confirmedLines: version.confirmedLines })}
         />
       )}
-    </section>
+    </AiPart>
   );
 }

@@ -193,7 +193,8 @@ export function JobDetail({ posting, messages, text, openPositions, actions, exp
             </p>
           )}
           {explanation}
-          <section aria-label={messages.detail.text}>
+          <section class="posting-section" aria-label={messages.detail.text}>
+            <h3 class="posting-section-heading">{messages.detail.postingHeading}</h3>
             <TextBody text={text} messages={messages} />
           </section>
         </article>

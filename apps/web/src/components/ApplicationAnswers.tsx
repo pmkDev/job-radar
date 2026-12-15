@@ -24,6 +24,7 @@ import { stageKey, stageOptions, type EvidenceStages } from "../evidence-stages.
 import { recheckSentence } from "../application-answer-recheck.js";
 import type { Messages } from "../i18n/en.js";
 import type { Posting } from "../mark-views.js";
+import { AiPart } from "./AiPart.js";
 import { PrivacyLink } from "./PrivacyLink.js";
 import type { TextState } from "./use-full-text.js";
 import { AI_CALLS } from "../ai-calls.js";
@@ -372,18 +373,16 @@ export function ApplicationAnswers({ posting, text, messages, actions }: Props) 
   );
   if (!master) {
     return (
-      <section class="explanation answer-application" aria-label={t.heading}>
-        <h3>{t.heading}</h3>
+      <AiPart class="answer-application" heading={t.heading} provider={providerName} model={setting.model} messages={messages}>
         <p class="detail-note" data-part="unavailable">
           {t.noProfile}
         </p>
         {list}
-      </section>
+      </AiPart>
     );
   }
   return (
-    <section class="explanation answer-application" aria-label={t.heading}>
-      <h3>{t.heading}</h3>
+    <AiPart class="answer-application" heading={t.heading} provider={providerName} model={setting.model} messages={messages}>
       <label class="answer-question">
         <span class="statement-label">{t.questionLabel}</span>
         <textarea rows={3} maxLength={MAX_QUESTION_CHARS} value={question} placeholder={t.questionPlaceholder} onInput={(event) => setQuestion(event.currentTarget.value)} />
@@ -493,6 +492,6 @@ export function ApplicationAnswers({ posting, text, messages, actions }: Props) 
         </section>
       )}
       {list}
-    </section>
+    </AiPart>
   );
 }

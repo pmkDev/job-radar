@@ -163,6 +163,32 @@ describe("explaining the fit of a posting", () => {
     expect(fake.requests).toHaveLength(1);
   });
 
+  it("sets the explanation in the shared AI container and codes met must-haves green and missing ones red, each with a text marker", async () => {
+    const { root } = await mount();
+    await openDetail(root, "Fleet Tools Lead");
+    await waitForText(root);
+    act(() => explainButtons(root)[0]!.click());
+    await vi.waitFor(() => expect(root.querySelector(".explanation-result")).not.toBeNull());
+
+    const part = root.querySelector<HTMLElement>(".ai-part")!;
+    expect(part.querySelector(".ai-badge")?.textContent).toBe("AI");
+    expect(part.querySelector("[data-part=ai-source]")?.textContent).toMatch(/ · /);
+    const list = (kind: string, tier: string) => part.querySelector<HTMLElement>(`.requirements[data-kind=${kind}][data-tier=${tier}]`)!;
+    expect(list("met", "must").querySelector(".req-marker")?.textContent).toContain("Met");
+    expect(list("missing", "must").querySelector(".req-marker")?.textContent).toContain("Missing");
+    expect(list("missing", "must").textContent).toContain("Customer success operations");
+    expect(list("met", "nice").querySelector(".req-marker")?.textContent).toContain("Met");
+    expect(list("missing", "nice").textContent).toContain("Open source");
+
+    // Collapsing keeps the result and makes no new request; the posting text sits outside the container.
+    const requests = (root.querySelector(".ai-part-body") as HTMLElement).innerHTML;
+    act(() => part.querySelector<HTMLButtonElement>(".ai-toggle")!.click());
+    expect(part.querySelector<HTMLElement>(".ai-part-body")!.hidden).toBe(true);
+    act(() => part.querySelector<HTMLButtonElement>(".ai-toggle")!.click());
+    expect(part.querySelector(".ai-part-body")!.innerHTML).toBe(requests);
+    expect(part.contains(root.querySelector(".posting-section"))).toBe(false);
+  });
+
   it("marks an undecided statement as similar with the embedding task's model, and shows a borderline one as similar with the note not fully checked", async () => {
     const answers = [verdict({ mustHavesMet: [statement("Roadmap planning", "You plan the roadmap", "pos-lead"), statement("Mentoring", "You mentor juniors", "pos-lead")], niceToHavesMet: [] })];
     // The vectors of claim and quote of each statement: cosines 1 and 0.8, against the default thresholds 0.88 and 0.78, so similar, then borderline.

@@ -37,6 +37,7 @@ import { RiskBreakdown } from "./RiskBreakdown.js";
 import { SuggestedSkills } from "./SuggestedSkills.js";
 import type { TextState } from "./use-full-text.js";
 import type { OpenPositionsState } from "./use-open-positions.js";
+import { AiPart } from "./AiPart.js";
 import { PrivacyLink } from "./PrivacyLink.js";
 import { AI_CALLS } from "../ai-calls.js";
 
@@ -174,10 +175,24 @@ function Statement({ statement, messages }: { statement: ExplainedStatement; mes
   );
 }
 
-function StatementList({ title, statements, messages }: { title: string; statements: readonly ExplainedStatement[]; messages: Messages }) {
+/** Must-haves count fully, nice-to-haves in a softer variant of the same coding. */
+type Tier = "must" | "nice";
+
+/** The mark in front of a met or missing list: an icon for the eye and the word for everything else, so the colour is never the only sign. */
+function Marker({ kind, messages }: { kind: "met" | "missing"; messages: Messages }) {
   return (
-    <section class="explanation-part">
-      <h4>{title}</h4>
+    <span class="req-marker" data-kind={kind}>
+      <span aria-hidden="true">{kind === "met" ? "✓" : "✗"}</span> {kind === "met" ? messages.aiPart.met : messages.aiPart.missing}
+    </span>
+  );
+}
+
+function StatementList({ title, tier, statements, messages }: { title: string; tier: Tier; statements: readonly ExplainedStatement[]; messages: Messages }) {
+  return (
+    <section class="explanation-part requirements" data-kind="met" data-tier={tier}>
+      <h4>
+        <Marker kind="met" messages={messages} /> {title}
+      </h4>
       {statements.length === 0 ? (
         <p class="detail-note">{messages.explanation.none}</p>
       ) : (
@@ -191,16 +206,20 @@ function StatementList({ title, statements, messages }: { title: string; stateme
   );
 }
 
-function MissingList({ title, items, messages }: { title: string; items: readonly string[]; messages: Messages }) {
+function MissingList({ title, tier, items, messages }: { title: string; tier: Tier; items: readonly string[]; messages: Messages }) {
   return (
-    <section class="explanation-part">
-      <h4>{title}</h4>
+    <section class="explanation-part requirements" data-kind="missing" data-tier={tier}>
+      <h4>
+        <Marker kind="missing" messages={messages} /> {title}
+      </h4>
       {items.length === 0 ? (
         <p class="detail-note">{messages.explanation.none}</p>
       ) : (
         <ul>
           {items.map((item, index) => (
-            <li key={index}>{item}</li>
+            <li key={index}>
+              <span aria-hidden="true">✗</span> {item}
+            </li>
           ))}
         </ul>
       )}
@@ -236,10 +255,10 @@ function VerdictPanel({ posting, variant, verdict, openPositions, rating, resear
         <p class="explanation-score">{text.score(explanation.score)}</p>
       </section>
       <RiskBreakdown fit={explanation.score} openPositions={openPositions} research={research} weights={weights} patterns={patterns ? { list: patterns, text: postingText } : undefined} messages={messages} />
-      <StatementList title={text.mustHavesMet} statements={explanation.mustHavesMet} messages={messages} />
-      <MissingList title={text.mustHavesMissing} items={explanation.mustHavesMissing} messages={messages} />
-      <StatementList title={text.niceToHavesMet} statements={explanation.niceToHavesMet} messages={messages} />
-      <MissingList title={text.niceToHavesMissing} items={explanation.niceToHavesMissing} messages={messages} />
+      <StatementList tier="must" title={text.mustHavesMet} statements={explanation.mustHavesMet} messages={messages} />
+      <MissingList tier="must" title={text.mustHavesMissing} items={explanation.mustHavesMissing} messages={messages} />
+      <StatementList tier="nice" title={text.niceToHavesMet} statements={explanation.niceToHavesMet} messages={messages} />
+      <MissingList tier="nice" title={text.niceToHavesMissing} items={explanation.niceToHavesMissing} messages={messages} />
       {onConfirmSkill && <SuggestedSkills suggestions={explanation.suggestedSkills.filter(({ skill }) => !findSkillFact(master, skill))} messages={messages} onConfirm={onConfirmSkill} />}
       <section class="explanation-part">
         <h4>{text.impression}</h4>
@@ -433,10 +452,9 @@ export function ExplainFit({ posting, text, messages, actions, openPositions, re
 
   if (variants.length === 0 || !master) {
     return (
-      <section class="explanation" aria-label={t.heading}>
-        <h3>{t.heading}</h3>
+      <AiPart heading={t.heading} provider={providerName} model={setting.model} messages={messages}>
         <p class="detail-note">{!master ? t.noProfile : t.noVariants}</p>
-      </section>
+      </AiPart>
     );
   }
   const running = shown?.name === "running";
@@ -448,8 +466,7 @@ export function ExplainFit({ posting, text, messages, actions, openPositions, re
   // A variant with a valid verdict needs no button: pressing it again would pay for the same answer.
   const pending = variants.filter((variant) => verdictOf(variant) === undefined);
   return (
-    <section class="explanation" aria-label={t.heading}>
-      <h3>{t.heading}</h3>
+    <AiPart heading={t.heading} provider={providerName} model={setting.model} messages={messages}>
       <div class="explanation-actions">
         {pending.map((variant) => (
           <button
@@ -503,6 +520,6 @@ export function ExplainFit({ posting, text, messages, actions, openPositions, re
       {shownVerdicts.map(({ variant, verdict }) => (
         <VerdictPanel key={variant.id} posting={posting} variant={variant} verdict={verdict} openPositions={openPositions} rating={rating} research={research} weights={weights} patterns={patterns} postingText={postingText} master={master} onConfirmSkill={confirmSuggested} messages={messages} />
       ))}
-    </section>
+    </AiPart>
   );
 }

@@ -61,7 +61,7 @@ describe.each(Object.keys(SCHEMES) as (keyof typeof SCHEMES)[])("the %s scheme",
   });
 
   it("meets AA for text on the state tints and the soft accent", () => {
-    const pairs = [["green-100", "green-20"], ["orange-100", "orange-20"], ["red-100", "red-10"], ["ink", "accent-soft"], ["on-accent", "accent"]] as const;
+    const pairs = [["green-100", "green-20"], ["orange-100", "orange-20"], ["red-100", "red-10"], ["ink", "accent-soft"], ["on-accent", "accent"], ["ink", "green-20"], ["ink", "red-10"], ["green-100", "surface"], ["red-100", "surface"]] as const;
     for (const [text, ground] of pairs) expect(contrast(colours[text]!, colours[ground]!), `${text} on ${ground}`).toBeGreaterThanOrEqual(4.5);
   });
 

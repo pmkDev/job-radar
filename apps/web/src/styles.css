@@ -1515,6 +1515,118 @@ button.rate[aria-pressed="true"] {
   margin: 4px 0 0;
 }
 
+/* The shared container of the AI parts on the detail page (see AiPart): its own surface and an accent edge, so a generated answer never reads as part of the posting. */
+.ai-part {
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-inline-start: 4px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.ai-part-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.ai-part-head h3 {
+  margin: 0;
+}
+
+.ai-badge {
+  padding: 1px 8px;
+  border-radius: var(--radius-s);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.75em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.ai-source {
+  color: var(--muted);
+  font-size: 0.85em;
+  overflow-wrap: anywhere;
+}
+
+.ai-toggle {
+  margin-inline-start: auto;
+}
+
+.ai-part-body {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.ai-part-body[hidden] {
+  display: none;
+}
+
+/* The posting's own section, labelled, with no AI surface around it. */
+.posting-section {
+  margin-block-start: 24px;
+}
+
+.posting-section-heading {
+  margin: 0 0 12px;
+  padding-block-end: 6px;
+  border-block-end: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.85em;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* Met must-haves green, missing ones red, nice-to-haves in a softer variant (thin edge, no fill). The word and the icon in the heading carry the state as well, so colour is never the only sign. */
+.requirements h4 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.req-marker {
+  font-weight: 700;
+}
+
+.requirements[data-kind="met"] .req-marker {
+  color: var(--green-100);
+}
+
+.requirements[data-kind="missing"] .req-marker {
+  color: var(--red-100);
+}
+
+.requirements[data-kind="met"][data-tier="must"] .statement:not([data-status="unsupported"]) {
+  border-inline-start: 4px solid var(--green-50);
+  background: var(--green-20);
+}
+
+.requirements[data-kind="met"][data-tier="nice"] .statement:not([data-status="unsupported"]) {
+  border-inline-start: 2px solid var(--green-50);
+}
+
+.requirements[data-kind="missing"] ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.requirements[data-kind="missing"] li {
+  padding: 6px 12px;
+  border-inline-start: 2px solid var(--red-50);
+}
+
+.requirements[data-kind="missing"][data-tier="must"] li {
+  border-inline-start-width: 4px;
+  background: var(--red-10);
+}
+
 .explanation-actions {
   display: flex;
   flex-wrap: wrap;

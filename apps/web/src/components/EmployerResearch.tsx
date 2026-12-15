@@ -18,6 +18,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { AiKeyProvider } from "../ai-keys.js";
 import type { AiTaskPlan } from "../ai-task-settings.js";
 import type { Messages } from "../i18n/en.js";
+import { AiPart } from "./AiPart.js";
 import { PrivacyLink } from "./PrivacyLink.js";
 import { AI_CALLS } from "../ai-calls.js";
 
@@ -261,8 +262,7 @@ export function EmployerResearch({ company, companyKey, messages, actions }: Emp
   const unknown = result ? result.signals.filter((signal) => signal.state === "unknown").length : 0;
   const risk = messages.explanation.risk;
   return (
-    <section class="employer-research" aria-label={t.heading}>
-      <h3>{t.heading}</h3>
+    <AiPart class="employer-research" heading={t.heading} provider={providerName} model={setting.model} messages={messages}>
       {!named ? (
         <p class="detail-note">{t.noCompany}</p>
       ) : (
@@ -340,6 +340,6 @@ export function EmployerResearch({ company, companyKey, messages, actions }: Emp
           )}
         </>
       )}
-    </section>
+    </AiPart>
   );
 }
