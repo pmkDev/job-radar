@@ -122,7 +122,15 @@ async function mount({ store = indexedDbProfileStore(new IDBFactory()), factory,
     container,
   );
   await vi.waitFor(() => expect(container?.querySelector("h1")).not.toBeNull());
-  return { store, dialog: await openSettings(container, "profile", messages), messages };
+  // A saved profile opens the editor; these tests are about the import, so they switch to it as a user would.
+  const saved = await store.load().catch(() => undefined);
+  const dialog = await openSettings(container, "profile", messages);
+  if (saved) {
+    await vi.waitFor(() => expect(dialog.querySelector(".profile-import")?.getAttribute("data-stage")).toBe("edit"));
+    dialog.querySelector<HTMLButtonElement>('[data-mode-button="cv"]')!.click();
+    await vi.waitFor(() => expect(dialog.querySelector(".profile-import")?.getAttribute("data-stage")).toBe("paste"));
+  }
+  return { store, dialog, messages };
 }
 
 afterEach(() => {
@@ -487,8 +495,11 @@ describe("the review survives closing the settings", () => {
     await pasteAndSend(again);
     button(again, en.setup.dialog.profile.save).click();
     await waitForStage(again, "saved");
+    // With the profile saved, the page opens on the editor; the import behind it starts empty.
     const after = await closeAndReopen();
-    expect(stage(after)).toBe("paste");
+    await waitForStage(after, "edit");
+    after.querySelector<HTMLButtonElement>('[data-mode-button="cv"]')!.click();
+    await waitForStage(after, "paste");
     expect(after.querySelector<HTMLTextAreaElement>(".profile-cv textarea")?.value).toBe("");
   });
 
@@ -512,7 +523,9 @@ describe("the review survives closing the settings", () => {
     await vi.waitFor(() => expect(container?.querySelector(".settings-dialog")).toBeNull());
     release();
     await vi.waitFor(async () => expect(await real.load()).toBeDefined());
-    expect(stage(await openSettings(container!, "profile"))).toBe("paste");
+    // No review: the saved profile is shown in the editor.
+    const reopened = await openSettings(container!, "profile");
+    await waitForStage(reopened, "edit");
   });
 });
 

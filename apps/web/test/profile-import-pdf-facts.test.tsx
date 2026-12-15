@@ -128,7 +128,15 @@ async function mount(options: { factory: AiProviderFactory; provider?: "anthropi
     container,
   );
   await vi.waitFor(() => expect(container?.querySelector("h1")).not.toBeNull());
-  return { store, dialog: await openSettings(container, "profile", messages), messages };
+  // A saved profile opens the editor; these tests are about the import, so they switch to it as a user would.
+  const saved = await store.load().catch(() => undefined);
+  const dialog = await openSettings(container, "profile", messages);
+  if (saved) {
+    await vi.waitFor(() => expect(dialog.querySelector(".profile-import")?.getAttribute("data-stage")).toBe("edit"));
+    dialog.querySelector<HTMLButtonElement>('[data-mode-button="cv"]')!.click();
+    await vi.waitFor(() => expect(dialog.querySelector(".profile-import")?.getAttribute("data-stage")).toBe("paste"));
+  }
+  return { store, dialog, messages };
 }
 
 afterEach(() => {

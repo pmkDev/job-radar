@@ -715,3 +715,188 @@ input.switch:checked::after {
   align-items: center;
   gap: 0.75rem;
 }
+
+/* ───────── Profile editor: the saved profile as a CV, edited in place ───────── */
+
+.settings-dialog:has(.profile-editor) {
+  inline-size: min(1160px, 100%);
+  block-size: min(820px, 100%);
+}
+
+.profile-editor-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 280px);
+  gap: 20px;
+  align-items: start;
+}
+
+.cv-page {
+  padding-block: 24px;
+  padding-inline: 28px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+}
+
+.cv-name {
+  margin: 0;
+  font-size: 24px;
+}
+
+.cv-muted {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.cv-section h5 {
+  margin-block: 20px 6px;
+  padding-block-end: 2px;
+  border-block-end: 1px solid var(--ink);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.cv-entries.cv-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+
+button.cv-entry {
+  display: grid;
+  gap: 2px;
+  inline-size: 100%;
+  min-block-size: 40px;
+  padding-block: 6px;
+  padding-inline: 8px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink);
+  font-family: inherit;
+  font-weight: 400;
+  text-align: start;
+}
+
+.cv-inline button.cv-entry {
+  inline-size: auto;
+}
+
+button.cv-entry:hover {
+  border-color: var(--line);
+  background: var(--accent-soft);
+}
+
+.cv-entry-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+}
+
+.cv-summary {
+  font-size: 14px;
+  font-style: italic;
+}
+
+.cv-entry ul {
+  margin-block: 2px;
+  padding-inline-start: 20px;
+  font-size: 14px;
+}
+
+div.cv-entry[data-editing="true"] {
+  margin-block: 6px;
+  padding: 12px;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--page);
+  font-family: var(--font-body);
+}
+
+button.cv-add {
+  min-block-size: 32px;
+  margin-block-start: 4px;
+  padding-inline: 8px;
+  font-family: var(--font-body);
+  font-size: 14px;
+}
+
+.cv-side {
+  position: sticky;
+  inset-block-start: 0;
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border-inline-start: 3px solid var(--accent);
+  background: var(--surface);
+}
+
+.cv-side h5 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.cv-contact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  padding-block-end: 8px;
+  border-block-end: 1px solid var(--line);
+  gap: 6px;
+  align-items: end;
+}
+
+.cv-contact > button {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.cv-contact .profile-field input,
+.cv-contact .profile-field select {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.profile-editor-actions {
+  position: sticky;
+  inset-block-end: 0;
+  align-items: center;
+  justify-content: flex-end;
+  padding-block: 10px;
+  border-block-start: 1px solid var(--line);
+  background: var(--page);
+}
+
+@media (max-width: 800px) {
+  .profile-editor-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .cv-page {
+    padding-inline: 14px;
+  }
+}
+
+.profile-editor .profile-field input,
+.profile-editor .profile-field textarea {
+  min-block-size: 40px;
+  padding-inline: 8px;
+  border: 1px solid var(--gray-70);
+  border-radius: var(--radius);
+  background: var(--page);
+  color: var(--ink);
+  font: inherit;
+}
+
+.profile-editor .profile-field {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  font-family: var(--font-body);
+  font-size: 14px;
+}
+
+.cv-page h4.cv-name {
+  margin: 0;
+  font-size: 26px;
+}
