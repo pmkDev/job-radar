@@ -277,6 +277,14 @@ export const en = {
     /** The button of one role variant; with several variants it names the variant. */
     button: "Explain fit",
     buttonFor: (variant: string) => `Explain fit: ${variant}`,
+    /** The button of a variant whose verdict is out of date; with several variants it names the variant. */
+    buttonAgain: "Explain again",
+    buttonAgainFor: (variant: string) => `Explain again: ${variant}`,
+    /** Said at the top of a verdict that was made for an earlier profile and is still shown. `skills` are the ones added since, none when the verdict was found stored for an earlier profile version. */
+    stale: (skills: readonly string[]) =>
+      skills.length === 0
+        ? "This explanation was made for an earlier version of your profile and is out of date. Explain again to base it on your current profile."
+        : `This explanation was made before you added ${skills.join(", ")} to your profile and is out of date. Explain again to take ${skills.length === 1 ? "it" : "them"} into account.`,
     running: "Explaining …",
     needsText: "The full text of the posting has to be loaded first.",
     noText: "This view has no full text of the posting, so it cannot be explained here.",

@@ -9,6 +9,7 @@ import {
   fakeAiProvider,
   memoryDocumentStore,
   parseExplanationDataset,
+  latestStoredExplanation,
   storedExplanation,
   type AiCallRecord,
   type DocumentStore,
@@ -272,6 +273,25 @@ describe("explainFitCached", () => {
     const again = await explainFitCached(fake.provider, changeOptions(options), changed);
     expect(again.cached).toBe(false);
     expect(fake.requests).toHaveLength(2);
+  });
+
+  it("finds the verdict of the newest older profile version when only the profile version changed, without a provider call", async () => {
+    const { fake, cache } = setup([answer(10), answer(20)]);
+    await explainFitCached(fake.provider, options, { ...cache, profileVersion: 1 });
+    const second = await explainFitCached(fake.provider, options, { ...cache, profileVersion: 2 });
+    const later = { ...cache, profileVersion: 3 };
+    await expect(storedExplanation(later, options)).resolves.toBeUndefined();
+    await expect(latestStoredExplanation(later, options)).resolves.toEqual({ explanation: second.explanation, profileVersion: 2 });
+    expect(fake.requests).toHaveLength(2);
+  });
+
+  it("finds no earlier verdict for another posting text, variant or model", async () => {
+    const { fake, cache } = setup();
+    await explainFitCached(fake.provider, options, cache);
+    const changedText = { ...options, posting: { ...options.posting, text: `${options.posting.text} More.` } };
+    await expect(latestStoredExplanation(cache, changedText)).resolves.toBeUndefined();
+    await expect(latestStoredExplanation(cache, { ...options, variant: { ...variant, id: "other" } })).resolves.toBeUndefined();
+    await expect(latestStoredExplanation(cache, { ...options, model: "model-two" })).resolves.toBeUndefined();
   });
 
   it("does not use a verdict stored for an older prompt version", async () => {

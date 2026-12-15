@@ -276,6 +276,12 @@ export const de: Messages = {
     heading: "Erklärung der Passung",
     button: "Passung erklären",
     buttonFor: (variant: string) => `Passung erklären: ${variant}`,
+    buttonAgain: "Passung erneut erklären",
+    buttonAgainFor: (variant: string) => `Passung erneut erklären: ${variant}`,
+    stale: (skills: readonly string[]) =>
+      skills.length === 0
+        ? "Diese Erklärung wurde für eine frühere Version deines Profils erstellt und ist veraltet. Erkläre neu, damit sie auf deinem aktuellen Profil beruht."
+        : `Diese Erklärung wurde erstellt, bevor du ${skills.join(", ")} zu deinem Profil hinzugefügt hast, und ist veraltet. Erkläre neu, damit ${skills.length === 1 ? "die Fähigkeit" : "die Fähigkeiten"} berücksichtigt ${skills.length === 1 ? "wird" : "werden"}.`,
     running: "Wird erklärt …",
     needsText: "Der Volltext der Stelle muss zuerst geladen sein.",
     noText: "Diese Ansicht hat keinen Volltext der Stelle, daher kann sie hier nicht erklärt werden.",

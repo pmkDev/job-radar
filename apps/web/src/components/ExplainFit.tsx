@@ -6,6 +6,7 @@ import {
   explanationKeyFor,
   explanationTextCut,
   findSkillFact,
+  latestStoredExplanation,
   MAX_EXPLANATION_POSTING_CHARS,
   planExplanation,
   storedExplanation,
@@ -114,9 +115,11 @@ type Shown =
   | { name: "blocked"; message: string }
   | { name: "failed"; message: string };
 
-/** A verdict the panel holds, with the key it was made or found under: it is shown only while that is still the key of its variant. */
+/** A verdict the panel holds, with the key it was made or found under. It is current while that is the key of its variant, and shown as out of date while only the profile version in the key differs (`base`). */
 interface Verdict {
   key: string;
+  /** The key without the profile version: what must still be the same for an old verdict to be shown as out of date. */
+  base: string;
   explanation: FitExplanation;
   /** Found in the store: no request was made. */
   stored: boolean;
@@ -240,16 +243,23 @@ interface VerdictPanelProps {
   postingText: string | undefined;
   /** The skills the profile lists now; a suggested skill among them is not offered. */
   master: ProfileMaster;
+  /** Set while the verdict was made for an earlier profile: the skills added since (maybe none known), which the note names. */
+  stale: { skills: readonly string[] } | undefined;
   onConfirmSkill: ((skill: string) => Promise<void>) | undefined;
   messages: Messages;
 }
 
-function VerdictPanel({ posting, variant, verdict, openPositions, rating, research, weights, patterns, postingText, master, onConfirmSkill, messages }: VerdictPanelProps) {
+function VerdictPanel({ posting, variant, verdict, openPositions, rating, research, weights, patterns, postingText, master, stale, onConfirmSkill, messages }: VerdictPanelProps) {
   const text = messages.explanation;
   const { explanation } = verdict;
   return (
-    <section class="explanation-result" aria-label={text.result(variant.label)} data-variant={variant.id}>
+    <section class="explanation-result" aria-label={text.result(variant.label)} data-variant={variant.id} data-stale={stale ? "true" : undefined}>
       <h3>{text.result(variant.label)}</h3>
+      {stale && (
+        <p class="notice" role="status" data-part="stale">
+          {text.stale(stale.skills)}
+        </p>
+      )}
       <section class="fit-score" aria-label={text.fitScore} data-part="fit-score">
         <h4>{text.fitScore}</h4>
         <p class="explanation-score">{text.score(explanation.score)}</p>
@@ -324,8 +334,8 @@ function CostQuestion({ messages, plan, onConfirm, onDecline }: { messages: Mess
  * The "Explain fit" part of a posting's detail page: one button per role variant that asks the explanation task about
  * this one posting, and the verdict it returns. Nothing runs before a button is pressed. A finished verdict is stored
  * and shown again, without a call, while the posting's text, the profile version, the variant, the prompt version and
- * the model are the same; a verdict whose key differs from the current one is never shown, and its variant offers a new
- * explanation. A task that is switched off, or whose provider is not set up, answers the press with the reason and
+ * the model are the same; a verdict made for an earlier profile version is still shown, marked as out of date, and its variant offers a new
+ * explanation; one made for another text, variant or model is never shown. A task that is switched off, or whose provider is not set up, answers the press with the reason and
  * sends nothing, and a press whose estimate is above the task's limit asks first.
  */
 export function ExplainFit({ posting, text, messages, actions, openPositions, research, weights, patterns, request }: ExplainFitProps) {
@@ -334,6 +344,8 @@ export function ExplainFit({ posting, text, messages, actions, openPositions, re
   const [shown, setShown] = useState<Shown | undefined>();
   // The skill the user confirmed last: the verdict it was suggested in is out of date from then on, and this says why.
   const [added, setAdded] = useState<{ skill: string; version: number; listed: boolean } | undefined>();
+  // Every skill confirmed since the last explanation: the verdicts still shown were made without them.
+  const [addedSkills, setAddedSkills] = useState<readonly string[]>([]);
   const [verdicts, setVerdicts] = useState<Readonly<Record<string, Verdict>>>({});
   // Only the latest request counts; a slower earlier one, or one that finishes after the page moved on, is dropped.
   const latest = useRef(0);
@@ -357,6 +369,12 @@ export function ExplainFit({ posting, text, messages, actions, openPositions, re
     const sent = { title: posting.row.title, company: posting.row.company, text: postingText };
     return new Map(variants.map((variant) => [variant.id, explanationCacheKey(explanationKeyFor({ postingId: posting.row.id, profileVersion }, { model, variant, posting: sent }))]));
   }, [posting.row.id, postingText, profileVersion, model, variants]);
+  // The same keys without the profile version, which tell an out-of-date verdict of this posting and variant from one of another text or model.
+  const bases = useMemo(() => {
+    if (postingText === undefined) return undefined;
+    const sent = { title: posting.row.title, company: posting.row.company, text: postingText };
+    return new Map(variants.map((variant) => [variant.id, explanationCacheKey({ ...explanationKeyFor({ postingId: posting.row.id, profileVersion }, { model, variant, posting: sent }), profileVersion: 0 })]));
+  }, [posting.row.id, postingText, model, variants]);
 
   // Opening the posting looks up what is stored for each variant; it makes no request to a provider.
   useEffect(() => {
@@ -364,9 +382,21 @@ export function ExplainFit({ posting, text, messages, actions, openPositions, re
     let current = true;
     for (const variant of variants) {
       const key = keys.get(variant.id);
-      if (key === undefined) continue;
-      storedExplanation(cache, { model, variant, posting: { title: posting.row.title, company: posting.row.company, text: postingText } }).then((explanation) => {
-        if (current && explanation) setVerdicts((held) => (held[variant.id]?.key === key ? held : { ...held, [variant.id]: { key, explanation, stored: true, notStored: false } }));
+      const base = bases?.get(variant.id);
+      if (key === undefined || base === undefined) continue;
+      const sent = { model, variant, posting: { title: posting.row.title, company: posting.row.company, text: postingText } };
+      storedExplanation(cache, sent).then(async (explanation) => {
+        if (!current) return;
+        if (explanation) {
+          setVerdicts((held) => (held[variant.id]?.key === key ? held : { ...held, [variant.id]: { key, base, explanation, stored: true, notStored: false } }));
+          return;
+        }
+        // None for this profile version: the last one stored for an earlier version is shown as out of date, unless the panel holds a verdict already.
+        const earlier = await latestStoredExplanation(cache, sent);
+        if (current && earlier) {
+          const earlierKey = explanationCacheKey({ ...explanationKeyFor(cache, sent), profileVersion: earlier.profileVersion });
+          setVerdicts((held) => (held[variant.id] ? held : { ...held, [variant.id]: { key: earlierKey, base, explanation: earlier.explanation, stored: true, notStored: false } }));
+        }
       });
     }
     return () => {
@@ -374,15 +404,22 @@ export function ExplainFit({ posting, text, messages, actions, openPositions, re
     };
   }, [store, posting.row.id, postingText, profileVersion, model, variants]);
 
+  /** The verdict that is valid now. */
   const verdictOf = (variant: ProfileVariant): Verdict | undefined => {
     const held = verdicts[variant.id];
     return held !== undefined && held.key === keys?.get(variant.id) ? held : undefined;
+  };
+  /** The verdict held for an earlier profile version of the same posting text, variant and model: shown, but as out of date. */
+  const staleVerdictOf = (variant: ProfileVariant): Verdict | undefined => {
+    const held = verdicts[variant.id];
+    return held !== undefined && held.key !== keys?.get(variant.id) && held.base === bases?.get(variant.id) ? held : undefined;
   };
 
   const confirmSuggested = confirmSkill
     ? async (skill: string) => {
         const result = await confirmSkill(skill);
         setAdded({ skill, version: result.profile.profileVersion, listed: !result.added });
+        if (result.added) setAddedSkills((skills) => (skills.includes(skill) ? skills : [...skills, skill]));
       }
     : undefined;
 
@@ -390,6 +427,7 @@ export function ExplainFit({ posting, text, messages, actions, openPositions, re
     if (!master) return;
     const mine = (latest.current += 1);
     setAdded(undefined);
+    setAddedSkills([]);
     setShown({ name: "running" });
     const similarEmbedder = embedder?.();
     const judgeStage = judge?.();
@@ -398,7 +436,7 @@ export function ExplainFit({ posting, text, messages, actions, openPositions, re
     made.then(
       ({ explanation, cached, cacheFailed }) => {
         if (mine !== latest.current) return;
-        if (key !== undefined) setVerdicts((held) => ({ ...held, [variant.id]: { key, explanation, stored: cached, notStored: cacheFailed === true } }));
+        if (key !== undefined) setVerdicts((held) => ({ ...held, [variant.id]: { key, base: bases?.get(variant.id) ?? key, explanation, stored: cached, notStored: cacheFailed === true } }));
         setShown(undefined);
       },
       (error: unknown) => mine === latest.current && setShown({ name: "failed", message: messageOf(error) }),
@@ -461,7 +499,9 @@ export function ExplainFit({ posting, text, messages, actions, openPositions, re
   const asking = shown?.name === "confirm";
   const shownVerdicts = variants.flatMap((variant) => {
     const verdict = verdictOf(variant);
-    return verdict ? [{ variant, verdict }] : [];
+    if (verdict) return [{ variant, verdict, stale: false }];
+    const old = staleVerdictOf(variant);
+    return old ? [{ variant, verdict: old, stale: true }] : [];
   });
   // A variant with a valid verdict needs no button: pressing it again would pay for the same answer.
   const pending = variants.filter((variant) => verdictOf(variant) === undefined);
@@ -478,7 +518,7 @@ export function ExplainFit({ posting, text, messages, actions, openPositions, re
             title={noText ? t.noText : ready ? undefined : t.needsText}
             onClick={() => explain(variant)}
           >
-            {variants.length > 1 ? t.buttonFor(variant.label) : t.button}
+            {staleVerdictOf(variant) ? (variants.length > 1 ? t.buttonAgainFor(variant.label) : t.buttonAgain) : variants.length > 1 ? t.buttonFor(variant.label) : t.button}
           </button>
         ))}
       </div>
@@ -517,8 +557,8 @@ export function ExplainFit({ posting, text, messages, actions, openPositions, re
           {t.failed(shown.message)}
         </p>
       )}
-      {shownVerdicts.map(({ variant, verdict }) => (
-        <VerdictPanel key={variant.id} posting={posting} variant={variant} verdict={verdict} openPositions={openPositions} rating={rating} research={research} weights={weights} patterns={patterns} postingText={postingText} master={master} onConfirmSkill={confirmSuggested} messages={messages} />
+      {shownVerdicts.map(({ variant, verdict, stale }) => (
+        <VerdictPanel key={variant.id} posting={posting} variant={variant} verdict={verdict} openPositions={openPositions} rating={rating} research={research} weights={weights} patterns={patterns} postingText={postingText} master={master} stale={stale ? { skills: addedSkills } : undefined} onConfirmSkill={confirmSuggested} messages={messages} />
       ))}
     </AiPart>
   );
