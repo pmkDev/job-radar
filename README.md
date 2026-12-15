@@ -23,6 +23,7 @@ Pick the way that fits you. Every local way needs [Node.js](https://nodejs.org) 
 | [5. MCP server for Claude Desktop](#5-mcp-server-for-claude-desktop) | Node.js 22+, Claude Desktop | `.job-radar/.env` |
 | [6. claude.ai artifact](#6-claudeai-artifact) | a Claude session with the Artifact tool | the browser's storage |
 | [7. Deploy the proxy on Cloudflare](#7-deploy-the-proxy-on-cloudflare) | Node.js 22+, a Cloudflare account | none (the proxy keeps nothing) |
+| [8. iOS app (build it yourself)](#8-ios-app-build-it-yourself) | an iPhone with a USB cable, Node.js 22+, Swift and xtool on Linux or Windows with WSL | none yet (the app cannot store keys) |
 
 Two things hold for every way:
 
@@ -214,6 +215,12 @@ Your data: marks go to the artifact's own database (one document per mark, in yo
 ### 7. Deploy the proxy on Cloudflare
 
 This is for the Bundesagentur in the Pages app or in a web build you serve from your own computer. The deployed proxy answers only the origin `https://pmkdev.github.io` and local development servers (`http://localhost` and `http://127.0.0.1`, any port); a web app on another address gets 403 until the allowlist in `apps/proxy/src/origins.ts` is changed. You need Node.js 22 or newer and a Cloudflare account (the free plan; check that it offers the Workers rate limiting binding). The steps are in [apps/proxy/README.md](apps/proxy/README.md#deploying-by-hand): log in with wrangler, deploy with `npx wrangler@4.171.1 deploy` from `apps/proxy`, check that the proxy refuses what it should, and build the web app with `VITE_JOB_RADAR_PROXY_URL` set to the Worker's URL. The proxy has not been deployed yet, and the Pages workflow does not set the variable yet.
+
+### 8. iOS app (build it yourself)
+
+A native iOS app (SwiftUI) that runs the same TypeScript core in JavaScriptCore. It is not distributed: there is no App Store or TestFlight build, so you build it yourself with [xtool](https://github.com/xtool-org/xtool) on Linux or Windows (WSL) and install it on your own iPhone over USB. A free Apple account is enough; its signature lasts 7 days, after which you install the app again. xtool has no simulator, so a real iPhone is required.
+
+Today the app loads the jobs of the keyless official sources for the starter company list, with a status per source, search, a detail view with the full text, marks (interesting, applied, hidden) and the last load kept for offline use. It has no key storage, company import, AI features or notifications yet; those are planned (see [apps/ios/README.md](apps/ios/README.md)). The step-by-step guide is in [apps/ios/README.md](apps/ios/README.md#build-and-install-with-xtool-linux-windows-with-wsl); the design is in [the architecture note](docs/decisions/ios-app-architecture.md).
 
 ## AI providers and your profile (web app)
 
