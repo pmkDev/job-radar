@@ -748,8 +748,10 @@ export function App({ load, messages, language, storage, markStore, starterCompa
     : undefined;
   // The batch explanation of the interesting view: the ticked postings of the list, or all listed ones when none is ticked.
   const batchOpen = settings.markView === "interesting" && explain !== undefined && loadText !== undefined;
-  const batchPostings = batchTicked.size === 0 ? shown : shown.filter(({ row }) => batchTicked.has(row.id));
-  const batchTickedCount = batchPostings.length === shown.length && batchTicked.size === 0 ? 0 : batchPostings.length;
+  // Ticks hidden by a search or filter do not count: only the ticked postings that are shown are explained, and none of them means the whole list.
+  const tickedShown = shown.filter(({ row }) => batchTicked.has(row.id));
+  const batchPostings = tickedShown.length === 0 ? shown : tickedShown;
+  const batchTickedCount = tickedShown.length;
   // "Tailor CV" runs on the CV generation task as the user set it up, for the variant selected in the sidebar (the only one when there is one).
   const tailorCv: TailorCvActions | undefined = profileStore
     ? { variant: listVariant, master, setting: setup.aiTasks.settings["cv-generation"], plan: aiTaskPlan("cv-generation", setup.aiTasks.settings, setup.aiTasks.configured), providerFor: setup.aiTasks.providerFor, store: cvVersionStore, applications: applicationStore, stages: evidenceStages, explanations: explanationStore ? { store: explanationStore, model: setup.aiTasks.settings.explanation.model, profileVersion, onExplain: () => setExplainRequest((now) => now + 1) } : undefined }

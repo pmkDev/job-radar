@@ -167,4 +167,106 @@ describe("explaining all interesting postings in one batch", () => {
     await vi.waitFor(() => expect(summary(root)).toContain("Stopped: 2 explanations made and kept, 2 not started"));
     expect((await explanationStore.dataset()).explanations).toHaveLength(2);
   });
+
+  it("stops during the planning, and a restart waits for the plan before it", async () => {
+    let active = 0;
+    let busiest = 0;
+    let loads = 0;
+    const gate: { release?: () => void } = {};
+    const held = new Promise<void>((resolve) => (gate.release = resolve));
+    const { root, fake } = await mount({
+      scores: [60, 61, 62, 63],
+      loadText: async (id) => {
+        loads += 1;
+        active += 1;
+        busiest = Math.max(busiest, active);
+        if (loads === 1) await held;
+        active -= 1;
+        return texts[id] ?? "";
+      },
+    });
+    act(() => startButton(root).click());
+    await vi.waitFor(() => expect(loads).toBe(1));
+    act(() => root.querySelector<HTMLButtonElement>("button.stop-batch")!.click());
+    await vi.waitFor(() => { expect(startButton(root).disabled).toBe(false); });
+    act(() => startButton(root).click());
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(loads).toBe(1);
+    gate.release?.();
+    await vi.waitFor(() => expect(summary(root)).toContain("4 explanations made"));
+    expect(busiest).toBe(1);
+    expect(fake.requests).toHaveLength(4);
+  });
+
+  it("keeps Stop reachable while the cost confirmation is open, and Stop sends nothing", async () => {
+    const { root, fake } = await mount({ task: { provider: "anthropic", model: "claude-sonnet-5-5", enabled: true, costLimitUsd: 0.0001 } });
+    act(() => startButton(root).click());
+    await vi.waitFor(() => expect(root.querySelector(".explanation-cost")).not.toBeNull());
+    act(() => root.querySelector<HTMLButtonElement>("button.stop-batch")!.click());
+    expect(root.querySelector(".explanation-cost")).toBeNull();
+    expect(fake.requests).toHaveLength(0);
+  });
+
+  it("closes the cost confirmation when the selection changes, so that confirming never runs another selection", async () => {
+    const { root, fake } = await mount({ task: { provider: "anthropic", model: "claude-sonnet-5-5", enabled: true, costLimitUsd: 0.0001 } });
+    act(() => startButton(root).click());
+    await vi.waitFor(() => expect(root.querySelector(".explanation-cost")).not.toBeNull());
+    act(() => root.querySelector<HTMLInputElement>('input[aria-label="Include Data Analyst in the batch"]')!.click());
+    await vi.waitFor(() => expect(root.querySelector(".explanation-cost")).toBeNull());
+    expect(fake.requests).toHaveLength(0);
+  });
+
+  it("counts failures in the summary when every pair failed", async () => {
+    const { root } = await mount({
+      wrap: (provider) => ({
+        ...provider,
+        async generateStructured(): Promise<StructuredAnswer> {
+          throw new Error("The provider is down");
+        },
+      }),
+    });
+    act(() => startButton(root).click());
+    await vi.waitFor(() => expect(summary(root)).toBe("Nothing was explained: 4 failed."));
+    expect(root.querySelectorAll('[data-part="failures"] li')).toHaveLength(4);
+  });
+
+  it("counts failures in the summary when the batch was stopped", async () => {
+    const held: { release?: () => void } = {};
+    let calls = 0;
+    const { root } = await mount({
+      wrap: (provider) => ({
+        ...provider,
+        async generateStructured(request): Promise<StructuredAnswer> {
+          calls += 1;
+          if (calls === 1) throw new Error("The provider is down");
+          if (calls === 2) await new Promise<void>((resolve) => (held.release = resolve));
+          return provider.generateStructured!(request);
+        },
+      }),
+    });
+    act(() => startButton(root).click());
+    await vi.waitFor(() => { expect(held.release).toBeDefined(); });
+    act(() => root.querySelector<HTMLButtonElement>("button.stop-batch")!.click());
+    held.release?.();
+    await vi.waitFor(() => expect(summary(root)).toContain("Stopped: 1 explanation made and kept, 2 not started, 1 failed."));
+  });
+
+  it("explains the shown postings when every tick is hidden by the search", async () => {
+    const { root, fake } = await mount({ scores: [70, 71] });
+    act(() => root.querySelector<HTMLInputElement>('input[aria-label="Include Data Analyst in the batch"]')!.click());
+    const search = root.querySelector<HTMLInputElement>('input[type="search"]')!;
+    search.value = "Fleet";
+    act(() => {
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await vi.waitFor(() => expect(root.querySelectorAll("tbody tr")).toHaveLength(1));
+    expect(startButton(root).disabled).toBe(false);
+    expect(root.querySelector('[data-part="selection"]')?.textContent).toContain("Nothing is ticked");
+    act(() => startButton(root).click());
+    await vi.waitFor(() => expect(summary(root)).toContain("2 explanations made"));
+    expect(fake.requests).toHaveLength(2);
+    expect(chips(root, "Fleet Tools Lead")).toHaveLength(2);
+  });
 });

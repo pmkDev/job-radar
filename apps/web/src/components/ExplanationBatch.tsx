@@ -45,11 +45,28 @@ export function ExplanationBatch({ messages, postings, ticked, actions, loadText
   const [phase, setPhase] = useState<Phase>({ name: "idle" });
   const [unchecked, setUnchecked] = useState<ReadonlySet<string>>(new Set());
   const controller = useRef<AbortController | undefined>(undefined);
+  // The planning in flight, so that a restart waits for the one before it instead of running two plans side by side.
+  const planning = useRef<Promise<unknown> | undefined>(undefined);
+  const phaseName = useRef<Phase["name"]>("idle");
+  phaseName.current = phase.name;
   useEffect(() => () => controller.current?.abort(), []);
   const providerName = messages.setup.dialog.aiTasks.providers[setting.provider];
   const chosen = variants.filter(({ id }) => !unchecked.has(id));
   const busy = phase.name === "preparing" || phase.name === "confirm" || phase.name === "running";
   const local = AI_PROVIDERS[setting.provider].local;
+  const selectionKey = JSON.stringify([postings.map(({ id }) => id), chosen.map(({ id }) => id)]);
+
+  // A plan or a confirmation belongs to the selection it was made for: when the selection changes, it is dropped.
+  useEffect(() => {
+    if (phaseName.current !== "preparing" && phaseName.current !== "confirm") return;
+    controller.current?.abort();
+    setPhase({ name: "idle" });
+  }, [selectionKey]);
+  // Scores belong to the profile version and the model they were made with: a batch of an older one stops, and what it still finishes is not shown.
+  useEffect(() => {
+    controller.current?.abort();
+    if (phaseName.current === "preparing" || phaseName.current === "confirm") setPhase({ name: "idle" });
+  }, [profileVersion, setting.model]);
 
   if (!master || variants.length === 0) return null;
 
@@ -65,7 +82,9 @@ export function ExplanationBatch({ messages, postings, ticked, actions, loadText
       pairs: batch.pairs,
       signal,
       onProgress: (progress) => setPhase((now) => (now.name === "running" ? { ...now, progress } : now)),
-      onExplained: ({ postingId, variantId, score }) => onScore(postingId, variantId, score),
+      onExplained: ({ postingId, variantId, score }) => {
+        if (!signal.aborted) onScore(postingId, variantId, score);
+      },
       explain: async ({ posting, variant, text }) => {
         const similarEmbedder = embedder?.();
         const judgeStage = judge?.();
@@ -88,18 +107,26 @@ export function ExplanationBatch({ messages, postings, ticked, actions, loadText
     const provider = providerFor(plan.provider, AI_CALLS.explanation);
     if (!provider) return;
     controller.current?.abort();
+    const earlier = planning.current;
     const mine = new AbortController();
     controller.current = mine;
     setPhase({ name: "preparing" });
     let batch: BatchPlan;
     try {
-      batch = await planExplanationBatch({ postings, variants: chosen, master, setting, uiLanguage: messages.locale, store, profileVersion, loadText });
+      await earlier?.catch(() => undefined);
+      if (mine.signal.aborted) {
+        setPhase((now) => (now.name === "preparing" && controller.current === mine ? { name: "idle" } : now));
+        return;
+      }
+      const planned = planExplanationBatch({ postings, variants: chosen, master, setting, uiLanguage: messages.locale, store, profileVersion, loadText, signal: mine.signal });
+      planning.current = planned;
+      batch = await planned;
     } catch (error) {
       if (!mine.signal.aborted) setPhase({ name: "blocked", message: messageOf(error) });
       return;
     }
     if (mine.signal.aborted) {
-      setPhase({ name: "idle" });
+      setPhase((now) => (controller.current === mine && now.name === "preparing" ? { name: "idle" } : now));
       return;
     }
     for (const { postingId, variantId, score } of batch.stored) onScore(postingId, variantId, score);
@@ -165,7 +192,7 @@ export function ExplanationBatch({ messages, postings, ticked, actions, loadText
         <button type="button" class="explain-batch" disabled={startDisabled} onClick={() => void start()}>
           {t.start(postings.length)}
         </button>
-        {(phase.name === "running" || phase.name === "preparing") && (
+        {(phase.name === "running" || phase.name === "preparing" || phase.name === "confirm") && (
           <button type="button" class="stop-batch" disabled={phase.name === "running" && phase.stopping} onClick={stop}>
             {t.stop}
           </button>
@@ -214,7 +241,7 @@ export function ExplanationBatch({ messages, postings, ticked, actions, loadText
       )}
       {phase.name === "done" && (
         <p class="detail-note" role="status" data-part="summary">
-          {phase.explained === 0 && phase.failed.length === 0 && !phase.stopped ? t.allStored : phase.stopped ? t.stopped(phase.explained, phase.remaining) : t.summary(phase.explained, phase.failed.length)}
+          {phase.stopped ? t.stopped(phase.explained, phase.remaining, phase.failed.length) : phase.explained > 0 ? t.summary(phase.explained, phase.failed.length) : phase.failed.length > 0 ? t.allFailed(phase.failed.length) : t.allStored}
         </p>
       )}
       {phase.name === "done" && phase.failed.length > 0 && (

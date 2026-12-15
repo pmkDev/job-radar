@@ -106,6 +106,38 @@ describe("planning an explanation batch", () => {
     expect(plan.failures.map(({ postingId }) => postingId)).toEqual(["board:1", "board:2"]);
     expect(plan.pairs).toHaveLength(2);
   });
+
+  it("stops loading texts when the signal is aborted", async () => {
+    const { input } = setup();
+    const controller = new AbortController();
+    const loaded: string[] = [];
+    await planExplanationBatch({
+      ...input,
+      signal: controller.signal,
+      loadText: async (id) => {
+        loaded.push(id);
+        controller.abort();
+        return TEXT;
+      },
+    });
+    expect(loaded).toEqual(["board:1"]);
+  });
+
+  it("loads no text when it is aborted before it starts", async () => {
+    const { input } = setup();
+    const controller = new AbortController();
+    controller.abort();
+    const loaded: string[] = [];
+    await planExplanationBatch({ ...input, signal: controller.signal, loadText: async (id) => (loaded.push(id), TEXT) });
+    expect(loaded).toEqual([]);
+  });
+
+  it("fails fast on an invalid UI language, before any text is loaded", async () => {
+    const { input } = setup();
+    const loaded: string[] = [];
+    await expect(planExplanationBatch({ ...input, uiLanguage: "not a language", loadText: async (id) => (loaded.push(id), TEXT) })).rejects.toMatchObject({ code: "INVALID_OPTION" });
+    expect(loaded).toEqual([]);
+  });
 });
 
 describe("running an explanation batch", () => {

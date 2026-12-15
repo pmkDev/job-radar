@@ -50,6 +50,8 @@ export interface BatchPlanInput {
   profileVersion: number;
   /** Loads the full text of a posting (what the detail page loads). */
   loadText: (id: string) => Promise<string>;
+  /** Stops the planning before the next text is loaded; the plan returned then is incomplete and must be discarded. */
+  signal?: AbortSignal | undefined;
 }
 
 /** Same tolerance as the core's cost guard for float rounding when comparing against the limit. */
@@ -86,14 +88,19 @@ function combinedPlan(setting: AiTaskSetting, plans: readonly BulkOperationPlan[
  * Plans a batch before anything is sent: loads the text of each posting (a posting whose text cannot be loaded is listed
  * and left out), looks up which pairs already have a valid stored explanation (skipped, not counted), and estimates the
  * remaining calls like single explanations, as one plan whose sum is compared with the task's limit. Makes no provider
- * call. Fails with the error of `planExplanation` (an invalid UI language).
+ * call. Fails with the error of `planExplanation` (an invalid UI language) before any text is loaded. When `signal` is
+ * aborted, it stops before the next text and returns what it has so far, which the caller discards.
  */
-export async function planExplanationBatch({ postings, variants, master, setting, uiLanguage, store, profileVersion, loadText }: BatchPlanInput): Promise<BatchPlan> {
+export async function planExplanationBatch({ postings, variants, master, setting, uiLanguage, store, profileVersion, loadText, signal }: BatchPlanInput): Promise<BatchPlan> {
   const pairs: BatchPair[] = [];
   const stored: StoredPair[] = [];
   const failures: BatchFailure[] = [];
   const plans: BulkOperationPlan[] = [];
+  const first = variants[0];
+  // A planning error that does not depend on a posting (an invalid UI language) shows before the first text is loaded.
+  if (first) planExplanation(setting, { variant: first, master, posting: { title: "", company: "", text: "" }, uiLanguage });
   for (const posting of postings) {
+    if (signal?.aborted) break;
     let text: string;
     try {
       text = await loadText(posting.id);
@@ -101,6 +108,7 @@ export async function planExplanationBatch({ postings, variants, master, setting
       failures.push({ postingId: posting.id, title: posting.title, reason: messageOf(error) });
       continue;
     }
+    if (signal?.aborted) break;
     if (text.trim() === "") {
       failures.push({ postingId: posting.id, title: posting.title, reason: "The posting has no text to explain" });
       continue;
