@@ -1,33 +1,105 @@
 # job-radar iOS app
 
-A native iOS app in SwiftUI that runs the TypeScript core in JavaScriptCore. It is a Swift package built with
-[xtool](https://github.com/xtool-org/xtool) (SwiftPM, no Xcode project). It loads the jobs of every source that runs
-natively by default for the core's starter company list and shows them in a native list with title, company, locations
-and date, with one row per source above them: how many jobs it returned, or why it was skipped or failed. One failing
-source does not keep the others from loading. The list can be searched by title and company and pulled to refresh. A job
-opens a detail view with the posting's full text, loaded through its source when the view opens, and a button that opens
-the original posting in the browser. A job can be marked interesting, applied or hidden, by a swipe or a long press in
-the list or with the buttons in the detail view; pressing a mark again takes it off. The marks are kept on the device
-(see "Marks" below). Hidden and applied jobs leave the default list, and a menu in the toolbar switches between the lists
-Open, Interesting, Applied, Hidden and All, as in the web app. The jobs of the last load are kept on the device too and
-shown when the app starts and while it is offline, with a note that they are not fresh and when they were loaded (see
-"Offline" below). The plan for the rest is in issue #503.
+A native iOS app in SwiftUI that runs the TypeScript core of job-radar in JavaScriptCore. It is a Swift package built
+with [xtool](https://github.com/xtool-org/xtool) (SwiftPM, no Xcode project), so it can be built on Linux or Windows
+(WSL) without a Mac. It is not distributed: you build it yourself and install it on your own iPhone over USB. How the
+Swift app and the core fit together is in [the architecture note](../../docs/decisions/ios-app-architecture.md).
+
+## What the app can do today
+
+- Loads the jobs of every source that runs natively by default for the core's starter company list and shows them in a
+  native list with title, company, locations and date, with one row per source above them: how many jobs it returned,
+  or why it was skipped or failed. One failing source does not keep the others from loading.
+- Searches the list by title and company and refreshes it with a pull.
+- Opens a job in a detail view with the posting's full text, loaded through its source when the view opens, and a button
+  that opens the original posting in the browser.
+- Marks a job interesting, applied or hidden, by a swipe or a long press in the list or with the buttons in the detail
+  view; pressing a mark again takes it off. A menu in the toolbar switches between the lists Open, Interesting, Applied,
+  Hidden and All, as in the web app. The marks are kept on the device (see "Marks" below).
+- Keeps the jobs of the last load on the device and shows them when the app starts and while it is offline, with a note
+  that they are not fresh and when they were loaded (see "Offline" below).
 
 Which sources run follows the plugin metadata, not a list in the app: every official source that needs no key, as in
 the web app and the CLI. Native requests are not bound by CORS, so a source that a browser cannot call is not left out
-for that reason. Unofficial sources stay off by default and sources that need a key are skipped, since the app cannot
-store keys yet; both show up as skipped with that reason.
+for that reason.
+
+## What it cannot do (yet)
+
+- It has no key storage, so sources that need a key (for example Bundesagentur and Adzuna) show up as skipped with that
+  reason. Unofficial sources stay off by default and cannot be switched on in the app; they show up as skipped too.
+- It always loads the core's starter company list: it cannot import or edit a company list, and it cannot switch
+  sources on and off.
+- It has none of the web app's AI features (profile, matching, explanations, tailored CV) and does not sync marks with
+  the web app or another device.
+- It does not refresh in the background, sends no notifications and cannot share a posting.
+
+Planned, in this order of the plan in issue #503: switching sources on and off (#512), importing `companies.json` from
+the web app (#513), keys in the Keychain for Bundesagentur and Adzuna (#514), background refresh and local
+notifications for new jobs (#515), sharing a posting (#516), and a move to the Apple Developer Program and TestFlight
+(#517). None of these is built yet.
+
+## Limits of building with xtool
+
+- **SwiftPM only.** There is no Xcode project; `Package.swift` and `xtool.yml` describe the app.
+- **A real device is needed.** There is no simulator on Linux or Windows, and no integrated LLDB debugger. Every visible
+  change is checked by installing the app on an iPhone.
+- **Not available with xtool for this app:** asset catalogs and storyboards (images and the icon would be plain
+  resources), app extensions (the app has none), and Apple-proprietary macros, so no SwiftData. Standard macros such as
+  `@Observable` work.
+- **No App Store Connect upload.** xtool signs and installs the app on a device; it does not upload to TestFlight or the
+  App Store.
+- **A free Apple account is enough, with a 7-day signature.** An app signed with a free account stops launching after
+  seven days; install it again with `xtool dev` to renew it. The Apple Developer Program lifts that limit, and is
+  planned (#517), not needed to run the app.
+- The iOS SDK for the build comes from an `Xcode.xip` that you download with your Apple login; it cannot be fetched in
+  CI, which is why CI builds on a macOS runner instead (see "CI").
+
+## Build and install with xtool (Linux, Windows with WSL)
+
+This guide follows [xtool's installation guide](https://xtool.sh/documentation/xtooldocs/installation-linux), which has
+the current versions and commands; check it when a step differs. You need an iPhone with a USB cable and an Apple ID
+(a free one works).
+
+1. **Windows only: WSL and USB passthrough.** Install [WSL](https://learn.microsoft.com/en-us/windows/wsl/install) and
+   follow Microsoft's guide to [connect USB devices](https://learn.microsoft.com/en-us/windows/wsl/connect-usb)
+   (`usbipd`): bind the iPhone on the Windows side and attach it to WSL, then work in the WSL shell for every step
+   below. If xtool reports `AFCClient.Error.muxError`, xtool's guide links a workaround that relays the connection from
+   iTunes instead of `usbipd`.
+2. **Swift toolchain.** Install the Swift toolchain that xtool's installation guide names for your distribution from
+   <https://swift.org/install/linux>, and check `swift --version`.
+3. **usbmuxd.** xtool talks to the iPhone through it. Check `usbmuxd --help`; if it is missing, install the package, for
+   example `sudo apt-get install usbmuxd` on Debian or Ubuntu.
+4. **Xcode.xip.** Download the Xcode release that xtool's guide names from
+   <https://developer.apple.com/download/all/?q=Xcode> in a browser (it needs an Apple login and accepting the licence,
+   so `curl` does not work) and note where `Xcode.xip` is saved. xtool builds the iOS Swift SDK from it.
+5. **xtool.** Download the `xtool` AppImage for your architecture from
+   [xtool's releases](https://github.com/xtool-org/xtool/releases/latest), rename it to `xtool`, make it executable and
+   put it on your `PATH`. Check `xtool --help`.
+6. **Set up xtool.** Run `xtool setup`. Choose the login mode that fits your account: password login works with any
+   Apple ID (xtool's guide notes that it uses private Apple APIs, so you may prefer a separate Apple ID for it); an API
+   key needs the paid program. Then give it the path to `Xcode.xip`. Afterwards `swift sdk list` shows `darwin`.
+7. **Developer Mode on the iPhone.** Connect the iPhone by USB and unlock it. In Settings, under Privacy & Security,
+   turn on Developer Mode (iOS asks for a restart). Trust the computer when the iPhone asks.
+8. **Build the JavaScript bundle.** At the repository root, with Node.js 22 or newer: `npm ci && npm run build`. This
+   writes `Sources/JobRadar/Resources/job-radar-core.js` into the app; the app does not build without it.
+9. **Choose your own bundle ID, locally.** In `apps/ios/xtool.yml`, replace the placeholder `bundleID` with an
+   identifier of your own (for example one under a domain you control). Keep that change local and never commit it:
+   `git update-index --skip-worktree apps/ios/xtool.yml` keeps git from offering it. xtool adds a prefix to the bundle
+   ID when it signs for a free account.
+10. **Build and install.** In `apps/ios`, run `xtool dev`. It builds the package, signs it with your account, installs
+    it on the connected iPhone and starts it. The first time, iOS may ask you to trust the developer profile under
+    Settings, General, VPN & Device Management.
+11. **After 7 days.** The signature of a free account expires and the app stops launching. Connect the iPhone and run
+    `xtool dev` again from `apps/ios` to install it anew.
+
+CI builds the app for iOS but does not install it; installing it on a device is a manual check.
 
 ## How it fits together
 
-- `bridge/` is the JavaScript side of the bridge. `npm run build` bundles it with the browser entry points of
-  `@job-radar/core` and `@job-radar/sources` into one script, `Sources/JobRadar/Resources/job-radar-core.js` (not
-  committed). The build fails if any module of the bundle imports a Node-only module. The script defines
-  `jobRadar.loadJobs(request, nativeFetch)`: JSON text in (source ids and companies, each optional: without them the
-  default sources and the starter list), JSON text out (normalized postings and one status per source). It also
-  defines `jobRadar.loadDescription(posting, nativeFetch)`: a posting as `loadJobs` returned it in, its full text out
-  (`{ "text": … }`), through the source's own request or its listing. JavaScriptCore has no `fetch`, so the app passes
-  in a native HTTP call.
+- `bridge/` is the JavaScript side of the bridge: `npm run build` bundles it with the browser entry points of
+  `@job-radar/core` and `@job-radar/sources` into `Sources/JobRadar/Resources/job-radar-core.js` (not committed). It
+  defines `jobRadar.loadJobs` and `jobRadar.loadDescription`, which take JSON text and a native HTTP call and answer
+  with JSON text. The contract is in [the architecture note](../../docs/decisions/ios-app-architecture.md#the-bridge-contract).
 - `Sources/JobRadarModel` holds the bridge protocol (`JobBridge`), the JSON types and the app model (`AppModel`), which
   owns loading, the search, the marks, the jobs kept for offline use and the full texts. It imports no Apple-only framework.
 - `Sources/JobRadar` holds the JavaScriptCore implementation of the bridge and the SwiftUI views. Its code only builds
@@ -116,19 +188,13 @@ fresh jobs.
   the tests of the marks file and of the file of the last load against a temporary folder. It runs on Linux too, for example with
   `docker run --rm -v "$PWD/../..":/w -w /w/apps/ios swift:6.2-noble swift test`.
 
+
 ## CI
 
-The `ios` workflow (`.github/workflows/ios.yml`) runs on a GitHub-hosted macOS runner when the app, the core, the
-sources or the workflow change. It builds the bundle, builds the whole package for iOS with `xcodebuild` (no signing),
-which is the only check that the JavaScriptCore bridge and the SwiftUI views compile, and runs `swift test`. It is not
-a required check yet: it becomes one once it has run green on several pull requests in a row without flaky failures.
-
-## Build and install on an iPhone
-
-Needs xtool set up for iOS (see its documentation; `xtool setup`) and an iPhone connected over USB.
-
-1. At the repository root: `npm ci` and `npm run build` (writes the bundle into the app's resources).
-2. In `xtool.yml`, replace the placeholder `bundleID` with an identifier of your own; keep that change local.
-3. In `apps/ios`: `xtool dev`.
-
-CI builds the app for iOS but does not install it; installing it on a device is a manual check.
+Two jobs cover the app (see [the architecture note](../../docs/decisions/ios-app-architecture.md#the-two-ci-jobs)). On
+Linux, the repository's `ci` check runs `typecheck`, `npm test` (the bridge contract tests) and `npm run build` for this
+workspace. The `ios` workflow (`.github/workflows/ios.yml`) runs on a GitHub-hosted macOS runner when the app, the core,
+the sources or the workflow change. It builds the bundle, builds the whole package for iOS with `xcodebuild` (no
+signing), which is the only check that the JavaScriptCore bridge and the SwiftUI views compile, and runs `swift test`.
+The `ios` check is not a required check yet: it becomes one once it has run green on several pull requests in a row
+without flaky failures.
