@@ -139,6 +139,25 @@ describe("iOS bridge: loadJobs", () => {
     expect(result.statuses[0]?.errors[0]?.message).toContain("offline");
   });
 
+  it("never throws out of the native callback: an answer it cannot read fails the source instead", async () => {
+    const context = createContext({});
+    runInContext(code, context);
+    const bridge = runInContext("jobRadar", context) as Bridge;
+    const thrown: unknown[] = [];
+    const nativeFetch: NativeFetch = (_request, done) => {
+      try {
+        done(null, "not JSON");
+      } catch (error) {
+        thrown.push(error);
+      }
+    };
+
+    const result = JSON.parse(await bridge.loadJobs(JSON.stringify(exampleCo), nativeFetch)) as { statuses: { state: string; errors: { code: string }[] }[] };
+
+    expect(thrown).toEqual([]);
+    expect(result.statuses).toMatchObject([{ state: "error", errors: [{ code: "INVALID_OPTION" }] }]);
+  });
+
   it("loads several sources together, and a source that fails does not keep the others from loading", async () => {
     const { load } = loadBridge({
       [BOARD_API]: { status: 200, text: boardText },

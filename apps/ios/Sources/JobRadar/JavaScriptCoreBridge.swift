@@ -11,8 +11,21 @@ public final class JavaScriptCoreBridge: JobBridge, @unchecked Sendable {
     private let session: URLSession
     private var context: JSContext?
 
-    public init(session: URLSession = .shared) {
+    /// By default the requests go through `privateSession()`.
+    public init(session: URLSession = JavaScriptCoreBridge.privateSession()) {
         self.session = session
+    }
+
+    /// A session of the bridge's own: no cookies and no URL cache, and nothing shared with the app's other requests, so
+    /// that every request reaches the source and the core's own caching decides what is loaded again.
+    public static func privateSession() -> URLSession {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.httpCookieAcceptPolicy = .never
+        configuration.httpShouldSetCookies = false
+        configuration.httpCookieStorage = nil
+        configuration.urlCache = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        return URLSession(configuration: configuration)
     }
 
     public func loadJobs(_ request: LoadRequest) async throws -> LoadResult {
@@ -37,26 +50,47 @@ public final class JavaScriptCoreBridge: JobBridge, @unchecked Sendable {
     }
 
     /// Calls `jobRadar.<method>` and hands its outcome to `finish` once. Runs on `queue`.
+    ///
+    /// An exception is read only right after a call into JavaScript that this bridge call made, and cleared at once, so
+    /// that it fails this call and not a later one: one left pending from elsewhere is cleared before the call starts,
+    /// and one thrown while a native answer is handed back fails the call whose request it was.
     private func start(_ method: String, _ argument: String, finish: @escaping (Result<String, Error>) -> Void) throws {
         let context = try loadedContext()
+        let outcome = Outcome(finish)
         let fetch: @convention(block) (String, JSValue) -> Void = { [weak self] text, done in
-            self?.send(text, done: done)
+            self?.send(text, done: done, outcome: outcome)
         }
         let resolved: @convention(block) (JSValue) -> Void = { value in
-            finish(.success(value.toString()))
+            outcome.finish(.success(value.toString()))
         }
         let rejected: @convention(block) (JSValue) -> Void = { value in
-            finish(.failure(Self.bridgeError(value)))
+            outcome.finish(.failure(Self.bridgeError(value)))
         }
+        context.exception = nil
         guard let promise = context.objectForKeyedSubscript("jobRadar")?.invokeMethod(
             method,
             withArguments: [argument, JSValue(object: fetch, in: context) as Any]
         ), context.exception == nil else {
-            let error = Self.bridgeError(context.exception)
-            context.exception = nil
-            throw error
+            throw Self.takeException(of: context)
         }
         promise.invokeMethod("then", withArguments: [JSValue(object: resolved, in: context) as Any, JSValue(object: rejected, in: context) as Any])
+        if context.exception != nil { outcome.finish(.failure(Self.takeException(of: context))) }
+    }
+
+    /// The outcome of one bridge call: the first one counts, later ones are dropped. Used only on `queue`.
+    private final class Outcome {
+        private var finished = false
+        private let deliver: (Result<String, Error>) -> Void
+
+        init(_ deliver: @escaping (Result<String, Error>) -> Void) {
+            self.deliver = deliver
+        }
+
+        func finish(_ result: Result<String, Error>) {
+            guard !finished else { return }
+            finished = true
+            deliver(result)
+        }
     }
 
     /// The context with the core loaded; the first call loads it. Runs on `queue`.
@@ -68,19 +102,23 @@ public final class JavaScriptCoreBridge: JobBridge, @unchecked Sendable {
         let script = try String(contentsOf: url, encoding: .utf8)
         guard let context = JSContext() else { throw BridgeError(message: "JavaScriptCore could not start") }
         context.evaluateScript(script, withSourceURL: url)
-        if let exception = context.exception {
-            context.exception = nil
-            throw Self.bridgeError(exception)
-        }
+        if context.exception != nil { throw Self.takeException(of: context) }
         self.context = context
         return context
     }
 
-    /// Sends one request for the JavaScript side and calls `done(failure, response)` on `queue`.
-    private func send(_ text: String, done: JSValue) {
+    /// Sends one request for the JavaScript side and calls `done(failure, response)` on `queue`. An exception that `done`
+    /// throws fails the bridge call the request belongs to.
+    private func send(_ text: String, done: JSValue, outcome: Outcome) {
         let reply = { [queue] (failure: String?, response: String?) in
             queue.async {
+                guard let context = done.context else {
+                    outcome.finish(.failure(BridgeError(message: "The core is gone before the answer arrived")))
+                    return
+                }
+                context.exception = nil
                 done.call(withArguments: [failure.map { $0 as Any } ?? NSNull(), response.map { $0 as Any } ?? NSNull()])
+                if context.exception != nil { outcome.finish(.failure(Self.takeException(of: context))) }
             }
         }
         let request: NativeRequest
@@ -116,6 +154,13 @@ public final class JavaScriptCoreBridge: JobBridge, @unchecked Sendable {
                 reply("The answer could not be passed on", nil)
             }
         }.resume()
+    }
+
+    /// The pending exception of `context` as an error; clears it.
+    private static func takeException(of context: JSContext) -> BridgeError {
+        let error = bridgeError(context.exception)
+        context.exception = nil
+        return error
     }
 
     private static func bridgeError(_ value: JSValue?) -> BridgeError {
