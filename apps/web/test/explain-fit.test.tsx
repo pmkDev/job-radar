@@ -424,9 +424,27 @@ describe("stored explanations", () => {
     await first.profileStore.save(profile([lead]));
     const changed = await reopen(first, { answers: [verdict({ score: 44 })] });
     await waitForText(changed.root);
-    expect(changed.root.querySelector(".explanation-result")).toBeNull();
+    // The last stored verdict is shown as out of date, with the button to explain again; no request is made.
+    await vi.waitFor(() => expect(changed.root.querySelector(".explanation-result")).not.toBeNull());
+    expect(changed.root.querySelector(".explanation-result")?.textContent).toContain("Fit score82 of 100");
+    expect(changed.root.querySelector("[data-part='stale']")?.textContent).toContain("earlier version of your profile");
     expect(explainButtons(changed.root)).toHaveLength(1);
+    expect(explainButtons(changed.root)[0]?.textContent).toBe("Explain again");
     expect(changed.fake.requests).toHaveLength(0);
+    act(() => explainButtons(changed.root)[0]!.click());
+    await vi.waitFor(() => expect(changed.root.querySelector(".explanation-result")?.textContent).toContain("Fit score44 of 100"));
+    expect(changed.root.querySelector("[data-part='stale']")).toBeNull();
+    expect(explainButtons(changed.root)).toHaveLength(0);
+  });
+
+  it("does not show a stored verdict of another text or model as out of date", async () => {
+    const first = await mount();
+    await explainOnce(first.root);
+    await first.profileStore.save(profile([lead]));
+    const other = await reopen(first, { answers: [], task: { provider: "anthropic", model: "claude-opus-5-5", enabled: true, costLimitUsd: 0.25 } });
+    await waitForText(other.root);
+    expect(other.root.querySelector(".explanation-result")).toBeNull();
+    expect(explainButtons(other.root)).toHaveLength(1);
   });
 
   it("offers a new explanation when the model of the task changed", async () => {
@@ -882,26 +900,51 @@ describe("suggested skills as questions", () => {
     expect(fake.requests).toHaveLength(1);
   });
 
-  it("reads the explanation as out of date after the confirmation, offers a new run and does not suggest the confirmed skill again", async () => {
+  it("keeps the verdict on screen as out of date after the confirmation, offers a new run and does not suggest the confirmed skill again", async () => {
     const { root, fake } = await mount({ answers: [verdict({ suggestedSkills: [mentoring, nodejs] }), verdict({ score: 90, suggestedSkills: [mentoring, nodejs] })] });
     await explainOnce(root);
     act(() => confirmButton(root, "Mentoring").click());
     await vi.waitFor(() => expect(root.querySelector("[data-part='skill-added']")).not.toBeNull());
 
-    // The verdict made for the earlier profile is not shown as current; the note says why, and the button is back.
-    expect(root.querySelector(".explanation-result")).toBeNull();
+    // The verdict made for the earlier profile stays, marked as out of date; the notes say why, and the button is back.
+    expect(root.querySelector(".explanation-result")).not.toBeNull();
     expect(root.querySelector("[data-part='skill-added']")?.textContent).toContain("Mentoring is now in your profile");
     expect(root.querySelector("[data-part='skill-added']")?.textContent).toContain("out of date");
+    expect(root.querySelector("[data-part='stale']")?.textContent).toContain("Mentoring");
+    expect(root.querySelector("[data-part='stale']")?.textContent).toContain("out of date");
+    expect(questions(root).map((item) => item.getAttribute("data-skill"))).toEqual(["Node.js"]);
     expect(explainButtons(root)).toHaveLength(1);
+    expect(explainButtons(root)[0]?.textContent).toBe("Explain again");
     expect(fake.requests).toHaveLength(1);
 
     await vi.waitFor(() => expect(explainButtons(root)[0]?.disabled).toBe(false));
     act(() => explainButtons(root)[0]!.click());
-    await vi.waitFor(() => expect(root.querySelector(".explanation-result")).not.toBeNull());
+    await vi.waitFor(() => expect(root.querySelector(".explanation-result")?.textContent).toContain("Fit score90 of 100"));
     expect(fake.requests).toHaveLength(2);
     // The model suggests Mentoring again; the profile lists it now, so only Node.js is asked.
     expect(questions(root).map((item) => item.getAttribute("data-skill"))).toEqual(["Node.js"]);
     expect(root.querySelector("[data-part='skill-added']")).toBeNull();
+    expect(root.querySelector("[data-part='stale']")).toBeNull();
+  });
+
+  it("lets several skills be confirmed in a row from one verdict, keeps the verdict and names every added skill, with no provider call", async () => {
+    const { root, fake, profileStore } = await mount({ answers: [verdict({ suggestedSkills: [mentoring, nodejs] })] });
+    await explainOnce(root);
+    const before = (await profileStore.load())!;
+
+    act(() => confirmButton(root, "Mentoring").click());
+    await vi.waitFor(() => expect(questions(root).map((item) => item.getAttribute("data-skill"))).toEqual(["Node.js"]));
+    act(() => confirmButton(root, "Node.js").click());
+    await vi.waitFor(() => expect(root.querySelector("[data-part='stale']")?.textContent).toContain("Node.js"));
+
+    expect(root.querySelector(".explanation-result")).not.toBeNull();
+    expect(root.querySelector("[data-part='stale']")?.textContent).toContain("Mentoring, Node.js");
+    expect(root.querySelector("[data-part='suggested-skills']")).toBeNull();
+    expect(fake.requests).toHaveLength(1);
+    const after = (await profileStore.load())!;
+    expect(after.master.skills.map(({ name }) => name)).toEqual(["TypeScript", "Mentoring", "Node.js"]);
+    expect(after.profileVersion).toBe(before.profileVersion + 2);
+    expect(explainButtons(root)).toHaveLength(1);
   });
 
   it("does not add a skill twice when the button is clicked twice", async () => {
@@ -949,6 +992,9 @@ describe("suggested skills as questions", () => {
     expect(confirmButton(root, "Mentoring").textContent).toBe("Ja, Mentoring zu meinem Profil hinzufügen");
     act(() => confirmButton(root, "Mentoring").click());
     await vi.waitFor(() => expect(root.querySelector("[data-part='skill-added']")?.textContent).toContain("steht jetzt in deinem Profil"));
+    expect(root.querySelector("[data-part='stale']")?.textContent).toContain("Mentoring");
+    expect(root.querySelector("[data-part='stale']")?.textContent).toContain("veraltet");
+    expect(explainButtons(root)[0]?.textContent).toBe("Passung erneut erklären");
   });
 });
 

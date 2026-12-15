@@ -318,6 +318,31 @@ export async function storedExplanation(cache: ExplanationCacheOptions, options:
   return found;
 }
 
+/** A stored explanation found by everything but the profile version, and the version it was made for. */
+export interface EarlierExplanation {
+  explanation: FitExplanation;
+  profileVersion: number;
+}
+
+/**
+ * The stored explanation of the same posting text, variant, prompt version and model made for the newest profile version,
+ * whatever that is, or undefined when there is none or the store cannot be read. It is what a profile change left behind:
+ * the caller must show it as out of date. Makes no provider call and reports no cache hit.
+ */
+export async function latestStoredExplanation(cache: ExplanationCacheOptions, options: Pick<ExplainFitOptions, "model" | "variant" | "posting">): Promise<EarlierExplanation | undefined> {
+  const wanted = explanationKeyFor(cache, options);
+  let latest: EarlierExplanation | undefined;
+  try {
+    for (const entry of (await cache.store.dataset()).explanations) {
+      const same = entry.postingId === wanted.postingId && entry.textHash === wanted.textHash && entry.variantId === wanted.variantId && entry.promptVersion === wanted.promptVersion && entry.model === wanted.model;
+      if (same && (latest === undefined || entry.profileVersion > latest.profileVersion)) latest = { explanation: entry.explanation, profileVersion: entry.profileVersion };
+    }
+  } catch {
+    return undefined;
+  }
+  return latest;
+}
+
 /** An explanation, and whether it came from the store. */
 export interface CachedExplanation {
   explanation: FitExplanation;
