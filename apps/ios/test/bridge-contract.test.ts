@@ -139,7 +139,7 @@ describe("iOS bridge: loadJobs", () => {
     expect(result.statuses[0]?.errors[0]?.message).toContain("offline");
   });
 
-  it("never throws out of the native callback: an answer it cannot read fails the source as a network error", async () => {
+  it("never throws out of the native callback: an answer it cannot read fails the source instead", async () => {
     const context = createContext({});
     runInContext(code, context);
     const bridge = runInContext("jobRadar", context) as Bridge;
