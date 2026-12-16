@@ -11,6 +11,7 @@ TypeScript (strict, ESM, Node >= 22) tool that fetches job postings from JavaScr
 - GitHub Issues in `pmkDev/job-radar`. Specs are issues; tickets are sub-issues of their spec and list their blockers under "Blocked by".
 - Triage label: `ready-for-agent` (ready to implement), `ready-for-human` (needs a decision).
 - PRs reference their ticket with `Closes #<n>`.
+- A PR that finishes a spec or a user-visible feature updates `ROADMAP.md` ("Done", "In progress") and runs `npm run roadmap` for its generated part.
 
 ## Workflow
 

@@ -1,0 +1,73 @@
+name: roadmap
+
+# Weekly check that ROADMAP.md matches the GitHub issues. The first job reads the issues and pull requests with a
+# read-only token and writes the issue text; the second job alone may write issues: it opens or updates the
+# "Roadmap is out of date" issue (labelled ready-for-agent), or closes it once the roadmap is up to date again.
+# Nothing is committed: the fix is a pull request that runs `npm run roadmap` and updates "Done" by hand.
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: roadmap
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    outputs:
+      issue: ${{ steps.check.outputs.issue }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: Compare the roadmap with the issues
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          npm run --silent roadmap -- check --issue-file roadmap-issue.json --run-url "$RUN_URL"
+          echo "issue=$(jq -c . roadmap-issue.json)" >> "$GITHUB_OUTPUT"
+
+  issue:
+    name: issue
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: Open, update or close the roadmap issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_JSON: ${{ needs.check.outputs.issue }}
+        run: |
+          printf '%s' "$ISSUE_JSON" > roadmap-issue.json
+          npm run --silent roadmap -- publish --issue-file roadmap-issue.json

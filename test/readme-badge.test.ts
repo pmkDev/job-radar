@@ -23,8 +23,13 @@ describe("the README eval badge", () => {
   });
 
   it("says that a failed run, including drift, turns it red, and that a baseline changes by pull request", () => {
-    expect(readme).toContain("Red means the run failed, which includes a metric that moved beyond its tolerance");
-    expect(readme).toContain("only through a pull request that writes it with `--update-baseline`");
+    // The README keeps one line and links to the full explanation in the AI features reference.
+    const details = read("docs/ai-features.md");
+    expect(readme).toContain("red means the run failed or a metric drifted beyond its tolerance");
+    expect(readme).toContain("(docs/ai-features.md#the-eval-badge)");
+    expect(details).toContain("### The eval badge");
+    expect(details).toContain("Red means the run failed, which includes a metric that moved beyond its tolerance");
+    expect(details).toContain("only through a pull request that writes it with `--update-baseline`");
     // The workflow fails the run on drift, which is what the README sentence relies on.
     expect(read(".github/workflows/evals.yml")).toContain("Fail the run on drift");
   });

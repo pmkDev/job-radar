@@ -14,15 +14,15 @@ function fileLinks(file: string): string[] {
 }
 
 describe("documentation links", () => {
-  for (const file of ["README.md", "ROADMAP.md", "apps/web/README.md", "apps/eval/README.md"]) {
+  for (const file of ["README.md", "ROADMAP.md", "docs/ai-features.md", "apps/web/README.md", "apps/eval/README.md"]) {
     it(`${file} links only to files that exist`, () => {
       for (const link of fileLinks(file)) expect(existsSync(resolve(root, dirname(file), link)), `${file} -> ${link}`).toBe(true);
     });
   }
 
-  it("the README names the eval README and the pin guard script it describes", () => {
-    const readme = readFileSync(resolve(root, "README.md"), "utf8");
-    expect(readme).toContain("[`apps/eval`](apps/eval/README.md)");
+  it("the AI features reference names the eval README and the pin guard script it describes", () => {
+    const reference = readFileSync(resolve(root, "docs/ai-features.md"), "utf8");
+    expect(reference).toContain("[`apps/eval`](../apps/eval/README.md)");
     expect(existsSync(resolve(root, "scripts/pin-guard.ts"))).toBe(true);
     expect(existsSync(resolve(root, "apps/eval/src/baseline.ts"))).toBe(true);
     expect(existsSync(resolve(root, "test/pin-guard.test.ts"))).toBe(true);

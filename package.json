@@ -33,6 +33,7 @@
     "split:local": "node --conditions=job-radar-source --import tsx scripts/split-local.ts",
     "pin:browser-model": "node --conditions=job-radar-source --import tsx scripts/pin-browser-model.ts",
     "pin:guard": "node --conditions=job-radar-source --import tsx scripts/pin-guard.ts",
+    "roadmap": "node --conditions=job-radar-source --import tsx scripts/roadmap-sync.ts",
     "smoke:mcp": "node --conditions=job-radar-source --import tsx apps/mcp/scripts/smoke-mcp.ts"
   },
   "devDependencies": {
