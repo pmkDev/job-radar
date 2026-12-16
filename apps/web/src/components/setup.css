@@ -28,8 +28,6 @@
   color: var(--on-accent);
   font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .setup-sources,
@@ -753,8 +751,6 @@ input.switch:checked::after {
   padding-block-end: 2px;
   border-block-end: 1px solid var(--ink);
   font-size: 13px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .cv-entries.cv-inline {

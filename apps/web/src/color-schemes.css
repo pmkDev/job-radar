@@ -5,79 +5,88 @@
    Contrast (WCAG AA, checked by test/color-tokens.test.ts): ink, muted, accent and the state colours ending in -100
    as text on page, surface and chip; on-accent on accent; --gray-70 as the border of an input (3:1). */
 
+/* Dark: a deep blue-black with one periwinkle signal colour. Surfaces step up in lightness instead of using borders. */
 :root[data-scheme="dark"] {
   color-scheme: dark;
-  --page: #14171f;
-  --surface: #22252c;
-  --ink: #eaf3fc;
+  --page: #0d121b;
+  --surface: #151b27;
+  --ink: #e8edf6;
   --muted: var(--gray-80);
   --line: var(--gray-40);
   --chip: var(--gray-20);
-  --accent: #4f9ee8;
-  --accent-soft: #2a3b4e;
-  --on-accent: #14171f;
-  --gray-10: #282b32;
-  --gray-20: #2e3138;
-  --gray-30: #34383f;
-  --gray-40: #3c4047;
-  --gray-50: #50545c;
-  --gray-60: #70757d;
-  --gray-70: #848a92;
-  --gray-80: #aab1b9;
-  --gray-90: #c0c8d0;
-  --green-20: #234c41;
+  --accent: #8aa0ff;
+  --accent-soft: #1f2a4d;
+  --on-accent: #0d121b;
+  --gray-10: #1a2130;
+  --gray-20: #1f2736;
+  --gray-30: #262f40;
+  --gray-40: #2e384b;
+  --gray-50: #435068;
+  --gray-60: #66748e;
+  --gray-70: #7d8ba5;
+  --gray-80: #a3b0c6;
+  --gray-90: #c3cddd;
+  --green-20: #19382e;
   --green-50: #3fb883;
   --green-100: #5cd1a1;
-  --orange-20: #564423;
+  --orange-20: #4a3a1f;
   --orange-50: #d9962a;
   --orange-100: #f5b944;
-  --red-10: #422b34;
+  --red-10: #3d2630;
   --red-50: #e5596a;
   --red-100: #f87a88;
-  --radius-s: 4px;
+  --radius-s: 6px;
   --radius: 8px;
-  --radius-l: 12px;
-  --shadow: 0 8px 24px rgb(0 0 0 / 60%);
-  --font-body: system-ui, sans-serif;
+  --radius-l: 14px;
+  --shadow: 0 12px 32px rgb(0 0 0 / 55%);
+  --shadow-s: 0 1px 2px rgb(0 0 0 / 40%);
+  --page-glass: rgb(13 18 27 / 88%);
+  --accent-line: rgb(138 160 255 / 45%);
+  --focus-ring: rgb(138 160 255 / 30%);
+  --font-body: "Inter", "Segoe UI Variable Text", system-ui, -apple-system, "Helvetica Neue", sans-serif;
   --font-reading: var(--font-body);
 }
 
-/* Paper: the warm light scheme. Page and ink are warm, the accent is the ink itself, corners are tight, and what people
-   read (posting text, headings) is set in a serif face from the system's fonts; no web font is loaded. */
+/* Paper: the light scheme. A cool mist page with white sheets on it, navy ink and one ultramarine signal colour for
+   what can be acted on. Corners are soft, and no web font is loaded: type is the system's sans. */
 :root,
 :root[data-scheme="paper"] {
   color-scheme: light;
-  --page: #faf9f5;
-  --surface: #fffefb;
-  --ink: #141413;
+  --page: #f5f7fa;
+  --surface: #ffffff;
+  --ink: #0f1623;
   --muted: var(--gray-80);
   --line: var(--gray-40);
   --chip: var(--gray-20);
-  --accent: #141413;
-  --accent-soft: #ece7dc;
+  --accent: #2447e0;
+  --accent-soft: #e4e9fd;
   --on-accent: #ffffff;
-  --gray-10: #f4f2ec;
-  --gray-20: #eeebe3;
-  --gray-30: #e6e2d8;
-  --gray-40: #dcd7cb;
-  --gray-50: #c2bcae;
-  --gray-60: #9d978a;
-  --gray-70: #858075;
-  --gray-80: #5e5a52;
-  --gray-90: #3d3a35;
-  --green-20: #e3eddf;
-  --green-50: #5a8a4f;
-  --green-100: #3f6b36;
-  --orange-20: #f6e3d6;
-  --orange-50: #b8572f;
-  --orange-100: #9a4724;
-  --red-10: #fbe9e6;
-  --red-50: #d8372a;
-  --red-100: #b52617;
-  --radius-s: 5px;
-  --radius: 6px;
-  --radius-l: 6px;
-  --shadow: 0 8px 24px rgb(61 58 53 / 14%);
-  --font-body: system-ui, sans-serif;
-  --font-reading: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+  --gray-10: #f0f2f6;
+  --gray-20: #eaedf2;
+  --gray-30: #e1e5ec;
+  --gray-40: #d5dae3;
+  --gray-50: #bcc3d0;
+  --gray-60: #96a0b2;
+  --gray-70: #737e91;
+  --gray-80: #566073;
+  --gray-90: #38404f;
+  --green-20: #dff3e8;
+  --green-50: #2f9e6b;
+  --green-100: #1a7048;
+  --orange-20: #fdebd6;
+  --orange-50: #c2681a;
+  --orange-100: #96520f;
+  --red-10: #fdeaea;
+  --red-50: #d9363e;
+  --red-100: #b3202a;
+  --radius-s: 6px;
+  --radius: 8px;
+  --radius-l: 14px;
+  --shadow: 0 12px 32px rgb(15 22 35 / 12%);
+  --shadow-s: 0 1px 2px rgb(15 22 35 / 6%);
+  --page-glass: rgb(245 247 250 / 88%);
+  --accent-line: rgb(36 71 224 / 45%);
+  --focus-ring: rgb(36 71 224 / 30%);
+  --font-body: "Inter", "Segoe UI Variable Text", system-ui, -apple-system, "Helvetica Neue", sans-serif;
+  --font-reading: var(--font-body);
 }
