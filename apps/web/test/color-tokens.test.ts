@@ -94,9 +94,10 @@ describe("the styles", () => {
     expect(sheets.sort()).toEqual(["color-schemes.css", "components/setup.css", "styles.css"]);
   });
 
-  it("sets headings and the reading class in the scheme's reading face, a serif in paper with no web font", () => {
-    const paper = declarationsOf(read("color-schemes.css"), SCHEMES.paper).get("--font-reading");
-    expect(paper).toMatch(/serif$/);
+  it("sets headings and the reading class in the scheme's reading face, a sans in both schemes with no web font", () => {
+    for (const scheme of Object.values(SCHEMES)) {
+      expect(declarationsOf(read("color-schemes.css"), scheme).get("--font-reading")).toMatch(/sans-serif$|^var\(--font-body\)$/);
+    }
     expect(read("styles.css")).toMatch(/h1,\s*h2,\s*h3,\s*\.reading\s*\{\s*font-family:\s*var\(--font-reading\)/);
     expect(read("color-schemes.css") + read("styles.css")).not.toMatch(/@font-face|fonts\.googleapis/);
   });
