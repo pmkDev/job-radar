@@ -28,6 +28,8 @@ export interface OpenAiCompatibleProviderOptions {
   endpoint?: string;
   /** Allows an endpoint other than the fixed ones. Off unless the page is not bound to a static policy. */
   customEndpoint?: boolean;
+  /** Endpoints besides the fixed ones that are allowed without `customEndpoint` (a self-hosted build's list). */
+  allowedEndpoints?: readonly string[];
   /** Upper limit for the answer's tokens per request, reasoning included. Defaults to 8192. */
   maxTokens?: number;
   /** Timeout per request in milliseconds. Defaults to `OLLAMA_REQUEST_TIMEOUT_MS` for Ollama and to the transport's own for OpenAI. */
@@ -79,7 +81,7 @@ export function openAiCompatibleProvider(options: OpenAiCompatibleProviderOption
   const maxTokens = options.maxTokens ?? DEFAULT_MAX_TOKENS;
   const name = NAMES[flavor];
   const timeoutMs = options.timeoutMs ?? (flavor === "ollama" ? OLLAMA_REQUEST_TIMEOUT_MS : undefined);
-  const checked = checkAiEndpoint(options.endpoint ?? (flavor === "openai" ? OPENAI_ENDPOINT : OLLAMA_ENDPOINT), { custom: options.customEndpoint === true });
+  const checked = checkAiEndpoint(options.endpoint ?? (flavor === "openai" ? OPENAI_ENDPOINT : OLLAMA_ENDPOINT), { custom: options.customEndpoint === true, allowed: options.allowedEndpoints ?? [] });
   if (!checked.ok) throw new JobRadarError("INVALID_CONFIG", `The ${name} endpoint is not usable: ${checked.message}`);
   const { endpoint } = checked;
 

@@ -116,3 +116,12 @@ An invalid file is rejected with `INVALID_CONFIG` before any request is sent.
 - The runner leaves out jobs older than `maxAgeDays` from every source (jobs without a date stay) and counts them as "too old"; a source that can filter by age, such as the Bundesagentur, also asks for that age.
 - The selected region (`JOB_RADAR_REGION`) is also handed to the sources, which translate the generic regions into their own parameters (Jobicy, SmartRecruiters, Himalayas); a region of your own, also one that replaces a generic one under its id, gets no such parameters. The region filter applies either way.
 - In the library, settings go into `SourceConfig.settings` and `runSources` takes a `now` clock for the age; the web app's `loadRadar` takes `region` and `settings`.
+
+## Docker
+
+`docker/cli.Dockerfile` builds the compiled CLI (see [way 8 of the main README](../../README.md#8-self-hosted-with-docker) for the whole setup). The image's entrypoint is the CLI and its default command is `snapshot`; `docker run --rm job-radar-cli status` and every other command work as on the host.
+
+- **`/data`** is the working directory, so `.job-radar/` (company list, presets, environment file, `snapshot.json`) is `/data/.job-radar/` and lives on the volume. **`/cache`** is `JOB_RADAR_CACHE_DIR`. Both belong to the image's user `node` (uid 1000); a bind mount has to be writable for that user.
+- **Keys** come from the environment (`--env-file`, or `env_file:` in compose) or from `/data/.job-radar/.env`; the image holds none. Shell variables win over the file, as everywhere.
+- **`schedule`** is the one command the image adds: it runs `snapshot` now and then every `JOB_RADAR_SCHEDULE` (a number and `m`, `h` or `d`, from `5m` to `30d`, for example `6h`) until the container stops. A failed run is logged and the next one still happens. A bad value exits with 2. Cron syntax is not supported.
+- Every run writes `snapshot.json` through a temporary file and a rename, so a reader never sees a half-written file.

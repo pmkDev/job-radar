@@ -1,0 +1,25 @@
+# Nothing personal or local goes into an image: not the data of the CLI, not an environment file, not a profile.
+.job-radar/
+.env
+.env.*
+!.env.example
+!.env.docker.example
+profile.local.json
+companies.json
+companies.local.json
+datasets/local/
+test/local/
+.scratch/
+*.log
+
+# Not needed to build, and large or changing.
+.git/
+.github/
+.claude/
+.agents/
+node_modules/
+**/node_modules/
+**/dist/
+coverage/
+.wrangler/
+docker-compose*.yml

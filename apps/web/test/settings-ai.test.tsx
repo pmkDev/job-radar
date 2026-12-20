@@ -29,7 +29,7 @@ function storage(extra: Record<string, string> = {}): KeyValueStore & { values: 
 const storedKeys = (store: { values: Map<string, string> }): Record<string, string> => JSON.parse(store.values.get(KEYS_STORAGE_KEY) ?? "{}");
 
 /** Mounts the app, like opening the page; mounting again with the same storage is a reload. */
-async function mount(options: { storage: KeyValueStore; messages?: Messages; testAiKey?: AiKeyTester; customEndpoints?: boolean; saveFile?: (name: string, text: string) => void }): Promise<HTMLElement> {
+async function mount(options: { storage: KeyValueStore; messages?: Messages; testAiKey?: AiKeyTester; customEndpoints?: boolean; allowedEndpoints?: readonly string[]; saveFile?: (name: string, text: string) => void }): Promise<HTMLElement> {
   if (container) render(null, container);
   container?.remove();
   container = document.createElement("div");
@@ -43,6 +43,7 @@ async function mount(options: { storage: KeyValueStore; messages?: Messages; tes
       plugins={plugins}
       {...(options.testAiKey ? { testAiKey: options.testAiKey } : {})}
       {...(options.customEndpoints ? { customEndpoints: true } : {})}
+      {...(options.allowedEndpoints ? { allowedEndpoints: options.allowedEndpoints } : {})}
       {...(options.saveFile ? { saveFile: options.saveFile } : {})}
     />,
     container,
@@ -515,6 +516,38 @@ describe("the OpenAI and Ollama providers", () => {
 
       await vi.waitFor(() => expect(testAiKey).toHaveBeenCalled());
       expect(testAiKey).toHaveBeenCalledWith("ollama", "", "http://localhost:11434/v1");
+    });
+  });
+
+  describe("on a self-hosted build that lists AI endpoints", () => {
+    const LISTED = "https://llm.example.invalid/v1";
+
+    it("offers the endpoint field, accepts a listed endpoint and tests with it", async () => {
+      const store = storage();
+      const testAiKey = vi.fn<AiKeyTester>(async () => ({ result: "working" }));
+      const dialog = await aiSection(await mount({ storage: store, testAiKey, allowedEndpoints: [LISTED] }));
+      expect(endpointField(dialog, "openai")?.value).toBe("https://api.openai.com/v1");
+
+      await useEndpoint(dialog, "openai", LISTED);
+
+      await vi.waitFor(() => expect(endpointStatus(dialog, "openai")?.textContent).toBe(en.setup.dialog.ai.endpoint.saved));
+      expect(JSON.parse(store.values.get(AI_ENDPOINTS_STORAGE_KEY) ?? "{}")).toEqual({ openai: LISTED });
+    });
+
+    it("refuses an endpoint that is not listed, and keeps the one in use", async () => {
+      const store = storage();
+      const dialog = await aiSection(await mount({ storage: store, allowedEndpoints: [LISTED] }));
+
+      await useEndpoint(dialog, "openai", "https://elsewhere.example.invalid/v1");
+
+      await vi.waitFor(() => expect(endpointStatus(dialog, "openai")?.textContent).toBe(en.setup.dialog.ai.endpoint.problems["not-fixed"]));
+      expect(store.values.has(AI_ENDPOINTS_STORAGE_KEY)).toBe(false);
+    });
+
+    it("drops a saved endpoint that is no longer listed", async () => {
+      const store = storage({ [AI_ENDPOINTS_STORAGE_KEY]: JSON.stringify({ openai: "https://old.example.invalid/v1" }) });
+      const dialog = await aiSection(await mount({ storage: store, allowedEndpoints: [LISTED] }));
+      expect(providerBox(dialog, "openai").querySelector(".ai-endpoint")?.textContent).toContain(en.setup.dialog.ai.endpoint.inUse("https://api.openai.com/v1"));
     });
   });
 

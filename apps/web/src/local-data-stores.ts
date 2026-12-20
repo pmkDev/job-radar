@@ -102,6 +102,8 @@ export interface LocalDataSources {
   telemetryStore?: TelemetryStore | undefined;
   /** Whether a custom AI endpoint is allowed here (the local web app); on the published page none is kept. */
   customEndpoints?: boolean;
+  /** The AI endpoints of a self-hosted build, kept besides the fixed ones. */
+  allowedEndpoints?: readonly string[];
 }
 
 /**
@@ -109,7 +111,7 @@ export interface LocalDataSources {
  * settings, AI task settings, custom AI endpoints and the company list. The API keys (source keys and AI keys) are no
  * store and never part of it. A store a later spec adds is registered by adding it here; the file's structure stays.
  */
-export function webLocalDataStores({ storage, markStore, profileStore, labelStore, openPositionStore, applicationStore, answerStore, cvVersionStore, explanationStore, researchStore, telemetryStore, customEndpoints = false }: LocalDataSources): LocalDataStore[] {
+export function webLocalDataStores({ storage, markStore, profileStore, labelStore, openPositionStore, applicationStore, answerStore, cvVersionStore, explanationStore, researchStore, telemetryStore, customEndpoints = false, allowedEndpoints = [] }: LocalDataSources): LocalDataStore[] {
   const stores: LocalDataStore[] = [];
   if (profileStore) {
     stores.push(
@@ -290,7 +292,7 @@ export function webLocalDataStores({ storage, markStore, profileStore, labelStor
     storageEntry("view", VIEW_STORAGE_KEY, storage, loadViewSettings, saveViewSettings),
     storageEntry("settings", SETTINGS_STORAGE_KEY, storage, loadRadarSettings, saveRadarSettings),
     storageEntry("ai-tasks", AI_TASKS_STORAGE_KEY, storage, loadAiTaskSettings, saveAiTaskSettings),
-    storageEntry("ai-endpoints", AI_ENDPOINTS_STORAGE_KEY, storage, (from) => loadAiEndpoints(from, customEndpoints), saveAiEndpoints, (from) => loadAiEndpoints(from, true)),
+    storageEntry("ai-endpoints", AI_ENDPOINTS_STORAGE_KEY, storage, (from) => loadAiEndpoints(from, customEndpoints, allowedEndpoints), saveAiEndpoints, (from) => loadAiEndpoints(from, true)),
     localDataStore({
       id: "companies",
       async read() {

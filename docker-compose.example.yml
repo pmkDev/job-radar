@@ -1,0 +1,88 @@
+# job-radar, self-hosted: the web app, its proxy and the CLI as a scheduled job.
+#
+#   mkdir -p .job-radar && cp .env.example .job-radar/.env     # the keys of your sources (see the README, way 8)
+#   cp .env.docker.example .env                                # the settings of this file, all optional
+#   docker compose -f docker-compose.example.yml up --build -d
+#
+# Only the web container publishes a port, on this machine (127.0.0.1:8080). Point your reverse proxy (it ends TLS) at it,
+# for example https://jobs.example.com -> http://127.0.0.1:8080. The proxy container has no published port: the page
+# reaches it through its own address under /proxy/ (same-origin mode), and nothing else can.
+# Every variable is explained in .env.docker.example. Nothing in this file is a secret.
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+      args:
+        # The proxy as a path on the page's own address; nginx forwards /proxy/ to the proxy service.
+        VITE_JOB_RADAR_PROXY_URL: ${VITE_JOB_RADAR_PROXY_URL:-/proxy}
+        # Further OpenAI-compatible endpoints the page may call (vLLM, LiteLLM, Ollama on another host); none by default.
+        VITE_JOB_RADAR_AI_ENDPOINTS: ${VITE_JOB_RADAR_AI_ENDPOINTS:-}
+    image: job-radar-web
+    ports:
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8080}:8080"
+    depends_on:
+      - proxy
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  proxy:
+    build:
+      context: .
+      dockerfile: docker/proxy.Dockerfile
+    image: job-radar-proxy
+    environment:
+      # The page's own requests carry no Origin header; trust the browser's Sec-Fetch-Site: same-origin for them.
+      # Safe because this service publishes no port, so a browser can only come through the web service.
+      SAME_ORIGIN: "1"
+      # Reverse proxies in front of this service that append to X-Forwarded-For: 1 is the web service. Use 2 only
+      # if your own reverse proxy sets X-Forwarded-For, too (see .env.docker.example).
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+      # Further origins that may call the proxy directly (a second page of yours); none by default.
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+    expose:
+      - "8787"
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  cli:
+    build:
+      context: .
+      dockerfile: docker/cli.Dockerfile
+    image: job-radar-cli
+    # A snapshot now and then every JOB_RADAR_SCHEDULE. For one run by hand (or from n8n), which does not touch this
+    # service: docker compose -f docker-compose.example.yml run --rm cli snapshot     (or: status, setup, find <company>)
+    command: ["schedule"]
+    env_file:
+      - ./.job-radar/.env
+    environment:
+      JOB_RADAR_SCHEDULE: ${JOB_RADAR_SCHEDULE:-6h}
+    volumes:
+      # /data/.job-radar holds the snapshot (snapshot.json), the company list and, if you use it, the environment file.
+      - job-radar-data:/data
+      - job-radar-cache:/cache
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  job-radar-data:
+  job-radar-cache:

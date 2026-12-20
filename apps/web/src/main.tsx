@@ -1,6 +1,6 @@
 import { defaultPlugins, starterCompanies } from "@job-radar/sources";
 import { render } from "preact";
-import { isThisMachine } from "@job-radar/core";
+import { isThisMachine, parseAiEndpointList } from "@job-radar/core";
 import { RuntimeApp } from "./components/RuntimeApp.js";
 import { applyColorScheme, loadColorSchemeChoice, resolveColorScheme, systemPrefersDark } from "./color-scheme.js";
 import { indexedDbCacheStore } from "./indexeddb-cache-store.js";
@@ -65,6 +65,8 @@ if (root) {
       // Set at build time; unset, sources without CORS stay unavailable in the browser.
       proxyUrl={import.meta.env.VITE_JOB_RADAR_PROXY_URL}
       customEndpoints={isLocalPage()}
+      // Set at build time and admitted in the page's policy; unset, only the fixed endpoints work on a built page.
+      allowedEndpoints={parseAiEndpointList(import.meta.env.VITE_JOB_RADAR_AI_ENDPOINTS)}
       // The profile stays in IndexedDB, apart from the cache: clearing the cache never touches it.
       profileStore={indexedDbProfileStore()}
       // The ratings stay in the same database as the profile.

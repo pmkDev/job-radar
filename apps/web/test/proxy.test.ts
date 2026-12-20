@@ -49,6 +49,33 @@ describe("proxy configuration", () => {
       expect(proxyUrlOf(value)).toBeUndefined();
     }
   });
+
+  it("resolves a root-relative path against the page's origin", () => {
+    expect(proxyUrlOf("/proxy", "https://jobs.example.invalid")?.href).toBe("https://jobs.example.invalid/proxy");
+    expect(proxyUrlOf(" /proxy/ ", "https://jobs.example.invalid")?.href).toBe("https://jobs.example.invalid/proxy/");
+    expect(proxyUrlOf("/proxy", "http://localhost:5173")?.href).toBe("http://localhost:5173/proxy");
+  });
+
+  it("rejects a path that is not plain, a path without a usable page origin and a path on an insecure page", () => {
+    const page = "https://jobs.example.invalid";
+    for (const value of ["//evil.example.invalid/proxy", "/proxy?a=1", "/proxy#x", "/a/../b", "/%2e%2e/b", "/a\\b", "proxy", "./proxy"]) {
+      expect(proxyUrlOf(value, page), value).toBeUndefined();
+    }
+    expect(proxyUrlOf("/proxy", "not an origin")).toBeUndefined();
+    expect(proxyUrlOf("/proxy", "http://jobs.example.invalid")).toBeUndefined();
+  });
+
+  it("sends the proxied requests to the path on the page's origin", async () => {
+    const sent: string[] = [];
+    const base = proxyUrlOf("/proxy", "https://jobs.example.invalid");
+    expect(base).toBeDefined();
+    const transport = proxiedTransport(async (request) => {
+      sent.push(request.url);
+      return { status: 200, text: "", headers: {}, bytes: 0 };
+    }, base as URL);
+    await transport({ url: "https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v6/jobs?was=a", method: "GET", headers: {} });
+    expect(sent).toEqual(["https://jobs.example.invalid/proxy/rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v6/jobs?was=a"]);
+  });
 });
 
 describe("proxied transport", () => {

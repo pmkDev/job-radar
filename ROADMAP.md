@@ -51,6 +51,7 @@ The part "Open specs and decisions" is generated from the open GitHub issues (`n
 
 - Installable web app (PWA) for the Pages build (#504): manifest and icons, a service worker for the offline start, persistent storage and a notice when a new version is ready; pull requests are open.
 - Native iOS app built without a Mac (#503): SwiftUI with xtool and the shared TypeScript core in JavaScriptCore; the tracer bullet, a macOS CI build, the keyless sources, browsing and marks are open pull requests.
+- Self-hosted server mode (docker): the web app behind nginx with a build-time proxy path and AI endpoint list, the proxy as a Node server (same handler and tests as the Worker, in-memory rate limit, `ALLOWED_ORIGINS`, same-origin mode), the CLI image with a `schedule` command, and a compose example (README way 8). Still open: the MCP server over HTTP.
 
 ## Open specs and decisions
 
@@ -83,7 +84,7 @@ _Generated from the open GitHub issues by `npm run roadmap`; do not edit by hand
 - Proxy URL in the Pages build: set `VITE_JOB_RADAR_PROXY_URL` in the Pages workflow once the proxy is deployed, so that the Bundesagentur works in the online app.
 - Profile matching, still open: calibrating a real judge model (the tooling exists; until a calibration record is committed the judge stage makes no call), a check of the dense stage and the embedding model in a real browser, company discovery (finding companies automatically instead of listing them by hand), research of several companies at once and a backend that verifies sources.
 - Adzuna for more countries than Germany (each needs its own link per job to the local Adzuna domain).
-- Self-hosted server mode: a container with the MCP server over HTTP, so that n8n can call the tools remotely, and scheduled runs.
+- Self-hosted server mode, the rest: the MCP server over HTTP in a container (bearer token), so that n8n can call the tools remotely.
 - Radar in n8n: several sources, de-duplication, a sheet as application tracker, error handling and notifications.
 
 ## Later

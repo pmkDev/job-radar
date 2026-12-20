@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   checkAiEndpoint,
+  aiEndpointOrigins,
+  parseAiEndpointList,
   embed,
   generateStructured,
   instrumentAiProvider,
@@ -443,5 +445,35 @@ describe("isThisMachine", () => {
     expect(checkAiEndpoint("http://127.0.0.5:8080", { custom: true })).toEqual({ ok: true, endpoint: "http://127.0.0.5:8080/v1" });
     expect(checkAiEndpoint("http://dev.localhost:8080", { custom: true })).toMatchObject({ ok: true });
     expect(checkAiEndpoint("http://128.0.0.5:8080", { custom: true })).toMatchObject({ ok: false, problem: "insecure" });
+  });
+});
+
+describe("the AI endpoints of a self-hosted build", () => {
+  const fixed = { custom: false };
+  it("admits a listed endpoint without custom, in its checked form, and still refuses every other", () => {
+    const allowed = ["https://llm.example.invalid/v1"];
+    expect(checkAiEndpoint("https://llm.example.invalid/v1/", { ...fixed, allowed })).toEqual({ ok: true, endpoint: "https://llm.example.invalid/v1" });
+    expect(checkAiEndpoint("https://llm.example.invalid", { ...fixed, allowed })).toEqual({ ok: true, endpoint: "https://llm.example.invalid/v1" });
+    expect(checkAiEndpoint("https://other.example.invalid/v1", { ...fixed, allowed })).toMatchObject({ ok: false, problem: "not-fixed" });
+    expect(checkAiEndpoint("https://llm.example.invalid/v1", fixed)).toMatchObject({ ok: false, problem: "not-fixed" });
+  });
+
+  it("lets the provider use a listed endpoint only when the list is given", () => {
+    const options = { transport: async () => ({ status: 200, text: "", headers: {}, bytes: 0 }), flavor: "openai" as const, apiKey: "k", endpoint: "https://llm.example.invalid/v1" };
+    expect(() => openAiCompatibleProvider(options)).toThrow(/not usable/);
+    expect(() => openAiCompatibleProvider({ ...options, allowedEndpoints: ["https://llm.example.invalid/v1"] })).not.toThrow();
+  });
+
+  it("parses the build list: none for nothing, checked forms without repeats, an error for a bad entry", () => {
+    expect(parseAiEndpointList(undefined)).toEqual([]);
+    expect(parseAiEndpointList(" , ")).toEqual([]);
+    expect(parseAiEndpointList("https://a.example.invalid, https://a.example.invalid/v1/ ,http://localhost:8000/v1")).toEqual(["https://a.example.invalid/v1", "http://localhost:8000/v1"]);
+    for (const bad of ["http://a.example.invalid/v1", "https://u:p@a.example.invalid", "https://a.example.invalid/v1?x=1", "nonsense"]) {
+      expect(() => parseAiEndpointList(`https://ok.example.invalid, ${bad}`), bad).toThrow(/Invalid AI endpoint/);
+    }
+  });
+
+  it("names the origins a policy needs, leaving out those the fixed policy has", () => {
+    expect(aiEndpointOrigins([OPENAI_ENDPOINT, OLLAMA_ENDPOINT, "https://a.example.invalid/v1", "https://a.example.invalid/x"])).toEqual(["https://a.example.invalid"]);
   });
 });

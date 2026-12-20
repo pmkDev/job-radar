@@ -48,6 +48,11 @@ export type AiEndpointCheck = { ok: true; endpoint: string } | { ok: false; prob
 export interface AiEndpointOptions {
   /** Whether an address other than a fixed endpoint is allowed. Only the local web app allows it. */
   custom: boolean;
+  /**
+   * Further endpoints that pass without `custom`: the ones a self-hosted build admits in its Content Security Policy.
+   * Each is compared in the checked form (see `checkAiEndpoint`). Empty by default, so the fixed two stay the only ones.
+   */
+  allowed?: readonly string[];
 }
 
 const MESSAGES: Record<AiEndpointProblem, string> = {
@@ -97,6 +102,29 @@ export function checkAiEndpoint(input: string, options: AiEndpointOptions): AiEn
   if (url.protocol === "http:" && !isThisMachine(url.hostname)) return rejected("insecure");
   const path = url.pathname.replace(/\/+$/, "");
   const endpoint = `${url.origin}${path === "" ? "/v1" : path}`;
-  if (!options.custom && !FIXED_AI_ENDPOINTS.includes(endpoint)) return rejected("not-fixed");
+  if (!options.custom && !FIXED_AI_ENDPOINTS.includes(endpoint) && !(options.allowed ?? []).includes(endpoint)) return rejected("not-fixed");
   return { ok: true, endpoint };
+}
+
+/**
+ * The endpoints of a self-hosted build, from a comma-separated list of addresses. Each is checked like a custom
+ * endpoint and returned in the checked form; an entry that is not usable is an error, so that a build never ships a
+ * policy that silently lacks an endpoint someone configured. An empty or missing list gives none.
+ */
+export function parseAiEndpointList(value: string | undefined): string[] {
+  const entries = (value ?? "").split(",").map((entry) => entry.trim()).filter((entry) => entry !== "");
+  return [
+    ...new Set(
+      entries.map((entry) => {
+        const check = checkAiEndpoint(entry, { custom: true });
+        if (!check.ok) throw new Error(`Invalid AI endpoint "${entry}" in the build configuration: ${check.message}`);
+        return check.endpoint;
+      }),
+    ),
+  ];
+}
+
+/** The origins (scheme, host and port) of a list of checked endpoints, without those the fixed policy already has. */
+export function aiEndpointOrigins(endpoints: readonly string[]): string[] {
+  return [...new Set(endpoints.map((endpoint) => new URL(endpoint).origin))].filter((origin) => !FIXED_AI_ORIGINS.includes(origin));
 }
