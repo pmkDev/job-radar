@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseEnv } from "node:util";
 import { parseProfileText } from "@job-radar/core";
 import { describe, expect, it } from "vitest";
 import {
@@ -72,6 +73,17 @@ describe("repository privacy", () => {
 
   it("lets the example environment file with empty values be committed", () => {
     expect(() => git("check-ignore", "--no-index", "-q", ".env.example")).toThrow();
+  });
+
+  it("lets the Docker example file be committed", () => {
+    expect(() => git("check-ignore", "--no-index", "-q", ".env.docker.example")).toThrow();
+  });
+
+  it("keeps the Docker example file to settings, with no value for a key, token or secret", () => {
+    const values = parseEnv(readFileSync(join(root, ".env.docker.example"), "utf8"));
+    expect(Object.keys(values).length).toBeGreaterThan(0);
+    const secrets = Object.entries(values).filter(([name, value]) => /KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL/i.test(name) && value !== "");
+    expect(secrets).toEqual([]);
   });
 
   it("tracks no local data, company list, environment file, snapshot or ignored file", () => {

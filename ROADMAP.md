@@ -46,6 +46,7 @@ The part "Open specs and decisions" is generated from the open GitHub issues (`n
 - Telemetry and drift, the built part (spec AI-7, #188): a record per AI call without content in the web app's IndexedDB and in the backup, a telemetry view with cost per month and task, error rate, latency and a JSON export, a JSONL telemetry file and cost tracking in the eval runner, data quality shares in the source status, an eval baseline with a comparison function and a pin guard script for changed model ids. The scheduled `evals` run compares its metrics with the baseline and opens or updates a drift issue (#495), a README badge shows the last scheduled run (#496), the pin guard runs in CI (#493), and the evals reach Claude either with an API key or through Claude Code with an OAuth token (#501). No telemetry export to another system (OpenTelemetry) is planned for now.
 - Sanitized example n8n workflow that rates a posting against a profile.
 - Local MCP server (stdio) with two tools: `load_posting` and `split_posting`, which cuts the description into sections with kind hints by fixed rules. A smoke script checks it against the live API.
+- Self-hosted server mode (Docker, README way 8): the web app behind a hardened nginx with a build-time proxy path (`/proxy`) and a list of extra AI endpoints in its Content Security Policy; the proxy as a Node server (the Worker's handler and tests, in-memory rate limit, `ALLOWED_ORIGINS`, same-origin mode); the CLI image with a `schedule` command; the MCP server over HTTP (Streamable HTTP, bearer token, no sessions); and a compose example that publishes the web port only (the MCP service is optional). The images run as an unprivileged user and hold no key. Tested against fake upstreams and, by hand, with Docker; Compose v2 and a real reverse proxy have not been tried.
 
 ## In progress
 
@@ -83,7 +84,6 @@ _Generated from the open GitHub issues by `npm run roadmap`; do not edit by hand
 - Proxy URL in the Pages build: set `VITE_JOB_RADAR_PROXY_URL` in the Pages workflow once the proxy is deployed, so that the Bundesagentur works in the online app.
 - Profile matching, still open: calibrating a real judge model (the tooling exists; until a calibration record is committed the judge stage makes no call), a check of the dense stage and the embedding model in a real browser, company discovery (finding companies automatically instead of listing them by hand), research of several companies at once and a backend that verifies sources.
 - Adzuna for more countries than Germany (each needs its own link per job to the local Adzuna domain).
-- Self-hosted server mode: a container with the MCP server over HTTP, so that n8n can call the tools remotely, and scheduled runs.
 - Radar in n8n: several sources, de-duplication, a sheet as application tracker, error handling and notifications.
 
 ## Later

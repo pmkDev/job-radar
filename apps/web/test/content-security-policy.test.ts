@@ -1,4 +1,4 @@
-import { BROWSER_MODEL, BROWSER_MODEL_ORIGINS, browserModelFileUrl, FIXED_AI_ORIGINS, type SourcePlugin, type Transport } from "@job-radar/core";
+import { BROWSER_MODEL, OLLAMA_ENDPOINT, OPENAI_ENDPOINT, BROWSER_MODEL_ORIGINS, browserModelFileUrl, FIXED_AI_ORIGINS, type SourcePlugin, type Transport } from "@job-radar/core";
 import { defaultPlugins } from "@job-radar/sources";
 import { describe, expect, it } from "vitest";
 import { AI_KEY_PROVIDERS, aiKeyTester } from "../src/ai-keys.js";
@@ -105,5 +105,27 @@ describe("content security policy", () => {
   it("ignores a proxy address the app itself would not use", () => {
     expect(contentSecurityPolicy({ plugins: defaultPlugins, proxyUrl: "http://proxy.example.invalid" })).toBe(policy);
     expect(contentSecurityPolicy({ plugins: defaultPlugins, proxyUrl: undefined })).toBe(policy);
+  });
+
+  it("admits the page's own origin for a proxy path, and no other host", () => {
+    const same = contentSecurityPolicy({ plugins: defaultPlugins, proxyUrl: "/proxy" });
+    expect(directive(same, "connect-src")).toContain("'self'");
+    expect((directive(same, "connect-src") ?? []).filter((source) => source !== "'self'")).toEqual(connect);
+    for (const value of ["//evil.example.invalid/proxy", "/proxy?a=1", "/proxy#x", "/../proxy", "proxy", "/a\\b"]) {
+      expect(contentSecurityPolicy({ plugins: defaultPlugins, proxyUrl: value }), value).toBe(policy);
+    }
+  });
+
+  it("stays the same without AI endpoints of the build, whether none, an empty list or only fixed ones are given", () => {
+    expect(contentSecurityPolicy({ plugins: defaultPlugins, aiEndpoints: [] })).toBe(policy);
+    expect(contentSecurityPolicy({ plugins: defaultPlugins, aiEndpoints: [OPENAI_ENDPOINT, OLLAMA_ENDPOINT] })).toBe(policy);
+  });
+
+  it("adds the origin of each AI endpoint of the build, once, and nothing else", () => {
+    const extended = contentSecurityPolicy({ plugins: defaultPlugins, aiEndpoints: ["https://llm.example.invalid/v1", "https://llm.example.invalid/other", "http://localhost:8000/v1"] });
+    const sources = directive(extended, "connect-src") ?? [];
+    expect(sources.filter((source) => source === "https://llm.example.invalid")).toHaveLength(1);
+    expect(sources).toContain("http://localhost:8000");
+    expect(sources.length).toBe(connect.length + 2);
   });
 });

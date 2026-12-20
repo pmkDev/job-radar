@@ -240,9 +240,9 @@ export const deSetup: typeof enSetup = {
         useStandard: "Standard-Endpunkt verwenden",
         inUse: (endpoint: string) => `In Benutzung: ${endpoint}`,
         saved: "Der Endpunkt ist gespeichert.",
-        localHint: "Im lokalen Entwicklungsserver kannst du einen anderen OpenAI-kompatiblen Endpunkt verwenden, zum Beispiel einen Server auf diesem Rechner oder in deinem Netzwerk. Dein Schlüssel wird an diesen Endpunkt gesendet, nimm also nur eine Adresse, der du vertraust. Nimm https://, außer er läuft auf diesem Rechner.",
+        localHint: "Im lokalen Entwicklungsserver (und auf einer gebauten Seite für die Endpunkte, die ihr Build auflistet) kannst du einen anderen OpenAI-kompatiblen Endpunkt verwenden, zum Beispiel einen Server auf diesem Rechner oder in deinem Netzwerk. Dein Schlüssel wird an diesen Endpunkt gesendet, nimm also nur eine Adresse, der du vertraust. Nimm https://, außer er läuft auf diesem Rechner.",
         hostedNotice:
-          "Auf einer Seite mit Content Security Policy, etwa der veröffentlichten Seite und jedem Build, ist der Endpunkt festgelegt. Die Richtlinie steht beim Bauen der Seite fest und erlaubt der Seite nur die Verbindung zu den Jobquellen, den festen KI-Anbietern (Anthropic, Gemini, OpenAI), dem Proxy des Builds und localhost:11434 (Ollama); eine später gewählte Adresse kann sie nicht zulassen. Ein frei gewählter Endpunkt funktioniert nur im lokalen Entwicklungsserver (npm run dev), der keine Richtlinie setzt.",
+          "Auf einer Seite mit Content Security Policy, etwa der veröffentlichten Seite und jedem Build, ist der Endpunkt festgelegt. Die Richtlinie steht beim Bauen der Seite fest und erlaubt der Seite nur die Verbindung zu den Jobquellen, den festen KI-Anbietern (Anthropic, Gemini, OpenAI), dem Proxy des Builds und localhost:11434 (Ollama); eine später gewählte Adresse kann sie nicht zulassen. Ein frei gewählter Endpunkt funktioniert nur im lokalen Entwicklungsserver (npm run dev), der keine Richtlinie setzt. Ein selbst gehosteter Build kann beim Bauen weitere Endpunkte auflisten (VITE_JOB_RADAR_AI_ENDPOINTS).",
         problems: {
           empty: "Gib eine Adresse ein.",
           "not-a-url": "Das ist keine gültige Adresse. Beispiel: http://localhost:11434",
@@ -250,7 +250,7 @@ export const deSetup: typeof enSetup = {
           insecure: "Ein Endpunkt, der nicht auf diesem Rechner liegt, muss https:// verwenden, damit Schlüssel und Prompts nicht unverschlüsselt gesendet werden.",
           credentials: "Lass Benutzername und Passwort aus der Adresse weg. Nutze stattdessen das Schlüsselfeld.",
           query: "Lass Query und Fragment aus der Adresse weg.",
-          "not-fixed": "Auf der veröffentlichten Seite funktioniert nur der Standard-Endpunkt. Ein anderer Endpunkt funktioniert nur in der lokalen Web-App.",
+          "not-fixed": "Hier funktionieren nur der Standard-Endpunkt und die Endpunkte, die beim Bauen der Seite aufgelistet wurden. Ein anderer Endpunkt funktioniert nur in der lokalen Web-App.",
         },
       },
       ollama: {

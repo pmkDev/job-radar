@@ -129,13 +129,15 @@ describe("privacy guard: job data and local data files", () => {
     ["config/companies.local.json", "company list"],
     [".env", "environment file"],
     [".env.local", "environment file"],
+    [".env.docker", "environment file"],
+    [".env.docker.local", "environment file"],
     ["apps/cli/.env", "environment file"],
     ["profile.local.json", "local profile"],
   ])("flags the tracked file %s", (path, kind) => {
     expect(findLocalDataPathIssues([path])).toEqual([`${path}: ${kind} must not be tracked`]);
   });
 
-  it.each([".env.example", "profile.example.json", "packages/sources/src/starter-companies.ts", "docs/starter-companies.md"])(
+  it.each([".env.example", ".env.docker.example", "profile.example.json", "packages/sources/src/starter-companies.ts", "docs/starter-companies.md"])(
     "allows the tracked file %s",
     (path) => {
       expect(findLocalDataPathIssues([path])).toEqual([]);

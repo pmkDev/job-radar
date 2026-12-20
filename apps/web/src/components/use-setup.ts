@@ -29,6 +29,8 @@ interface UseSetupOptions {
   testAiKey?: AiKeyTester | undefined;
   /** Whether an AI endpoint other than the fixed ones may be chosen: only in the local web app, not on the published page. */
   customEndpoints?: boolean | undefined;
+  /** The AI endpoints a self-hosted build admits besides the fixed ones. */
+  allowedEndpoints?: readonly string[] | undefined;
   /** Builds the adapter of a provider for real work, from the key kept in this hook; without it no AI task can run. */
   createAiProvider?: AiProviderFactory | undefined;
 }
@@ -42,14 +44,16 @@ function messageOf(error: unknown): string {
  * The keys stay in this hook and the browser storage; the settings dialog gets the names of the keys that are
  * set, never their values.
  */
-export function useSetup({ plugins, storage, messages, roles, saveFile, reach, testAiKey, customEndpoints = false, createAiProvider }: UseSetupOptions) {
+const NO_ENDPOINTS: readonly string[] = [];
+
+export function useSetup({ plugins, storage, messages, roles, saveFile, reach, testAiKey, customEndpoints = false, allowedEndpoints = NO_ENDPOINTS, createAiProvider }: UseSetupOptions) {
   const text = messages.setup;
   const [settings, setSettings] = useState<RadarSettings>(() => loadRadarSettings(storage));
   // The AI keys live apart from the source keys: they are in memory for the visit and reach the storage only when remembered.
   const [{ sourceKeys: initialKeys, ai: initialAi }] = useState(() => splitStoredKeys(loadKeys(storage)));
   const [keys, setKeys] = useState<Record<string, string>>(initialKeys);
   const [aiKeys, setAiKeys] = useState<AiKeys>(initialAi);
-  const [endpoints, setEndpoints] = useState<AiEndpoints>(() => loadAiEndpoints(storage, customEndpoints));
+  const [endpoints, setEndpoints] = useState<AiEndpoints>(() => loadAiEndpoints(storage, customEndpoints, allowedEndpoints));
   const [aiTasks, setAiTasks] = useState<AiTaskSettings>(() => loadAiTaskSettings(storage));
   // Providers whose key test worked in this visit: for Ollama, which needs no key, the proof that it is set up.
   // The set-up of Ollama is kept in the browser (a flag, no key), so a reload does not undo it.
@@ -89,7 +93,7 @@ export function useSetup({ plugins, storage, messages, roles, saveFile, reach, t
   };
   /** Checks an endpoint and, when it is usable, keeps it (only a custom one is stored) and returns the check. */
   const changeEndpoint = (provider: AiEndpointProvider, value: string): AiEndpointCheck => {
-    const check = checkAiEndpoint(value, { custom: customEndpoints });
+    const check = checkAiEndpoint(value, { custom: customEndpoints, allowed: allowedEndpoints });
     if (!check.ok) return check;
     const { [provider]: _previous, ...others } = latest.current.endpoints;
     const next: AiEndpoints = check.endpoint === DEFAULT_AI_ENDPOINTS[provider] ? others : { ...others, [provider]: check.endpoint };
@@ -165,7 +169,7 @@ export function useSetup({ plugins, storage, messages, roles, saveFile, reach, t
       remembered: aiKeys.remembered,
       canTest: testAiKey !== undefined,
       /** Whether an endpoint other than OpenAI's own or `localhost:11434` may be chosen. */
-      customEndpoints,
+      customEndpoints: customEndpoints || allowedEndpoints.length > 0,
       /** The endpoint OpenAI or Ollama is used at. */
       endpoint: (provider: AiEndpointProvider) => endpointOf(endpoints, provider),
       /** Checks and keeps the endpoint of OpenAI or Ollama; a rejected one is not kept and the check says why. */

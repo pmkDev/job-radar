@@ -41,6 +41,8 @@ interface RuntimeAppProps {
    * app: the published page's Content Security Policy is static and cannot admit an address chosen later.
    */
   customEndpoints?: boolean;
+  /** The AI endpoints of a self-hosted build, usable besides the fixed ones; they are in its policy. */
+  allowedEndpoints?: readonly string[];
   /** Where the profile is kept; without it the settings have no profile section. */
   profileStore?: ProfileStore;
   /** Where the ratings of postings are kept; without it postings cannot be rated. */
@@ -74,7 +76,9 @@ interface RuntimeAppProps {
 }
 
 /** The radar's loader, full-text loader, company search and key test for live queries through `live`. */
-function liveServices({ transport, reach }: LiveQueries, plugins: readonly SourcePlugin[], cacheStore: CacheStore, customEndpoints: boolean, telemetry: AiTelemetrySink | undefined) {
+const NO_ENDPOINTS: readonly string[] = [];
+
+function liveServices({ transport, reach }: LiveQueries, plugins: readonly SourcePlugin[], cacheStore: CacheStore, customEndpoints: boolean, telemetry: AiTelemetrySink | undefined, allowedEndpoints: readonly string[]) {
   // The full texts load with the transport, cache and credentials of the load that returned the job.
   const texts = jobTexts();
   const load = (region: RegionDefinition | undefined, companies: readonly CompanyEntry[], run?: RunSettings) =>
@@ -92,14 +96,14 @@ function liveServices({ transport, reach }: LiveQueries, plugins: readonly Sourc
     );
   // A company search asks every board system the transport can call.
   const find = (query: string) => findCompany(query, { plugins: plugins.filter((plugin) => reaches(plugin, reach)), transport });
-  return { load, loadText: texts.text, find, testKey: keyTester(transport, reach), testAiKey: aiKeyTester(transport, customEndpoints, telemetry), createAiProvider: aiProviderFactory(transport, customEndpoints, telemetry) };
+  return { load, loadText: texts.text, find, testKey: keyTester(transport, reach), testAiKey: aiKeyTester(transport, customEndpoints, telemetry, allowedEndpoints), createAiProvider: aiProviderFactory(transport, customEndpoints, telemetry, allowedEndpoints) };
 }
 
 /**
  * The app where it runs (see `detectRuntime`): live queries where the transport allows them, else the snapshot view.
  * In the language the user chose in the settings, or else the one the browser prefers.
  */
-export function RuntimeApp({ claude, storage, plugins, starterCompanies, cacheStore, languages, saveFile, fetch, proxyUrl, customEndpoints = false, profileStore, labelStore, openPositionStore, applicationStore, answerStore, cvVersionStore, explanationStore, researchStore, telemetryStore, shortlistStore, vectorStore, rerankCache, requestPersistence, browserModel, now = Date.now }: RuntimeAppProps) {
+export function RuntimeApp({ claude, storage, plugins, starterCompanies, cacheStore, languages, saveFile, fetch, proxyUrl, customEndpoints = false, allowedEndpoints = NO_ENDPOINTS, profileStore, labelStore, openPositionStore, applicationStore, answerStore, cvVersionStore, explanationStore, researchStore, telemetryStore, shortlistStore, vectorStore, rerankCache, requestPersistence, browserModel, now = Date.now }: RuntimeAppProps) {
   const [choice, setChoice] = useState<LanguageChoice>(() => loadLanguageChoice(storage));
   const messages = messagesFor(languageFor(choice, languages));
   // Set during the render, not in an effect, so that the first paint already has the right `lang`; setting it twice is harmless.
@@ -127,7 +131,7 @@ export function RuntimeApp({ claude, storage, plugins, starterCompanies, cacheSt
   }, [detections]);
   // The sink writes into the local store only; a record that cannot be written is dropped, never shown or sent.
   const telemetry = useMemo(() => (telemetryStore ? telemetrySinkOn(telemetryStore).sink : undefined), [telemetryStore]);
-  const live = useMemo(() => (runtime?.live ? liveServices(runtime.live, plugins, cacheStore, customEndpoints, telemetry) : undefined), [runtime, telemetry]);
+  const live = useMemo(() => (runtime?.live ? liveServices(runtime.live, plugins, cacheStore, customEndpoints, telemetry, allowedEndpoints) : undefined), [runtime, telemetry]);
   const [snapshot, setSnapshot] = useState<Snapshot | undefined>();
   const showSnapshot = useMemo(
     () => async () => (snapshot ? snapshotView(plugins, snapshot) : radarView(plugins, NO_RESULT, undefined, "any")),
@@ -139,7 +143,7 @@ export function RuntimeApp({ claude, storage, plugins, starterCompanies, cacheSt
   if (!runtime) return <p class="summary">{messages.runtime.starting}</p>;
   const shared = { messages, storage, markStore: runtime.markStore, starterCompanies, systems, credits, now, ...(browserModel ? { browserModel } : {}), ...(saveFile ? { saveFile } : {}), ...(profileStore ? { profileStore } : {}), ...(labelStore ? { labelStore } : {}), ...(openPositionStore ? { openPositionStore } : {}), ...(answerStore ? { answerStore } : {}), ...(explanationStore ? { explanationStore } : {}), ...(researchStore ? { researchStore } : {}), ...(telemetryStore ? { telemetryStore } : {}), ...(telemetry ? { telemetrySink: telemetry } : {}), ...(shortlistStore ? { shortlistStore } : {}), ...(vectorStore ? { vectorStore } : {}), ...(rerankCache ? { rerankCache } : {}), ...(applicationStore && runtime.kind === "local" ? { applicationStore, ...(cvVersionStore ? { cvVersionStore } : {}) } : {}) };
   if (live && runtime.live) {
-    return <App {...shared} load={live.load} loadText={live.loadText} language={languageSwitch} find={live.find} plugins={plugins} testKey={live.testKey} testAiKey={live.testAiKey} createAiProvider={live.createAiProvider} {...(requestPersistence ? { requestPersistence } : {})} customEndpoints={customEndpoints} reach={runtime.live.reach} />;
+    return <App {...shared} load={live.load} loadText={live.loadText} language={languageSwitch} find={live.find} plugins={plugins} testKey={live.testKey} testAiKey={live.testAiKey} createAiProvider={live.createAiProvider} {...(requestPersistence ? { requestPersistence } : {})} customEndpoints={customEndpoints} allowedEndpoints={allowedEndpoints} reach={runtime.live.reach} />;
   }
   // Without live queries there is nothing to set up: no keys, no sources to switch.
   return (

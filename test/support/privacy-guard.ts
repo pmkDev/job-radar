@@ -174,7 +174,8 @@ function localDataKind(path: string): string | undefined {
   const name = posix.basename(path);
   if (path.split("/").includes(".job-radar")) return "local data";
   if (/^companies(\..+)?\.json$/.test(name)) return "company list";
-  if (/^\.env(\..+)?$/.test(name) && name !== ".env.example") return "environment file";
+  // The two examples hold no key: `.env.example` has empty values, `.env.docker.example` only settings (a test checks both).
+  if (/^\.env(\..+)?$/.test(name) && name !== ".env.example" && name !== ".env.docker.example") return "environment file";
   if (name === "profile.local.json") return "local profile";
   return undefined;
 }

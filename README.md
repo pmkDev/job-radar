@@ -23,6 +23,7 @@ Pick the way that fits you. Every local way needs [Node.js](https://nodejs.org) 
 | [5. MCP server for Claude Desktop](#5-mcp-server-for-claude-desktop) | Node.js 22+, Claude Desktop | `.job-radar/.env` |
 | [6. claude.ai artifact](#6-claudeai-artifact) | a Claude session with the Artifact tool | the browser's storage |
 | [7. Deploy the proxy on Cloudflare](#7-deploy-the-proxy-on-cloudflare) | Node.js 22+, a Cloudflare account | none (the proxy keeps nothing) |
+| [8. Self-hosted with Docker](#8-self-hosted-with-docker) | Docker with Compose, a reverse proxy that ends TLS | the browser's storage; `.job-radar/.env` for the scheduled CLI |
 
 Two things hold for every way:
 
@@ -214,6 +215,46 @@ Your data: marks go to the artifact's own database (one document per mark, in yo
 ### 7. Deploy the proxy on Cloudflare
 
 This is for the Bundesagentur in the Pages app or in a web build you serve from your own computer. The deployed proxy answers only the origin `https://pmkdev.github.io` and local development servers (`http://localhost` and `http://127.0.0.1`, any port); a web app on another address gets 403 until the allowlist in `apps/proxy/src/origins.ts` is changed. You need Node.js 22 or newer and a Cloudflare account (the free plan; check that it offers the Workers rate limiting binding). The steps are in [apps/proxy/README.md](apps/proxy/README.md#deploying-by-hand): log in with wrangler, deploy with `npx wrangler@4.171.1 deploy` from `apps/proxy`, check that the proxy refuses what it should, and build the web app with `VITE_JOB_RADAR_PROXY_URL` set to the Worker's URL. The proxy has not been deployed yet, and the Pages workflow does not set the variable yet.
+
+### 8. Self-hosted with Docker
+
+This runs the web app, its proxy and a scheduled snapshot on your own server, next to the ways above (nothing about them changes). The web app is static files behind nginx; a small proxy container replaces the Cloudflare Worker, so the Bundesagentur works in the browser; the CLI container writes `snapshot.json` to a volume. TLS ends at your own reverse proxy. You need Docker with Compose and a clone of the repository.
+
+1. In the repository root, create the file for the CLI's keys and the settings of the compose file:
+
+   ```sh
+   mkdir -p .job-radar && cp .env.example .job-radar/.env
+   cp .env.docker.example .env
+   ```
+
+   Enter the Bundesagentur key in `.job-radar/.env` if you use that source (the same keys as in [way 4](#4-command-line-cli)). Every setting in `.env` is optional and explained there; the web app's own keys are entered in its settings, as always, and stay in your browser.
+2. Build and start:
+
+   ```sh
+   docker compose -f docker-compose.example.yml up --build -d
+   ```
+
+   The web app is now at `http://127.0.0.1:8080`. Only that port is published, and only on this machine; the proxy and the CLI have none.
+3. Point your reverse proxy at it, for example `https://jobs.example.com` to `http://127.0.0.1:8080`. The page reaches the proxy under its own address (`/proxy/`), so the proxy needs no domain of its own and no CORS. If your reverse proxy sets `X-Forwarded-For`, set `TRUST_PROXY=2` in `.env` so that each visitor has a rate limit of their own (60 requests a minute); at the default `1`, everyone shares one.
+4. Check that it refuses what it should. The first request is allowed on the allowlist (the Bundesagentur answers it, with 403 without a valid key); the others come from the proxy itself:
+
+   ```sh
+   curl -s -o /dev/null -w '%{http_code}\n' -H 'Sec-Fetch-Site: same-origin' 'http://127.0.0.1:8080/proxy/rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v6/jobs?was=x'
+   curl -s -w ' [%{http_code}]\n' -H 'Sec-Fetch-Site: same-origin' http://127.0.0.1:8080/proxy/example.com/        # Target not allowed [403]
+   curl -s -w ' [%{http_code}]\n' -H 'Origin: https://other.example.com' http://127.0.0.1:8080/proxy/example.com/  # Origin not allowed [403]
+   curl -s -w ' [%{http_code}]\n' -X POST -H 'Sec-Fetch-Site: same-origin' http://127.0.0.1:8080/proxy/example.com/ # Only GET [405]
+   ```
+5. The `cli` service takes a snapshot at start and then every `JOB_RADAR_SCHEDULE` (6 hours by default); the file is replaced atomically, so a reader never sees half of it. Commands by hand, which leave the scheduled service alone:
+
+   ```sh
+   docker compose -f docker-compose.example.yml run --rm cli status
+   docker compose -f docker-compose.example.yml run --rm cli snapshot
+   docker compose -f docker-compose.example.yml run --rm cli setup
+   ```
+
+   The snapshot is `/data/.job-radar/snapshot.json` in the volume `job-radar-data`. To read it from outside (n8n, a script), mount that volume read-only into the other container, or copy it out: `docker compose -f docker-compose.example.yml cp cli:/data/.job-radar/snapshot.json .`.
+
+To let the page call an AI server of your own (vLLM, LiteLLM, Ollama on another host), list its address in `VITE_JOB_RADAR_AI_ENDPOINTS` in `.env` and rebuild; the page's Content Security Policy admits only those addresses and the fixed providers. To let n8n or another remote client call the MCP tools, put `JOB_RADAR_MCP_TOKEN=<the output of openssl rand -hex 32>` into `.job-radar/.env` and start the optional service with `docker compose -f docker-compose.example.yml --profile mcp up --build -d`. It listens on `127.0.0.1:8788`; give it its own host name at your reverse proxy and send `Authorization: Bearer <token>` with every request to `/mcp` ([details](apps/mcp/README.md#over-http)). The images run as an unprivileged user, hold no key (they are built without `.job-radar/`, `.env` files and `profile.local.json`) and keep no request log. Details: [docker/](docker/), [apps/proxy/README.md](apps/proxy/README.md#running-it-on-node-self-hosted), [apps/web/README.md](apps/web/README.md#content-security-policy).
 
 ## AI providers and your profile (web app)
 

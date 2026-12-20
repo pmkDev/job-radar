@@ -2,7 +2,7 @@
   "name": "@job-radar/mcp",
   "version": "0.0.0",
   "private": true,
-  "description": "job-radar MCP server (stdio) with the tools load_posting and split_posting.",
+  "description": "job-radar MCP server with the tools load_posting and split_posting: over stdio, or over HTTP with a bearer token.",
   "license": "MIT",
   "type": "module",
   "files": [
@@ -14,7 +14,8 @@
     "test": "vitest run --passWithNoTests",
     "build": "tsc --build tsconfig.build.json",
     "mcp": "node --conditions=job-radar-source --import tsx src/mcp.ts",
-    "smoke": "node --conditions=job-radar-source --import tsx scripts/smoke-mcp.ts"
+    "smoke": "node --conditions=job-radar-source --import tsx scripts/smoke-mcp.ts",
+    "mcp:http": "node --conditions=job-radar-source --import tsx src/mcp-http.ts"
   },
   "dependencies": {
     "@job-radar/core": "0.0.0",
