@@ -12,7 +12,7 @@ const conditions = ["job-radar-source", ...defaultClientConditions];
  * server loads it the way the app loads its modules (packages from their sources, not from a build that may be
  * missing or stale).
  */
-async function policyFromSources(proxyUrl: string | undefined): Promise<string> {
+async function policyFromSources(proxyUrl: string | undefined, aiEndpoints: string | undefined): Promise<string> {
   const server = await createServer({
     root: fileURLToPath(new URL(".", import.meta.url)),
     configFile: false,
@@ -25,9 +25,12 @@ async function policyFromSources(proxyUrl: string | undefined): Promise<string> 
   try {
     const policy = await server.ssrLoadModule(fileURLToPath(new URL("./src/content-security-policy.ts", import.meta.url)));
     const sources = await server.ssrLoadModule("@job-radar/sources");
+    const core = await server.ssrLoadModule("@job-radar/core");
     return (policy as typeof import("./src/content-security-policy.js")).contentSecurityPolicy({
       plugins: (sources as typeof import("@job-radar/sources")).defaultPlugins,
       proxyUrl,
+      // A bad entry stops the build: a policy that silently lacks an endpoint someone configured would fail only in the browser.
+      aiEndpoints: (core as typeof import("@job-radar/core")).parseAiEndpointList(aiEndpoints),
     });
   } finally {
     await server.close();
@@ -42,17 +45,19 @@ async function policyFromSources(proxyUrl: string | undefined): Promise<string> 
  */
 function contentSecurityPolicy(): Plugin {
   let proxyUrl: string | undefined;
+  let aiEndpoints: string | undefined;
   return {
     name: "job-radar-content-security-policy",
     apply: "build",
     configResolved(config) {
       proxyUrl = config.env.VITE_JOB_RADAR_PROXY_URL;
+      aiEndpoints = config.env.VITE_JOB_RADAR_AI_ENDPOINTS;
     },
     transformIndexHtml: {
       // Before Vite adds the page's scripts, so that the policy comes first, right after the charset (which has to be early in the file).
       order: "pre",
       async handler(html) {
-        const content = await policyFromSources(proxyUrl);
+        const content = await policyFromSources(proxyUrl, aiEndpoints);
         const tag = `<meta http-equiv="Content-Security-Policy" content="${content.replaceAll("&", "&amp;").replaceAll('"', "&quot;")}" />`;
         return html.replace(PLACEHOLDER, tag);
       },

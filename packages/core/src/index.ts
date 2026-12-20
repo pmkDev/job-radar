@@ -106,6 +106,7 @@ export { geminiProvider, type GeminiProviderOptions } from "./gemini-provider.js
 export { openAiCompatibleProvider, OLLAMA_REQUEST_TIMEOUT_MS, type OpenAiCompatibleFlavor, type OpenAiCompatibleProviderOptions } from "./openai-compatible-provider.js";
 export {
   ANTHROPIC_MESSAGES_URL,
+  aiEndpointOrigins,
   checkAiEndpoint,
   FIXED_AI_ENDPOINTS,
   FIXED_AI_ORIGINS,
@@ -113,6 +114,7 @@ export {
   isThisMachine,
   OLLAMA_ENDPOINT,
   OPENAI_ENDPOINT,
+  parseAiEndpointList,
   type AiEndpointCheck,
   type AiEndpointOptions,
   type AiEndpointProblem,

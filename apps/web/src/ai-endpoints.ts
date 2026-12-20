@@ -12,10 +12,10 @@ export const DEFAULT_AI_ENDPOINTS: Readonly<Record<AiEndpointProvider, string>> 
 
 /**
  * The saved custom endpoints. An entry that is no longer valid, or that is not allowed here (the published page
- * admits only the fixed endpoints), is dropped. Never throws.
+ * admits only the fixed endpoints and those of its build), is dropped. Never throws.
  */
-export function loadAiEndpoints(storage: KeyValueStore | undefined, customEndpoints: boolean): AiEndpoints {
-  if (!customEndpoints) return {};
+export function loadAiEndpoints(storage: KeyValueStore | undefined, customEndpoints: boolean, allowedEndpoints: readonly string[] = []): AiEndpoints {
+  if (!customEndpoints && allowedEndpoints.length === 0) return {};
   let parsed: unknown;
   try {
     parsed = JSON.parse(storage?.getItem(AI_ENDPOINTS_STORAGE_KEY) ?? "null");
@@ -27,7 +27,7 @@ export function loadAiEndpoints(storage: KeyValueStore | undefined, customEndpoi
   for (const provider of Object.keys(DEFAULT_AI_ENDPOINTS) as AiEndpointProvider[]) {
     const value: unknown = (parsed as Record<string, unknown>)[provider];
     if (typeof value !== "string") continue;
-    const check = checkAiEndpoint(value, { custom: true });
+    const check = checkAiEndpoint(value, { custom: customEndpoints, allowed: allowedEndpoints });
     if (check.ok && check.endpoint !== DEFAULT_AI_ENDPOINTS[provider]) endpoints[provider] = check.endpoint;
   }
   return endpoints;

@@ -34,6 +34,7 @@ interface UseBackupOptions {
   /** Where the telemetry records are kept; without it the export has none. */
   telemetryStore?: TelemetryStore | undefined;
   customEndpoints: boolean;
+  allowedEndpoints?: readonly string[] | undefined;
   saveFile?: ((name: string, text: string) => void) | undefined;
   now: () => number;
   /** Whether a profile is stored: without one the export reminder stays away. */
@@ -55,8 +56,8 @@ function messageOf(error: unknown): string {
  * Export and import of all local data and of the profile alone, the browser's promise to keep the data, and the reminder
  * to export. The notice keeps how to word itself, not the words, so that it follows a switch of the language.
  */
-export function useBackup({ storage, markStore, profileStore, labelStore, openPositionStore, applicationStore, answerStore, cvVersionStore, explanationStore, researchStore, telemetryStore, customEndpoints, saveFile, now, hasProfile, requestPersistence, reload }: UseBackupOptions) {
-  const stores = useMemo(() => webLocalDataStores({ storage, markStore, profileStore, labelStore, openPositionStore, applicationStore, answerStore, cvVersionStore, explanationStore, researchStore, telemetryStore, customEndpoints }), [storage, markStore, profileStore, labelStore, openPositionStore, applicationStore, answerStore, cvVersionStore, explanationStore, researchStore, telemetryStore, customEndpoints]);
+export function useBackup({ storage, markStore, profileStore, labelStore, openPositionStore, applicationStore, answerStore, cvVersionStore, explanationStore, researchStore, telemetryStore, customEndpoints, allowedEndpoints, saveFile, now, hasProfile, requestPersistence, reload }: UseBackupOptions) {
+  const stores = useMemo(() => webLocalDataStores({ storage, markStore, profileStore, labelStore, openPositionStore, applicationStore, answerStore, cvVersionStore, explanationStore, researchStore, telemetryStore, customEndpoints, ...(allowedEndpoints ? { allowedEndpoints } : {}) }), [storage, markStore, profileStore, labelStore, openPositionStore, applicationStore, answerStore, cvVersionStore, explanationStore, researchStore, telemetryStore, customEndpoints, allowedEndpoints]);
   const [lastExport, setLastExport] = useState(() => loadLastExport(storage));
   const [notice, setNotice] = useState<{ kind: "info" | "problem"; text: (texts: BackupTexts) => string } | undefined>();
   const [persistence, setPersistence] = useState<PersistentStorage | "pending" | undefined>(requestPersistence ? "pending" : undefined);

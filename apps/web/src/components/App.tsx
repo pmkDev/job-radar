@@ -103,6 +103,8 @@ interface AppProps {
   testAiKey?: AiKeyTester;
   /** Whether an AI endpoint other than OpenAI's and `localhost:11434` may be chosen: only in the local web app. Defaults to off. */
   customEndpoints?: boolean;
+  /** The AI endpoints of a self-hosted build (`VITE_JOB_RADAR_AI_ENDPOINTS`), usable besides the fixed ones. */
+  allowedEndpoints?: readonly string[];
   /** Builds the adapter of an AI provider with the key of this visit; without it the profile import cannot run. */
   createAiProvider?: AiProviderFactory;
   /** The model that runs in the browser, for the embedding task; without it the AI tasks page shows no download. */
@@ -163,7 +165,7 @@ class TextUnavailable extends Error {
 }
 
 /** The radar: the sidebar (lists, sources, companies, settings), the top bar with the search and the filter card, the active filters and the job table. */
-export function App({ load, messages, language, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, plugins, loadText, testKey = untested, testAiKey, customEndpoints = false, createAiProvider, browserModel, profileStore, labelStore, openPositionStore, applicationStore, answerStore, cvVersionStore, explanationStore, researchStore, telemetryStore, telemetrySink, shortlistStore, vectorStore, rerankCache, newProfileId, credits = [], now = Date.now, reach = "browser", banner, requestPersistence, reload }: AppProps) {
+export function App({ load, messages, language, storage, markStore, starterCompanies = [], systems = new Map(), find, saveFile, plugins, loadText, testKey = untested, testAiKey, customEndpoints = false, allowedEndpoints, createAiProvider, browserModel, profileStore, labelStore, openPositionStore, applicationStore, answerStore, cvVersionStore, explanationStore, researchStore, telemetryStore, telemetrySink, shortlistStore, vectorStore, rerankCache, newProfileId, credits = [], now = Date.now, reach = "browser", banner, requestPersistence, reload }: AppProps) {
   const colorScheme = useColorScheme(storage);
   const [phase, setPhase] = useState<Phase>({ name: "loading" });
   // When the data on screen is from: for a live load, now less the age of its oldest cached page; for a snapshot, when it was taken.
@@ -308,8 +310,8 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   };
 
   // The settings, the keys and the setup assistant. `setup.run` is undefined without `plugins`.
-  const setup = useSetup({ plugins, storage, messages, roles: settings.filters.roles, saveFile, reach, testAiKey, customEndpoints, createAiProvider });
-  const backup = useBackup({ storage, markStore, profileStore, labelStore, openPositionStore, applicationStore, answerStore, cvVersionStore, explanationStore, researchStore, telemetryStore, customEndpoints, saveFile, now, hasProfile, requestPersistence, reload });
+  const setup = useSetup({ plugins, storage, messages, roles: settings.filters.roles, saveFile, reach, testAiKey, customEndpoints, allowedEndpoints, createAiProvider });
+  const backup = useBackup({ storage, markStore, profileStore, labelStore, openPositionStore, applicationStore, answerStore, cvVersionStore, explanationStore, researchStore, telemetryStore, customEndpoints, allowedEndpoints, saveFile, now, hasProfile, requestPersistence, reload });
   const importCompaniesForSetup = (text: string) => {
     const result = importCompanies(latestCompanies.current, text);
     changeCompanies(() => result.list);

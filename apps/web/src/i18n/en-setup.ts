@@ -242,9 +242,9 @@ export const enSetup = {
         useStandard: "Use the standard endpoint",
         inUse: (endpoint: string) => `In use: ${endpoint}`,
         saved: "The endpoint is saved.",
-        localHint: "In the local development server you can use another OpenAI-compatible endpoint, for example a server on this machine or in your network. Your key is sent to this endpoint, so use only an address you trust. Use https:// unless it runs on this machine.",
+        localHint: "In the local development server (and, on a built page, for the endpoints its build lists) you can use another OpenAI-compatible endpoint, for example a server on this machine or in your network. Your key is sent to this endpoint, so use only an address you trust. Use https:// unless it runs on this machine.",
         hostedNotice:
-          "On a page with a Content Security Policy, such as the published page and every build, the endpoint is fixed. The policy is set when the page is built and lets the page connect only to the job sources, the fixed AI providers (Anthropic, Gemini, OpenAI), the proxy of the build and localhost:11434 (Ollama), so it cannot admit an address chosen later. A freely chosen endpoint works only in the local development server (npm run dev), which sets no policy.",
+          "On a page with a Content Security Policy, such as the published page and every build, the endpoint is fixed. The policy is set when the page is built and lets the page connect only to the job sources, the fixed AI providers (Anthropic, Gemini, OpenAI), the proxy of the build and localhost:11434 (Ollama), so it cannot admit an address chosen later. A freely chosen endpoint works only in the local development server (npm run dev), which sets no policy. A self-hosted build can list further endpoints when it is built (VITE_JOB_RADAR_AI_ENDPOINTS).",
         problems: {
           empty: "Enter an address.",
           "not-a-url": "This is not a valid address. Example: http://localhost:11434",
@@ -252,7 +252,7 @@ export const enSetup = {
           insecure: "An endpoint that is not on this machine must use https://, so that your key and prompts are not sent unencrypted.",
           credentials: "Leave the user name and password out of the address. Use the key field instead.",
           query: "Leave the query and the fragment out of the address.",
-          "not-fixed": "Only the standard endpoint works on the published page. Another endpoint works only in the local web app.",
+          "not-fixed": "Only the standard endpoint and the endpoints listed when this page was built work here. Another endpoint works only in the local web app.",
         } satisfies Record<AiEndpointProblem, string>,
       },
       ollama: {

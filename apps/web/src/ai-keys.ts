@@ -108,6 +108,8 @@ const KEY_TEST_THINKING_MAX_TOKENS = 512;
 interface EndpointUse {
   endpoint?: string | undefined;
   customEndpoint: boolean;
+  /** Endpoints of a self-hosted build that pass without `customEndpoint`. */
+  allowedEndpoints?: readonly string[];
 }
 
 /** What the key test of a provider needs besides its adapter. */
@@ -135,14 +137,14 @@ const PROVIDERS: Record<AiKeyProvider, KeyedProvider> = {
     testModel: rerankingModelOf("gemini"),
   },
   openai: {
-    adapter: (transport, apiKey, { endpoint, customEndpoint }) =>
-      openAiCompatibleProvider({ transport, flavor: "openai", apiKey, customEndpoint, maxTokens: KEY_TEST_THINKING_MAX_TOKENS, ...(endpoint ? { endpoint } : {}) }),
+    adapter: (transport, apiKey, { endpoint, customEndpoint, allowedEndpoints }) =>
+      openAiCompatibleProvider({ transport, flavor: "openai", apiKey, customEndpoint, ...(allowedEndpoints ? { allowedEndpoints } : {}), maxTokens: KEY_TEST_THINKING_MAX_TOKENS, ...(endpoint ? { endpoint } : {}) }),
     testModel: OPENAI_PINNED_MODEL,
   },
   ollama: {
     // The model the preset assigns thinks before it answers, and the thinking counts against the limit.
-    adapter: (transport, apiKey, { endpoint, customEndpoint }) =>
-      openAiCompatibleProvider({ transport, flavor: "ollama", apiKey, customEndpoint, maxTokens: KEY_TEST_THINKING_MAX_TOKENS, ...(endpoint ? { endpoint } : {}) }),
+    adapter: (transport, apiKey, { endpoint, customEndpoint, allowedEndpoints }) =>
+      openAiCompatibleProvider({ transport, flavor: "ollama", apiKey, customEndpoint, ...(allowedEndpoints ? { allowedEndpoints } : {}), maxTokens: KEY_TEST_THINKING_MAX_TOKENS, ...(endpoint ? { endpoint } : {}) }),
     testModel: rerankingModelOf("ollama"),
   },
 };
@@ -168,10 +170,10 @@ function failureOf(provider: AiKeyProvider, error: unknown): AiKeyFailure {
  * record in `telemetry` like any other AI call, when a sink is given. The record names no task: the test is no work of a
  * registry task, and giving it the reranking task (whose model it borrows) would add its calls to that task's cost and error rate.
  */
-export function aiKeyTester(transport: Transport, customEndpoint = false, telemetry: AiTelemetrySink = noopTelemetrySink): AiKeyTester {
+export function aiKeyTester(transport: Transport, customEndpoint = false, telemetry: AiTelemetrySink = noopTelemetrySink, allowedEndpoints: readonly string[] = []): AiKeyTester {
   return async (providerId, key, endpoint) => {
     try {
-      const { generateStructured } = instrumentAiProvider(PROVIDERS[providerId].adapter(transport, key, { endpoint, customEndpoint }), telemetry);
+      const { generateStructured } = instrumentAiProvider(PROVIDERS[providerId].adapter(transport, key, { endpoint, customEndpoint, allowedEndpoints }), telemetry);
       // An adapter that cannot send the request must not pass the test.
       if (!generateStructured) return { result: "failed", reason: "other" };
       await generateStructured({ model: PROVIDERS[providerId].testModel, prompt: 'Answer with {"ok": true}.', schema: KEY_TEST_SCHEMA });
@@ -205,8 +207,8 @@ export function aiTestModelOf(provider: AiKeyProvider): string {
 export type AiProviderFactory = (provider: AiKeyProvider, key: string, endpoint?: string, context?: AiCallContext) => AiProvider;
 
 /** The provider factory of the web app: the adapters send their requests through `transport`. */
-export function aiProviderFactory(transport: Transport, customEndpoint = false, telemetry: AiTelemetrySink = noopTelemetrySink): AiProviderFactory {
-  return withTelemetry(adapterFactory(transport, customEndpoint), telemetry);
+export function aiProviderFactory(transport: Transport, customEndpoint = false, telemetry: AiTelemetrySink = noopTelemetrySink, allowedEndpoints: readonly string[] = []): AiProviderFactory {
+  return withTelemetry(adapterFactory(transport, customEndpoint, allowedEndpoints), telemetry);
 }
 
 /** The same factory, with every provider it builds reporting its calls to `telemetry`, each record with the task and prompt version of the call's context; with the default sink the providers are the factory's own. */
@@ -214,7 +216,7 @@ export function withTelemetry(factory: AiProviderFactory, telemetry: AiTelemetry
   return (provider, apiKey, endpoint, context = {}) => instrumentAiProvider(factory(provider, apiKey, endpoint), telemetry, context);
 }
 
-function adapterFactory(transport: Transport, customEndpoint: boolean): AiProviderFactory {
+function adapterFactory(transport: Transport, customEndpoint: boolean, allowedEndpoints: readonly string[]): AiProviderFactory {
   return (provider, apiKey, endpoint) => {
     switch (provider) {
       case "anthropic":
@@ -223,7 +225,7 @@ function adapterFactory(transport: Transport, customEndpoint: boolean): AiProvid
         return geminiProvider({ transport, apiKey });
       case "openai":
       case "ollama":
-        return openAiCompatibleProvider({ transport, flavor: provider, apiKey, customEndpoint, ...(endpoint ? { endpoint } : {}) });
+        return openAiCompatibleProvider({ transport, flavor: provider, apiKey, customEndpoint, allowedEndpoints, ...(endpoint ? { endpoint } : {}) });
     }
   };
 }

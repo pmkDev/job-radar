@@ -87,3 +87,35 @@ describe("production build", () => {
     }
   });
 });
+
+describe("production build of a self-hosted page", () => {
+  /** Builds into its own folder with the variables set, and returns the connect-src sources of the page. */
+  async function connectSources(variables: Record<string, string>): Promise<string[]> {
+    const out = mkdtempSync(join(tmpdir(), "job-radar-web-self-hosted-"));
+    const before = Object.fromEntries(Object.keys(variables).map((name) => [name, process.env[name]]));
+    Object.assign(process.env, variables);
+    try {
+      await build({ root: appRoot, configFile: join(appRoot, "vite.config.ts"), logLevel: "silent", build: { outDir: out, emptyOutDir: true } });
+      const html = readFileSync(join(out, "index.html"), "utf8");
+      const policy = /Content-Security-Policy" content="([^"]*)"/.exec(html)?.[1] ?? "";
+      return (policy.split(";").map((part) => part.trim().split(/\s+/)).find(([key]) => key === "connect-src") ?? []).slice(1).map((source) => source.replaceAll("&#39;", "'"));
+    } finally {
+      for (const [name, value] of Object.entries(before)) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+      rmSync(out, { recursive: true, force: true });
+    }
+  }
+
+  it("puts the proxy path and the AI endpoints of the build into the policy", { timeout: 60_000 }, async () => {
+    const sources = await connectSources({ VITE_JOB_RADAR_PROXY_URL: "/proxy", VITE_JOB_RADAR_AI_ENDPOINTS: "https://llm.example.invalid/v1, http://localhost:8000/v1" });
+    expect(sources).toContain("'self'");
+    expect(sources).toContain("https://llm.example.invalid");
+    expect(sources).toContain("http://localhost:8000");
+  });
+
+  it("stops when an AI endpoint of the build is not usable", { timeout: 60_000 }, async () => {
+    await expect(connectSources({ VITE_JOB_RADAR_AI_ENDPOINTS: "http://llm.example.invalid/v1" })).rejects.toThrow(/Invalid AI endpoint/);
+  });
+});
