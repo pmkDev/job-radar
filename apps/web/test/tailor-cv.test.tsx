@@ -150,6 +150,7 @@ describe("tailoring a CV for a posting", () => {
     await openDetail(root);
     await ready(root);
     expect(root.querySelector(".tailor-cv [data-part=cv-estimate]")?.textContent).toContain("within the limit");
+    expect(root.querySelector(".tailor-cv [data-part=ai-source]")?.textContent).toContain("Anthropic");
     await generated(root);
     expect(root.querySelector(".explanation-cost")).toBeNull();
     expect(fake.requests).toHaveLength(1);
@@ -182,6 +183,7 @@ describe("tailoring a CV for a posting", () => {
     await vi.waitFor(() => expect(root.querySelector(".tailor-cv")).not.toBeNull());
     expect(button(root)?.disabled).toBe(true);
     expect(root.querySelector(".tailor-cv [data-part=unavailable]")?.textContent).toContain("The CV generation task is switched off");
+    expect(root.querySelector(".tailor-cv [data-part=ai-source]")).toBeNull();
     expect(fake.requests).toHaveLength(0);
   });
 
