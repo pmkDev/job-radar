@@ -2,7 +2,7 @@ import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { memoryCacheStore, type CacheStore, type Transport, type TransportRequest } from "@job-radar/core";
 import { runCli } from "../src/cli.js";
 
@@ -120,11 +120,16 @@ describe("job-radar CLI cache directory", () => {
   }
   const filesIn = (path: string) => readdir(path).catch(() => []);
 
-  it("keeps its cache in job-radar under XDG_CACHE_HOME, wherever it is started", async () => {
-    const { exitCode } = await runWithFiles([postingUrl], { XDG_CACHE_HOME: directory });
+  it("keeps its cache in the platform cache directory, wherever it is started", async ({ onTestFinished }) => {
+    vi.stubEnv("HOME", directory);
+    onTestFinished(() => { vi.unstubAllEnvs(); });
+    const { exitCode } = await runWithFiles([postingUrl], { XDG_CACHE_HOME: directory, LOCALAPPDATA: directory });
+    const expected = process.platform === "darwin" ? join(directory, "Library", "Caches", "job-radar")
+      : process.platform === "win32" ? join(directory, "job-radar", "cache")
+      : join(directory, "job-radar");
 
     expect(exitCode).toBe(0);
-    expect((await filesIn(join(directory, "job-radar"))).length).toBeGreaterThan(0);
+    expect((await filesIn(expected)).length).toBeGreaterThan(0);
     expect(await filesIn(join(process.cwd(), ".job-radar"))).toEqual([]);
   });
 
