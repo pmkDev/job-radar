@@ -382,7 +382,7 @@ export function ApplicationAnswers({ posting, text, messages, actions }: Props) 
     );
   }
   return (
-    <AiPart class="explanation answer-application" forceOpen={shown !== undefined} heading={t.heading} provider={providerName} model={setting.model} messages={messages}>
+    <AiPart class="explanation answer-application" forceOpen={shown !== undefined} heading={t.heading} provider={reason === undefined ? providerName : undefined} model={reason === undefined ? setting.model : undefined} messages={messages}>
       <label class="answer-question">
         <span class="statement-label">{t.questionLabel}</span>
         <textarea rows={3} maxLength={MAX_QUESTION_CHARS} value={question} placeholder={t.questionPlaceholder} onInput={(event) => setQuestion(event.currentTarget.value)} />

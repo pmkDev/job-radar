@@ -310,6 +310,7 @@ describe("explaining the fit of a posting", () => {
     act(() => explainButtons(root)[0]!.click());
 
     expect(root.querySelector(".explanation .notice")?.textContent).toContain("The explanation task is switched off");
+    expect(explainButtons(root)[0]!.closest(".ai-part")!.querySelector("[data-part=ai-source]")).toBeNull();
     expect(root.querySelector(".explanation-result")).toBeNull();
     expect(root.querySelector(".explanation .problem")).toBeNull();
     expect(fake.requests).toHaveLength(0);
@@ -324,6 +325,7 @@ describe("explaining the fit of a posting", () => {
 
     const unavailable = root.querySelector(".explanation [data-part='unavailable']");
     expect(unavailable?.textContent).toContain("Anthropic is not set up in this visit");
+    expect(explainButtons(root)[0]!.closest(".ai-part")!.querySelector("[data-part=ai-source]")).toBeNull();
     expect(unavailable?.textContent).toContain("a reload forgets it");
     expect(explainButtons(root).every((button) => button.disabled)).toBe(true);
 

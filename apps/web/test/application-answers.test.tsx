@@ -279,6 +279,7 @@ describe("answering an application question", () => {
     await paste(root);
     expect(draftButton(root)?.disabled).toBe(true);
     expect(part(root).querySelector("[data-part=unavailable]")?.textContent).toContain("switched off");
+    expect(part(root).querySelector("[data-part=ai-source]")).toBeNull();
     expect(fake.requests).toHaveLength(0);
   });
 
