@@ -16,6 +16,9 @@ function filesUnder(folder: string): string[] {
     .map((entry) => relative(outDir, join(entry.parentPath, entry.name)).replaceAll("\\", "/"));
 }
 
+/** The web app manifest and its icons, the only files besides index.html and assets/ (the Pages workflow allows exactly these). */
+const PWA_FILES = ["manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
+
 afterAll(() => rmSync(outDir, { recursive: true, force: true }));
 
 describe("production build", () => {
@@ -28,9 +31,9 @@ describe("production build", () => {
 
     const files = filesUnder(outDir);
     expect(files).toContain("index.html");
-    expect(files.filter((file) => !/\.(?:html|js|css|wasm)$/.test(file))).toEqual([]);
-    // What the Pages workflow allows in the artifact: index.html and assets/.
-    expect(files.filter((file) => file !== "index.html" && !file.startsWith("assets/"))).toEqual([]);
+    expect(files.filter((file) => !/\.(?:html|js|css|wasm)$/.test(file) && !PWA_FILES.includes(file))).toEqual([]);
+    // What the Pages workflow allows in the artifact: index.html, assets/ and the manifest with its icons.
+    expect(files.filter((file) => file !== "index.html" && !file.startsWith("assets/") && !PWA_FILES.includes(file))).toEqual([]);
     const html = readFileSync(join(outDir, "index.html"), "utf8");
     expect(html).toMatch(/src="\.\/assets\/[^"]+\.js"/);
     expect(html).not.toMatch(/(?:src|href)="\/(?!\/)/);
@@ -77,11 +80,42 @@ describe("production build", () => {
     expect(html).not.toContain("policy:build");
   });
 
+  it("is an installable web app: a valid manifest and icons at the root, linked with relative paths", { timeout: 60_000 }, async () => {
+    await built();
+    const files = filesUnder(outDir);
+    for (const file of PWA_FILES) expect(files, file).toContain(file);
+    const manifest = JSON.parse(readFileSync(join(outDir, "manifest.webmanifest"), "utf8")) as {
+      name?: string; short_name?: string; display?: string; start_url?: string; scope?: string; background_color?: string; theme_color?: string;
+      icons?: { src: string; sizes: string; type: string }[];
+    };
+    expect(manifest.name).toBeTruthy();
+    expect(manifest.short_name).toBeTruthy();
+    expect(manifest.display).toBe("standalone");
+    expect(manifest.start_url).toBe("./");
+    expect(manifest.scope).toBe("./");
+    expect(manifest.background_color).toMatch(/^#[0-9a-f]{6}$/);
+    expect(manifest.theme_color).toMatch(/^#[0-9a-f]{6}$/);
+    const icons = manifest.icons ?? [];
+    expect(icons.map(({ sizes }) => sizes)).toEqual(expect.arrayContaining(["192x192", "512x512"]));
+    for (const { src, sizes, type } of icons) {
+      expect(src).toMatch(/^\.\/[^/]+\.png$/);
+      expect(type).toBe("image/png");
+      const bytes = readFileSync(join(outDir, src));
+      expect(bytes.subarray(1, 4).toString()).toBe("PNG");
+      expect(`${bytes.readUInt32BE(16)}x${bytes.readUInt32BE(20)}`).toBe(sizes);
+    }
+    const html = readFileSync(join(outDir, "index.html"), "utf8");
+    expect(html).toContain('<link rel="manifest" href="./manifest.webmanifest"');
+    expect(html).toContain('rel="apple-touch-icon" href="./apple-touch-icon.png"');
+    expect(readFileSync(join(outDir, "assets", readdirSync(join(outDir, "assets")).find((f) => f.endsWith(".css")) ?? ""), "utf8")).toContain("#14171f");
+  });
+
   it("sets no policy in the development server, where a freely chosen AI endpoint must work", async () => {
     const server = await createServer({ root: appRoot, configFile: join(appRoot, "vite.config.ts"), logLevel: "silent", server: { middlewareMode: true } });
     try {
       const html = await server.transformIndexHtml("/index.html", readFileSync(join(appRoot, "index.html"), "utf8"));
       expect(html).not.toContain("Content-Security-Policy");
+      expect(html).not.toContain("manifest.webmanifest");
     } finally {
       await server.close();
     }

@@ -61,6 +61,24 @@ function contentSecurityPolicy(): Plugin {
 }
 
 /**
+ * Links the web app manifest, the Apple touch icon and the browser bar colours (one per colour scheme, matching
+ * `--page` in `src/color-schemes.css`) into the built page. The files themselves are in `public/`. The development
+ * server and the claude.ai artifact use the plain `index.html`, so they get none of it.
+ */
+function webAppManifest(): Plugin {
+  return {
+    name: "job-radar-web-app-manifest",
+    apply: "build",
+    transformIndexHtml: () => [
+      { tag: "link", attrs: { rel: "manifest", href: "./manifest.webmanifest" }, injectTo: "head" },
+      { tag: "link", attrs: { rel: "apple-touch-icon", href: "./apple-touch-icon.png" }, injectTo: "head" },
+      { tag: "meta", attrs: { name: "theme-color", content: "#faf9f5", media: "(prefers-color-scheme: light)" }, injectTo: "head" },
+      { tag: "meta", attrs: { name: "theme-color", content: "#14171f", media: "(prefers-color-scheme: dark)" }, injectTo: "head" },
+    ],
+  };
+}
+
+/**
  * The ONNX runtime of the embedding model carries a second WebAssembly build (the 27 MB asyncify one) that it names by
  * default. The embedding worker names the build it uses (see `src/browser-embedding.worker.ts`), so the default is never
  * loaded and is left out of the Pages output.
@@ -94,5 +112,5 @@ export default defineConfig({
     },
   },
   oxc: { jsx: { runtime: "automatic", importSource: "preact" } },
-  plugins: [contentSecurityPolicy(), dropUnusedRuntimeBuild()],
+  plugins: [contentSecurityPolicy(), webAppManifest(), dropUnusedRuntimeBuild()],
 });
