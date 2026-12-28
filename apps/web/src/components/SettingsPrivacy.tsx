@@ -1,5 +1,6 @@
 import { ANTHROPIC_MESSAGES_URL, BROWSER_MODEL, GEMINI_API_BASE, OLLAMA_ENDPOINT, OPENAI_ENDPOINT, type AiCapabilities } from "@job-radar/core";
 import { aiCapabilitiesOf, AI_KEY_PROVIDERS, isKeyOptional, type AiKeyProvider } from "../ai-keys.js";
+import type { PersistentStorage } from "../persistent-storage.js";
 import type { Messages } from "../i18n/en.js";
 
 const CAPABILITIES = ["structuredOutput", "pdfInput", "embeddings", "webSearch"] as const satisfies readonly (keyof AiCapabilities)[];
@@ -17,6 +18,8 @@ const ADDRESSES: Record<AiKeyProvider, string> = {
 
 interface SettingsPrivacyProps {
   messages: Messages;
+  /** Whether the browser keeps the data, once asked; undefined where the page asks nothing (the status row is then left out). */
+  persistence?: PersistentStorage | "pending" | undefined;
 }
 
 /**
@@ -24,7 +27,7 @@ interface SettingsPrivacyProps {
  * keys live. The providers' addresses, key requirements and capabilities are read from the code that uses them, so the
  * table cannot drift from what the adapters do.
  */
-export function SettingsPrivacy({ messages }: SettingsPrivacyProps) {
+export function SettingsPrivacy({ messages, persistence }: SettingsPrivacyProps) {
   const text = messages.setup.dialog.privacy;
   const ai = messages.setup.dialog.ai;
   return (
@@ -41,6 +44,11 @@ export function SettingsPrivacy({ messages }: SettingsPrivacyProps) {
         ))}
       </ul>
       <p>{text.browser.keep}</p>
+      {persistence !== undefined && (
+        <p data-persistence={persistence}>
+          <strong>{text.browser.persistence.title}:</strong> {text.browser.persistence[persistence]}
+        </p>
+      )}
 
       <h4>{text.sent.title}</h4>
       <p>{text.sent.intro}</p>

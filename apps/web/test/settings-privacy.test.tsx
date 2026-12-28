@@ -10,7 +10,8 @@ import { de } from "../src/i18n/de.js";
 import { en, type Messages } from "../src/i18n/en.js";
 import { indexedDbProfileStore } from "../src/indexeddb-profile-store.js";
 import { KEYS_STORAGE_KEY } from "../src/key-store.js";
-import { radarView } from "../src/radar.js";
+import { requestPersistentStorage, type PersistentStorage } from "../src/persistent-storage.js";
+import { radarView, type RadarView } from "../src/radar.js";
 import { SETTINGS_STORAGE_KEY } from "../src/radar-settings.js";
 import { VIEW_STORAGE_KEY } from "../src/view-settings.js";
 import { fakeBoard } from "./support/fake-plugins.js";
@@ -23,7 +24,12 @@ const TEXT_ONLY: AiCapabilities = { structuredOutput: true, pdfInput: false, emb
 
 let container: HTMLElement | undefined;
 
-async function mount(messages: Messages = en, factory?: AiProviderFactory) {
+interface MountExtras {
+  requestPersistence?: () => Promise<PersistentStorage>;
+  load?: () => Promise<RadarView>;
+}
+
+async function mount(messages: Messages = en, factory?: AiProviderFactory, { requestPersistence, load }: MountExtras = {}) {
   if (container) render(null, container);
   container?.remove();
   container = document.createElement("div");
@@ -35,13 +41,14 @@ async function mount(messages: Messages = en, factory?: AiProviderFactory) {
   });
   render(
     <App
-      load={async () => radarView(plugins, { jobs: [], sources: [] })}
+      load={load ?? (async () => radarView(plugins, { jobs: [], sources: [] }))}
       messages={messages}
       storage={storage}
       markStore={memoryMarkStore()}
       plugins={plugins}
       profileStore={indexedDbProfileStore(new IDBFactory())}
       {...(factory ? { createAiProvider: factory } : {})}
+      {...(requestPersistence ? { requestPersistence } : {})}
     />,
     container,
   );
@@ -345,5 +352,58 @@ describe("the link from the CV import notice", () => {
     const dialog = await openSettings(root, "profile");
 
     expect(dialog.querySelector('[data-action="privacy"]')).toBeNull();
+  });
+});
+
+describe("persistent storage on the Data and privacy page", () => {
+  const ask = (manager: Parameters<typeof requestPersistentStorage>[0]) => () => requestPersistentStorage(manager);
+  const persistenceOf = (dialog: HTMLElement) => dialog.querySelector<HTMLElement>("[data-persistence]");
+
+  it("asks once, only after the first load has finished, not on first paint", async () => {
+    const persist = vi.fn(async () => true);
+    const finishers: ((view: RadarView) => void)[] = [];
+    const load = () => new Promise<RadarView>((resolve) => finishers.push(resolve));
+    await mount(en, undefined, { requestPersistence: ask({ persist, persisted: async () => false }), load });
+
+    expect(persist).not.toHaveBeenCalled();
+    // A reload that the first one's inputs trigger may start after this point: finish every load that has started.
+    await vi.waitFor(() => {
+      for (const finish of finishers) finish(radarView(plugins, { jobs: [], sources: [] }));
+      expect(persist).toHaveBeenCalledOnce();
+    });
+  });
+
+  it("shows that the browser granted the request, in both languages", async () => {
+    const manager = { persist: async () => true, persisted: async () => false };
+    const english = await mount(en, undefined, { requestPersistence: ask(manager) });
+    const englishDialog = await openSettings(english, "privacy");
+    await vi.waitFor(() => expect(persistenceOf(englishDialog)?.textContent).toContain(en.setup.dialog.privacy.browser.persistence.granted));
+
+    const german = await mount(de, undefined, { requestPersistence: ask(manager) });
+    const germanDialog = await openSettings(german, "privacy", de);
+    await vi.waitFor(() => expect(persistenceOf(germanDialog)?.textContent).toContain(de.setup.dialog.privacy.browser.persistence.granted));
+  });
+
+  it("shows a denial", async () => {
+    const root = await mount(en, undefined, { requestPersistence: ask({ persist: async () => false, persisted: async () => false }) });
+    const dialog = await openSettings(root, "privacy");
+
+    await vi.waitFor(() => expect(persistenceOf(dialog)?.getAttribute("data-persistence")).toBe("denied"));
+    expect(persistenceOf(dialog)?.textContent).toContain("Not granted");
+  });
+
+  it("says not available where the browser has no storage manager", async () => {
+    const root = await mount(en, undefined, { requestPersistence: ask({}) });
+    const dialog = await openSettings(root, "privacy");
+
+    await vi.waitFor(() => expect(persistenceOf(dialog)?.textContent).toContain("Not available"));
+    expect(root.querySelector("h1")).not.toBeNull();
+  });
+
+  it("leaves the status out where the page asks nothing", async () => {
+    const root = await mount();
+    const dialog = await openSettings(root, "privacy");
+
+    expect(persistenceOf(dialog)).toBeNull();
   });
 });

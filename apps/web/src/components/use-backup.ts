@@ -40,6 +40,8 @@ interface UseBackupOptions {
   hasProfile: boolean;
   /** Asks the browser to keep the data; without it nothing is asked and no status is shown. */
   requestPersistence?: (() => Promise<PersistentStorage>) | undefined;
+  /** True once the radar has loaded for the first time: the browser is asked to keep the data then, not on first paint. */
+  ready?: boolean | undefined;
   /** Reloads the page right after a restore, so that the app starts from the restored data and does not overwrite it; defaults to the browser's reload. */
   reload?: (() => void) | undefined;
 }
@@ -55,7 +57,7 @@ function messageOf(error: unknown): string {
  * Export and import of all local data and of the profile alone, the browser's promise to keep the data, and the reminder
  * to export. The notice keeps how to word itself, not the words, so that it follows a switch of the language.
  */
-export function useBackup({ storage, markStore, profileStore, labelStore, openPositionStore, applicationStore, answerStore, cvVersionStore, explanationStore, researchStore, telemetryStore, customEndpoints, saveFile, now, hasProfile, requestPersistence, reload }: UseBackupOptions) {
+export function useBackup({ storage, markStore, profileStore, labelStore, openPositionStore, applicationStore, answerStore, cvVersionStore, explanationStore, researchStore, telemetryStore, customEndpoints, saveFile, now, hasProfile, requestPersistence, ready = true, reload }: UseBackupOptions) {
   const stores = useMemo(() => webLocalDataStores({ storage, markStore, profileStore, labelStore, openPositionStore, applicationStore, answerStore, cvVersionStore, explanationStore, researchStore, telemetryStore, customEndpoints }), [storage, markStore, profileStore, labelStore, openPositionStore, applicationStore, answerStore, cvVersionStore, explanationStore, researchStore, telemetryStore, customEndpoints]);
   const [lastExport, setLastExport] = useState(() => loadLastExport(storage));
   const [notice, setNotice] = useState<{ kind: "info" | "problem"; text: (texts: BackupTexts) => string } | undefined>();
@@ -77,7 +79,9 @@ export function useBackup({ storage, markStore, profileStore, labelStore, openPo
     };
   }, [labelStore]);
 
+  // Asked once, after the first successful load; a later load does not ask again.
   useEffect(() => {
+    if (!ready) return;
     let current = true;
     ask.current?.().then(
       (answer) => current && setPersistence(answer),
@@ -86,7 +90,7 @@ export function useBackup({ storage, markStore, profileStore, labelStore, openPo
     return () => {
       current = false;
     };
-  }, []);
+  }, [ready]);
 
   const info = (text: (texts: BackupTexts) => string) => setNotice({ kind: "info", text });
   const problem = (text: (texts: BackupTexts) => string) => setNotice({ kind: "problem", text });
