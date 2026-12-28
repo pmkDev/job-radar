@@ -1,4 +1,4 @@
-import { routeOf } from "./service-worker-routing.js";
+import { isOutdatedShellCache, routeOf } from "./service-worker-routing.js";
 
 /**
  * The service worker of the installed web app. The build prepends `PRECACHE` (the app shell: `index.html` and the files
@@ -31,7 +31,7 @@ worker.addEventListener("install", (event) => {
 });
 
 worker.addEventListener("activate", (event) => {
-  event.waitUntil(worker.caches.keys().then((names) => Promise.all(names.filter((name) => name !== CACHE).map((name) => worker.caches.delete(name)))));
+  event.waitUntil(worker.caches.keys().then((names) => Promise.all(names.filter((name) => isOutdatedShellCache(name, CACHE)).map((name) => worker.caches.delete(name)))));
 });
 
 worker.addEventListener("fetch", (event) => {

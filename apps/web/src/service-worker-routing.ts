@@ -29,3 +29,14 @@ export function routeOf(requestUrl: string, scope: string, precache: readonly st
   const file = precache.find((entry) => withoutQuery(new URL(entry, root)) === target);
   return file === undefined ? NETWORK : { kind: "shell", file };
 }
+
+/** The start of the name of every app-shell cache; the build adds a hash of its files. */
+export const SHELL_CACHE_PREFIX = "job-radar-shell-";
+
+/**
+ * Whether a cache is the app shell of another build, which a worker that takes over removes. The browser's cache storage
+ * is shared by the whole origin, so every other cache stays: the downloaded embedding model and those of other pages.
+ */
+export function isOutdatedShellCache(name: string, current: string): boolean {
+  return name.startsWith(SHELL_CACHE_PREFIX) && name !== current;
+}

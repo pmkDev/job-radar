@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { routeOf } from "../src/service-worker-routing.js";
+import { isOutdatedShellCache, routeOf } from "../src/service-worker-routing.js";
 
 const SCOPE = "https://pages.example.invalid/job-radar/";
 const PRECACHE = ["assets/index-abc123.js", "assets/index-def456.css", "index.html"];
@@ -41,5 +41,13 @@ describe("service worker routing", () => {
 
   it("leaves a request that is not an address to the network", () => {
     expect(routeOf("not an address", SCOPE, PRECACHE)).toEqual({ kind: "network" });
+  });
+});
+
+describe("caches a new service worker removes", () => {
+  it("removes the shells of other builds and keeps its own, the downloaded embedding model and foreign caches", () => {
+    const current = "job-radar-shell-bbbb";
+    const names = ["job-radar-shell-aaaa", current, "job-radar-browser-model", "another-page-of-the-origin"];
+    expect(names.filter((name) => isOutdatedShellCache(name, current))).toEqual(["job-radar-shell-aaaa"]);
   });
 });

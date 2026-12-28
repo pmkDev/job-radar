@@ -128,6 +128,20 @@ describe("production build", () => {
     // Relative paths only, so that it works under the Pages subpath.
     expect(code).not.toMatch(/PRECACHE=\[[^\]]*"\//);
     expect(code).toMatch(/const CACHE="job-radar-shell-[0-9a-f]{16}"/);
+
+    // Run the built worker: taking over removes an older shell, never the downloaded embedding model.
+    const deleted: string[] = [];
+    const listeners = new Map<string, (event: unknown) => void>();
+    const names = ["job-radar-shell-0000000000000000", "job-radar-browser-model", /const CACHE="([^"]+)"/.exec(code)?.[1] ?? ""];
+    const scope = {
+      addEventListener: (type: string, listener: (event: unknown) => void) => listeners.set(type, listener),
+      caches: { keys: async () => names, delete: async (name: string) => deleted.push(name) > 0 },
+    };
+    new Function("self", code)(scope);
+    let work: Promise<unknown> | undefined;
+    listeners.get("activate")?.({ waitUntil: (promise: Promise<unknown>) => { work = promise; } });
+    await work;
+    expect(deleted).toEqual(["job-radar-shell-0000000000000000"]);
     // The page and the worker never reach for a foreign address.
     expect(code).not.toMatch(/https?:\/\//);
   });

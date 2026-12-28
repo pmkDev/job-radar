@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { build, createServer, defaultClientConditions, defaultServerConditions, defineConfig, type Plugin } from "vite";
+import { SHELL_CACHE_PREFIX } from "./src/service-worker-routing.js";
 
 /** Where index.html says that the policy goes. */
 const PLACEHOLDER = "<!-- policy:build -->";
@@ -126,7 +127,7 @@ function serviceWorker(): Plugin {
       const outputs = (Array.isArray(result) ? result : [result]).flatMap((item) => ("output" in item ? item.output : []));
       const code = outputs.find((output) => output.type === "chunk")?.code;
       if (!code || !page) throw new Error("The service worker could not be built");
-      const header = `const PRECACHE=${JSON.stringify(precache)};const CACHE=${JSON.stringify(`job-radar-shell-${hash.digest("hex").slice(0, 16)}`)};\n`;
+      const header = `const PRECACHE=${JSON.stringify(precache)};const CACHE=${JSON.stringify(`${SHELL_CACHE_PREFIX}${hash.digest("hex").slice(0, 16)}`)};\n`;
       this.emitFile({ type: "asset", fileName: "service-worker.js", source: header + code });
     } },
   };
