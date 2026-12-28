@@ -1,0 +1,4 @@
+version: 1
+# A generic placeholder. To install with a free Apple account, change it locally to an identifier of your own and do
+# not commit that change.
+bundleID: dev.jobradar.app

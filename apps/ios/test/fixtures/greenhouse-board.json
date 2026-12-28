@@ -1,0 +1,51 @@
+{
+  "jobs": [
+    {
+      "absolute_url": "https://job-boards.greenhouse.io/exampleco/jobs/1000000001",
+      "data_compliance": [{ "type": "gdpr", "requires_consent": false, "requires_processing_consent": false, "requires_retention_consent": false, "retention_period": null }],
+      "internal_job_id": 2000000001,
+      "location": { "name": "Example City | Example Town" },
+      "metadata": [
+        { "id": 3000000001, "name": "Location Type", "value": "On-Site", "value_type": "single_select" },
+        { "id": 3000000002, "name": "Employment Type", "value": "Full-time", "value_type": "single_select" }
+      ],
+      "pay_input_ranges": [
+        { "min_cents": 8000000, "max_cents": 10000000, "currency_type": "EUR", "title": "Example band", "blurb": "<p>Example blurb.</p>" }
+      ],
+      "id": 1000000001,
+      "updated_at": "2026-11-20T10:15:30-05:00",
+      "requisition_id": "EX-1",
+      "title": "Senior  Example Engineer",
+      "company_name": "ExampleCo",
+      "first_published": "2026-11-02T11:17:24-05:00",
+      "language": "en",
+      "departments": [{ "id": 4000000001, "name": "Engineering", "child_ids": [], "parent_id": null }],
+      "offices": [{ "id": 5000000001, "name": "Example City", "location": "Example City", "child_ids": [], "parent_id": null }]
+    },
+    {
+      "absolute_url": "https://job-boards.greenhouse.io/exampleco/jobs/1000000002",
+      "location": { "name": "Remote, Example Country; Remote, Example Region" },
+      "metadata": null,
+      "id": 1000000002,
+      "updated_at": "2026-10-01T09:00:00-04:00",
+      "title": "Example Support Specialist",
+      "company_name": "ExampleCo",
+      "first_published": "2026-08-03T23:05:52-04:00",
+      "departments": [],
+      "offices": []
+    },
+    {
+      "absolute_url": "https://job-boards.greenhouse.io/exampleco/jobs/1000000003",
+      "location": { "name": "Example City" },
+      "metadata": [{ "id": 3000000003, "name": "Workplace Type", "value": ["Hybrid"], "value_type": "multi_select" }],
+      "id": 1000000003,
+      "updated_at": "2026-09-15T08:30:00-04:00",
+      "title": "Example Analyst",
+      "company_name": "ExampleCo",
+      "first_published": "2026-09-01T08:30:00-04:00",
+      "departments": [{ "id": 4000000002, "name": "Finance", "child_ids": [], "parent_id": null }],
+      "offices": []
+    }
+  ],
+  "meta": { "total": 3 }
+}
