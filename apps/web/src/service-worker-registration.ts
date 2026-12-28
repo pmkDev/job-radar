@@ -10,6 +10,8 @@ export interface RegistrationEnvironment {
   claude: unknown;
   /** `navigator.serviceWorker`; undefined where the browser has none (or the page is not a secure context). */
   serviceWorker: ServiceWorkerContainerLike | undefined;
+  /** Called with the registration once the worker is registered, so that the app can watch for a new version. */
+  onRegistered?: (registration: unknown) => void;
 }
 
 /**
@@ -17,10 +19,11 @@ export interface RegistrationEnvironment {
  * subpath such as GitHub Pages). Only the production build outside a claude.ai artifact registers it. Never throws: the
  * app works without the worker.
  */
-export async function registerServiceWorker({ production, claude, serviceWorker }: RegistrationEnvironment): Promise<boolean> {
+export async function registerServiceWorker({ production, claude, serviceWorker, onRegistered }: RegistrationEnvironment): Promise<boolean> {
   if (!production || claude !== undefined || !serviceWorker) return false;
   try {
-    await serviceWorker.register("./service-worker.js");
+    const registration = await serviceWorker.register("./service-worker.js");
+    onRegistered?.(registration);
     return true;
   } catch {
     return false;
