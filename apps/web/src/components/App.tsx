@@ -44,6 +44,8 @@ import { ExplanationBatch } from "./ExplanationBatch.js";
 import { ApplicationAnswers, type ApplicationAnswersActions } from "./ApplicationAnswers.js";
 import { TailorCv, type TailorCvActions } from "./TailorCv.js";
 import { ExportReminder } from "./ExportReminder.js";
+import { OfflineNote } from "./OfflineNote.js";
+import { useOnline } from "./use-online.js";
 import { newProfileSession } from "../profile-session.js";
 import { loadShortlistSize, saveShortlistSize } from "../shortlist-size.js";
 import { ShortlistView, type ShortlistOrder, type ShortlistRow } from "./ShortlistView.js";
@@ -169,6 +171,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
   // When the data on screen is from: for a live load, now less the age of its oldest cached page; for a snapshot, when it was taken.
   const [dataFrom, setDataFrom] = useState<number | undefined>();
   const dataAge = useDataAge(dataFrom, now);
+  const online = useOnline();
   const [filtersOpen, setFiltersOpen] = useState(false);
   // Whether the shortlist of the chosen role variant shows in place of the table.
   const [shortlistOpen, setShortlistOpen] = useState(false);
@@ -867,6 +870,7 @@ export function App({ load, messages, language, storage, markStore, starterCompa
           </>
         )}
         {banner}
+        {!online && <OfflineNote messages={messages} />}
         {!detail && backup.reminder && <ExportReminder messages={messages} days={backup.reminder.days} onExport={() => void backup.exportAll()} />}
         {settingsClosed && backup.notice?.kind === "problem" && (
           <p class="problem" role="alert">
