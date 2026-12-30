@@ -460,7 +460,7 @@ export function TailorCv({ posting, text, messages, actions }: TailorCvProps) {
   const reason = !plan.ready ? (plan.reason === "off" ? t.off : plan.reason === "not-set-up" ? t.notSetUp(providerName) : t.missingCapability(providerName)) : !variant ? t.noVariant : undefined;
   const busy = shown?.name === "running" || shown?.name === "confirm";
   return (
-    <AiPart class="explanation tailor-cv" forceOpen={shown !== undefined} heading={t.heading} provider={providerName} model={setting.model} messages={messages}>
+    <AiPart class="explanation tailor-cv" forceOpen={shown !== undefined} heading={t.heading} provider={reason === undefined ? providerName : undefined} model={reason === undefined ? setting.model : undefined} messages={messages}>
       {variant && (
         <div class="explanation-actions">
           <button type="button" class="tailor-cv-button" data-variant={variant.id} disabled={reason !== undefined || text.name !== "ready" || busy} title={reason ?? (noText ? t.noText : text.name === "ready" ? undefined : t.needsText)} onClick={press}>

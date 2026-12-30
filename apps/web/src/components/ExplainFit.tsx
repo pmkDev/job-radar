@@ -510,7 +510,7 @@ export function ExplainFit({ posting, text, messages, actions, openPositions, re
   // A variant with a valid verdict needs no button: pressing it again would pay for the same answer.
   const pending = variants.filter((variant) => verdictOf(variant) === undefined);
   return (
-    <AiPart class="explanation" forceOpen={shown !== undefined} heading={t.heading} provider={providerName} model={setting.model} messages={messages}>
+    <AiPart class="explanation" forceOpen={shown !== undefined} heading={t.heading} provider={plan.ready ? providerName : undefined} model={plan.ready ? setting.model : undefined} messages={messages}>
       <div class="explanation-actions">
         {pending.map((variant) => (
           <button
